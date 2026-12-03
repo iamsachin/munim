@@ -499,3 +499,33 @@ def test_removing_a_feed_needs_an_open_session(client: Client, db: None) -> None
     feed = Feed.objects.create(url="https://a.example/feed", title="A")
     assert client.delete(f"/api/feeds/{feed.pk}").status_code == 401
     assert Feed.objects.count() == 1
+
+
+SITE = b"""<html><head><title>Low Tech Notes</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="alternate" type="application/atom+xml" title="Feed" href="/feed"></head>
+<body><p>Welcome.</p></body></html>"""
+
+
+def test_a_sites_own_address_adds_the_feed_it_names(owner_client: Client, web: Any) -> None:
+    asked: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(str(request.url))
+        return httpx.Response(200, content=RSS if request.url.path == "/feed" else SITE)
+
+    web(handler)
+    # Typed without its scheme, and the site's address rather than its feed's.
+    added = post(owner_client, "feeds", {"url": "lowtech.example"})
+    assert added.status_code == 201
+    assert added.json()["url"] == "https://lowtech.example/feed"
+    assert asked == ["https://lowtech.example", "https://lowtech.example/feed"]
+    # The same site again is the same feed, which is already here.
+    assert post(owner_client, "feeds", {"url": "https://lowtech.example/"}).status_code == 409
+
+
+def test_a_page_that_names_no_feed_is_still_not_a_feed(owner_client: Client, web: Any) -> None:
+    web(ok(b"<html><head><title>Nothing</title></head><body>No feed.</body></html>"))
+    refused = post(owner_client, "feeds", {"url": "https://lowtech.example/"})
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == "That address is not an RSS or Atom feed."

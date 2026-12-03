@@ -9,6 +9,7 @@ import ipaddress
 import socket
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from html.parser import HTMLParser
 from time import struct_time
 from urllib.parse import urljoin, urlsplit
 
@@ -23,6 +24,7 @@ from reader.models import Feed, Item
 
 MAX_BYTES = 5_000_000
 MAX_REDIRECTS = 5
+HEAD_BYTES = 200_000
 MAX_ARTICLES = 50
 TIMEOUT_SECONDS = 10
 WORDS_PER_MINUTE = 230
@@ -157,6 +159,37 @@ def _when(entry: object) -> datetime:
         if isinstance(parsed, struct_time):
             return datetime(*parsed[:6], tzinfo=UTC)
     return timezone.now()
+
+
+def with_scheme(address: str) -> str:
+    """An address as typed, made whole: "example.com/feed" means https."""
+    address = address.strip()
+    return address if "://" in address or not address else f"https://{address}"
+
+
+class _Alternate(HTMLParser):
+    """Finds the feed a page names in its head."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.href = ""
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        given = dict(attrs)
+        kind = (given.get("type") or "").lower()
+        rel = (given.get("rel") or "").lower().split()
+        feed = kind in ("application/rss+xml", "application/atom+xml")
+        if tag == "link" and "alternate" in rel and feed and not self.href:
+            self.href = given.get("href") or ""
+
+
+def named_in(page: bytes, base: str) -> str:
+    """The address of the feed a web page says is its own, or "". For someone who pasted a
+    site's address where its feed's was wanted."""
+    reader = _Alternate()
+    # A page's head is at its start; the rest is not read.
+    reader.feed(page[:HEAD_BYTES].decode("utf-8", "replace"))
+    return urljoin(base, reader.href) if reader.href else ""
 
 
 def parse(content: bytes) -> Parsed:
