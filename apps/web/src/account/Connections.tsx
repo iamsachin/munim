@@ -7,6 +7,7 @@ import {
   useFeeds,
   useForgetX,
   useHackerNews,
+  useNewsletters,
   useSetHackerNews,
   useSetXToken,
   useX,
@@ -15,6 +16,7 @@ import { SectionLabel, SourceTag, StatusDot } from '../ui/atoms';
 import { Button, buttonClass } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Cell, Table, TableHeader, TableRow, Th } from '../ui/Table';
+import { NewslettersPanel } from './Newsletters';
 
 const COLS = 'grid-cols-[34px_110px_minmax(80px,1fr)_minmax(0,150px)_90px_110px_100px]';
 
@@ -36,6 +38,8 @@ export function Connections() {
   const x = useX();
   const forgetX = useForgetX();
   const [settingUpX, setSettingUpX] = useState(false);
+  const newsletters = useNewsletters();
+  const [managing, setManaging] = useState(false);
   const disconnect = useMutation({
     mutationFn: api.disconnectYouTube,
     onSuccess: (state) => {
@@ -227,6 +231,57 @@ export function Connections() {
           </Cell>
         </TableRow>
 
+        {/* Newsletters arrive by email. The key and address are set where Munim is installed. */}
+        <TableRow pad={6} hover={false} className={`${COLS} items-center`}>
+          <Cell>
+            <SourceTag src="NL" />
+          </Cell>
+          <Cell className="font-semibold">Newsletters</Cell>
+          <Cell className="truncate font-mono text-sm text-mute">
+            {newsletters.data?.set_up ? newsletters.data.address : 'Not set up'}
+          </Cell>
+          <Cell className="text-note text-mute">Receives mail</Cell>
+          <Cell className="font-mono text-meta text-mute">
+            {newsletters.data?.set_up ? ago(newsletters.data.synced_at) : ''}
+          </Cell>
+          <Cell
+            className="flex items-center gap-6 text-note"
+            title={newsletters.data?.problem || undefined}
+          >
+            <StatusDot
+              tone={
+                newsletters.isError || newsletters.data?.problem
+                  ? 'a3'
+                  : newsletters.data?.set_up
+                    ? 'ok'
+                    : 'line'
+              }
+            />
+            {newsletters.isError
+              ? 'Could not load'
+              : newsletters.isPending
+                ? 'Checking'
+                : !newsletters.data.set_up
+                  ? 'Not set up'
+                  : newsletters.data.problem
+                    ? 'Not syncing'
+                    : 'Connected'}
+          </Cell>
+          <Cell className="justify-self-end">
+            <Button
+              size="md"
+              aria-label={newsletters.data?.set_up ? 'Manage newsletters' : 'Set up newsletters'}
+              aria-expanded={managing}
+              disabled={!newsletters.data}
+              onClick={() => {
+                setManaging(!managing);
+              }}
+            >
+              {newsletters.data?.set_up ? 'Manage' : 'Set up'}
+            </Button>
+          </Cell>
+        </TableRow>
+
         {/* X is read only for watches, with a token from the owner's own developer app. */}
         <TableRow pad={6} hover={false} className={`${COLS} items-center`}>
           <Cell>
@@ -310,6 +365,10 @@ export function Connections() {
             setSettingUp(false);
           }}
         />
+      )}
+      {/* Shown when asked for, and whenever collecting has failed. */}
+      {newsletters.data && (managing || newsletters.data.problem) && (
+        <NewslettersPanel state={newsletters.data} now={now} />
       )}
       {/* Shown while setting up, and whenever X has something to say. */}
       {x.data && ((settingUpX && !x.data.connected) || x.data.problem) && (

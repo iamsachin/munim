@@ -43,6 +43,8 @@ class Source(models.TextChoices):
     RSS = "RSS", "RSS"
     # A page the owner saved by its address (reader/pages.py).
     WEB = "WEB", "Web"
+    # An email that arrived at the owner's newsletter address (reader/newsletters.py).
+    NEWSLETTER = "NL", "Newsletters"
 
 
 # Sources whose content is never sent to an AI provider: X, until its developer terms have
@@ -64,6 +66,8 @@ class Connection(models.Model):
     # act for them, sealed (see munim/vault.py) and never sent to the browser.
     account = models.CharField(max_length=300, blank=True)
     sealed = models.TextField(blank=True)
+    # For a source read in order: the last thing kept, so the next fetch goes on from it.
+    cursor = models.CharField(max_length=100, blank=True)
 
     def __str__(self) -> str:
         return self.get_source_display()
@@ -315,3 +319,24 @@ class Link(models.Model):
 
     def __str__(self) -> str:
         return self.title or self.url
+
+
+class Sender(models.Model):
+    """Who a newsletter comes from, known by the address it is sent from. Mail from a blocked
+    sender is not kept."""
+
+    address = models.CharField(max_length=320, unique=True)
+    name = models.CharField(max_length=300)
+    blocked = models.BooleanField(default=False)
+    emails = models.PositiveIntegerField(default=0)
+    last_at = models.DateTimeField(null=True, blank=True)
+    # Where its last email said a one-click unsubscribe is sent, if it offered one and was
+    # really signed by its sender. Empty otherwise.
+    unsubscribe = models.URLField(max_length=1000, blank=True)
+    unsubscribed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["name", "id"]
+
+    def __str__(self) -> str:
+        return self.name

@@ -12,7 +12,7 @@ Everything on screen comes from the server: RSS, Hacker News and YouTube; the St
 
 Not possible today: replies to any source. X is read for watches only. Reddit and Instagram are dropped: Reddit stopped accepting requests for API access (its answer, 2026-11-20), and Instagram has no official way to read a personal feed.
 
-Milestone 5 has begun: a web page can be saved by its address and removed again. Next: newsletters by email through Resend, which needs a design first.
+Milestone 5 has begun: a web page can be saved by its address and removed again. Newsletters by email are built, and wait for the owner's Resend key and subdomain to be tried for real. Next: PDF and EPUB uploads, which need a design first.
 
 ## 0. Preparation
 
@@ -125,7 +125,7 @@ Not built yet because only one screen uses each: ask bar, suggestion chip, chat 
 What Munim takes from Readwise Reader (owner's decisions, 2026-12-03). Each piece needs a design the owner approves before it is built.
 
 - [x] Saved pages: paste an address on Read later or in the palette; the page is fetched while the owner waits, cleaned to its article and lands in Read later, as the source "Web pages"; a page with no text is refused with the reason; a saved page can be removed (approved by the owner, 2026-12-03)
-- [ ] Newsletters: by email through Resend, as a source
+- [x] Newsletters: an install with a Resend key and an address collects the mail sent to it every fifteen minutes, as the source "Newsletters"; an email is cleaned of its hidden preview line, tracking pixels, header line and footer; its pictures are fetched as it arrives; senders are listed on Connections, where one can be blocked, or unsubscribed from where it offers the one-click unsubscribe; an email can be removed (approved by the owner, 2026-12-03; not yet run against the real Resend or a real newsletter)
 - [ ] Uploads: PDF and EPUB, read as cleaned text
 - [ ] Reading settings: font, size, line spacing, width; reading progress; a table of contents
 - [ ] Tags and filtered views

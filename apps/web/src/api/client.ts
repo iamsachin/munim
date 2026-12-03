@@ -22,6 +22,8 @@ export type Ask = Schemas['AskOut'];
 export type Digests = Schemas['DigestsOut'];
 export type Watches = Schemas['WatchesOut'];
 export type X = Schemas['XOut'];
+export type Newsletters = Schemas['NewslettersOut'];
+export type Sender = Schemas['SenderOut'];
 export type AiKey = Schemas['KeyOut'];
 export type AiChoice = Schemas['ChoiceOut'];
 export type AiPrice = Schemas['Price'];
@@ -142,6 +144,13 @@ export const api = {
   /** Switches a watch on or off, or on or off for X. What is left out stays as it is. */
   setWatch: ({ id, ...change }: { id: number } & Schemas['WatchSwitch']) =>
     call<Watches>('PATCH', `watches/${String(id)}`, change),
+  newsletters: () => call<Newsletters>('GET', 'sources/newsletters'),
+  blockSender: (id: number, blocked: boolean) =>
+    call<Newsletters>('PATCH', `sources/newsletters/senders/${String(id)}`, {
+      blocked,
+    } satisfies Schemas['SenderPatch']),
+  unsubscribe: (id: number) =>
+    call<Newsletters>('POST', `sources/newsletters/senders/${String(id)}/unsubscribe`),
   x: () => call<X>('GET', 'sources/x'),
   setXToken: (token: string) => call<X>('PUT', 'sources/x', { token } satisfies Schemas['XToken']),
   forgetX: () => call<X>('DELETE', 'sources/x'),

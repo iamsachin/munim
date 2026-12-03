@@ -26,7 +26,7 @@ import { NO_REPLY } from './marks';
 import { RemovePage } from './RemovePage';
 import { marksFor, type Cited } from './units';
 import { MediaPreview } from './MediaPreview';
-import { age, useChangeItem, useItem, useItems } from './queries';
+import { age, TEXTS, useChangeItem, useItem, useItems } from './queries';
 
 const COLS = 'grid-cols-[34px_minmax(0,1fr)_40px_30px_16px]';
 const FILTERS = ['All', 'Unread', 'Saved', 'Video'] as const;
@@ -56,7 +56,13 @@ export function Stream() {
   const cards = source === 'YT' && view === 'Cards';
   // An empty list says why: a filter hides everything, or nothing is in.
   const nothing =
-    filter !== 'All' || query.trim() ? EMPTY.filter : source === 'WEB' ? EMPTY.pages : EMPTY.stream;
+    filter !== 'All' || query.trim()
+      ? EMPTY.filter
+      : source === 'WEB'
+        ? EMPTY.pages
+        : source === 'NL'
+          ? EMPTY.newsletters
+          : EMPTY.stream;
   // Ages are worked out against one moment, so they do not change while the screen is open.
   const [now] = useState(() => Date.now());
 
@@ -491,7 +497,7 @@ function Thread({
     );
   }
   const it = item.data;
-  const isArticle = it.source === 'RSS' || it.source === 'WEB';
+  const isArticle = TEXTS.includes(it.source);
 
   return (
     <aside aria-label="Thread" className={frame}>
@@ -610,7 +616,9 @@ function Thread({
 
       <div className="flex items-center gap-8">
         <span className="flex-1 text-note text-mute">{NO_REPLY[it.source]}</span>
-        {it.source === 'WEB' && <RemovePage id={it.id} title={it.title} />}
+        {(it.source === 'WEB' || it.source === 'NL') && (
+          <RemovePage id={it.id} title={it.title} email={it.source === 'NL'} />
+        )}
         {it.url ? (
           <a href={it.url} target="_blank" rel="noreferrer" className={buttonClass({ size: 'md' })}>
             Open original

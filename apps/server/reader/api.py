@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 from zoneinfo import available_timezones
 
 import httpx
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Count, Max, Q, QuerySet
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
@@ -17,8 +18,32 @@ from procrastinate.exceptions import AlreadyEnqueued
 
 from account.auth import Open
 from account.models import Preferences
-from reader import ask, feeds, icons, images, links, pages, search, tasks, watches, x, youtube
-from reader.models import Ask, Connection, Digest, Feed, Highlight, Item, Match, Source, Watch
+from reader import (
+    ask,
+    feeds,
+    icons,
+    images,
+    links,
+    newsletters,
+    pages,
+    search,
+    tasks,
+    watches,
+    x,
+    youtube,
+)
+from reader.models import (
+    Ask,
+    Connection,
+    Digest,
+    Feed,
+    Highlight,
+    Item,
+    Match,
+    Sender,
+    Source,
+    Watch,
+)
 
 router = Router(tags=["reader"], auth=Open())
 
@@ -44,7 +69,7 @@ class FeedOut(Schema):
     fetched_at: datetime | None
 
 
-SourceCode = Literal["X", "HN", "YT", "RSS", "WEB"]
+SourceCode = Literal["X", "HN", "YT", "RSS", "WEB", "NL"]
 
 
 class ItemOut(Schema):
@@ -362,12 +387,12 @@ def save_page(request: HttpRequest, body: FeedIn) -> Status[dict[str, Any]] | St
 
 @router.delete("/items/{item_id}", response={204: None})
 def remove_page(request: HttpRequest, item_id: int) -> Status[None]:
-    """Removes a page the owner saved, with its highlights and watch matches. Only a saved
-    page can be removed: every other item belongs to its source.
+    """Removes a page the owner saved or an email that arrived, with its highlights and watch
+    matches. Nothing else can be removed: every other item belongs to its source.
 
     shortcut: pictures already kept for it stay in the data folder; sweep them if it grows.
     """
-    get_object_or_404(Item, pk=item_id, source=Source.WEB).delete()
+    get_object_or_404(Item, pk=item_id, source__in=(Source.WEB, Source.NEWSLETTER)).delete()
     return Status(204, None)
 
 
@@ -1144,6 +1169,84 @@ def forget_x_token(request: HttpRequest) -> XOut:
     """Forgets the token. Posts already fetched stay; nothing more is asked of X."""
     Connection.objects.filter(source=Source.X).delete()
     return _x()
+
+
+class SenderOut(Schema):
+    id: int
+    name: str
+    address: str
+    emails: int
+    last_at: datetime | None
+    blocked: bool
+    # Whether its last email offered the standard one-click unsubscribe.
+    can_unsubscribe: bool
+    unsubscribed_at: datetime | None
+
+
+class NewslettersOut(Schema):
+    # Whether this install has a Resend key and an address. They are set where it is run.
+    set_up: bool
+    address: str
+    problem: str
+    synced_at: datetime | None
+    senders: list[SenderOut]
+
+
+class SenderPatch(Schema):
+    blocked: bool
+
+
+def _newsletters() -> NewslettersOut:
+    state = Connection.objects.filter(source=Source.NEWSLETTER).first()
+    return NewslettersOut(
+        set_up=bool(settings.RESEND_KEY),
+        address=settings.NEWSLETTER_ADDRESS,
+        problem=state.problem if state else "",
+        synced_at=state.synced_at if state else None,
+        senders=[
+            SenderOut(
+                id=sender.pk,
+                name=sender.name,
+                address=sender.address,
+                emails=sender.emails,
+                last_at=sender.last_at,
+                blocked=sender.blocked,
+                can_unsubscribe=bool(sender.unsubscribe) and not sender.unsubscribed_at,
+                unsubscribed_at=sender.unsubscribed_at,
+            )
+            for sender in Sender.objects.all()
+        ],
+    )
+
+
+@router.get("/sources/newsletters", response=NewslettersOut)
+def newsletters_state(request: HttpRequest) -> NewslettersOut:
+    return _newsletters()
+
+
+@router.patch("/sources/newsletters/senders/{sender_id}", response=NewslettersOut)
+def block_sender(request: HttpRequest, sender_id: int, body: SenderPatch) -> NewslettersOut:
+    """Blocked, a sender's later mail is not kept. What has arrived stays."""
+    sender = get_object_or_404(Sender, pk=sender_id)
+    sender.blocked = body.blocked
+    sender.save(update_fields=["blocked"])
+    return _newsletters()
+
+
+@router.post(
+    "/sources/newsletters/senders/{sender_id}/unsubscribe",
+    response={200: NewslettersOut, 422: Error},
+)
+def unsubscribe_sender(
+    request: HttpRequest, sender_id: int
+) -> Status[NewslettersOut] | Status[Error]:
+    """Sends the sender's own one-click unsubscribe request, inside this request so the owner
+    sees at once whether it was accepted, and blocks the sender."""
+    try:
+        newsletters.unsubscribe(get_object_or_404(Sender, pk=sender_id))
+    except newsletters.Problem as problem:
+        return Status(422, Error(detail=str(problem)))
+    return Status(200, _newsletters())
 
 
 @router.get("/watches", response=WatchesOut)

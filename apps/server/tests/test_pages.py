@@ -23,6 +23,7 @@ had gone, and so did the index at the back.</p>
 <pre><code>index:
   may: 12</code></pre>
 <figure><img src="/desk.jpg" alt="The desk" width="600" height="400"></figure>
+<img src="https://track.example/open.gif" width="1" height="1">
 <p>None of this needs a battery, which is most of why it has lasted as long as it has for me.</p>
 </article><footer>Copyright Low Tech Notes. <a href="/privacy">Privacy policy</a></footer>
 </body></html>"""

@@ -5,7 +5,18 @@ from procrastinate.contrib.django import app
 from procrastinate.exceptions import UniqueViolation
 from procrastinate.jobs import Status
 
-from reader import ask, digest, feeds, hackernews, images, links, watches, x, youtube
+from reader import (
+    ask,
+    digest,
+    feeds,
+    hackernews,
+    images,
+    links,
+    newsletters,
+    watches,
+    x,
+    youtube,
+)
 from reader.models import Item
 
 POLL_EVERY = "*/15 * * * *"
@@ -25,6 +36,14 @@ def poll_feeds(timestamp: int) -> None:
 def poll_hacker_news(timestamp: int) -> None:
     """Every fifteen minutes, and when it is switched on: fetch the Hacker News front page."""
     hackernews.refresh()
+
+
+@app.periodic(cron=POLL_EVERY)
+@app.task(queueing_lock="collect_newsletters", lock="collect_newsletters")
+def collect_newsletters(timestamp: int) -> None:
+    """Every fifteen minutes, on an install set up for it: keep the emails that have arrived
+    at the newsletter address. Run again, it goes on from the last one kept."""
+    newsletters.collect()
 
 
 # Hourly, not every quarter: each pass costs Google allowance (see reader/youtube.py).

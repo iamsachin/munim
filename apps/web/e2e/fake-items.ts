@@ -2,7 +2,7 @@
 // real API gives them. Generated once from design/handoff/Atrium.dc.html.
 export interface FakeItem {
   id: number;
-  source: 'X' | 'HN' | 'YT' | 'RSS' | 'WEB';
+  source: 'X' | 'HN' | 'YT' | 'RSS' | 'WEB' | 'NL';
   title: string;
   origin: string;
   sub: string;

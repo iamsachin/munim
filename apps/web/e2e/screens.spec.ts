@@ -2301,3 +2301,35 @@ test('stream: a saved page can be removed, after asking', async ({ page }) => {
   await page.getByRole('link', { name: /^Stream/ }).click();
   await expect(page.getByRole('button', { name: 'Remove', exact: true })).toHaveCount(0);
 });
+
+test('connections: newsletters show their address and senders; one is blocked, one unsubscribed from', async ({
+  page,
+}) => {
+  await open(page, '/connections');
+  const row = page.getByRole('row', { name: /Newsletters/ });
+  await expect(row).toContainText('read@news.example.com');
+  await expect(row).toContainText('Connected');
+  await page.getByRole('button', { name: 'Manage newsletters' }).click();
+  const panel = page.getByRole('region', { name: 'Newsletters' });
+  await expect(panel.getByRole('row', { name: /Deals Daily/ })).toContainText('blocked');
+  await expect(page).toHaveScreenshot('connections-newsletters-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  await panel.getByRole('button', { name: 'Block Plain Crypto Letters' }).click();
+  await expect(panel.getByRole('row', { name: /Plain Crypto Letters/ })).toContainText('blocked');
+  await panel.getByRole('button', { name: 'Unblock Plain Crypto Letters' }).click();
+  await expect(panel.getByRole('row', { name: /Plain Crypto Letters/ })).not.toContainText(
+    'blocked',
+  );
+
+  // Only a sender that offers the one-click unsubscribe has the button.
+  await expect(panel.getByRole('button', { name: /^Unsubscribe from/ })).toHaveCount(1);
+  await panel.getByRole('button', { name: 'Unsubscribe from Low Tech Weekly' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Unsubscribe' });
+  await expect(dialog).toContainText('Unsubscribe from Low Tech Weekly?');
+  await expect(page).toHaveScreenshot('connections-unsubscribe-dark.png');
+  await dialog.getByRole('button', { name: 'Unsubscribe', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(panel.getByRole('row', { name: /Low Tech Weekly/ })).toContainText('unsubscribed');
+  await expect(panel.getByRole('button', { name: /^Unsubscribe from/ })).toHaveCount(0);
+});

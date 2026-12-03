@@ -10,4 +10,5 @@ export const NO_REPLY: Partial<Record<Source, string>> = {
   YT: 'Replying on YouTube is not available yet.',
   RSS: 'Feeds have no replies.',
   WEB: 'No replies.',
+  NL: 'No replies.',
 };
