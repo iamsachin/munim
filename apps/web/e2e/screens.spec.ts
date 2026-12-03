@@ -151,7 +151,7 @@ test('stream: source, filter and search narrow the list', async ({ page }) => {
   await page.getByLabel('Search the stream').fill('sqlite');
   await expect(rows(page)).toHaveCount(2);
   await page.getByLabel('Search the stream').fill('zzz');
-  await expect(page.getByText('Nothing matches this filter.')).toBeVisible();
+  await expect(page.getByText('Nothing matches that search.')).toBeVisible();
 
   await page.getByRole('link', { name: /^Hacker News/ }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hacker News');
@@ -277,23 +277,24 @@ test('stream: a feed article is read in the thread pane, and can be highlighted 
   await expect(thread.getByText('Saving was the thing.')).toBeVisible();
 });
 
-test('replies: no source can be replied to yet, and each says why', async ({ page }) => {
+test('replies: no source can be replied to yet, so no item offers a reply box', async ({
+  page,
+}) => {
   await open(page, '/stream');
   const thread = page.getByRole('complementary', { name: 'Thread' });
-  await expect(thread.getByText('Hacker News has no official way to reply')).toBeVisible();
   await expect(thread.getByRole('link', { name: 'Open original' })).toHaveAttribute(
     'href',
     /^https:\/\/example\.com\/items\/\d+$/,
   );
 
   await page.getByRole('button', { name: /^Show HN/ }).click();
-  await expect(thread.getByText('Hacker News has no official way to reply')).toBeVisible();
+  // Nor a line under every thread to say so: it cost reading room and told nothing new.
+  await expect(thread.getByText('no official way to reply')).toHaveCount(0);
   await expect(thread.getByRole('button', { name: 'Reply', exact: true })).toHaveCount(0);
   await expect(page).toHaveScreenshot('stream-no-reply-dark.png');
   expect(await axeFailures(page)).toEqual([]);
 
   await page.getByRole('button', { name: /^A year of running my own feed reader/ }).click();
-  await expect(thread.getByText('Feeds have no replies.')).toBeVisible();
   // An article has no replies to wait for, so it does not say "none yet".
   await expect(thread.getByText('No replies yet.')).toHaveCount(0);
   await page.getByRole('button', { name: /^Backups: what is your restore/ }).click();
@@ -2451,4 +2452,52 @@ test('ai tools: the AI box is hidden until its button is pressed, and the choice
   // The a key brings it back, with the cursor in its field.
   await page.keyboard.press('a');
   await expect(page.getByLabel('Ask about this article')).toBeFocused();
+});
+
+test('opening: an item is opened from Saved, Read later, Today and its highlight', async ({
+  page,
+}) => {
+  await open(page, '/saved');
+  const saved = page.getByRole('table', { name: 'Saved' }).getByRole('link').first();
+  const title = await saved.innerText();
+  await saved.click();
+  await expect(page).toHaveURL(/\/stream\?item=\d+$/);
+  await expect(
+    page.getByRole('complementary', { name: 'Thread' }).getByRole('heading', { level: 2 }),
+  ).toHaveText(title);
+
+  await page.getByRole('link', { name: /^Read later/ }).click();
+  await page.getByRole('table', { name: 'Read later' }).getByRole('link').first().click();
+  await expect(page).toHaveURL(/\/stream\?item=\d+$/);
+
+  // On Today, a queued item and a recent highlight are links too; the highlight opens its
+  // item at the words highlighted.
+  await page.getByRole('link', { name: 'Today' }).click();
+  await expect(page.getByText('Replies to you')).toHaveCount(0);
+  const queued = page.getByRole('link', { name: /Backups: what is your restore/ });
+  await expect(queued).toHaveAttribute('href', /^\/stream\?item=\d+$/);
+  await page.getByRole('link', { name: 'Highlights' }).first().click();
+  const from = page.getByRole('main').getByRole('link').first();
+  await expect(from).toHaveAttribute('href', /^\/stream\?item=\d+&quote=/);
+});
+
+test('today: a new install says where things come from', async ({ page }) => {
+  await fakeServer(page);
+  await page.clock.setFixedTime(NOW);
+  // Nothing has come in, from anywhere.
+  await page.route('**/api/items*', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+  );
+  await page.route('**/api/counts', (route) =>
+    route.fulfill({
+      json: { stream: 0, later: 0, saved: 0, highlights: 0, watches: 0, sources: {} },
+    }),
+  );
+  await page.goto('/today');
+  const start = page.getByText('Nothing here yet. Switch on a source under');
+  await expect(start.getByRole('link', { name: 'Connections' })).toHaveAttribute(
+    'href',
+    '/connections',
+  );
+  await expect(start.getByRole('link', { name: 'RSS' })).toHaveAttribute('href', '/rss');
 });

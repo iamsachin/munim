@@ -25,3 +25,16 @@ export function nameOf(href: string): string {
     .replace(/\/$/, '');
   return name.length > NAME_CHARACTERS ? `${name.slice(0, NAME_CHARACTERS)}…` : name;
 }
+
+/**
+ * Where an item is read: open in the Stream, and at the words given if there are any (a
+ * highlight's, or the ones a citation rests on), which are marked there as a search match is.
+ */
+export function itemPlace(item: number, quote = '', reply: number | null = null) {
+  const at = new URLSearchParams({ item: String(item) });
+  if (quote) {
+    at.set('quote', quote);
+    if (reply !== null) at.set('reply', String(reply));
+  }
+  return `/stream?${at.toString()}`;
+}

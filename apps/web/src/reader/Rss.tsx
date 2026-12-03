@@ -233,37 +233,41 @@ export function Rss() {
         {pane.filled && <h1 className="sr-only">RSS</h1>}
         {current && feed ? (
           <>
-            <div className="flex items-center gap-8 font-mono text-meta text-mute">
-              <span className="font-medium text-a2">RSS</span>
-              {/* Truncates at narrow widths so the buttons keep their place. */}
-              <span className="min-w-0 truncate">
-                {feed.title} · {age(current.published_at, now)} · {current.minutes} min
-              </span>
-              <Button
-                className="ml-auto font-sans"
-                aria-pressed={current.saved_at !== null}
-                onClick={() => {
-                  change.mutate({ id: current.id, saved: !current.saved_at });
-                }}
-              >
-                {current.saved_at ? 'Saved' : 'Save'}
-              </Button>
-              {article.data?.url ? (
-                <a
-                  href={article.data.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={`${buttonClass()} font-sans`}
+            {/* In a narrow pane the feed and age have a line of their own above the buttons. */}
+            <div className="@container">
+              <div className="flex flex-wrap items-center gap-8 font-mono text-meta text-mute">
+                <span className="flex min-w-0 basis-full items-center gap-8 @md:flex-1 @md:basis-0">
+                  <span className="font-medium text-a2">RSS</span>
+                  <span className="min-w-0 truncate">
+                    {feed.title} · {age(current.published_at, now)} · {current.minutes} min
+                  </span>
+                </span>
+                <Button
+                  className="ml-auto font-sans"
+                  aria-pressed={current.saved_at !== null}
+                  onClick={() => {
+                    change.mutate({ id: current.id, saved: !current.saved_at });
+                  }}
                 >
-                  Open original
-                </a>
-              ) : (
-                <Button className="font-sans" disabled title="This feed gives no link for it">
-                  Open original
+                  {current.saved_at ? 'Saved' : 'Save'}
                 </Button>
-              )}
-              <AiToolsButton ai={ai} />
-              <PaneFill pane={pane} />
+                {article.data?.url ? (
+                  <a
+                    href={article.data.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={`${buttonClass()} font-sans`}
+                  >
+                    Open original
+                  </a>
+                ) : (
+                  <Button className="font-sans" disabled title="This feed gives no link for it">
+                    Open original
+                  </Button>
+                )}
+                <AiToolsButton ai={ai} />
+                <PaneFill pane={pane} />
+              </div>
             </div>
             <h2 className="text-headline leading-headline font-semibold text-pretty">
               {current.title}

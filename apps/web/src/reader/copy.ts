@@ -6,7 +6,7 @@ export const EMPTY = {
   newsletters: 'No newsletters yet. Connections says how they arrive.',
   senders: 'No newsletters have arrived yet.',
   newItems: 'Nothing new since yesterday.',
-  repliesToYou: 'No replies to you.',
+  search: 'Nothing matches that search.',
   replies: 'No replies yet.',
   youtubeComments: 'YouTube comments are not fetched.',
   later: 'The queue is empty.',

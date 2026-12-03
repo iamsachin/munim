@@ -1,3 +1,5 @@
+import { Link } from 'react-router';
+import { itemPlace } from './links';
 import { useState } from 'react';
 import { ScreenHeader } from '../shell/ScreenHeader';
 import { AiBadge, Highlight, SourceTag } from '../ui/atoms';
@@ -71,13 +73,24 @@ export function Highlights() {
                   </Button>
                 </form>
               ) : (
-                h.note && <div className="text-mute">Note: {h.note}</div>
+                h.note && <div className="break-words text-mute">Note: {h.note}</div>
               )}
               <div className="flex items-baseline gap-10 font-mono text-meta text-mute">
                 {/* A passage of an answer is the model's words, and is marked as such. */}
                 {h.source ? <SourceTag src={h.source} icon={h.icon} /> : <AiBadge />}
                 <span className="min-w-0 truncate">
-                  {h.title} · {h.origin}
+                  {/* An item's highlight opens the item at it; an answer's has no such place. */}
+                  {h.item_id === null ? (
+                    h.title
+                  ) : (
+                    <Link
+                      to={itemPlace(h.item_id, h.quote, h.reply)}
+                      className="text-mute underline-offset-2 hover:text-ink hover:underline"
+                    >
+                      {h.title}
+                    </Link>
+                  )}{' '}
+                  · {h.origin}
                 </span>
                 <span className="ml-auto">{day(h.created_at, now)}</span>
                 <Button

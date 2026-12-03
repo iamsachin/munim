@@ -6,7 +6,8 @@ import { buttonClass } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { EMPTY } from './copy';
-import { age, useDigests, useHighlights, useItems, useWatches } from './queries';
+import { itemPlace } from './links';
+import { age, useCounts, useDigests, useHighlights, useItems, useWatches } from './queries';
 
 const SOURCE_ORDER: Source[] = ['X', 'HN', 'YT', 'RSS', 'WEB', 'NL'];
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -43,6 +44,7 @@ export function Today() {
   const digests = useDigests();
   const daily = digests.data?.daily;
   const items = useItems();
+  const counts = useCounts();
   const later = useItems({ show: 'later' });
   const [now] = useState(() => Date.now());
   // The owner's own date, as a digest's day is written: 2026-11-15.
@@ -94,7 +96,24 @@ export function Today() {
             {items.isPending && <LoadingRows what="new items" rows={3} />}
             {items.isError && <ErrorState what="new items" onRetry={() => void items.refetch()} />}
             {items.isSuccess && bySource.length === 0 && (
-              <EmptyState compact>{EMPTY.newItems}</EmptyState>
+              <EmptyState compact>
+                {/* A new install has nothing at all yet, and says where things come from. */}
+                {counts.data?.stream === 0 ? (
+                  <>
+                    Nothing here yet. Switch on a source under{' '}
+                    <Link to="/connections" className="text-accent underline underline-offset-2">
+                      Connections
+                    </Link>
+                    , or add a feed under{' '}
+                    <Link to="/rss" className="text-accent underline underline-offset-2">
+                      RSS
+                    </Link>
+                    .
+                  </>
+                ) : (
+                  EMPTY.newItems
+                )}
+              </EmptyState>
             )}
             {bySource.map(({ source, rows }) => (
               <Link
@@ -109,11 +128,6 @@ export function Today() {
                 <span className="truncate text-mute">{rows[0]?.title}</span>
               </Link>
             ))}
-          </Section>
-
-          <Section label="Replies to you">
-            {/* No source that carries replies is connected yet. */}
-            <EmptyState compact>{EMPTY.repliesToYou}</EmptyState>
           </Section>
         </div>
 
@@ -142,14 +156,15 @@ export function Today() {
             {later.isError && <ErrorState what="the queue" onRetry={() => void later.refetch()} />}
             {later.data?.length === 0 && <EmptyState compact>{EMPTY.later}</EmptyState>}
             {later.data?.slice(0, 3).map((item) => (
-              <div
+              <Link
                 key={item.id}
-                className="grid grid-cols-[30px_minmax(0,1fr)_auto] items-baseline gap-x-10 px-6 py-dn-3"
+                to={itemPlace(item.id)}
+                className="grid grid-cols-[30px_minmax(0,1fr)_auto] items-baseline gap-x-10 rounded-5 px-6 py-dn-3 text-ink hover:bg-card"
               >
                 <SourceTag src={item.source} icon={item.icon} />
                 <span className="truncate">{item.title}</span>
                 <span className="font-mono text-meta text-mute">{item.minutes} min</span>
-              </div>
+              </Link>
             ))}
           </Section>
 
@@ -159,15 +174,31 @@ export function Today() {
               <ErrorState what="the highlights" onRetry={() => void highlights.refetch()} />
             )}
             {highlights.data?.length === 0 && <EmptyState compact>{EMPTY.highlights}</EmptyState>}
-            {highlights.data?.slice(0, 2).map((h) => (
-              <div key={h.id} className="p-6">
-                <Highlight>{h.quote}</Highlight>
-                <div className="flex items-center gap-6 pt-3 font-mono text-code text-mute">
-                  {!h.source && <AiBadge />}
-                  {h.title} · {h.origin}
+            {highlights.data?.slice(0, 2).map((h) => {
+              const said = (
+                <>
+                  <Highlight>{h.quote}</Highlight>
+                  <div className="flex items-center gap-6 pt-3 font-mono text-code text-mute">
+                    {!h.source && <AiBadge />}
+                    {h.title} · {h.origin}
+                  </div>
+                </>
+              );
+              // An item's highlight opens the item at it; an answer's has no such place.
+              return h.item_id === null ? (
+                <div key={h.id} className="p-6">
+                  {said}
                 </div>
-              </div>
-            ))}
+              ) : (
+                <Link
+                  key={h.id}
+                  to={itemPlace(h.item_id, h.quote, h.reply)}
+                  className="block rounded-5 p-6 text-ink hover:bg-card"
+                >
+                  {said}
+                </Link>
+              );
+            })}
           </Section>
         </div>
       </div>

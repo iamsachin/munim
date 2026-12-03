@@ -297,7 +297,6 @@ test('a fresh install, from set-up to the admin, against the real server', async
     await expect(thread.getByRole('button', { name: 'Saved' })).toBeVisible();
     await thread.getByRole('button', { name: 'Read later' }).click();
     await expect(thread.getByRole('button', { name: 'Queued' })).toBeVisible();
-    await expect(thread.getByText('Feeds have no replies.')).toBeVisible();
     await expect(thread.getByRole('link', { name: 'Open original' })).toHaveAttribute(
       'href',
       'https://lowtech.example/year',
@@ -317,8 +316,9 @@ test('a fresh install, from set-up to the admin, against the real server', async
     await expect(page.getByRole('link', { name: /^Read later/ })).toHaveText(/0$/);
     await expect(page.getByRole('link', { name: /^Saved/ })).toHaveText(/1$/);
 
+    // What was queued and then taken off the queue is not listed on Today.
     await page.goto('/today');
-    await expect(page.getByText('No replies to you.')).toBeVisible();
+    await expect(page.getByText('The queue is empty.')).toBeVisible();
   });
 
   await test.step('the admin opens for a signed-in owner, and sends anyone else to sign in', async () => {

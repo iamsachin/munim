@@ -1,3 +1,4 @@
+import { itemPlace } from './links';
 import { PaneEdge, PaneFill, usePane } from '../ui/pane';
 import { useMutationState } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -29,21 +30,12 @@ const FROM: Record<Asked['scope'], string> = {
   item: 'From open item',
 };
 
-const TRY = [
-  'Summarize what I saved this week',
-  'Which threads have replies to me?',
-  'What is new about sync protocols?',
-];
+const TRY = ['Summarize what I saved this week', 'What is new about sync protocols?'];
 
 /** The address of what a citation rests on: its item open in the Stream, at the words quoted. */
-function place(cite: Asked['cites'][number]) {
-  const at = new URLSearchParams({ item: String(cite.item_id) });
-  if (cite.quote) {
-    at.set('quote', cite.quote);
-    if (cite.reply !== null) at.set('reply', String(cite.reply));
-  }
-  return `/stream?${at.toString()}`;
-}
+const place = (cite: Asked['cites'][number]) =>
+  // An item that has since been removed has no number left; the Stream then opens as it is.
+  itemPlace(cite.item_id ?? 0, cite.quote, cite.reply);
 
 const COLS = 'grid-cols-[34px_minmax(0,1fr)_40px_30px]';
 

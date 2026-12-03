@@ -542,11 +542,9 @@ function YouTubeSetup({
               <Button type="submit" size="stretch" disabled={save.isPending}>
                 Save
               </Button>
-              {state.configured && (
-                <Button size="stretch" onClick={onClose}>
-                  Cancel
-                </Button>
-              )}
+              <Button size="stretch" onClick={onClose}>
+                Cancel
+              </Button>
             </form>
           ) : (
             <p className="text-mute">The client ID and secret are saved.</p>
