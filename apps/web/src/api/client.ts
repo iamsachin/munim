@@ -112,6 +112,10 @@ export const api = {
   feeds: () => call<Feed[]>('GET', 'feeds'),
   addFeed: (url: string) => call<Feed>('POST', 'feeds', { url } satisfies Schemas['FeedIn']),
   savePage: (url: string) => call<Item>('POST', 'pages', { url } satisfies Schemas['FeedIn']),
+  foldReply: (id: number, reply: number, folded: boolean) =>
+    call<undefined>('PATCH', `items/${String(id)}/replies/${String(reply)}`, {
+      folded,
+    } satisfies Schemas['ReplyPatch']),
   removePage: (id: number) => call<undefined>('DELETE', `items/${String(id)}`),
   removeFeed: (id: number) => call<undefined>('DELETE', `feeds/${String(id)}`),
   items: (query: ItemQuery = {}) => {

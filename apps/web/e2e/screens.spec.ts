@@ -288,7 +288,7 @@ test('replies: no source can be replied to yet, and each says why', async ({ pag
 
   await page.getByRole('button', { name: /^Show HN/ }).click();
   await expect(thread.getByText('Hacker News has no official way to reply')).toBeVisible();
-  await expect(thread.getByRole('button', { name: 'Reply' })).toHaveCount(0);
+  await expect(thread.getByRole('button', { name: 'Reply', exact: true })).toHaveCount(0);
   await expect(page).toHaveScreenshot('stream-no-reply-dark.png');
   expect(await axeFailures(page)).toEqual([]);
 
@@ -2332,4 +2332,28 @@ test('connections: newsletters show their address and senders; one is blocked, o
   await expect(dialog).toBeHidden();
   await expect(panel.getByRole('row', { name: /Low Tech Weekly/ })).toContainText('unsubscribed');
   await expect(panel.getByRole('button', { name: /^Unsubscribe from/ })).toHaveCount(0);
+});
+
+test('stream: a reply is folded with those under it, stays folded after a reload, and unfolds', async ({
+  page,
+}) => {
+  await open(page, '/stream');
+  const thread = page.getByRole('complementary', { name: 'Thread' });
+  await expect(thread.getByText('tin_orchard')).toBeVisible();
+  await thread.getByRole('button', { name: 'Fold reply by marrow_fern' }).click();
+  // Its own words and the reply under it are gone; the next top-level reply is not.
+  await expect(thread.getByText('tin_orchard')).toHaveCount(0);
+  await expect(thread.getByText('Saving was the thing.', { exact: false })).toHaveCount(0);
+  await expect(thread.getByText('2 hidden')).toBeVisible();
+  await expect(thread.getByText('quietpacket')).toBeVisible();
+  await expect(page).toHaveScreenshot('stream-folded-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  await page.reload();
+  await expect(thread.getByText('2 hidden')).toBeVisible();
+  const unfold = thread.getByRole('button', { name: 'Unfold reply by marrow_fern' });
+  await expect(unfold).toHaveAttribute('aria-expanded', 'false');
+  await unfold.click();
+  await expect(thread.getByText('tin_orchard')).toBeVisible();
+  await expect(thread.getByText('hidden')).toHaveCount(0);
 });

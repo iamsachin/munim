@@ -3,6 +3,7 @@ import {
   api,
   type Ask,
   type Item,
+  type ItemDetail,
   type ItemPatch,
   type ItemQuery,
   type Watches,
@@ -109,6 +110,27 @@ export function useSavePage() {
     mutationFn: api.savePage,
     onSuccess: () =>
       Promise.all(['items', 'counts'].map((key) => queries.invalidateQueries({ queryKey: [key] }))),
+  });
+}
+
+/** Folds a reply or unfolds it. It is shown at once, and the server remembers it. */
+export function useFoldReply() {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reply, folded }: { id: number; reply: number; folded: boolean }) =>
+      api.foldReply(id, reply, folded),
+    onMutate: ({ id, reply, folded }) => {
+      queries.setQueriesData<ItemDetail>(
+        { queryKey: ['item', id] },
+        (was) =>
+          was && {
+            ...was,
+            comments: was.comments.map((c, n) => (n === reply ? { ...c, folded } : c)),
+          },
+      );
+    },
+    // Whether or not it was kept: what the server holds is what is shown.
+    onSettled: (_done, _failed, { id }) => queries.invalidateQueries({ queryKey: ['item', id] }),
   });
 }
 

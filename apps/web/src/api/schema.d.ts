@@ -387,6 +387,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/items/{item_id}/replies/{index}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Fold Reply
+     * @description Folds a reply, or unfolds it. Folds of replies that are no longer there are dropped.
+     *
+     *     shortcut: the reply is named by its place in the thread as the browser last saw it. If the
+     *     thread was fetched again in between, another reply is folded, which the owner sees at once
+     *     and can undo; send the reply's key instead if that ever bites.
+     */
+    patch: operations['reader_api_fold_reply'];
+    trace?: never;
+  };
   '/api/items/{item_id}': {
     parameters: {
       query?: never;
@@ -1105,6 +1129,11 @@ export interface components {
       /** Icon */
       icon: string | null;
     };
+    /** ReplyPatch */
+    ReplyPatch: {
+      /** Folded */
+      folded: boolean;
+    };
     /** Code */
     Code: {
       /**
@@ -1133,6 +1162,8 @@ export interface components {
         | components['schemas']['Image']
         | components['schemas']['Video']
       )[];
+      /** Folded */
+      folded: boolean;
     };
     /** Heading */
     Heading: {
@@ -2502,6 +2533,31 @@ export interface operations {
         content: {
           'application/json': components['schemas']['Error'];
         };
+      };
+    };
+  };
+  reader_api_fold_reply: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        item_id: number;
+        index: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReplyPatch'];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
     };
   };
