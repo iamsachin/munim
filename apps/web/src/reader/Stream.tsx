@@ -17,6 +17,7 @@ import { Button, buttonClass } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { cx } from '../ui/cx';
 import { Input } from '../ui/Input';
+import { PaneEdge, PaneFill, usePane, type Pane } from '../ui/pane';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { Cell, RowButton, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
 import { AskCard } from './AskCard';
@@ -40,6 +41,7 @@ export function Stream() {
   const source = param !== undefined && isSource(param) ? param : undefined;
   const { theme } = useTheme();
   const [filter, setFilter] = useState<Filter>('All');
+  const [pane, paneGrid] = usePane('stream', 360);
   const [query, setQuery] = useState('');
   // An address like /stream?item=7 is a link to one item, which then opens.
   // It may also name words in the item, or in one of its replies: a citation's.
@@ -117,6 +119,7 @@ export function Stream() {
       a: () => {
         focusId('item-ask');
       },
+      f: pane.toggle,
     },
     theme.shortcuts === 'On',
   );
@@ -129,8 +132,20 @@ export function Stream() {
   if (param !== undefined && !source) return <Navigate to="/today" replace />;
 
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1.5fr)_minmax(280px,0.8fr)]">
-      <main className="flex min-h-0 min-w-0 flex-col">
+    <div
+      ref={paneGrid}
+      style={pane.style}
+      className={cx(
+        'grid min-h-0 flex-1',
+        pane.filled
+          ? 'grid-cols-1'
+          : pane.width === null
+            ? 'grid-cols-[minmax(0,1.5fr)_minmax(280px,0.8fr)]'
+            : 'grid-cols-[minmax(360px,1fr)_minmax(0,var(--pane))]',
+      )}
+    >
+      {/* Expanded, the pane has the area to itself; j and k still move through the list. */}
+      <main className={cx('flex min-h-0 min-w-0 flex-col', pane.filled && 'hidden')}>
         <ScreenHeader title={source ? SOURCES[source].name : 'Stream'}>
           {FILTERS.map((f) => (
             <Chip
@@ -295,6 +310,8 @@ export function Stream() {
           now={now}
           q={query.trim()}
           cited={openId === linked ? cited : undefined}
+          pane={pane}
+          screen={source ? SOURCES[source].name : 'Stream'}
         />
       ) : (
         <aside aria-label="Thread" className="border-l border-line bg-panel" />
@@ -458,12 +475,17 @@ function Thread({
   now,
   q,
   cited,
+  pane,
+  screen,
 }: {
   id: number;
   now: number;
   q: string;
   /** Words the item was opened at: they are marked and brought into view, as a match is. */
   cited?: Cited;
+  pane: Pane;
+  /** The screen's name, which is its heading while the list is put away. */
+  screen: string;
 }) {
   const item = useItem(id, q);
   const scroller = useRef<HTMLDivElement>(null);
@@ -494,24 +516,37 @@ function Thread({
     const open = replies.flatMap((_, n) => (marks[n + 1]?.some((u) => u.found.length) ? [n] : []));
     return foldsOf(replies, new Set(open));
   }, [item.data, marks]);
-  const frame = 'flex min-h-0 min-w-0 flex-col gap-12 border-l border-line bg-panel p-14';
+  const frame = cx(
+    'relative flex min-h-0 min-w-0 flex-col gap-12 border-l border-line bg-panel p-14',
+    // Expanded, the text keeps a line length that is easy to read, in the middle.
+    pane.filled && 'px-[max(14px,calc((100%-88ch)/2))]',
+  );
+
+  // Expanded, the list and its heading are put away, so this is the page's main part, and it
+  // says which screen it is to those who cannot see that.
+  const Frame = pane.filled ? 'main' : 'aside';
+  const heading = pane.filled && <h1 className="sr-only">{screen}</h1>;
 
   if (!item.data) {
     return (
-      <aside aria-label="Thread" className={frame}>
+      <Frame aria-label="Thread" className={frame}>
+        {heading}
+        <PaneEdge pane={pane} />
         {item.isError ? (
           <ErrorState what="this item" onRetry={() => void item.refetch()} />
         ) : (
           <LoadingRows what="this item" rows={4} />
         )}
-      </aside>
+      </Frame>
     );
   }
   const it = item.data;
   const isArticle = TEXTS.includes(it.source);
 
   return (
-    <aside aria-label="Thread" className={frame}>
+    <Frame aria-label="Thread" className={frame}>
+      {heading}
+      <PaneEdge pane={pane} />
       <div className="flex items-center gap-8 font-mono text-meta text-mute">
         <SourceTag src={it.source} icon={it.icon} inheritSize />
         {/* Truncates at narrow widths so the buttons keep their place. */}
@@ -536,6 +571,7 @@ function Thread({
         >
           {it.later_at ? 'Queued' : 'Read later'}
         </Button>
+        <PaneFill pane={pane} />
       </div>
       <h2 className="text-title leading-title font-semibold text-pretty">{it.title}</h2>
 
@@ -662,6 +698,6 @@ function Thread({
           </Button>
         )}
       </div>
-    </aside>
+    </Frame>
   );
 }
