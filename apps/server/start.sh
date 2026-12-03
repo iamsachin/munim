@@ -25,10 +25,12 @@ trap 'stopping=1; kill -TERM "$worker" "$server" 2>/dev/null' TERM INT
 # still keeps two runs of it apart.
 python manage.py procrastinate worker --concurrency 4 &
 worker=$!
-# Threads, not more processes: requests mostly wait on the database or on a source.
+# Threads, not more processes: requests mostly wait on the database or on a source. Two
+# processes unless the install says otherwise: each is about 220 MB, and one is enough for
+# one person on a server with a gigabyte of memory.
 # Its log has each request's path but not what follows the question mark: that holds what
 # was searched for, and the code Google sends back when YouTube is connected.
-gunicorn munim.wsgi --bind 0.0.0.0:8000 --workers 2 --threads 16 --access-logfile - \
+gunicorn munim.wsgi --bind 0.0.0.0:8000 --workers "${MUNIM_WEB_PROCESSES:-2}" --threads 16 --access-logfile - \
   --access-logformat '%(h)s %(t)s "%(m)s %(U)s %(H)s" %(s)s %(b)s' \
   --no-control-socket &
 server=$!
