@@ -575,7 +575,7 @@ function Thread({
                 style={{ '--depth': c.depth } as CSSProperties}
                 className="thread-indent border-b border-l border-b-rule border-l-line py-dn-4 pl-10"
               >
-                <span className="font-semibold">{c.who}</span>{' '}
+                <span className="font-semibold text-a2">{c.who}</span>{' '}
                 <span className="font-mono text-code text-mute">{c.meta}</span>
                 <Blocks
                   compact

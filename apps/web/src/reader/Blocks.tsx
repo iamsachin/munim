@@ -207,7 +207,7 @@ function Run({
         aria-label={name}
         title={span.href}
         data-title={name}
-        className="relative inline-flex h-lh max-w-full items-center gap-4 rounded-4 border border-line bg-card px-6 align-bottom text-ink no-underline after:min-w-0 after:truncate after:content-[attr(data-title)] hover:border-accent"
+        className="relative inline-flex h-lh max-w-full items-center gap-4 rounded-4 border border-dim bg-card px-6 align-bottom text-ink no-underline after:min-w-0 after:truncate after:content-[attr(data-title)] hover:border-accent"
       >
         {link && <SiteIcon src={link.icon} className="size-14 shrink-0 rounded-2" />}
         {/* What a search matched in the address is not marked: it could not be seen, and
