@@ -7,6 +7,7 @@ source's text. Nothing is sent: Munim only reads.
 """
 
 import io
+import logging
 import re
 from datetime import datetime
 from email.utils import parseaddr
@@ -23,6 +24,8 @@ from reader.models import Connection, Item, Sender, Source
 
 # Imported there, where the one warning its import gives is silenced.
 trafilatura = pages.trafilatura
+
+log = logging.getLogger(__name__)
 
 API = "https://api.resend.com/emails/receiving"
 PAGE = 100
@@ -170,7 +173,7 @@ def _one_click(mail: _Mail) -> str:
 
 
 def _store(client: httpx.Client, listed: _Listed) -> None:
-    name, address = parseaddr(listed.sender)
+    name, address = parseaddr(listed.sender.replace("\x00", ""))
     if not address:
         return
     sender = Sender.objects.get_or_create(
@@ -210,7 +213,14 @@ def collect() -> None:
     try:
         with httpx.Client(timeout=TIMEOUT_SECONDS) as client:
             for listed in reversed(_new(client, state.cursor)):
-                _store(client, listed)
+                try:
+                    _store(client, listed)
+                except (Problem, httpx.HTTPError):
+                    raise
+                except Exception as error:  # noqa: BLE001
+                    # An email is from whoever chose to send it. One that cannot be kept is
+                    # left out, and must not stop the ones behind it for ever.
+                    log.warning("Email %s was skipped: %s.", listed.id, type(error).__name__)
                 state.cursor = listed.id
                 state.save(update_fields=["cursor"])
         state.problem = ""

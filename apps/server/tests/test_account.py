@@ -7,6 +7,7 @@ from django.contrib.auth.models import User
 from django.test import Client, RequestFactory
 from django.utils import timezone
 
+from account import throttle
 from account.models import Device, Throttle
 from account.throttle import address
 
@@ -210,7 +211,53 @@ def test_unlock_and_change_passphrase_share_the_limit(owner_client: Client) -> N
     assert post(owner_client, "unlock", {"passphrase": PASSPHRASE}).status_code == 429
     change = post(owner_client, "passphrase", {"current": PASSPHRASE, "new": "a brand new phrase"})
     assert change.status_code == 429
-    assert sign_in()[1] == 429
+    # The count is the session's own, not its address's: signing in elsewhere is not held up.
+    assert sign_in()[1] == 200
+
+
+def test_strangers_guessing_cannot_keep_the_owner_from_an_open_session(
+    owner_client: Client,
+) -> None:
+    # Guesses from many addresses, until the limit for everyone is reached.
+    for n in range(throttle.EVERYONE_TRIES):
+        stranger = Client(REMOTE_ADDR=f"203.0.113.{n}")
+        post(stranger, "sign-in", {"passphrase": "a guess"})
+    assert (
+        post(Client(REMOTE_ADDR="198.51.100.9"), "sign-in", {"passphrase": PASSPHRASE}).status_code
+        == 429
+    )
+    # The owner, already signed in, can still unlock and change their passphrase.
+    assert post(owner_client, "lock").status_code == 204
+    assert post(owner_client, "unlock", {"passphrase": PASSPHRASE}).status_code == 200
+
+
+def test_one_ipv6_network_is_one_visitor() -> None:
+    request = RequestFactory().get("/")
+    request.META["REMOTE_ADDR"] = "2001:db8:aa:bb:1:2:3:4"
+    first = throttle.address(request)
+    request.META["REMOTE_ADDR"] = "2001:db8:aa:bb:ffff::9"
+    assert throttle.address(request) == first == "2001:db8:aa:bb::"
+    request.META["REMOTE_ADDR"] = "2001:db8:aa:cc::1"
+    assert throttle.address(request) != first
+    request.META["REMOTE_ADDR"] = "203.0.113.7"
+    assert throttle.address(request) == "203.0.113.7"
+
+
+def test_the_admin_cannot_set_or_guess_the_passphrase(owner_client: Client) -> None:
+    # No page to change it without the present one, and none that sets it outright.
+    assert owner_client.get("/admin/password_change/").status_code == 404
+    assert owner_client.post("/admin/password_change/", {"old_password": "x"}).status_code == 404
+    assert owner_client.get("/admin/auth/user/").status_code == 404
+    # And no sign-in form of its own to guess at: it sends everyone to Munim's.
+    stranger = Client()
+    for path in ("/admin/", "/admin/login/"):
+        answer = stranger.get(path, follow=True)
+        assert answer.redirect_chain[-1][0].startswith("/sign-in")
+    assert stranger.post("/admin/login/", {"username": "owner", "password": "x"}).status_code == 302
+    # A signed-in session cannot guess there either: nothing posted to it is ever looked at.
+    assert owner_client.get("/admin/").status_code == 200
+    guess = owner_client.post("/admin/login/", {"username": "owner", "password": "x"})
+    assert guess.status_code == 302 and guess["Location"].startswith("/sign-in")
 
 
 # --- locking

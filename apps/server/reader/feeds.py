@@ -6,7 +6,9 @@ networks are refused at every hop, and size and time are capped.
 """
 
 import ipaddress
+import logging
 import socket
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from html.parser import HTMLParser
@@ -27,8 +29,13 @@ MAX_REDIRECTS = 5
 HEAD_BYTES = 200_000
 MAX_ARTICLES = 50
 TIMEOUT_SECONDS = 10
+# For a whole fetch, redirects included. The timeout above is for each wait on the server, so
+# one that sends a byte now and then would otherwise be listened to for ever.
+DEADLINE_SECONDS = 30
 WORDS_PER_MINUTE = 230
 USER_AGENT = "Munim feed reader"
+
+log = logging.getLogger(__name__)
 
 
 class FeedProblem(Exception):
@@ -111,8 +118,12 @@ def download(
 
     own = client is None
     client = client or new_client()
+    slow = FeedProblem(f"The {what}'s server took too long to answer.")
+    started = time.monotonic()
     try:
         for _ in range(MAX_REDIRECTS + 1):
+            if time.monotonic() - started > DEADLINE_SECONDS:
+                raise slow
             check_address(url)
             with client.stream("GET", url, headers=headers) as response:
                 # 304 first: it is a 3xx too, but means "nothing new", not "look elsewhere".
@@ -123,11 +134,16 @@ def download(
                     continue
                 if response.status_code != 200:
                     raise FeedProblem(f"The {what}'s server answered {response.status_code}.")
-                content = b""
+                chunks: list[bytes] = []
+                size = 0
                 for chunk in response.iter_bytes():
-                    content += chunk
-                    if len(content) > limit:
+                    chunks.append(chunk)
+                    size += len(chunk)
+                    if size > limit:
                         raise FeedProblem(f"That {what} is too large to read.")
+                    if time.monotonic() - started > DEADLINE_SECONDS:
+                        raise slow
+                content = b"".join(chunks)
                 kind = response.headers.get("Content-Type", "").split(";")[0].strip().lower()
                 return Download(
                     content=content,
@@ -137,9 +153,12 @@ def download(
                 )
         raise FeedProblem("That address redirects too many times.")
     except httpx.TimeoutException:
-        raise FeedProblem(f"The {what}'s server took too long to answer.") from None
+        raise slow from None
     except httpx.HTTPError:
         raise FeedProblem(f"The {what}'s server could not be reached.") from None
+    except (ValueError, httpx.InvalidURL):
+        # An address no library can read: a port past 65535, a name too long to look up.
+        raise FeedProblem(f"The {what}'s address cannot be read.") from None
     finally:
         if own:
             client.close()
@@ -277,6 +296,11 @@ def refresh(feed: Feed, *, client: httpx.Client | None = None) -> None:
 
 
 def refresh_all(*, client: httpx.Client | None = None) -> None:
-    """Fetches every feed again, one after another. One feed failing does not stop the rest."""
+    """Fetches every feed again, one after another. One feed failing does not stop the rest,
+    whatever the failure: what a feed sends is not ours to trust."""
     for feed in Feed.objects.all():
-        refresh(feed, client=client)
+        try:
+            refresh(feed, client=client)
+        except Exception:  # noqa: BLE001
+            log.exception("The feed %s could not be refreshed.", feed.pk)
+            Feed.objects.filter(pk=feed.pk).update(problem="Munim could not read this feed.")

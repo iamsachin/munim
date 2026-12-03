@@ -21,10 +21,12 @@ python manage.py migrate --no-input
 stopping=0
 trap 'stopping=1; kill -TERM "$worker" "$server" 2>/dev/null' TERM INT
 
-python manage.py procrastinate worker &
+# Several jobs at once: one slow fetch must not hold up every other job. A task's own lock
+# still keeps two runs of it apart.
+python manage.py procrastinate worker --concurrency 4 &
 worker=$!
 # Threads, not more processes: requests mostly wait on the database or on a source.
-gunicorn munim.wsgi --bind 0.0.0.0:8000 --workers 2 --threads 4 --access-logfile - \
+gunicorn munim.wsgi --bind 0.0.0.0:8000 --workers 2 --threads 16 --access-logfile - \
   --no-control-socket &
 server=$!
 

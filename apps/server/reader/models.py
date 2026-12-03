@@ -158,6 +158,12 @@ class Item(models.Model):
         return self.title
 
     def save(self, *args: Any, **kwargs: Any) -> None:
+        # What a source sends is kept whatever it holds, except a NUL, which Postgres refuses:
+        # one in a title must not stop everything queued behind it.
+        for name in ("guid", "url", "title", "body", "origin", "sub"):
+            setattr(self, name, getattr(self, name).replace("\x00", ""))
+        for reply in self.comments:
+            reply["who"] = str(reply["who"]).replace("\x00", "")
         # Nothing has to remember this: whatever writes the replies, their words follow.
         self.said = "\n".join(blocks.text_of(reply["blocks"]) for reply in self.comments)
         super().save(*args, **kwargs)
