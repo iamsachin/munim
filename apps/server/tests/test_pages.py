@@ -94,7 +94,7 @@ def test_a_page_that_cannot_be_read_is_not_kept(owner_client: Client, web: Any) 
 
     web(page(b"<html><body><div id='app'></div><script>start()</script></body></html>"))
     refused = post(owner_client, "pages", {"url": "https://lowtech.example/app"})
-    assert refused.status_code == 422 and "found no text" in refused.json()["detail"]
+    assert refused.status_code == 422 and "too little text" in refused.json()["detail"]
 
     refused = post(owner_client, "pages", {"url": "http://intranet.example/wiki"})
     assert refused.status_code == 422
@@ -120,3 +120,37 @@ def test_a_saved_page_can_be_removed_and_nothing_else_can(owner_client: Client, 
     assert (
         post(owner_client, "pages", {"url": "https://lowtech.example/notebook"}).status_code == 201
     )
+
+
+SHELL = b"""<html><head><title>App</title></head><body><div id="root"></div>
+<noscript><p>We have detected that JavaScript is disabled in this browser. Please enable
+JavaScript or switch to a supported browser to continue using this site. You can see a list of
+supported browsers in our Help Center, which is linked from every page of the site.</p></noscript>
+<footer><p>By continuing, you agree to our Terms of Service and Privacy Policy.</p></footer>
+<script src="/app.js"></script></body></html>"""
+
+
+def test_a_page_that_only_says_to_switch_javascript_on_is_not_kept(
+    owner_client: Client, web: Any
+) -> None:
+    web(page(SHELL))
+    refused = post(owner_client, "pages", {"url": "https://app.example/home"})
+    assert refused.status_code == 422 and "too little text" in refused.json()["detail"]
+    assert Item.objects.count() == 0
+
+
+def test_a_page_with_no_stated_date_is_dated_when_it_was_saved(
+    owner_client: Client, web: Any
+) -> None:
+    undated = PAGE.replace(
+        b'<meta property="article:published_time" content="2026-05-01T10:00:00Z">', b""
+    ).replace(
+        b"</article>", b"<p>Copyright 2019 Low Tech Notes, written in July 2019.</p></article>"
+    )
+    web(page(undated))
+    # The address is given without its scheme, as people type them.
+    saved = post(owner_client, "pages", {"url": "lowtech.example/notebook"})
+    assert saved.status_code == 201
+    # Not the first of January 2019, guessed from the copyright line.
+    assert saved.json()["published_at"][:10] == timezone.now().date().isoformat()
+    assert Item.objects.get().url == "https://lowtech.example/notebook"

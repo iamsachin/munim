@@ -311,7 +311,8 @@ def _row(item: Item) -> dict[str, Any]:
         "sub": item.sub,
         "replies": item.replies,
         "published_at": item.published_at,
-        "minutes": feeds.minutes(item.body),
+        # A discussion is read too: its replies count towards the time.
+        "minutes": feeds.minutes(f"{item.body} {item.said}"),
         "unread": item.read_at is None,
         "saved_at": item.saved_at,
         "later_at": item.later_at,
@@ -363,16 +364,24 @@ def remove_feed(request: HttpRequest, feed_id: int) -> Status[None]:
 @router.post("/feeds", response={201: FeedOut, 409: Error, 422: Error})
 def add_feed(request: HttpRequest, body: FeedIn) -> Status[FeedOut] | Status[Error]:
     """Fetches the feed first; it is only added if it can be read. The worker keeps it fresh."""
-    url = body.url.strip()
-    if Feed.objects.filter(url=url).exists():
-        return Status(409, Error(detail="That feed is already here."))
+    url = feeds.with_scheme(body.url)
     try:
         fetched = feeds.download(url)
         if fetched is None:
             raise feeds.FeedProblem("The feed's server sent nothing.")
-        parsed = feeds.parse(fetched.content)
+        try:
+            parsed = feeds.parse(fetched.content)
+        except feeds.FeedProblem:
+            # A site's own address was given: the feed it names is the one meant.
+            url = feeds.named_in(fetched.content, url)
+            fetched = feeds.download(url) if url else None
+            if fetched is None:
+                raise
+            parsed = feeds.parse(fetched.content)
     except feeds.FeedProblem as problem:
         return Status(422, Error(detail=str(problem)))
+    if Feed.objects.filter(url=url).exists():
+        return Status(409, Error(detail="That feed is already here."))
     feed = Feed(url=url)
     feeds.store(feed, parsed, fetched)
     return Status(201, _feed_out(feed))

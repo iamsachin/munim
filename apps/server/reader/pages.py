@@ -18,7 +18,16 @@ with warnings.catch_warnings():
     import trafilatura as trafilatura
 
 NOT_A_PAGE = "That address is not a web page."
-NO_TEXT = "Munim found no text on that page. It may need JavaScript or a sign-in to show it."
+NO_TEXT = (
+    "Munim found too little text on that page to keep. "
+    "It may need JavaScript or a sign-in to show it."
+)
+# Fewer characters than this is a notice ("enable JavaScript", "sign in"), not an article.
+FEWEST = 200
+# A date is taken only from where a page states it (its head, its address, a time element).
+# Left to guess from the text, the date finder turns a bare year, such as a copyright line's,
+# into the first of January.
+DATES = {"extensive_search": False, "original_date": True, "outputformat": "%Y-%m-%d"}
 
 # trafilatura writes a code block as a <pre> inside a <pre>, indented; the outer one would
 # put that indentation into the code.
@@ -35,10 +44,11 @@ def clean(html: bytes, url: str) -> dict[str, object]:
     tree = trafilatura.load_html(html)
     if tree is None:
         raise feeds.FeedProblem(NO_TEXT)
-    for pixel in tree.xpath(PIXEL):
-        pixel.drop_tree()
+    # What a page says to a browser without JavaScript is not its article either.
+    for unseen in tree.xpath(PIXEL) + tree.xpath("//noscript"):
+        unseen.drop_tree()
     # Before the article is taken out: that may change the tree.
-    about = trafilatura.extract_metadata(tree, default_url=url)
+    about = trafilatura.extract_metadata(tree, default_url=url, date_config=DATES)
     article = trafilatura.extract(
         tree,
         url=url,
@@ -53,7 +63,7 @@ def clean(html: bytes, url: str) -> dict[str, object]:
     # The page's own heading is the title again.
     if found and found[0]["type"] == "heading" and blocks.text_of(found[:1]).strip() == title:
         found = found[1:]
-    if not found:
+    if len(blocks.text_of(found)) < FEWEST:
         raise feeds.FeedProblem(NO_TEXT)
     try:
         published = datetime.fromisoformat(about.date or "").replace(tzinfo=UTC)
@@ -72,7 +82,7 @@ def clean(html: bytes, url: str) -> dict[str, object]:
 def save(address: str) -> Item:
     """The page as an item on the Read later list. A page already here is not fetched again,
     so its highlights keep their place; it is only put back on the list."""
-    url = urldefrag(address.strip()).url
+    url = urldefrag(feeds.with_scheme(address)).url
     now = timezone.now()
     item = Item.objects.filter(source=Source.WEB, feed=None, guid=url).first()
     if item is None:
