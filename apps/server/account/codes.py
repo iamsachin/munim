@@ -1,8 +1,10 @@
 """One-time codes for the owner, where an install signs in by code: mailed to their address,
 or on an install with no mail written to the server's log.
 
-A code signs the owner in, or confirms that everything is to be deleted. It is six digits,
-works once and for ten minutes, and is kept only as a keyed hash. Whether a code is right is
+A code signs the owner in, or confirms that everything is to be deleted. It is eight digits,
+works once and for ten minutes, and is kept only as a keyed hash, in the session of the browser
+that asked for it: it works nowhere else, and a code asked for from another browser does not
+take its place. Whether a code is right is
 decided in one place, `right()`, which is only ever called under the rate limit that guards the
 passphrase (`attempt()` in account/throttle.py).
 """
@@ -14,6 +16,7 @@ from datetime import timedelta
 from smtplib import SMTPException
 
 from django.conf import settings
+from django.contrib.sessions.backends.base import SessionBase
 from django.core.mail import send_mail
 from django.db import transaction
 from django.utils import timezone
@@ -23,6 +26,9 @@ from account.models import Code
 
 log = logging.getLogger("munim.codes")
 
+# Eight, not six: at the few guesses the limits allow, six left a real chance over a year of
+# steady guessing.
+DIGITS = 8
 VALID_FOR = timedelta(minutes=10)
 # How often a code may be asked for, and how many in an hour: whoever can reach the sign-in
 # screen can ask, and the owner's inbox must not fill because of it.
@@ -58,8 +64,13 @@ def _hashed(code: str) -> str:
     return salted_hmac("munim.account.code", code, algorithm="sha256").hexdigest()
 
 
-def send(purpose: str) -> None:
-    """Makes a new code for the purpose, in place of any other, and mails it to the owner."""
+def _slot(purpose: str) -> str:
+    return f"code {purpose}"
+
+
+def send(session: SessionBase, purpose: str) -> None:
+    """Makes a new code for the purpose, for the browser whose session this is, and mails it
+    to the owner. How often one is sent is counted for everyone together."""
     now = timezone.now()
     with transaction.atomic():
         row, _ = Code.objects.select_for_update().get_or_create(
@@ -71,13 +82,14 @@ def send(purpose: str) -> None:
             row.hour_from, row.sent = now, 0
         if row.sent >= MOST_AN_HOUR:
             raise TooSoon(int((row.hour_from + HOUR - now).total_seconds()) + 1)
-        code = f"{secrets.randbelow(10**6):06d}"
-        row.hashed, row.made_at, row.wrong, row.sent = _hashed(code), now, 0, row.sent + 1
+        row.made_at, row.sent = now, row.sent + 1
         row.save()
+    code = f"{secrets.randbelow(10**DIGITS):0{DIGITS}d}"
+    session[_slot(purpose)] = {"hashed": _hashed(code), "made": now.timestamp(), "wrong": 0}
     subject, what = WORDS[Code.Purpose(purpose)]
     body = (
-        f"{code}\n\nThis is the code {what}. It works once, for ten minutes.\n"
-        "If you did not ask for it, you can ignore this mail."
+        f"{code}\n\nThis is the code {what}. It works once, for ten minutes, in the browser "
+        "that asked for it.\nIf you did not ask for it, you can ignore this mail."
     )
     if settings.CODES_TO_LOG:
         # An install with no mail: the code goes to the server's own log, on purpose. It is the
@@ -89,23 +101,22 @@ def send(purpose: str) -> None:
         send_mail(subject, body, None, [settings.OWNER_EMAIL])
     except (SMTPException, OSError):
         # The code never left, so it must not stay good.
-        Code.objects.filter(purpose=purpose).update(hashed="")
+        session.pop(_slot(purpose), None)
         raise Unsent from None
 
 
-def right(purpose: str, given: str) -> bool:
-    """Whether `given` is the live code for the purpose. A right code is used up; a code
-    guessed wrong too often is thrown away."""
-    with transaction.atomic():
-        row = Code.objects.select_for_update().filter(purpose=purpose).first()
-        if row is None or not row.hashed or timezone.now() - row.made_at > VALID_FOR:
-            return False
-        if hmac.compare_digest(row.hashed, _hashed(given.strip())):
-            row.hashed = ""
-            row.save(update_fields=["hashed"])
-            return True
-        row.wrong += 1
-        if row.wrong >= MOST_WRONG:
-            row.hashed = ""
-        row.save(update_fields=["wrong", "hashed"])
+def right(session: SessionBase, purpose: str, given: str) -> bool:
+    """Whether `given` is the live code this browser asked for, for the purpose. A right code
+    is used up; a code guessed wrong too often is thrown away."""
+    kept = session.get(_slot(purpose))
+    if not kept or timezone.now().timestamp() - kept["made"] > VALID_FOR.total_seconds():
         return False
+    if hmac.compare_digest(kept["hashed"], _hashed(given.strip())):
+        del session[_slot(purpose)]
+        return True
+    kept["wrong"] += 1
+    if kept["wrong"] >= MOST_WRONG:
+        del session[_slot(purpose)]
+    else:
+        session[_slot(purpose)] = kept
+    return False

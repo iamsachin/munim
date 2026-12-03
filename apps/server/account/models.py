@@ -56,19 +56,17 @@ class Preferences(models.Model):
 
 
 class Code(models.Model):
-    """The one-time code last mailed to the owner for a purpose, where sign-in is by email (see
-    account/codes.py). There is one row for each purpose."""
+    """How often a one-time code has been sent for a purpose, where sign-in is by email (see
+    account/codes.py), so that the owner's inbox cannot be filled. There is one row for each
+    purpose. The code itself is not here: it is in the session of the browser that asked."""
 
     class Purpose(models.TextChoices):
         SIGN_IN = "sign_in", "Sign in"
         CONFIRM = "confirm", "Confirm deleting everything"
 
     purpose = models.CharField(max_length=7, choices=Purpose.choices, primary_key=True)
-    # A keyed hash of the code, never the code. Empty once it is used, burnt or never left.
-    hashed = models.CharField(max_length=64, blank=True)
+    # When the last one was sent.
     made_at = models.DateTimeField()
-    # Wrong guesses at this code.
-    wrong = models.PositiveSmallIntegerField(default=0)
     # How many codes were sent since `hour_from`, to cap them by the hour.
     sent = models.PositiveSmallIntegerField(default=0)
     hour_from = models.DateTimeField()

@@ -10,7 +10,7 @@ import { FAKE_ITEMS } from './fake-items';
  */
 
 /** The code the stand-in server takes as the one it mailed. */
-export const GOOD_CODE = '482913';
+export const GOOD_CODE = '48291357';
 export const GOOD = 'four unrelated words';
 
 export type State = 'setup' | 'signed_out' | 'locked' | 'open';
