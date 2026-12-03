@@ -41,6 +41,8 @@ class Source(models.TextChoices):
     HACKER_NEWS = "HN", "Hacker News"
     YOUTUBE = "YT", "YouTube"
     RSS = "RSS", "RSS"
+    # A page the owner saved by its address (reader/pages.py).
+    WEB = "WEB", "Web"
 
 
 # Sources whose content is never sent to an AI provider: X, until its developer terms have

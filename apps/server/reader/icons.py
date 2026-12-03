@@ -29,10 +29,12 @@ NONE = "That site has no icon Munim can show."
 
 
 def address_of(item: Item) -> str | None:
-    """Where the browser asks Munim for the icon of the item's site: its feed's site, or its
-    source's own. An article whose feed was removed has no site left to ask."""
+    """Where the browser asks Munim for the icon of the item's site: its feed's site, its
+    source's own, or a saved page's. An article whose feed was removed has no site left to ask."""
     if item.feed_id:
         return f"/api/feeds/{item.feed_id}/icon"
+    if item.source == "WEB":
+        return f"/api/items/{item.pk}/icon"
     return f"/api/sources/{item.source}/icon" if item.source in SITES else None
 
 

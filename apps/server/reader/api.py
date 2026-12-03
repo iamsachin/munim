@@ -3,6 +3,7 @@
 import secrets
 from datetime import date, datetime
 from typing import Annotated, Any, Literal
+from urllib.parse import urlsplit
 from zoneinfo import available_timezones
 
 import httpx
@@ -16,7 +17,7 @@ from procrastinate.exceptions import AlreadyEnqueued
 
 from account.auth import Open
 from account.models import Preferences
-from reader import ask, feeds, icons, images, links, search, tasks, watches, x, youtube
+from reader import ask, feeds, icons, images, links, pages, search, tasks, watches, x, youtube
 from reader.models import Ask, Connection, Digest, Feed, Highlight, Item, Match, Source, Watch
 
 router = Router(tags=["reader"], auth=Open())
@@ -43,7 +44,7 @@ class FeedOut(Schema):
     fetched_at: datetime | None
 
 
-SourceCode = Literal["X", "HN", "YT", "RSS"]
+SourceCode = Literal["X", "HN", "YT", "RSS", "WEB"]
 
 
 class ItemOut(Schema):
@@ -349,6 +350,27 @@ def add_feed(request: HttpRequest, body: FeedIn) -> Status[FeedOut] | Status[Err
     return Status(201, _feed_out(feed))
 
 
+@router.post("/pages", response={201: ItemOut, 422: Error})
+def save_page(request: HttpRequest, body: FeedIn) -> Status[dict[str, Any]] | Status[Error]:
+    """Fetches the page inside the request, as adding a feed does, and keeps it only if it
+    has text. Nothing is stored for a page that could not be read."""
+    try:
+        return Status(201, _row(pages.save(body.url)))
+    except feeds.FeedProblem as problem:
+        return Status(422, Error(detail=str(problem)))
+
+
+@router.delete("/items/{item_id}", response={204: None})
+def remove_page(request: HttpRequest, item_id: int) -> Status[None]:
+    """Removes a page the owner saved, with its highlights and watch matches. Only a saved
+    page can be removed: every other item belongs to its source.
+
+    shortcut: pictures already kept for it stay in the data folder; sweep them if it grows.
+    """
+    get_object_or_404(Item, pk=item_id, source=Source.WEB).delete()
+    return Status(204, None)
+
+
 # shortcut: a list is capped rather than paged, add paging when a stream outgrows the cap.
 MAX_ITEMS = 200
 
@@ -495,6 +517,14 @@ def _icon(site: str) -> HttpResponse:
 @router.get("/sources/{source}/icon", include_in_schema=False)
 def source_icon(request: HttpRequest, source: Literal["HN", "YT"]) -> HttpResponse:
     return _icon(icons.SITES[source])
+
+
+@router.get("/items/{item_id}/icon", include_in_schema=False)
+def page_icon(request: HttpRequest, item_id: int) -> HttpResponse:
+    """The icon of a saved page's site."""
+    item = get_object_or_404(Item, pk=item_id, source=Source.WEB)
+    site = urlsplit(item.url)
+    return _icon(f"{site.scheme}://{site.netloc}/")
 
 
 @router.get("/items/{item_id}/links/{index}/icon", include_in_schema=False)

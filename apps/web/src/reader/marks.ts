@@ -9,4 +9,5 @@ export const NO_REPLY: Partial<Record<Source, string>> = {
   HN: 'Hacker News has no official way to reply from another app.',
   YT: 'Replying on YouTube is not available yet.',
   RSS: 'Feeds have no replies.',
+  WEB: 'No replies.',
 };

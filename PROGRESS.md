@@ -12,7 +12,7 @@ Everything on screen comes from the server: RSS, Hacker News and YouTube; the St
 
 Not possible today: replies to any source. X is read for watches only. Reddit and Instagram are dropped: Reddit stopped accepting requests for API access (its answer, 2026-11-20), and Instagram has no official way to read a personal feed.
 
-Next: what the owner chooses from "Later".
+Milestone 5 has begun: a web page can be saved by its address and removed again. Next: newsletters by email through Resend, which needs a design first.
 
 ## 0. Preparation
 
@@ -120,9 +120,22 @@ Not built yet because only one screen uses each: ask bar, suggestion chip, chat 
 - [ ] Replies where the official API allows (none of the connected sources does)
 - [x] **Approved by owner** (2026-11-17)
 
+## 5. Reading anything
+
+What Munim takes from Readwise Reader (owner's decisions, 2026-12-03). Each piece needs a design the owner approves before it is built.
+
+- [x] Saved pages: paste an address on Read later or in the palette; the page is fetched while the owner waits, cleaned to its article and lands in Read later, as the source "Web pages"; a page with no text is refused with the reason; a saved page can be removed (approved by the owner, 2026-12-03)
+- [ ] Newsletters: by email through Resend, as a source
+- [ ] Uploads: PDF and EPUB, read as cleaned text
+- [ ] Reading settings: font, size, line spacing, width; reading progress; a table of contents
+- [ ] Tags and filtered views
+- [ ] An API token and a browser extension that sends the page as the browser shows it
+
+Left out: automatic summaries, an original-email view, text-to-speech, public links, send to Kindle, podcasts, OPML and feed folders.
+
 ## Later
 
-Passkeys and two-step sign-in; phone layout; more of X than watches; Calendar, Mail and Budget modules.
+Passkeys and two-step sign-in; a phone app (the owner expects one soon); more of X than watches; Calendar, Mail and Budget modules.
 
 ## Open decisions
 

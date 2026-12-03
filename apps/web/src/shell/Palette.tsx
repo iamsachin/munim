@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useSession } from '../account/session';
 import { api } from '../api/client';
-import { useAsk } from '../reader/queries';
+import { useAsk, useSavePage } from '../reader/queries';
 import { useTheme } from '../settings';
 import { SOURCES, type Source } from '../ui/atoms';
 import { cx } from '../ui/cx';
@@ -16,11 +16,13 @@ interface Command {
 }
 
 /**
- * The command palette: go anywhere, run an action, or ask the typed text as a question.
+ * The command palette: go anywhere, run an action, save the page at a typed address, or ask
+ * the typed text as a question.
  * Focus stays in the field; arrow keys move through the list and Enter runs the marked command.
  */
 export function Palette({ onClose, onHelp }: { onClose: () => void; onHelp: () => void }) {
   const ask = useAsk();
+  const savePage = useSavePage();
   const session = useSession();
   const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
@@ -65,6 +67,18 @@ export function Palette({ onClose, onHelp }: { onClose: () => void; onHelp: () =
   const question = query.trim();
   const shown: Command[] = [
     ...matchCommands(commands, query),
+    // An address typed or pasted can be saved. Read later shows how it went.
+    ...(/^https?:\/\/\S+$/i.test(question)
+      ? [
+          {
+            label: `Save page: ${question}`,
+            run: () => {
+              savePage.mutate(question);
+              void navigate('/later');
+            },
+          },
+        ]
+      : []),
     // Whatever was typed can always be asked.
     ...(question
       ? [
