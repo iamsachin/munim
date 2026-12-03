@@ -112,6 +112,32 @@ export function useSavePage() {
   });
 }
 
+export function useNewsletters() {
+  return useQuery({ queryKey: ['newsletters'], queryFn: api.newsletters });
+}
+
+/** Blocks a sender or lets it back in. The server answers with every sender as it now is. */
+export function useBlockSender() {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, blocked }: { id: number; blocked: boolean }) => api.blockSender(id, blocked),
+    onSuccess: (state) => {
+      queries.setQueryData(['newsletters'], state);
+    },
+  });
+}
+
+/** Sends the sender's own one-click unsubscribe request, and blocks it. */
+export function useUnsubscribe() {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: api.unsubscribe,
+    onSuccess: (state) => {
+      queries.setQueryData(['newsletters'], state);
+    },
+  });
+}
+
 /** Removes a page the owner saved. Its highlights and watch matches go with it. */
 export function useRemovePage() {
   const queries = useQueryClient();
@@ -145,20 +171,23 @@ export function readingTotal(items: readonly Pick<Item, 'minutes'>[]) {
   return `${String(items.length)} ${items.length === 1 ? 'item' : 'items'} · ${time}`;
 }
 
+/** The sources whose items are a text to read, with no replies: articles, pages, emails. */
+export const TEXTS: readonly string[] = ['RSS', 'WEB', 'NL'];
+
 export const KINDS = ['Video', 'Thread', 'Post', 'Article'] as const;
 export type Kind = (typeof KINDS)[number];
 
 /** What sort of thing an item is, for the Saved screen. */
 export function kindOf(item: Pick<Item, 'source' | 'media'>): Kind {
   if (item.media === 'Video') return 'Video';
-  if (item.source === 'RSS' || item.source === 'WEB') return 'Article';
+  if (TEXTS.includes(item.source)) return 'Article';
   if (item.source === 'X') return 'Post';
   return 'Thread';
 }
 
 /** What Munim holds of a saved item. */
 export function heldOf(item: Pick<Item, 'source' | 'media' | 'replies'>): string {
-  if (item.source === 'RSS' || item.source === 'WEB') return 'Full text';
+  if (TEXTS.includes(item.source)) return 'Full text';
   const comments = `${String(item.replies)} ${item.replies === 1 ? 'comment' : 'comments'}`;
   return item.replies ? comments : 'Text';
 }

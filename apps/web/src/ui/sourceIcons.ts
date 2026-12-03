@@ -1,6 +1,6 @@
 // The mark of each source, as one SVG path on a 24 by 24 grid. From Simple Icons 13.21.0,
 // which is CC0; the marks themselves are their owners' trademarks, used here only to say
-// where an item came from. WEB, a page the owner saved, is Munim's own drawing of a page.
+// where an item came from. WEB (a page the owner saved) and NL (an email) are Munim's own drawings.
 import type { Source } from './atoms';
 
 export const SOURCE_ICONS: Record<Source, string> = {
@@ -9,4 +9,5 @@ export const SOURCE_ICONS: Record<Source, string> = {
   YT: 'M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z',
   RSS: 'M19.199 24C19.199 13.467 10.533 4.8 0 4.8V0c13.165 0 24 10.835 24 24h-4.801zM3.291 17.415c1.814 0 3.293 1.479 3.293 3.295 0 1.813-1.485 3.29-3.301 3.29C1.47 24 0 22.526 0 20.71s1.475-3.294 3.291-3.295zM15.909 24h-4.665c0-6.169-5.075-11.245-11.244-11.245V8.09c8.727 0 15.909 7.184 15.909 15.91z',
   WEB: 'M5 1h10l5 5v17H5zM7 3v18h11V8h-4V3zM9 12h7v2H9zM9 16h7v2H9z',
+  NL: 'M2 4h20v16H2zM4 8.2V18h16V8.2l-8 5.3zM5.3 6l6.7 4.5L18.7 6z',
 };

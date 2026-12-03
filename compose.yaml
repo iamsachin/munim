@@ -31,6 +31,9 @@ services:
       MUNIM_EMAIL_FROM: ${MUNIM_EMAIL_FROM:-}
       MUNIM_OWNER_EMAIL: ${MUNIM_OWNER_EMAIL:-}
       MUNIM_CODES_TO_LOG: ${MUNIM_CODES_TO_LOG:-0}
+      # Both set: newsletters sent to that address are collected from Resend.
+      MUNIM_RESEND_KEY: ${MUNIM_RESEND_KEY:-}
+      MUNIM_NEWSLETTER_ADDRESS: ${MUNIM_NEWSLETTER_ADDRESS:-}
       # Left empty, both are made on first start and kept in the data volume.
       MUNIM_SECRET_KEY: ${MUNIM_SECRET_KEY:-}
       MUNIM_MASTER_KEY: ${MUNIM_MASTER_KEY:-}

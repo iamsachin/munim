@@ -167,6 +167,14 @@ CODES_TO_LOG = env("CODES_TO_LOG", "0") == "1"
 _MAIL = {name: env(name, "").strip() for name in MAIL_SETTINGS}
 if _why := mail_problem(_MAIL, CODES_TO_LOG):
     raise ImproperlyConfigured(f"{_why}.")
+# Newsletters by email: a Resend key with full access, and the one address whose mail Munim
+# collects. Both or neither.
+RESEND_KEY = env("RESEND_KEY", "").strip()
+NEWSLETTER_ADDRESS = env("NEWSLETTER_ADDRESS", "").strip()
+if bool(RESEND_KEY) != bool(NEWSLETTER_ADDRESS):
+    raise ImproperlyConfigured(
+        "Newsletters need both MUNIM_RESEND_KEY and MUNIM_NEWSLETTER_ADDRESS; only one is set."
+    )
 # With somewhere for a code to go (the owner's address, or the log), the owner signs in with a
 # code and the passphrase is not used. Otherwise the passphrase is the way in.
 CODE_SIGN_IN = CODES_TO_LOG or all(_MAIL.values())

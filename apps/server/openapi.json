@@ -555,7 +555,7 @@
           }
         ],
         "responses": { "204": { "description": "No Content" } },
-        "description": "Removes a page the owner saved, with its highlights and watch matches. Only a saved\npage can be removed: every other item belongs to its source.\n\nshortcut: pictures already kept for it stay in the data folder; sweep them if it grows.",
+        "description": "Removes a page the owner saved or an email that arrived, with its highlights and watch\nmatches. Nothing else can be removed: every other item belongs to its source.\n\nshortcut: pictures already kept for it stay in the data folder; sweep them if it grows.",
         "tags": ["reader"],
         "security": [{ "Open": [] }]
       },
@@ -639,7 +639,7 @@
             "name": "source",
             "schema": {
               "anyOf": [
-                { "enum": ["X", "HN", "YT", "RSS", "WEB"], "type": "string" },
+                { "enum": ["X", "HN", "YT", "RSS", "WEB", "NL"], "type": "string" },
                 { "type": "null" }
               ],
               "title": "Source"
@@ -1055,6 +1055,85 @@
           }
         },
         "description": "Forgets the token. Posts already fetched stay; nothing more is asked of X.",
+        "tags": ["reader"],
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/sources/newsletters": {
+      "get": {
+        "operationId": "reader_api_newsletters_state",
+        "summary": "Newsletters State",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/NewslettersOut" } }
+            }
+          }
+        },
+        "tags": ["reader"],
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/sources/newsletters/senders/{sender_id}": {
+      "patch": {
+        "operationId": "reader_api_block_sender",
+        "summary": "Block Sender",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sender_id",
+            "schema": { "title": "Sender Id", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/NewslettersOut" } }
+            }
+          }
+        },
+        "description": "Blocked, a sender's later mail is not kept. What has arrived stays.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/SenderPatch" } }
+          },
+          "required": true
+        },
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/sources/newsletters/senders/{sender_id}/unsubscribe": {
+      "post": {
+        "operationId": "reader_api_unsubscribe_sender",
+        "summary": "Unsubscribe Sender",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sender_id",
+            "schema": { "title": "Sender Id", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/NewslettersOut" } }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Sends the sender's own one-click unsubscribe request, inside this request so the owner\nsees at once whether it was accepted, and blocks the sender.",
         "tags": ["reader"],
         "security": [{ "Open": [] }]
       }
@@ -1578,7 +1657,7 @@
         "properties": {
           "id": { "title": "Id", "type": "integer" },
           "source": {
-            "enum": ["X", "HN", "YT", "RSS", "WEB"],
+            "enum": ["X", "HN", "YT", "RSS", "WEB", "NL"],
             "title": "Source",
             "type": "string"
           },
@@ -1712,7 +1791,7 @@
         "properties": {
           "id": { "title": "Id", "type": "integer" },
           "source": {
-            "enum": ["X", "HN", "YT", "RSS", "WEB"],
+            "enum": ["X", "HN", "YT", "RSS", "WEB", "NL"],
             "title": "Source",
             "type": "string"
           },
@@ -1917,7 +1996,7 @@
           "ask_id": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Ask Id" },
           "source": {
             "anyOf": [
-              { "enum": ["X", "HN", "YT", "RSS", "WEB"], "type": "string" },
+              { "enum": ["X", "HN", "YT", "RSS", "WEB", "NL"], "type": "string" },
               { "type": "null" }
             ],
             "title": "Source"
@@ -2077,7 +2156,7 @@
         "properties": {
           "item_id": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Item Id" },
           "source": {
-            "enum": ["X", "HN", "YT", "RSS", "WEB"],
+            "enum": ["X", "HN", "YT", "RSS", "WEB", "NL"],
             "title": "Source",
             "type": "string"
           },
@@ -2181,6 +2260,61 @@
         "title": "XToken",
         "type": "object"
       },
+      "NewslettersOut": {
+        "properties": {
+          "set_up": { "title": "Set Up", "type": "boolean" },
+          "address": { "title": "Address", "type": "string" },
+          "problem": { "title": "Problem", "type": "string" },
+          "synced_at": {
+            "anyOf": [{ "format": "date-time", "type": "string" }, { "type": "null" }],
+            "title": "Synced At"
+          },
+          "senders": {
+            "items": { "$ref": "#/components/schemas/SenderOut" },
+            "title": "Senders",
+            "type": "array"
+          }
+        },
+        "required": ["set_up", "address", "problem", "synced_at", "senders"],
+        "title": "NewslettersOut",
+        "type": "object"
+      },
+      "SenderOut": {
+        "properties": {
+          "id": { "title": "Id", "type": "integer" },
+          "name": { "title": "Name", "type": "string" },
+          "address": { "title": "Address", "type": "string" },
+          "emails": { "title": "Emails", "type": "integer" },
+          "last_at": {
+            "anyOf": [{ "format": "date-time", "type": "string" }, { "type": "null" }],
+            "title": "Last At"
+          },
+          "blocked": { "title": "Blocked", "type": "boolean" },
+          "can_unsubscribe": { "title": "Can Unsubscribe", "type": "boolean" },
+          "unsubscribed_at": {
+            "anyOf": [{ "format": "date-time", "type": "string" }, { "type": "null" }],
+            "title": "Unsubscribed At"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "address",
+          "emails",
+          "last_at",
+          "blocked",
+          "can_unsubscribe",
+          "unsubscribed_at"
+        ],
+        "title": "SenderOut",
+        "type": "object"
+      },
+      "SenderPatch": {
+        "properties": { "blocked": { "title": "Blocked", "type": "boolean" } },
+        "required": ["blocked"],
+        "title": "SenderPatch",
+        "type": "object"
+      },
       "MatchOut": {
         "description": "An item that matched a watch.",
         "properties": {
@@ -2188,7 +2322,7 @@
           "judged": { "title": "Judged", "type": "boolean" },
           "item_id": { "title": "Item Id", "type": "integer" },
           "source": {
-            "enum": ["X", "HN", "YT", "RSS", "WEB"],
+            "enum": ["X", "HN", "YT", "RSS", "WEB", "NL"],
             "title": "Source",
             "type": "string"
           },

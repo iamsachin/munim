@@ -404,8 +404,8 @@ export interface paths {
     post?: never;
     /**
      * Remove Page
-     * @description Removes a page the owner saved, with its highlights and watch matches. Only a saved
-     *     page can be removed: every other item belongs to its source.
+     * @description Removes a page the owner saved or an email that arrived, with its highlights and watch
+     *     matches. Nothing else can be removed: every other item belongs to its source.
      *
      *     shortcut: pictures already kept for it stay in the data folder; sweep them if it grows.
      */
@@ -671,6 +671,64 @@ export interface paths {
      * @description Forgets the token. Posts already fetched stay; nothing more is asked of X.
      */
     delete: operations['reader_api_forget_x_token'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sources/newsletters': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Newsletters State */
+    get: operations['reader_api_newsletters_state'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sources/newsletters/senders/{sender_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Block Sender
+     * @description Blocked, a sender's later mail is not kept. What has arrived stays.
+     */
+    patch: operations['reader_api_block_sender'];
+    trace?: never;
+  };
+  '/api/sources/newsletters/senders/{sender_id}/unsubscribe': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Unsubscribe Sender
+     * @description Sends the sender's own one-click unsubscribe request, inside this request so the owner
+     *     sees at once whether it was accepted, and blocks the sender.
+     */
+    post: operations['reader_api_unsubscribe_sender'];
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -1018,7 +1076,7 @@ export interface components {
        * Source
        * @enum {string}
        */
-      source: 'X' | 'HN' | 'YT' | 'RSS' | 'WEB';
+      source: 'X' | 'HN' | 'YT' | 'RSS' | 'WEB' | 'NL';
       /** Title */
       title: string;
       /** Origin */
@@ -1132,7 +1190,7 @@ export interface components {
        * Source
        * @enum {string}
        */
-      source: 'X' | 'HN' | 'YT' | 'RSS' | 'WEB';
+      source: 'X' | 'HN' | 'YT' | 'RSS' | 'WEB' | 'NL';
       /** Title */
       title: string;
       /** Origin */
@@ -1301,7 +1359,7 @@ export interface components {
       /** Ask Id */
       ask_id: number | null;
       /** Source */
-      source: ('X' | 'HN' | 'YT' | 'RSS' | 'WEB') | null;
+      source: ('X' | 'HN' | 'YT' | 'RSS' | 'WEB' | 'NL') | null;
       /** Title */
       title: string;
       /** Origin */
@@ -1416,7 +1474,7 @@ export interface components {
        * Source
        * @enum {string}
        */
-      source: 'X' | 'HN' | 'YT' | 'RSS' | 'WEB';
+      source: 'X' | 'HN' | 'YT' | 'RSS' | 'WEB' | 'NL';
       /** Title */
       title: string;
       /** Origin */
@@ -1519,6 +1577,43 @@ export interface components {
       /** Token */
       token: string;
     };
+    /** NewslettersOut */
+    NewslettersOut: {
+      /** Set Up */
+      set_up: boolean;
+      /** Address */
+      address: string;
+      /** Problem */
+      problem: string;
+      /** Synced At */
+      synced_at: string | null;
+      /** Senders */
+      senders: components['schemas']['SenderOut'][];
+    };
+    /** SenderOut */
+    SenderOut: {
+      /** Id */
+      id: number;
+      /** Name */
+      name: string;
+      /** Address */
+      address: string;
+      /** Emails */
+      emails: number;
+      /** Last At */
+      last_at: string | null;
+      /** Blocked */
+      blocked: boolean;
+      /** Can Unsubscribe */
+      can_unsubscribe: boolean;
+      /** Unsubscribed At */
+      unsubscribed_at: string | null;
+    };
+    /** SenderPatch */
+    SenderPatch: {
+      /** Blocked */
+      blocked: boolean;
+    };
     /**
      * MatchOut
      * @description An item that matched a watch.
@@ -1534,7 +1629,7 @@ export interface components {
        * Source
        * @enum {string}
        */
-      source: 'X' | 'HN' | 'YT' | 'RSS' | 'WEB';
+      source: 'X' | 'HN' | 'YT' | 'RSS' | 'WEB' | 'NL';
       /** Title */
       title: string;
       /** Icon */
@@ -2484,7 +2579,7 @@ export interface operations {
     parameters: {
       query?: {
         show?: 'all' | 'unread' | 'saved' | 'later';
-        source?: ('X' | 'HN' | 'YT' | 'RSS' | 'WEB') | null;
+        source?: ('X' | 'HN' | 'YT' | 'RSS' | 'WEB' | 'NL') | null;
         feed?: number | null;
         q?: string;
       };
@@ -2906,6 +3001,83 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['XOut'];
+        };
+      };
+    };
+  };
+  reader_api_newsletters_state: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['NewslettersOut'];
+        };
+      };
+    };
+  };
+  reader_api_block_sender: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        sender_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SenderPatch'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['NewslettersOut'];
+        };
+      };
+    };
+  };
+  reader_api_unsubscribe_sender: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        sender_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['NewslettersOut'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
         };
       };
     };

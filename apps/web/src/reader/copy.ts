@@ -3,6 +3,8 @@ export const EMPTY = {
   filter: 'Nothing matches this filter.',
   stream: 'Nothing here yet. Connect a source and its items appear here.',
   pages: 'No pages saved yet. Save one by its address on Read later.',
+  newsletters: 'No newsletters yet. Connections says how they arrive.',
+  senders: 'No newsletters have arrived yet.',
   newItems: 'Nothing new since yesterday.',
   repliesToYou: 'No replies to you.',
   replies: 'No replies yet.',

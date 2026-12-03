@@ -37,6 +37,7 @@ need in a file named `.env` beside `compose.yaml`, then run `docker compose up -
 | `MUNIM_INSECURE_COOKIES`                                                                                                | `1` lets you sign in over plain http from another machine. Anyone on that network can then read your session. Put it behind https instead.                           |
 | `MUNIM_SMTP_HOST`, `MUNIM_SMTP_PORT`, `MUNIM_SMTP_USER`, `MUNIM_SMTP_PASSWORD`, `MUNIM_EMAIL_FROM`, `MUNIM_OWNER_EMAIL` | Set all six to sign in with a code sent by email in place of the passphrase. See "Signing in by email".                                                              |
 | `MUNIM_CODES_TO_LOG`                                                                                                    | `1` signs in with a code that is written to the app's log, for an install with no mail. Read it with `docker compose logs app`. Not together with the mail settings. |
+| `MUNIM_RESEND_KEY`, `MUNIM_NEWSLETTER_ADDRESS`                                                                          | Set both to read newsletters sent to that address. See "Receiving newsletters".                                                                                      |
 | `MUNIM_DB_PASSWORD`                                                                                                     | The database's password. Set it before the first start; the database is not reachable from outside either way.                                                       |
 | `MUNIM_SECRET_KEY`, `MUNIM_MASTER_KEY`                                                                                  | Leave unset: both are made on first start and kept in the data volume.                                                                                               |
 
@@ -107,6 +108,28 @@ most 10 posts come back.
 
 Munim stores the token sealed and never shows it again. Posts from X are not sent to an AI
 model.
+
+## Receiving newsletters
+
+Munim can read newsletters that are sent to an address of yours. The mail is received by
+[Resend](https://resend.com), which Munim asks every fifteen minutes for what has arrived. You
+need a domain whose DNS you control.
+
+1. In Resend, add a subdomain for receiving, for example `news.example.com`, and add the MX
+   record Resend shows to your DNS. Use a subdomain, so that your ordinary mail is untouched.
+2. Create a Resend API key with **full access**. A key for sending only cannot read mail.
+3. Choose the one address you will subscribe with and set both in `.env`:
+
+```
+MUNIM_RESEND_KEY=re_your_key
+MUNIM_NEWSLETTER_ADDRESS=read@news.example.com
+```
+
+Start Munim again. Connections then shows the address, and each email that arrives at it
+becomes an item under Newsletters. Mail to any other name at the subdomain is ignored. A sender
+can be blocked on Connections, and unsubscribed from where it offers the standard one-click
+unsubscribe. Resend keeps received mail for a limited time (30 days on its free plan), so a
+Munim that is switched off for longer misses what arrived meanwhile.
 
 ## Upgrade
 

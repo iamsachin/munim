@@ -5,7 +5,7 @@ import { Brand } from './Brand';
 import { MOD } from './shortcuts';
 import type { ReactNode } from 'react';
 
-const SOURCE_ROWS: Source[] = ['X', 'HN', 'YT', 'WEB'];
+const SOURCE_ROWS: Source[] = ['X', 'HN', 'YT', 'WEB', 'NL'];
 
 function Group({ label, children }: { label: string; children: ReactNode }) {
   return (

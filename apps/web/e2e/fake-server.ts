@@ -277,6 +277,46 @@ export async function fakeServer(page: Page, start: State = 'open') {
   });
   // X has no token until one is pasted in.
   let xState = { connected: false, tail: '', synced_at: null as string | null, problem: '' };
+  // Newsletters are set up, with three senders: one that can be unsubscribed from, one that
+  // cannot, one already blocked.
+  let newsletters = {
+    set_up: true,
+    address: 'read@news.example.com',
+    problem: '',
+    synced_at: ago(0.2 * HOUR) as string | null,
+    senders: [
+      {
+        id: 1,
+        name: 'Low Tech Weekly',
+        address: 'hello@lowtech.example',
+        emails: 12,
+        last_at: ago(20 * HOUR) as string | null,
+        blocked: false,
+        can_unsubscribe: true,
+        unsubscribed_at: null as string | null,
+      },
+      {
+        id: 2,
+        name: 'Plain Crypto Letters',
+        address: 'letters@plaincrypto.example',
+        emails: 3,
+        last_at: ago(5 * 24 * HOUR),
+        blocked: false,
+        can_unsubscribe: false,
+        unsubscribed_at: null,
+      },
+      {
+        id: 3,
+        name: 'Deals Daily',
+        address: 'offers@deals.example',
+        emails: 1,
+        last_at: ago(9 * 24 * HOUR),
+        blocked: true,
+        can_unsubscribe: false,
+        unsubscribed_at: null,
+      },
+    ],
+  };
   let digestsOn = true;
   let digests = {
     daily: {
@@ -675,6 +715,25 @@ export async function fakeServer(page: Page, start: State = 'open') {
       spent,
       paused: aiLimit !== null && spent >= aiLimit,
     });
+    if (call === 'GET sources/newsletters') return reply(200, newsletters);
+    const [, blocked] = /^PATCH sources\/newsletters\/senders\/(\d+)$/.exec(call) ?? [];
+    const [, left] = /^POST sources\/newsletters\/senders\/(\d+)\/unsubscribe$/.exec(call) ?? [];
+    if (blocked || left) {
+      const senders = newsletters.senders.map((sender) =>
+        sender.id !== Number(blocked || left)
+          ? sender
+          : left
+            ? {
+                ...sender,
+                blocked: true,
+                can_unsubscribe: false,
+                unsubscribed_at: new Date(NOW).toISOString(),
+              }
+            : { ...sender, blocked: Boolean(body.blocked) },
+      );
+      newsletters = { ...newsletters, senders };
+      return reply(200, newsletters);
+    }
     if (call === 'GET sources/x') return reply(200, xState);
     if (call === 'PUT sources/x') {
       // Only the token's last four characters are ever told.
@@ -932,7 +991,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
     }
     if (call === 'GET counts') {
       const sources = Object.fromEntries(
-        ['X', 'HN', 'YT', 'RSS', 'WEB'].map((code) => [
+        ['X', 'HN', 'YT', 'RSS', 'WEB', 'NL'].map((code) => [
           code,
           items.filter((item) => item.source === code).length,
         ]),
