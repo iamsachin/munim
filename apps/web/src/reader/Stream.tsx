@@ -24,7 +24,6 @@ import { AiToolsButton, AskCard } from './AskCard';
 import { Blocks } from './Blocks';
 import { EMPTY } from './copy';
 import { foldsOf, linesOf } from './folds';
-import { NO_REPLY } from './marks';
 import { RemovePage } from './RemovePage';
 import { marksFor, type Cited } from './units';
 import { MediaPreview } from './MediaPreview';
@@ -41,7 +40,8 @@ export function Stream() {
   const source = param !== undefined && isSource(param) ? param : undefined;
   const { theme } = useTheme();
   const [filter, setFilter] = useState<Filter>('All');
-  const [pane, paneGrid] = usePane('stream', 360);
+  // The list keeps the width its header needs: title, filters and the search field.
+  const [pane, paneGrid] = usePane('stream', 440);
   const ai = useAiTools();
   const [query, setQuery] = useState('');
   // An address like /stream?item=7 is a link to one item, which then opens.
@@ -59,8 +59,9 @@ export function Stream() {
   const [view, setView] = useState<View>(storedView);
   const cards = source === 'YT' && view === 'Cards';
   // An empty list says why: a filter hides everything, or nothing is in.
-  const nothing =
-    filter !== 'All' || query.trim()
+  const nothing = query.trim()
+    ? EMPTY.search
+    : filter !== 'All'
       ? EMPTY.filter
       : source === 'WEB'
         ? EMPTY.pages
@@ -146,7 +147,7 @@ export function Stream() {
           ? 'grid-cols-1'
           : pane.width === null
             ? 'grid-cols-[minmax(0,1.5fr)_minmax(280px,0.8fr)]'
-            : 'grid-cols-[minmax(360px,1fr)_minmax(0,var(--pane))]',
+            : 'grid-cols-[minmax(440px,1fr)_minmax(0,var(--pane))]',
       )}
     >
       {/* Expanded, the pane has the area to itself; j and k still move through the list. */}
@@ -556,32 +557,37 @@ function Thread({
     <Frame aria-label="Thread" className={frame}>
       {heading}
       <PaneEdge pane={pane} />
-      <div className="flex items-center gap-8 font-mono text-meta text-mute">
-        <SourceTag src={it.source} icon={it.icon} inheritSize />
-        {/* Truncates at narrow widths so the buttons keep their place. */}
-        <span className="min-w-0 truncate">
-          {it.origin} · {age(it.published_at, now)}
-        </span>
-        <Button
-          className="ml-auto font-sans"
-          aria-pressed={it.saved_at !== null}
-          onClick={() => {
-            change.mutate({ id, saved: !it.saved_at });
-          }}
-        >
-          {it.saved_at ? 'Saved' : 'Save'}
-        </Button>
-        <Button
-          className="font-sans"
-          aria-pressed={it.later_at !== null}
-          onClick={() => {
-            change.mutate({ id, later: !it.later_at });
-          }}
-        >
-          {it.later_at ? 'Queued' : 'Read later'}
-        </Button>
-        <AiToolsButton ai={ai} />
-        <PaneFill pane={pane} />
+      {/* In a narrow pane the source and age have a line of their own above the buttons;
+          with room, they share one. */}
+      <div className="@container">
+        <div className="flex flex-wrap items-center gap-8 font-mono text-meta text-mute">
+          <span className="flex min-w-0 basis-full items-center gap-8 @md:flex-1 @md:basis-0">
+            <SourceTag src={it.source} icon={it.icon} inheritSize />
+            <span className="min-w-0 truncate">
+              {it.origin} · {age(it.published_at, now)}
+            </span>
+          </span>
+          <Button
+            className="ml-auto font-sans"
+            aria-pressed={it.saved_at !== null}
+            onClick={() => {
+              change.mutate({ id, saved: !it.saved_at });
+            }}
+          >
+            {it.saved_at ? 'Saved' : 'Save'}
+          </Button>
+          <Button
+            className="font-sans"
+            aria-pressed={it.later_at !== null}
+            onClick={() => {
+              change.mutate({ id, later: !it.later_at });
+            }}
+          >
+            {it.later_at ? 'Queued' : 'Read later'}
+          </Button>
+          <AiToolsButton ai={ai} />
+          <PaneFill pane={pane} />
+        </div>
       </div>
       <h2 className="text-title leading-title font-semibold text-pretty">{it.title}</h2>
 
@@ -740,8 +746,7 @@ function Thread({
         )}
       </div>
 
-      <div className="flex items-center gap-8">
-        <span className="flex-1 text-note text-mute">{NO_REPLY[it.source]}</span>
+      <div className="flex items-center justify-end gap-8">
         {(it.source === 'WEB' || it.source === 'NL') && (
           <RemovePage id={it.id} title={it.title} email={it.source === 'NL'} />
         )}

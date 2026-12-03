@@ -1,3 +1,5 @@
+import { Link } from 'react-router';
+import { itemPlace } from './links';
 import { useMutationState } from '@tanstack/react-query';
 import { useState } from 'react';
 import { reason, sessionOver } from '../api/client';
@@ -89,7 +91,12 @@ export function Later() {
               <Cell>
                 <SourceTag src={item.source} icon={item.icon} />
               </Cell>
-              <Cell className="truncate font-medium">{item.title}</Cell>
+              <Cell className="min-w-0 font-medium">
+                {/* Read where everything is read: open in the Stream. */}
+                <Link to={itemPlace(item.id)} className="block truncate text-ink hover:underline">
+                  {item.title}
+                </Link>
+              </Cell>
               <Cell className={`${META} truncate`}>{item.origin}</Cell>
               <Cell className={`${META} text-right`}>{item.minutes} min</Cell>
               <Cell className={META}>{item.later_at ? age(item.later_at, now) : ''}</Cell>

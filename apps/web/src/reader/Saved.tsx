@@ -1,3 +1,5 @@
+import { Link } from 'react-router';
+import { itemPlace } from './links';
 import { useState } from 'react';
 import { ScreenHeader } from '../shell/ScreenHeader';
 import { SourceTag } from '../ui/atoms';
@@ -55,7 +57,12 @@ export function Saved() {
               <Cell>
                 <SourceTag src={item.source} icon={item.icon} />
               </Cell>
-              <Cell className="truncate font-medium">{item.title}</Cell>
+              <Cell className="min-w-0 font-medium">
+                {/* Read where everything is read: open in the Stream. */}
+                <Link to={itemPlace(item.id)} className="block truncate text-ink hover:underline">
+                  {item.title}
+                </Link>
+              </Cell>
               <Cell className={`${META} truncate`}>{item.origin}</Cell>
               <Cell className="text-sm text-mute">{heldOf(item)}</Cell>
               <Cell className={`${META} text-right`}>
