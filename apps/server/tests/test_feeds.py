@@ -529,3 +529,54 @@ def test_a_page_that_names_no_feed_is_still_not_a_feed(owner_client: Client, web
     refused = post(owner_client, "feeds", {"url": "https://lowtech.example/"})
     assert refused.status_code == 422
     assert refused.json()["detail"] == "That address is not an RSS or Atom feed."
+
+
+def test_a_server_that_drips_is_not_listened_to_for_ever(
+    web: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = iter(range(0, 10_000, 9))
+    monkeypatch.setattr("reader.feeds.time.monotonic", lambda: next(clock))
+
+    def drip(request: httpx.Request) -> httpx.Response:
+        # Each chunk arrives nine seconds after the last: never a timeout, never an end.
+        return httpx.Response(200, content=(b"x" for _ in range(1000)))
+
+    web(drip)
+    with pytest.raises(feeds.FeedProblem, match="took too long"):
+        feeds.download("https://slow.example/feed")
+
+
+@pytest.mark.parametrize(
+    "location", ["http://feeds.example:99999/feed", "http://" + "a" * 70 + ".example/feed"]
+)
+def test_an_address_no_library_can_read_is_a_problem_not_a_crash(web: Any, location: str) -> None:
+    web(lambda request: httpx.Response(302, headers={"Location": location}))
+    with pytest.raises(feeds.FeedProblem):
+        feeds.download("https://feeds.example/feed")
+
+
+@pytest.mark.django_db
+def test_one_feed_that_cannot_be_stored_does_not_stop_the_next(
+    web: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bad = Feed.objects.create(url="https://bad.example/feed", title="Bad")
+    good = Feed.objects.create(url="https://good.example/feed", title="Good")
+    real = feeds.store
+
+    def store(feed: Feed, *args: Any) -> None:
+        if feed.pk == bad.pk:
+            raise RuntimeError("something nobody foresaw")
+        real(feed, *args)
+
+    monkeypatch.setattr("reader.feeds.store", store)
+    web(ok(RSS))
+    feeds.refresh_all()
+    bad.refresh_from_db()
+    assert bad.problem == "Munim could not read this feed."
+    assert good.items.count() == 2
+
+
+def test_a_nul_in_a_feeds_words_is_dropped_not_fatal(owner_client: Client, web: Any) -> None:
+    web(ok(RSS.replace(b"A year of running", b"A year\x00 of running")))
+    assert post(owner_client, "feeds", {"url": "https://lowtech.example/feed"}).status_code == 201
+    assert Item.objects.filter(title="A year of running my own feed reader").exists()

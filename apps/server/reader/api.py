@@ -1294,7 +1294,7 @@ def list_watches(request: HttpRequest) -> WatchesOut:
 @router.post("/watches", response={201: WatchesOut, 422: Error})
 def add_watch(request: HttpRequest, body: WatchIn) -> Status[WatchesOut] | Status[Error]:
     """Adds a watch, which looks back over the past week at once."""
-    name = body.name.strip()
+    name = body.name.replace("\x00", "").strip()
     if not name:
         return Status(422, Error(detail="A watch needs a keyword, a person or a topic."))
     if Watch.objects.filter(name__iexact=name).exists():

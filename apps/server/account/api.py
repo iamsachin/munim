@@ -115,8 +115,13 @@ def _guarded(
     `wrong` is the status for a wrong secret: 401 when signing in, 403 from a session that is
     already signed in, so the app can tell "wrong" from "you are no longer signed in".
     """
+    # A session that is signed in is counted by itself, not by its address (see `attempt`).
+    session = request.session.session_key if request.user.is_authenticated else None
     try:
-        right = attempt(address(request), check)
+        if session:
+            right = attempt(f"session {session}"[:64], check, alone=True)
+        else:
+            right = attempt(address(request), check)
     except TooManyAttempts as wait:
         response["Retry-After"] = str(wait.seconds)
         return Status(429, Wait(detail="Too many attempts.", wait_seconds=wait.seconds))

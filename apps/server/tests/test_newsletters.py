@@ -212,3 +212,39 @@ def test_an_email_can_be_removed(owner_client: Client, resend: dict[str, Any]) -
     newsletters.collect()
     # It does not come back: collecting goes on from the last email kept.
     assert Item.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_an_email_that_cannot_be_kept_is_skipped_and_the_rest_are_kept(
+    resend: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    resend["inbox"] += [
+        mail("f1", "Bad\x00 Name <bad@odd.example>", "With a NUL\x00 in it"),
+        mail("f2", "Broken <broken@odd.example>", "Cannot be read", created_at="not a date"),
+        mail("f3", "Low Tech <hello@lowtech.example>", "Fine"),
+    ]
+    newsletters.collect()
+    # The NUL is dropped, the unreadable email is left out, and the one after it is kept.
+    assert [i.title for i in Item.objects.order_by("id")] == ["With a NUL in it", "Fine"]
+    state = Connection.objects.get(source="NL")
+    assert (state.cursor, state.problem) == ("f3", "")
+    assert Sender.objects.get(address="bad@odd.example").name == "Bad Name"
+
+
+@pytest.mark.django_db
+def test_an_email_of_pictures_cannot_fill_the_disk(
+    resend: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pictures = "".join(
+        f'<img src="https://cdn.odd.example/{n}.png" width="600">' for n in range(500)
+    )
+    resend["inbox"].append(
+        mail("g1", "Odd <odd@odd.example>", "Pictures", html=f"<p>Look.</p>{pictures}")
+    )
+    monkeypatch.setattr("reader.images.MAX_KEPT_BYTES", 40)
+    newsletters.collect()
+    item = Item.objects.get()
+    # No more than a hundred are part of the email at all, and keeping stops at the byte cap:
+    # each stand-in picture is four bytes, so the eleventh takes it over forty.
+    assert [b["type"] for b in item.blocks].count("image") == 100
+    assert sum("cdn.odd.example" in path for path in paths(resend)) == 11

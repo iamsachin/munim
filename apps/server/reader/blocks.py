@@ -19,6 +19,9 @@ Span = dict[str, Any]
 Block = dict[str, Any]
 
 MAX_BLOCKS = 2000
+# The most pictures one text may hold. A page or an email with thousands of them is not an
+# article, and each is a fetch its sender chose for us.
+MAX_IMAGES = 100
 MAX_URL = 1000
 # shortcut: items past this are joined onto the last one, split them if real lists get this long
 MAX_ITEMS = 500
@@ -86,6 +89,10 @@ class _Reader(HTMLParser):
         self.skipping = 0
         self.code: list[str] | None = None
         self.after_break = True
+
+    def _room(self) -> bool:
+        """Whether one more picture may be kept."""
+        return len([b for b in self.blocks if b["type"] == "image"]) < MAX_IMAGES
 
     # --- text
 
@@ -157,7 +164,7 @@ class _Reader(HTMLParser):
             self.links.append(_address(self.base, given.get("href"), ("http", "https", "mailto")))
         elif tag == "img":
             src = _address(self.base, given.get("src"), ("http", "https"))
-            if src and not _tiny(given) and len(self.blocks) < MAX_BLOCKS:
+            if src and not _tiny(given) and len(self.blocks) < MAX_BLOCKS and self._room():
                 self._flush()
                 alt = _SPACE.sub(" ", given.get("alt") or "").strip()
                 self.blocks.append({"type": "image", "src": src, "alt": alt[:300]})
@@ -234,7 +241,8 @@ class _Reader(HTMLParser):
 def from_html(html: str, base: str = "") -> list[Block]:
     """Blocks from an HTML fragment. `base` is the page it came from, for relative addresses."""
     reader = _Reader(base)
-    reader.feed(html)
+    # Postgres keeps no NUL, in text or in JSON.
+    reader.feed(html.replace("\x00", ""))
     reader.close()
     # Whatever was left open at the end still counts.
     while reader.lists:

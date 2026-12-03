@@ -16,6 +16,9 @@ from reader import feeds
 from reader.models import Item
 
 MAX_IMAGE_BYTES = 10_000_000
+# The most that is fetched for one item when its pictures are kept in advance. The rest are
+# fetched if they are ever looked at.
+MAX_KEPT_BYTES = 50_000_000
 
 # Pictures only. SVG is left out on purpose: it can carry script, which would run on Munim's
 # own address if the image were ever opened by itself.
@@ -77,10 +80,14 @@ def fetch(url: str) -> tuple[bytes, str]:
 def keep(item: Item) -> None:
     """Fetches every picture of an item that is not on disk yet, so that it stays even if its
     publisher takes it down. One that cannot be fetched is left: it is tried again if it is
-    ever looked at."""
+    ever looked at. It stops at `MAX_KEPT_BYTES`: an email is from whoever chose to send it,
+    and must not be able to fill the disk."""
+    kept = 0
     for block in item.blocks:
         if block["type"] in ("image", "video"):
             try:
-                fetch(str(block["src"]))
+                kept += len(fetch(str(block["src"]))[0])
             except ImageProblem:
                 pass
+            if kept > MAX_KEPT_BYTES:
+                break

@@ -133,9 +133,11 @@ test('a fresh install, from set-up to the admin, against the real server', async
       /^Too many attempts\. Try again in \d+ seconds\.$/,
     );
     await expect(page.getByRole('button', { name: 'Unlock' })).toBeDisabled();
-    // The other browser is made to wait as well: the limit is the server's, not this page's.
-    await enter(other, PASSPHRASE, 'Sign in');
-    await expect(other.getByRole('alert')).toHaveText(/^Too many attempts/);
+    // The limit is the server's, not this page's: it is still there after a reload. It is this
+    // session's own count, so that guesses elsewhere cannot keep the owner from unlocking.
+    await page.reload();
+    await enter(page, PASSPHRASE, 'Unlock');
+    await expect(page.getByRole('alert')).toHaveText(/^Too many attempts/);
 
     forgetWrongPassphrases();
     await page.reload();
