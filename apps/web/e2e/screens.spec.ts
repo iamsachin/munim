@@ -1698,7 +1698,7 @@ test('sign-in by email: a code is sent, a wrong one is refused, the right one op
   await expect(page).toHaveScreenshot('sign-in-email-code-dark.png');
   expect(await axeFailures(page)).toEqual([]);
 
-  await field.fill('000000');
+  await field.fill('00000000');
   await field.press('Enter');
   await expect(page.getByRole('alert').first()).toHaveText(
     'That code is not right, or is no longer good. Ask for a new one.',

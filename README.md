@@ -50,7 +50,7 @@ whatever a visitor chose to send.
 
 ## Signing in by email
 
-Munim can send its owner a six-digit code by email in place of asking for a passphrase. It needs
+Munim can send its owner an eight-digit code by email in place of asking for a passphrase. It needs
 a mail server that takes mail over SMTP: your mail provider's, or a sending service such as
 Resend, Postmark or Amazon SES. Set all six in `.env`:
 

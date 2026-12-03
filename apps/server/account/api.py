@@ -149,17 +149,19 @@ def _check_code(
     return _guarded(
         request,
         response,
-        lambda: codes.right(purpose, code),
+        lambda: codes.right(request.session, purpose, code),
         wrong,
         "That code is not right, or is no longer good. Ask for a new one.",
     )
 
 
-def _send_code(response: HttpResponse, purpose: str) -> Status[None] | Status[Error] | Status[Wait]:
+def _send_code(
+    request: HttpRequest, response: HttpResponse, purpose: str
+) -> Status[None] | Status[Error] | Status[Wait]:
     if not settings.CODE_SIGN_IN:
         return Status(409, Error(detail=BY_PASSPHRASE))
     try:
-        codes.send(purpose)
+        codes.send(request.session, purpose)
     except codes.TooSoon as wait:
         response["Retry-After"] = str(wait.seconds)
         return Status(429, Wait(detail="A code was sent a moment ago.", wait_seconds=wait.seconds))
@@ -235,7 +237,7 @@ def send_sign_in_code(
 ) -> Status[None] | Status[Error] | Status[Wait]:
     """Mails the owner a code to sign in with. Nobody says who they are: the code only ever
     goes to the owner's address, which whoever runs the install has set."""
-    return _send_code(response, Code.Purpose.SIGN_IN)
+    return _send_code(request, response, Code.Purpose.SIGN_IN)
 
 
 @router.post(
@@ -260,7 +262,7 @@ def send_confirm_code(
     request: HttpRequest, response: HttpResponse
 ) -> Status[None] | Status[Error] | Status[Wait]:
     """Mails the owner a code to confirm that everything is to be deleted."""
-    return _send_code(response, Code.Purpose.CONFIRM)
+    return _send_code(request, response, Code.Purpose.CONFIRM)
 
 
 @router.post("/sign-out", auth=SignedIn(), response={204: None})
