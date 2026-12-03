@@ -338,6 +338,25 @@ def revoke_device(request: HttpRequest, device_id: int) -> Status[None]:
     return Status(204, None)
 
 
+class AiTools(Schema):
+    # Whether an open item shows its AI box.
+    shown: bool
+
+
+@router.get("/ai-tools", auth=Open(), response=AiTools)
+def get_ai_tools(request: HttpRequest) -> AiTools:
+    return AiTools(shown=Preferences.load().ai_tools)
+
+
+@router.put("/ai-tools", auth=Open(), response=AiTools)
+def put_ai_tools(request: HttpRequest, body: AiTools) -> AiTools:
+    """Kept on the server, so the choice is the same on every device (owner's decision)."""
+    preferences = Preferences.load()
+    preferences.ai_tools = body.shown
+    preferences.save(update_fields=["ai_tools"])
+    return body
+
+
 @router.get("/lock-settings", auth=Open(), response=LockSettings)
 def get_lock_settings(request: HttpRequest) -> LockSettings:
     return LockSettings(minutes=Preferences.load().lock_after_minutes)  # type: ignore[arg-type]

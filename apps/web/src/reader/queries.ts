@@ -113,6 +113,33 @@ export function useSavePage() {
   });
 }
 
+/**
+ * Whether an open item shows its AI box. Hidden until the owner asks for it; the choice is kept
+ * on the server, and shown at once when it changes.
+ */
+export function useAiTools() {
+  const queries = useQueryClient();
+  const state = useQuery({ queryKey: ['ai-tools'], queryFn: api.aiTools });
+  const set = useMutation({
+    mutationFn: api.setAiTools,
+    onMutate: (shown) => {
+      queries.setQueryData(['ai-tools'], { shown });
+    },
+    onSettled: () => queries.invalidateQueries({ queryKey: ['ai-tools'] }),
+  });
+  // Until the server has said, it is hidden: the box does not flash up and go.
+  const shown = state.data?.shown ?? false;
+  return {
+    shown,
+    toggle: () => {
+      set.mutate(!shown);
+    },
+    show: () => {
+      if (!shown) set.mutate(true);
+    },
+  };
+}
+
 /** Folds a reply or unfolds it. It is shown at once, and the server remembers it. */
 export function useFoldReply() {
   const queries = useQueryClient();

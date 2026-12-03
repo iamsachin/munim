@@ -104,6 +104,7 @@ Single-key shortcuts are registered with `useKeys` from `shell/keys.ts`, which i
 - The Saved list and its count follow what is saved in the stream; the handoff's two were independent.
 - The light theme's media-preview veil is light, so the caption under the preview stays readable.
 - Nothing is summarised automatically (owner's decision). Where the handoff shows an AI summary, the port shows `AskCard`: an ask field and a "Summarize this ..." suggestion.
+- The `AskCard` on an open item is hidden until the owner presses the "AI" ghost button in the pane's header row, before the expand icon (owner's request, 2026-12-04: most items are only read). The button is named "AI tools"; `a` shows the card and puts the cursor in its field. The choice is kept on the server (`Preferences.ai_tools`, `/api/ai-tools`), so it is the same on every device.
 - The Ask scope "Open thread" is "Open item", since it also covers articles.
 - Security and settings drops "Unlock with Touch ID or Face ID" and "Hide previews in notifications" (a web app has neither), lists browsers rather than apps under Devices, and adds idle-lock timing, "Lock now" and "Change passphrase".
 - The sidebar's bottom slot, the handoff's encryption status button, is the "Commands" button; it is pinned and the navigation scrolls above it.

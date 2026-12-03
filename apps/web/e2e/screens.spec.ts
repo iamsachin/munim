@@ -837,6 +837,7 @@ test('thread question is scoped to the open item', async ({ page }) => {
     .getByRole('complementary', { name: 'Thread' })
     .getByRole('heading', { level: 2 })
     .innerText();
+  await page.getByRole('button', { name: 'AI tools' }).click();
   await page.getByLabel('Ask about this thread').fill('Who disagrees?');
   await page.getByLabel('Ask about this thread').press('Enter');
   await expect(page).toHaveURL(/\/ask$/);
@@ -857,6 +858,7 @@ test('nothing is summarised automatically: a summary is one press away, as an As
   await open(page, '/stream');
   const thread = page.getByRole('complementary', { name: 'Thread' });
   await expect(thread.getByText('Most replies name saving and search')).toHaveCount(0);
+  await thread.getByRole('button', { name: 'AI tools' }).click();
   await thread.getByRole('button', { name: 'Summarize this thread' }).click();
   await expect(page).toHaveURL(/\/ask$/);
   await expect(page.getByText('Summarize this thread')).toBeVisible();
@@ -2421,4 +2423,32 @@ test('reading pane: the RSS article and the Ask conversation expand too, each on
   await expect(page.getByRole('button', { name: 'Show list' })).toBeVisible();
   expect(await axeFailures(page)).toEqual([]);
   await expect(page).toHaveScreenshot('ask-pane-filled-dark.png');
+});
+
+test('ai tools: the AI box is hidden until its button is pressed, and the choice is kept', async ({
+  page,
+}) => {
+  await open(page, '/stream');
+  const thread = page.getByRole('complementary', { name: 'Thread' });
+  const button = thread.getByRole('button', { name: 'AI tools' });
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByLabel('Ask about this thread')).toHaveCount(0);
+
+  await button.click();
+  await expect(page.getByLabel('Ask about this thread')).toBeVisible();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await expect(page).toHaveScreenshot('stream-ai-tools-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  // Kept on the server: there after a reload, and on the RSS screen too.
+  await page.reload();
+  await expect(page.getByLabel('Ask about this thread')).toBeVisible();
+  await page.getByRole('link', { name: /^RSS/ }).click();
+  await expect(page.getByLabel('Ask about this article')).toBeVisible();
+  await page.getByRole('button', { name: 'AI tools' }).click();
+  await expect(page.getByLabel('Ask about this article')).toHaveCount(0);
+
+  // The a key brings it back, with the cursor in its field.
+  await page.keyboard.press('a');
+  await expect(page.getByLabel('Ask about this article')).toBeFocused();
 });

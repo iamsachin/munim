@@ -65,3 +65,21 @@ export function AskCard({ what, item }: { what: 'thread' | 'article'; item: numb
     </Card>
   );
 }
+
+/**
+ * Shows and hides the AI card, from the header of the pane the item is read in. The card is
+ * hidden until asked for (owner's decision): most items are only read.
+ */
+export function AiToolsButton({ ai }: { ai: { shown: boolean; toggle: () => void } }) {
+  return (
+    <Button
+      className="font-sans"
+      aria-label="AI tools"
+      title="AI tools"
+      aria-pressed={ai.shown}
+      onClick={ai.toggle}
+    >
+      AI
+    </Button>
+  );
+}

@@ -268,6 +268,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/ai-tools': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Ai Tools */
+    get: operations['account_api_get_ai_tools'];
+    /**
+     * Put Ai Tools
+     * @description Kept on the server, so the choice is the same on every device (owner's decision).
+     */
+    put: operations['account_api_put_ai_tools'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/lock-settings': {
     parameters: {
       query?: never;
@@ -1029,6 +1050,11 @@ export interface components {
       last_seen: string;
       /** Current */
       current: boolean;
+    };
+    /** AiTools */
+    AiTools: {
+      /** Shown */
+      shown: boolean;
     };
     /** LockSettings */
     LockSettings: {
@@ -2314,6 +2340,50 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+    };
+  };
+  account_api_get_ai_tools: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AiTools'];
+        };
+      };
+    };
+  };
+  account_api_put_ai_tools: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AiTools'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AiTools'];
+        };
       };
     };
   };

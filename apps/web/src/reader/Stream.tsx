@@ -20,7 +20,7 @@ import { Input } from '../ui/Input';
 import { PaneEdge, PaneFill, usePane, type Pane } from '../ui/pane';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { Cell, RowButton, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
-import { AskCard } from './AskCard';
+import { AiToolsButton, AskCard } from './AskCard';
 import { Blocks } from './Blocks';
 import { EMPTY } from './copy';
 import { foldsOf } from './folds';
@@ -28,7 +28,7 @@ import { NO_REPLY } from './marks';
 import { RemovePage } from './RemovePage';
 import { marksFor, type Cited } from './units';
 import { MediaPreview } from './MediaPreview';
-import { age, TEXTS, useChangeItem, useFoldReply, useItem, useItems } from './queries';
+import { age, TEXTS, useAiTools, useChangeItem, useFoldReply, useItem, useItems } from './queries';
 
 const COLS = 'grid-cols-[34px_minmax(0,1fr)_40px_30px_16px]';
 const FILTERS = ['All', 'Unread', 'Saved', 'Video'] as const;
@@ -42,6 +42,7 @@ export function Stream() {
   const { theme } = useTheme();
   const [filter, setFilter] = useState<Filter>('All');
   const [pane, paneGrid] = usePane('stream', 360);
+  const ai = useAiTools();
   const [query, setQuery] = useState('');
   // An address like /stream?item=7 is a link to one item, which then opens.
   // It may also name words in the item, or in one of its replies: a citation's.
@@ -117,7 +118,11 @@ export function Stream() {
         if (current) change.mutate({ id: current.id, later: !current.later_at });
       },
       a: () => {
-        focusId('item-ask');
+        // The AI box may be hidden: it is shown, and its field takes the cursor once drawn.
+        ai.show();
+        requestAnimationFrame(() => {
+          focusId('item-ask');
+        });
       },
       f: pane.toggle,
     },
@@ -510,6 +515,7 @@ function Thread({
   }, [item.data, cited?.quote, cited?.reply]);
   const change = useChangeItem();
   const fold = useFoldReply();
+  const ai = useAiTools();
   // How each reply is drawn. One a search matched in, or a citation points at, is never hidden.
   const folds = useMemo(() => {
     const replies = item.data?.comments ?? [];
@@ -571,11 +577,12 @@ function Thread({
         >
           {it.later_at ? 'Queued' : 'Read later'}
         </Button>
+        <AiToolsButton ai={ai} />
         <PaneFill pane={pane} />
       </div>
       <h2 className="text-title leading-title font-semibold text-pretty">{it.title}</h2>
 
-      <AskCard what={isArticle ? 'article' : 'thread'} item={it.id} />
+      {ai.shown && <AskCard what={isArticle ? 'article' : 'thread'} item={it.id} />}
 
       {matches.count > 0 && (
         <div className="flex items-center gap-6 font-mono text-meta text-mute">

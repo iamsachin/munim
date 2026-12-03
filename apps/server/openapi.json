@@ -353,6 +353,45 @@
         "security": [{ "Open": [] }]
       }
     },
+    "/api/ai-tools": {
+      "get": {
+        "operationId": "account_api_get_ai_tools",
+        "summary": "Get Ai Tools",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/AiTools" } }
+            }
+          }
+        },
+        "tags": ["account"],
+        "security": [{ "Open": [] }]
+      },
+      "put": {
+        "operationId": "account_api_put_ai_tools",
+        "summary": "Put Ai Tools",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/AiTools" } }
+            }
+          }
+        },
+        "description": "Kept on the server, so the choice is the same on every device (owner's decision).",
+        "tags": ["account"],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/AiTools" } }
+          },
+          "required": true
+        },
+        "security": [{ "Open": [] }]
+      }
+    },
     "/api/lock-settings": {
       "get": {
         "operationId": "account_api_get_lock_settings",
@@ -1617,6 +1656,12 @@
         },
         "required": ["id", "name", "last_seen", "current"],
         "title": "DeviceOut",
+        "type": "object"
+      },
+      "AiTools": {
+        "properties": { "shown": { "title": "Shown", "type": "boolean" } },
+        "required": ["shown"],
+        "title": "AiTools",
         "type": "object"
       },
       "LockSettings": {
