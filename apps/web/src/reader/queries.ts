@@ -42,14 +42,45 @@ export const useItem = (id: number | undefined, q = '') =>
     placeholderData: (previous, was) => (was?.queryKey[1] === id ? previous : undefined),
     // The worker looks up the titles of the pages it links to, a few at a time: while some are
     // still to come, the item is asked for again.
-    refetchInterval: (query) => (query.state.data?.links_pending ? 4000 : false),
+    // Less and less often, since each asking brings the whole item again.
+    refetchInterval: (query) =>
+      query.state.data?.links_pending
+        ? Math.min(30_000, 4000 * 2 ** Math.min(query.state.dataUpdateCount - 1, 3))
+        : false,
   });
 
 /** The numbers beside the sidebar's rows. */
 export const useCounts = () =>
   useQuery({ queryKey: ['counts'], queryFn: api.counts, refetchInterval: ASK_AGAIN_MS });
 
-/** Marks an item read, saved or queued. Every list and count that might show it is asked again. */
+/**
+ * Marks an item read, saved or queued. The row as the server now has it goes straight into
+ * every list that holds it and into the open item, so nothing is asked for that is already
+ * known. Marking read moves nothing between lists: only the counts are asked again. Saving and
+ * queueing change which lists an item is in, and how many of a feed's articles would outlive it.
+ */
+export function useChangeItem() {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...patch }: ItemPatch & { id: number }) => api.changeItem(id, patch),
+    onSuccess: (item, { saved, later }) => {
+      queries.setQueriesData<Item[]>({ queryKey: ['items'] }, (rows) =>
+        rows?.map((row) => (row.id === item.id ? item : row)),
+      );
+      queries.setQueriesData<ItemDetail>(
+        { queryKey: ['item', item.id] },
+        (open) => open && { ...open, ...item },
+      );
+      const moved = saved !== undefined || later !== undefined;
+      return Promise.all(
+        (moved ? ['items', 'counts', 'feeds'] : ['counts']).map((key) =>
+          queries.invalidateQueries({ queryKey: [key] }),
+        ),
+      );
+    },
+  });
+}
+
 /** Every highlight, newest first. Shared by the Highlights screen and Today. */
 export const useHighlights = () => useQuery({ queryKey: ['highlights'], queryFn: api.highlights });
 
@@ -85,20 +116,6 @@ export function day(iso: string, now: number): string {
   return then.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
-export function useChangeItem() {
-  const queries = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, ...patch }: ItemPatch & { id: number }) => api.changeItem(id, patch),
-    onSuccess: () =>
-      Promise.all(
-        // The feeds too: each says how many of its articles would outlive it.
-        ['items', 'item', 'counts', 'feeds'].map((key) =>
-          queries.invalidateQueries({ queryKey: [key] }),
-        ),
-      ),
-  });
-}
-
 /**
  * Saves a web page by its address. The server fetches it before it answers. Named, so that
  * Read later can show one sent from the command palette.
@@ -119,7 +136,8 @@ export function useSavePage() {
  */
 export function useAiTools() {
   const queries = useQueryClient();
-  const state = useQuery({ queryKey: ['ai-tools'], queryFn: api.aiTools });
+  // It changes only when the owner changes it, which is said below: never asked again by itself.
+  const state = useQuery({ queryKey: ['ai-tools'], queryFn: api.aiTools, staleTime: Infinity });
   const set = useMutation({
     mutationFn: api.setAiTools,
     onMutate: (shown) => {

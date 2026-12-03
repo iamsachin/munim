@@ -75,7 +75,9 @@ export function Stream() {
   // without this, opening an unread item would remove it from under the owner's eyes.
   const [keptOpen, setKeptOpen] = useState<ReadonlySet<number>>(new Set());
 
-  const items = useItems({ source, show: filter === 'Saved' ? 'saved' : 'all', q: query.trim() });
+  // What is asked of the server is what was typed once the typing has paused.
+  const asked = useSettled(query.trim(), 250);
+  const items = useItems({ source, show: filter === 'Saved' ? 'saved' : 'all', q: asked });
   const change = useChangeItem();
   // Video (which the server has no notion of yet) and Unread are narrowed here.
   const rows = (items.data ?? []).filter(
@@ -314,7 +316,7 @@ export function Stream() {
           key={openId}
           id={openId}
           now={now}
-          q={query.trim()}
+          q={asked}
           cited={openId === linked ? cited : undefined}
           pane={pane}
           screen={source ? SOURCES[source].name : 'Stream'}
@@ -345,6 +347,20 @@ const VIEWS = ['Cards', 'List'] as const;
 type View = (typeof VIEWS)[number];
 const VIEW_KEY = 'munim.youtube-view';
 /** The view chosen last time in this browser. Anything else found there means the default. */
+/** `value`, once it has stopped changing for `ms`: a search is not sent at every letter. */
+function useSettled<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const waiting = setTimeout(() => {
+      setSettled(value);
+    }, ms);
+    return () => {
+      clearTimeout(waiting);
+    };
+  }, [value, ms]);
+  return settled;
+}
+
 function storedView(): View {
   try {
     return localStorage.getItem(VIEW_KEY) === 'List' ? 'List' : 'Cards';

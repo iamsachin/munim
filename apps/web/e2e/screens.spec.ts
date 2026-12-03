@@ -2501,3 +2501,24 @@ test('today: a new install says where things come from', async ({ page }) => {
   );
   await expect(start.getByRole('link', { name: 'RSS' })).toHaveAttribute('href', '/rss');
 });
+
+test('stream: moving to the next item asks only for what is not already known', async ({
+  page,
+}) => {
+  await open(page, '/stream');
+  await expect(page.getByRole('complementary', { name: 'Thread' })).toBeVisible();
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.startsWith('/api/')) asked.push(`${request.method()} ${url.pathname}`);
+  });
+  await page.keyboard.press('j');
+  await expect(page.getByRole('link', { name: /^Stream/ })).toBeVisible();
+  await expect.poll(() => asked.filter((call) => call === 'GET /api/counts').length).toBe(1);
+  // The item opened, the mark that it was read, and the counts. Not the whole list again, nor
+  // the feeds, nor the item a second time.
+  expect(asked.filter((call) => call.startsWith('PATCH /api/items/'))).toHaveLength(1);
+  expect(asked.filter((call) => /^GET \/api\/items\/\d+$/.test(call))).toHaveLength(1);
+  expect(asked).not.toContain('GET /api/items');
+  expect(asked).not.toContain('GET /api/feeds');
+});
