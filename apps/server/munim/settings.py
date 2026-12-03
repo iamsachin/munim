@@ -5,6 +5,7 @@ from pathlib import Path
 
 from cryptography.fernet import Fernet
 from django.core.exceptions import ImproperlyConfigured
+from django.utils.csp import CSP
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -51,8 +52,15 @@ INSTALLED_APPS = [
     "ai",
 ]
 
+# The API's own documentation pages (/api/docs, /api/openapi.json) are for whoever is building
+# Munim. An install does not hand its API's description to visitors.
+API_DOCS = DEBUG
+
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # A discussion is most of a megabyte of JSON; compressed, a fifth of that.
+    "django.middleware.gzip.GZipMiddleware",
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -89,6 +97,11 @@ DATABASES = {
         "NAME": env("DB_NAME", "munim"),
         "USER": env("DB_USER", "munim"),
         "PASSWORD": env("DB_PASSWORD", "munim" if DEBUG else None),
+        # An install keeps a connection for a minute and checks it before use: opening one
+        # costs many times what a query does. Not in development, where the test database
+        # is made and dropped and must have nobody still connected to it.
+        "CONN_MAX_AGE": 0 if DEBUG else 60,
+        "CONN_HEALTH_CHECKS": True,
     }
 }
 
@@ -206,6 +219,23 @@ ALLOW_PRIVATE_FEEDS = env("ALLOW_PRIVATE_FEEDS", "0") == "1"
 # without HTTPS opts out, accepting that anyone on that network can then read the session cookie.
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 30
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not DEBUG and env("INSECURE_COOKIES", "0") != "1"
+# An install that is reached over HTTPS says so, so a browser never tries it over plain http
+# again. Not one that opted out of secure cookies: it has no HTTPS to insist on.
+SECURE_HSTS_SECONDS = 60 * 60 * 24 * 365 if SESSION_COOKIE_SECURE else 0
+
+# What a page of Munim may load: its own files, and nothing from anywhere else but the player
+# of a video the owner pressed Play on. Content from sources is never drawn as HTML; this is
+# the second lock on that door. Styles may be inline, as the components set them.
+SECURE_CSP = {
+    "default-src": [CSP.SELF],
+    "style-src": [CSP.SELF, CSP.UNSAFE_INLINE],
+    "img-src": [CSP.SELF, "data:"],
+    "frame-src": ["https://www.youtube-nocookie.com"],
+    "frame-ancestors": [CSP.NONE],
+    "object-src": [CSP.NONE],
+    "base-uri": [CSP.SELF],
+    "form-action": [CSP.SELF],
+}
 
 LANGUAGE_CODE = "en"
 TIME_ZONE = "UTC"

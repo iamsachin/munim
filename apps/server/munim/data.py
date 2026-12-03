@@ -27,6 +27,10 @@ from reader.models import (
     Watch,
 )
 
+# Items are read this many at a time: a discussion is large, and 2,000 of them (the default) at
+# once is most of a gigabyte.
+ROWS = 100
+
 ABOUT = """\
 Everything Munim held when this archive was made.
 
@@ -88,7 +92,7 @@ def export() -> IO[bytes]:
             ({"title": f.title, "url": f.url, "added_at": f.added_at} for f in Feed.objects.all()),
         )
         items = Item.objects.select_related("feed")
-        _rows(archive, "items.json", (_item(item) for item in items.iterator()))
+        _rows(archive, "items.json", (_item(item) for item in items.iterator(chunk_size=ROWS)))
         _rows(
             archive,
             "highlights.json",
@@ -192,7 +196,7 @@ def export() -> IO[bytes]:
                 for sender in Sender.objects.iterator()
             ),
         )
-        for item in items.filter(saved_at__isnull=False).iterator():
+        for item in items.filter(saved_at__isnull=False).iterator(chunk_size=ROWS):
             name = f"saved/{item.pk}-{slugify(item.title)[:60] or 'untitled'}.txt"
             archive.writestr(name, f"{item.title}\n{item.url}\n\n{item.body}\n")
     out.seek(0)

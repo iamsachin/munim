@@ -325,14 +325,27 @@ def _row(item: Item) -> dict[str, Any]:
 _KEPT = Q(saved_at__isnull=False) | Q(later_at__isnull=False) | Q(highlights__isnull=False)
 
 
+# The same, counted from a feed: how many articles it has, and how many of them are kept.
+_COUNTED = Feed.objects.annotate(
+    articles=Count("items", distinct=True),
+    kept=Count(
+        "items",
+        distinct=True,
+        filter=Q(items__saved_at__isnull=False)
+        | Q(items__later_at__isnull=False)
+        | Q(items__highlights__isnull=False),
+    ),
+)
+
+
 def _feed_out(feed: Feed) -> FeedOut:
-    kept = feed.items.filter(_KEPT).distinct().count()
+    counted = _COUNTED.get(pk=feed.pk) if not hasattr(feed, "kept") else feed
     return FeedOut(
         id=feed.pk,
         title=feed.title,
         url=feed.url,
-        articles=feed.items.count(),
-        kept=kept,
+        articles=counted.articles,  # type: ignore[attr-defined]
+        kept=counted.kept,  # type: ignore[attr-defined]
         problem=feed.problem,
         fetched_at=feed.fetched_at,
     )
@@ -340,7 +353,7 @@ def _feed_out(feed: Feed) -> FeedOut:
 
 @router.get("/feeds", response=list[FeedOut])
 def list_feeds(request: HttpRequest) -> list[FeedOut]:
-    return [_feed_out(feed) for feed in Feed.objects.all()]
+    return [_feed_out(feed) for feed in _COUNTED.all()]
 
 
 @router.delete("/feeds/{feed_id}", response={204: None})
@@ -443,7 +456,9 @@ def list_items(
     q: str = "",
 ) -> list[ItemOut]:
     """Items, newest first. Saved and queued lists are ordered by when that was done."""
-    items = Item.objects.select_related("feed")
+    # A row shows none of an item's replies; left in, they are most of what is read from
+    # the database (a discussion's is hundreds of kilobytes).
+    items = Item.objects.select_related("feed").defer("comments", "search", "folded")
     if show == "unread":
         items = items.filter(read_at__isnull=True)
     elif show == "saved":
@@ -609,6 +624,7 @@ def change_item(request: HttpRequest, item_id: int, body: ItemPatch) -> ItemOut:
     """Marks an item read or unread, saved or not, queued for later or not."""
     item = get_object_or_404(Item.objects.select_related("feed"), pk=item_id)
     now = timezone.now()
+    changed = []
     for wanted, field in (
         (body.read, "read_at"),
         (body.saved, "saved_at"),
@@ -617,11 +633,13 @@ def change_item(request: HttpRequest, item_id: int, body: ItemPatch) -> ItemOut:
         # Asking for what is already so changes nothing, so "saved at" keeps its first time.
         if wanted is not None and wanted != (getattr(item, field) is not None):
             setattr(item, field, now if wanted else None)
+            changed.append(field)
             if wanted and field == "saved_at":
                 # What is saved is kept whole: the worker fetches its pictures, even ones
                 # that were never shown.
                 tasks.keep_pictures.defer(item_id=item.pk)
-    item.save()
+    # Only the marks: a discussion's row is hundreds of kilobytes to write back whole.
+    item.save(update_fields=changed)
     return ItemOut(**_row(item))
 
 
@@ -645,7 +663,10 @@ def _highlight(highlight: Highlight) -> HighlightOut:
     )
 
 
-_HIGHLIGHTS = Highlight.objects.select_related("item__feed", "ask")
+# A highlight shows its item's name and source, never its text.
+_HIGHLIGHTS = Highlight.objects.select_related("item__feed", "ask").defer(
+    *(f"item__{name}" for name in ("comments", "search", "folded", "blocks", "body", "said"))
+)
 
 
 @router.get("/highlights", response=list[HighlightOut])
