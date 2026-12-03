@@ -2378,7 +2378,7 @@ test('reading pane: it expands to fill the area, its edge can be dragged, and bo
   const dragged = await width();
   expect(dragged - narrow).toBeGreaterThan(190);
   await edge.press('ArrowRight');
-  expect(await width()).toBe(dragged - 24);
+  await expect.poll(width).toBe(dragged - 24);
   await expect(page).toHaveScreenshot('stream-pane-wide-dark.png');
 
   await thread.getByRole('button', { name: 'Expand' }).click();
@@ -2395,10 +2395,11 @@ test('reading pane: it expands to fill the area, its edge can be dragged, and bo
   await expect(list).toBeHidden();
   await page.keyboard.press('f');
   await expect(list).toBeVisible();
-  expect(await width()).toBe(dragged - 24);
+  // Asked until it is so: the pane is drawn again as the list comes back.
+  await expect.poll(width).toBe(dragged - 24);
   // A double click on the edge puts the screen's own split back.
   await edge.dblclick();
-  expect(await width()).toBeCloseTo(narrow, 0);
+  await expect.poll(width).toBeCloseTo(narrow, 0);
 });
 
 test('reading pane: the RSS article and the Ask conversation expand too, each on its own', async ({

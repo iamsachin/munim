@@ -122,11 +122,31 @@ export function PaneEdge({ pane }: { pane: Pane }) {
   );
 }
 
-/** Expands the pane to fill the area, or brings the list back. */
+// Munim's own drawings, on a 24 by 24 grid: arrows to the corners, and back from them.
+const OUT = 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7';
+const IN = 'M21 3l-7 7M14 4v6h6M3 21l7-7M10 20v-6H4';
+
+/**
+ * Expands the pane to fill the area, or brings the list back. An icon, not a word (owner's
+ * request): its name is there on hover and for screen readers.
+ */
 export function PaneFill({ pane }: { pane: Pane }) {
+  const name = pane.filled ? 'Show list' : 'Expand';
   return (
-    <Button className="font-sans" aria-pressed={pane.filled} onClick={pane.toggle}>
-      {pane.filled ? 'Show list' : 'Expand'}
+    <Button aria-label={name} title={name} aria-pressed={pane.filled} onClick={pane.toggle}>
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        // As tall as the words on the buttons beside it, so the row keeps its height.
+        className="block h-lh w-14"
+      >
+        <path d={pane.filled ? IN : OUT} />
+      </svg>
     </Button>
   );
 }
