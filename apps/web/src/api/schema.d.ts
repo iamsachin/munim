@@ -366,20 +366,21 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/items': {
+  '/api/pages': {
     parameters: {
       query?: never;
       header?: never;
       path?: never;
       cookie?: never;
     };
-    /**
-     * List Items
-     * @description Items, newest first. Saved and queued lists are ordered by when that was done.
-     */
-    get: operations['reader_api_list_items'];
+    get?: never;
     put?: never;
-    post?: never;
+    /**
+     * Save Page
+     * @description Fetches the page inside the request, as adding a feed does, and keeps it only if it
+     *     has text. Nothing is stored for a page that could not be read.
+     */
+    post: operations['reader_api_save_page'];
     delete?: never;
     options?: never;
     head?: never;
@@ -401,7 +402,14 @@ export interface paths {
     get: operations['reader_api_get_item'];
     put?: never;
     post?: never;
-    delete?: never;
+    /**
+     * Remove Page
+     * @description Removes a page the owner saved, with its highlights and watch matches. Only a saved
+     *     page can be removed: every other item belongs to its source.
+     *
+     *     shortcut: pictures already kept for it stay in the data folder; sweep them if it grows.
+     */
+    delete: operations['reader_api_remove_page'];
     options?: never;
     head?: never;
     /**
@@ -409,6 +417,26 @@ export interface paths {
      * @description Marks an item read or unread, saved or not, queued for later or not.
      */
     patch: operations['reader_api_change_item'];
+    trace?: never;
+  };
+  '/api/items': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Items
+     * @description Items, newest first. Saved and queued lists are ordered by when that was done.
+     */
+    get: operations['reader_api_list_items'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   '/api/highlights': {
@@ -990,7 +1018,7 @@ export interface components {
        * Source
        * @enum {string}
        */
-      source: 'X' | 'HN' | 'YT' | 'RSS';
+      source: 'X' | 'HN' | 'YT' | 'RSS' | 'WEB';
       /** Title */
       title: string;
       /** Origin */
@@ -1104,7 +1132,7 @@ export interface components {
        * Source
        * @enum {string}
        */
-      source: 'X' | 'HN' | 'YT' | 'RSS';
+      source: 'X' | 'HN' | 'YT' | 'RSS' | 'WEB';
       /** Title */
       title: string;
       /** Origin */
@@ -1273,7 +1301,7 @@ export interface components {
       /** Ask Id */
       ask_id: number | null;
       /** Source */
-      source: ('X' | 'HN' | 'YT' | 'RSS') | null;
+      source: ('X' | 'HN' | 'YT' | 'RSS' | 'WEB') | null;
       /** Title */
       title: string;
       /** Origin */
@@ -1388,7 +1416,7 @@ export interface components {
        * Source
        * @enum {string}
        */
-      source: 'X' | 'HN' | 'YT' | 'RSS';
+      source: 'X' | 'HN' | 'YT' | 'RSS' | 'WEB';
       /** Title */
       title: string;
       /** Origin */
@@ -1506,7 +1534,7 @@ export interface components {
        * Source
        * @enum {string}
        */
-      source: 'X' | 'HN' | 'YT' | 'RSS';
+      source: 'X' | 'HN' | 'YT' | 'RSS' | 'WEB';
       /** Title */
       title: string;
       /** Icon */
@@ -2349,27 +2377,35 @@ export interface operations {
       };
     };
   };
-  reader_api_list_items: {
+  reader_api_save_page: {
     parameters: {
-      query?: {
-        show?: 'all' | 'unread' | 'saved' | 'later';
-        source?: ('X' | 'HN' | 'YT' | 'RSS') | null;
-        feed?: number | null;
-        q?: string;
-      };
+      query?: never;
       header?: never;
       path?: never;
       cookie?: never;
     };
-    requestBody?: never;
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FeedIn'];
+      };
+    };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['ItemOut'][];
+          'application/json': components['schemas']['ItemOut'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
         };
       };
     };
@@ -2398,6 +2434,26 @@ export interface operations {
       };
     };
   };
+  reader_api_remove_page: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        item_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   reader_api_change_item: {
     parameters: {
       query?: never;
@@ -2420,6 +2476,31 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ItemOut'];
+        };
+      };
+    };
+  };
+  reader_api_list_items: {
+    parameters: {
+      query?: {
+        show?: 'all' | 'unread' | 'saved' | 'later';
+        source?: ('X' | 'HN' | 'YT' | 'RSS' | 'WEB') | null;
+        feed?: number | null;
+        q?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ItemOut'][];
         };
       };
     };

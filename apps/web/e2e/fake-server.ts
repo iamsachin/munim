@@ -880,6 +880,37 @@ export async function fakeServer(page: Page, start: State = 'open') {
         listed().find((f) => f.id === id),
       );
     }
+    const [, removed] = /^DELETE items\/(\d+)$/.exec(call) ?? [];
+    if (removed) {
+      items.splice(0, items.length, ...items.filter((item) => item.id !== Number(removed)));
+      return reply(204);
+    }
+    if (call === 'POST pages') {
+      const url = String(body.url);
+      if (url.endsWith('.pdf')) return refuse(422, 'That address is not a web page.');
+      const page = {
+        ...items[0],
+        id: 1000 + items.length,
+        source: 'WEB' as const,
+        title: 'A saved example page',
+        origin: new URL(url).hostname,
+        sub: '',
+        replies: 0,
+        hoursAgo: 1,
+        minutes: 4,
+        unread: true,
+        saved: false,
+        later: true,
+        savedAt: null,
+        laterAt: new Date(NOW).toISOString(),
+        media: null,
+        feed: null,
+        paragraphs: ['The text of the saved page.'],
+        comments: [],
+      };
+      items.push(page);
+      return reply(201, row(page));
+    }
     if (call === 'GET items') {
       const query = new URL(request.url()).searchParams;
       const show = query.get('show') ?? 'all';
@@ -901,7 +932,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
     }
     if (call === 'GET counts') {
       const sources = Object.fromEntries(
-        ['X', 'HN', 'YT', 'RSS'].map((code) => [
+        ['X', 'HN', 'YT', 'RSS', 'WEB'].map((code) => [
           code,
           items.filter((item) => item.source === code).length,
         ]),

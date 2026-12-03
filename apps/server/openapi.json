@@ -512,64 +512,53 @@
         "security": [{ "Open": [] }]
       }
     },
-    "/api/items": {
-      "get": {
-        "operationId": "reader_api_list_items",
-        "summary": "List Items",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "show",
-            "schema": {
-              "default": "all",
-              "enum": ["all", "unread", "saved", "later"],
-              "title": "Show",
-              "type": "string"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "source",
-            "schema": {
-              "anyOf": [{ "enum": ["X", "HN", "YT", "RSS"], "type": "string" }, { "type": "null" }],
-              "title": "Source"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "feed",
-            "schema": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Feed" },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "q",
-            "schema": { "default": "", "title": "Q", "type": "string" },
-            "required": false
-          }
-        ],
+    "/api/pages": {
+      "post": {
+        "operationId": "reader_api_save_page",
+        "summary": "Save Page",
+        "parameters": [],
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
-              "application/json": {
-                "schema": {
-                  "items": { "$ref": "#/components/schemas/ItemOut" },
-                  "title": "Response",
-                  "type": "array"
-                }
-              }
+              "application/json": { "schema": { "$ref": "#/components/schemas/ItemOut" } }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
             }
           }
         },
-        "description": "Items, newest first. Saved and queued lists are ordered by when that was done.",
+        "description": "Fetches the page inside the request, as adding a feed does, and keeps it only if it\nhas text. Nothing is stored for a page that could not be read.",
         "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/FeedIn" } }
+          },
+          "required": true
+        },
         "security": [{ "Open": [] }]
       }
     },
     "/api/items/{item_id}": {
+      "delete": {
+        "operationId": "reader_api_remove_page",
+        "summary": "Remove Page",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "schema": { "title": "Item Id", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "description": "Removes a page the owner saved, with its highlights and watch matches. Only a saved\npage can be removed: every other item belongs to its source.\n\nshortcut: pictures already kept for it stay in the data folder; sweep them if it grows.",
+        "tags": ["reader"],
+        "security": [{ "Open": [] }]
+      },
       "get": {
         "operationId": "reader_api_get_item",
         "summary": "Get Item",
@@ -626,6 +615,66 @@
           },
           "required": true
         },
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/items": {
+      "get": {
+        "operationId": "reader_api_list_items",
+        "summary": "List Items",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "show",
+            "schema": {
+              "default": "all",
+              "enum": ["all", "unread", "saved", "later"],
+              "title": "Show",
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "schema": {
+              "anyOf": [
+                { "enum": ["X", "HN", "YT", "RSS", "WEB"], "type": "string" },
+                { "type": "null" }
+              ],
+              "title": "Source"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "feed",
+            "schema": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Feed" },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": { "default": "", "title": "Q", "type": "string" },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": { "$ref": "#/components/schemas/ItemOut" },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Items, newest first. Saved and queued lists are ordered by when that was done.",
+        "tags": ["reader"],
         "security": [{ "Open": [] }]
       }
     },
@@ -1528,7 +1577,11 @@
         "description": "An item as a row in a list.",
         "properties": {
           "id": { "title": "Id", "type": "integer" },
-          "source": { "enum": ["X", "HN", "YT", "RSS"], "title": "Source", "type": "string" },
+          "source": {
+            "enum": ["X", "HN", "YT", "RSS", "WEB"],
+            "title": "Source",
+            "type": "string"
+          },
           "title": { "title": "Title", "type": "string" },
           "origin": { "title": "Origin", "type": "string" },
           "sub": { "title": "Sub", "type": "string" },
@@ -1658,7 +1711,11 @@
         "description": "An item opened: its own page's address, its text as blocks, and its replies.",
         "properties": {
           "id": { "title": "Id", "type": "integer" },
-          "source": { "enum": ["X", "HN", "YT", "RSS"], "title": "Source", "type": "string" },
+          "source": {
+            "enum": ["X", "HN", "YT", "RSS", "WEB"],
+            "title": "Source",
+            "type": "string"
+          },
           "title": { "title": "Title", "type": "string" },
           "origin": { "title": "Origin", "type": "string" },
           "sub": { "title": "Sub", "type": "string" },
@@ -1859,7 +1916,10 @@
           "item_id": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Item Id" },
           "ask_id": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Ask Id" },
           "source": {
-            "anyOf": [{ "enum": ["X", "HN", "YT", "RSS"], "type": "string" }, { "type": "null" }],
+            "anyOf": [
+              { "enum": ["X", "HN", "YT", "RSS", "WEB"], "type": "string" },
+              { "type": "null" }
+            ],
             "title": "Source"
           },
           "title": { "title": "Title", "type": "string" },
@@ -2016,7 +2076,11 @@
         "description": "An item an answer cites, as it was when the answer was written.",
         "properties": {
           "item_id": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Item Id" },
-          "source": { "enum": ["X", "HN", "YT", "RSS"], "title": "Source", "type": "string" },
+          "source": {
+            "enum": ["X", "HN", "YT", "RSS", "WEB"],
+            "title": "Source",
+            "type": "string"
+          },
           "title": { "title": "Title", "type": "string" },
           "origin": { "title": "Origin", "type": "string" },
           "icon": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Icon" },
@@ -2123,7 +2187,11 @@
           "watch": { "title": "Watch", "type": "string" },
           "judged": { "title": "Judged", "type": "boolean" },
           "item_id": { "title": "Item Id", "type": "integer" },
-          "source": { "enum": ["X", "HN", "YT", "RSS"], "title": "Source", "type": "string" },
+          "source": {
+            "enum": ["X", "HN", "YT", "RSS", "WEB"],
+            "title": "Source",
+            "type": "string"
+          },
           "title": { "title": "Title", "type": "string" },
           "icon": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Icon" },
           "published_at": { "format": "date-time", "title": "Published At", "type": "string" }

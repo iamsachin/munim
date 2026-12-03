@@ -1709,6 +1709,8 @@ test('sign-in by email: the settings say so, there is no lock, and deleting ever
   page,
 }) => {
   await fakeServer(page);
+  // Or the devices' ages in the picture would follow the real date.
+  await page.clock.setFixedTime(NOW);
   await page.route('**/api/session', (route) =>
     route.fulfill({ json: { state: 'open', sign_in: 'email' } }),
   );
@@ -2242,4 +2244,60 @@ test('highlights: notes can be added and edited, and a highlight removed, down t
   await expect(page.getByText('No highlights yet.')).toBeVisible();
   await page.getByRole('link', { name: /^Today/ }).click();
   await expect(page.getByText('No highlights yet.')).toBeVisible();
+});
+
+test('later: a page is saved by its address, from the field or the palette; one that is not a page says so', async ({
+  page,
+}) => {
+  await open(page, '/later');
+  const field = page.getByLabel('Page address');
+  await field.fill('https://example.com/paper.pdf');
+  await page.getByRole('button', { name: 'Save page' }).click();
+  await expect(page.getByRole('alert')).toContainText('That address is not a web page.');
+  await expect(page.getByRole('alert')).toContainText('https://example.com/paper.pdf');
+  await expect(page).toHaveScreenshot('later-page-problem-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  await field.fill('https://example.com/a-page');
+  await expect(page.getByRole('alert')).toBeHidden();
+  await field.press('Enter');
+  const row = page.getByRole('row', { name: /A saved example page/ });
+  await expect(row).toContainText('example.com');
+  await expect(row.getByTitle('Web pages')).toBeVisible();
+  await expect(field).toHaveValue('');
+  await expect(page.getByRole('link', { name: /^Read later/ })).toHaveText(/6$/);
+  await expect(page.getByRole('link', { name: /^Web pages/ })).toHaveText(/1$/);
+
+  await page.getByRole('link', { name: /^Stream/ }).click();
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.getByRole('combobox').fill('https://blog.example/post');
+  await page.getByRole('option', { name: 'Save page: https://blog.example/post' }).click();
+  await expect(page).toHaveURL(/\/later$/);
+  await expect(page.getByRole('row', { name: /blog\.example/ })).toBeVisible();
+});
+
+test('stream: a saved page can be removed, after asking', async ({ page }) => {
+  await open(page, '/later');
+  await page.getByLabel('Page address').fill('https://example.com/a-page');
+  await page.getByLabel('Page address').press('Enter');
+  await expect(page.getByRole('row', { name: /A saved example page/ })).toBeVisible();
+
+  await page.getByRole('link', { name: /^Web pages/ }).click();
+  await page.getByRole('button', { name: 'Remove', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Remove page' });
+  await expect(dialog).toContainText('Remove A saved example page?');
+  await expect(page).toHaveScreenshot('stream-remove-page-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('link', { name: /^Web pages/ })).toHaveText(/1$/);
+
+  await page.getByRole('button', { name: 'Remove', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Remove page' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('link', { name: /^Web pages/ })).toHaveText(/0$/);
+  await expect(page.getByText('No pages saved yet.')).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Read later/ })).toHaveText(/5$/);
+  // No other item offers it.
+  await page.getByRole('link', { name: /^Stream/ }).click();
+  await expect(page.getByRole('button', { name: 'Remove', exact: true })).toHaveCount(0);
 });

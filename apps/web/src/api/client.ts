@@ -109,6 +109,8 @@ export const api = {
   security: () => call<Schemas['SecurityOut']>('GET', 'security'),
   feeds: () => call<Feed[]>('GET', 'feeds'),
   addFeed: (url: string) => call<Feed>('POST', 'feeds', { url } satisfies Schemas['FeedIn']),
+  savePage: (url: string) => call<Item>('POST', 'pages', { url } satisfies Schemas['FeedIn']),
+  removePage: (id: number) => call<undefined>('DELETE', `items/${String(id)}`),
   removeFeed: (id: number) => call<undefined>('DELETE', `feeds/${String(id)}`),
   items: (query: ItemQuery = {}) => {
     const wanted = Object.entries(query).filter(([, value]) => value !== undefined && value !== '');

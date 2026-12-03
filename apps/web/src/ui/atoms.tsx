@@ -29,6 +29,7 @@ export const SOURCES = {
   HN: { name: 'Hacker News', tone: 'a2' },
   YT: { name: 'YouTube', tone: 'a4' },
   RSS: { name: 'RSS', tone: 'a2' },
+  WEB: { name: 'Web pages', tone: 'a2' },
 } as const satisfies Record<string, { name: string; tone: Tone }>;
 
 export type Source = keyof typeof SOURCES;

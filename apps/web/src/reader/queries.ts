@@ -98,6 +98,35 @@ export function useChangeItem() {
   });
 }
 
+/**
+ * Saves a web page by its address. The server fetches it before it answers. Named, so that
+ * Read later can show one sent from the command palette.
+ */
+export function useSavePage() {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationKey: ['page'],
+    mutationFn: api.savePage,
+    onSuccess: () =>
+      Promise.all(['items', 'counts'].map((key) => queries.invalidateQueries({ queryKey: [key] }))),
+  });
+}
+
+/** Removes a page the owner saved. Its highlights and watch matches go with it. */
+export function useRemovePage() {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: api.removePage,
+    // Not the item itself: it is gone, and asking for it again would only fail.
+    onSuccess: () =>
+      Promise.all(
+        ['items', 'counts', 'highlights', 'watches'].map((key) =>
+          queries.invalidateQueries({ queryKey: [key] }),
+        ),
+      ),
+  });
+}
+
 /** How long ago, in the stream's short form: "12m", "6h", "3d". */
 export function age(iso: string, now: number): string {
   const minutes = Math.max(0, Math.floor((now - Date.parse(iso)) / 60_000));
@@ -122,14 +151,14 @@ export type Kind = (typeof KINDS)[number];
 /** What sort of thing an item is, for the Saved screen. */
 export function kindOf(item: Pick<Item, 'source' | 'media'>): Kind {
   if (item.media === 'Video') return 'Video';
-  if (item.source === 'RSS') return 'Article';
+  if (item.source === 'RSS' || item.source === 'WEB') return 'Article';
   if (item.source === 'X') return 'Post';
   return 'Thread';
 }
 
 /** What Munim holds of a saved item. */
 export function heldOf(item: Pick<Item, 'source' | 'media' | 'replies'>): string {
-  if (item.source === 'RSS') return 'Full text';
+  if (item.source === 'RSS' || item.source === 'WEB') return 'Full text';
   const comments = `${String(item.replies)} ${item.replies === 1 ? 'comment' : 'comments'}`;
   return item.replies ? comments : 'Text';
 }
