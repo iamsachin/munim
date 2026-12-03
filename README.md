@@ -43,8 +43,9 @@ need in a file named `.env` beside `compose.yaml`, then run `docker compose up -
 
 Behind a reverse proxy, set `MUNIM_TRUSTED_PROXIES` to the number of proxies in front. Without it,
 every visitor looks to Munim like the proxy itself, so the wait after wrong passphrases is shared
-by everyone rather than counted per visitor. The proxy must add to the `X-Forwarded-For` header,
-as nginx, Caddy and Traefik do by default. Never set it without a proxy: the header would then be
+by everyone rather than counted per visitor. The proxy must add to the `X-Forwarded-For` header.
+Caddy and Traefik do by default; nginx does not, and needs
+`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` beside its `proxy_pass`. Never set it without a proxy: the header would then be
 whatever a visitor chose to send.
 
 ## Signing in by email

@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import { Button } from './Button';
 
 /** The narrowest the reading pane can be dragged, and how far an arrow key moves its edge. */
@@ -39,6 +39,8 @@ export function usePane(name: string, beside: number) {
   const [state, setState] = useState(() => kept(key));
   // The element that holds the list and the pane, kept as state so that it can be handed on.
   const [grid, setGrid] = useState<HTMLElement | null>(null);
+  // The width under the pointer during a drag, not yet kept.
+  const moving = useRef<number | null>(null);
 
   const keep = (next: Kept) => {
     setState(next);
@@ -61,10 +63,22 @@ export function usePane(name: string, beside: number) {
     toggle: () => {
       keep({ ...state, filled: !state.filled });
     },
-    /** The pointer is at `x`: the pane's edge follows it. */
+    /**
+     * The pointer is at `x`: the pane's edge follows it. While it moves, the width is set on
+     * the element itself, so a long thread is not drawn again at every step; `drop` keeps it.
+     */
     drag: (x: number) => {
       const box = grid?.getBoundingClientRect();
-      if (box) widen(box.right - x);
+      if (!box) return;
+      const width = Math.round(Math.max(NARROWEST, Math.min(box.width - beside, box.right - x)));
+      // The first step leaves the screen's own split, which is not sized by the variable.
+      if (state.width === null) keep({ ...state, width });
+      grid?.style.setProperty('--pane', `${String(width)}px`);
+      moving.current = width;
+    },
+    drop: () => {
+      if (moving.current !== null) keep({ ...state, width: moving.current });
+      moving.current = null;
     },
     /** By keyboard, from the width it has now. */
     nudge: (now: number, by: number) => {
@@ -110,6 +124,8 @@ export function PaneEdge({ pane }: { pane: Pane }) {
       onPointerMove={(e) => {
         if (e.currentTarget.hasPointerCapture(e.pointerId)) pane.drag(e.clientX);
       }}
+      onPointerUp={pane.drop}
+      onLostPointerCapture={pane.drop}
       onDoubleClick={pane.reset}
       onKeyDown={(e) => {
         const by = e.key === 'ArrowLeft' ? STEP : e.key === 'ArrowRight' ? -STEP : 0;
