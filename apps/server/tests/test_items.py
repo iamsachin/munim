@@ -2,7 +2,9 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
+from django.db import connection
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from reader.blocks import from_text
@@ -346,3 +348,11 @@ def test_a_folded_reply_stays_folded_when_the_thread_is_fetched_again(owner_clie
     item.refresh_from_db()
     # The fold of the reply that went was dropped with it.
     assert item.folded == []
+
+
+def test_a_list_does_not_read_the_replies_it_does_not_show(stream: Client) -> None:
+    with CaptureQueriesContext(connection) as asked:
+        assert stream.get("/api/items").status_code == 200
+    rows = next(q["sql"] for q in asked if 'FROM "reader_item"' in q["sql"] and "LIMIT" in q["sql"])
+    assert '"reader_item"."title"' in rows
+    assert '"reader_item"."comments"' not in rows and '"reader_item"."search"' not in rows

@@ -26,6 +26,9 @@ COPY --from=web /src/apps/web/dist /app/web
 ENV MUNIM_DATA_DIR=/data
 # Gathers the admin's files. The two values only let the settings load; nothing here uses them.
 RUN MUNIM_SECRET_KEY=build MUNIM_DB_PASSWORD=build python manage.py collectstatic --no-input
+# The web app's files, compressed once here; WhiteNoise serves the smaller copy to a browser
+# that takes it.
+RUN python -m whitenoise.compress /app/web
 
 # Runs as its own user, which owns nothing but the data folder.
 RUN useradd --system --uid 10001 munim && mkdir /data && chown munim /data

@@ -5,6 +5,7 @@ import httpx
 import pytest
 from django.db import connection
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from procrastinate.contrib.django import app
 
@@ -580,3 +581,21 @@ def test_a_nul_in_a_feeds_words_is_dropped_not_fatal(owner_client: Client, web: 
     web(ok(RSS.replace(b"A year of running", b"A year\x00 of running")))
     assert post(owner_client, "feeds", {"url": "https://lowtech.example/feed"}).status_code == 201
     assert Item.objects.filter(title="A year of running my own feed reader").exists()
+
+
+def test_a_feed_polled_again_unchanged_rewrites_nothing_and_the_list_is_one_query(
+    owner_client: Client, web: Any, django_assert_max_num_queries: Any
+) -> None:
+    web(ok(RSS))
+    for name in ("one", "two", "three"):
+        post(owner_client, "feeds", {"url": f"https://{name}.example/feed"})
+    feed = Feed.objects.first()
+    assert feed is not None
+    with CaptureQueriesContext(connection) as asked:
+        feeds.refresh(feed)
+    assert not [q for q in asked if q["sql"].startswith(('UPDATE "reader_item"', "INSERT"))]
+
+    # However many feeds there are, their counts come in one query (and the session's few).
+    with django_assert_max_num_queries(6):
+        listed = owner_client.get("/api/feeds").json()
+    assert [(f["articles"], f["kept"]) for f in listed] == [(2, 0)] * 3

@@ -23,3 +23,9 @@ def test_the_openapi_document_describes_the_api(client: Client) -> None:
     document = client.get("/api/openapi.json").json()
     assert document["info"]["title"] == "Munim"
     assert "/api/health" in document["paths"]
+
+
+def test_every_answer_says_what_a_page_may_load(client: Client, db: None) -> None:
+    policy = client.get("/api/health")["Content-Security-Policy"]
+    assert "default-src 'self'" in policy and "frame-ancestors 'none'" in policy
+    assert "frame-src https://www.youtube-nocookie.com" in policy

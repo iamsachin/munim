@@ -266,7 +266,17 @@ def store(feed: Feed, parsed: Parsed, fetched: Download) -> None:
         feed.fetched_at = timezone.now()
         feed.problem = ""
         feed.save()
+        # What is already held as it was sent is left alone: most polls bring nothing new, and
+        # each entry written again is its whole text written again.
+        held = {
+            guid: (url, title, blocks, at)
+            for guid, url, title, blocks, at in feed.items.values_list(
+                "guid", "url", "title", "blocks", "published_at"
+            )
+        }
         for entry in parsed.entries:
+            if held.get(entry.guid) == (entry.url, entry.title, entry.blocks, entry.published_at):
+                continue
             Item.objects.update_or_create(
                 feed=feed,
                 guid=entry.guid,

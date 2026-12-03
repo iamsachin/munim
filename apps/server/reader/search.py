@@ -6,7 +6,7 @@ from django.contrib.postgres.search import SearchQuery
 from django.db import connection
 from django.db.models import Q
 
-from reader.models import SEARCH_LANGUAGE, SEARCHED_CHARACTERS, Item
+from reader.models import SEARCH_LANGUAGE, SEARCHED_CHARACTERS, Feed, Item
 
 _WORD = re.compile(r"[^\W_]+")
 # A quoted phrase, an exclusion (-word) or an alternative (OR): the owner is writing a query.
@@ -35,10 +35,13 @@ def matching(typed: str) -> tuple[Q, Q | None]:
 
     # A word half typed is not yet a form the text search knows, so titles are also matched
     # letter by letter from the start of each word.
-    in_title, in_feed = Q(), Q()
+    in_title, named = Q(), Feed.objects.all()
     for word in words:
         in_title &= Q(title__iregex=rf"\m{word}")
-        in_feed &= Q(feed__title__iregex=rf"\m{word}")
+        named = named.filter(title__iregex=rf"\m{word}")
+    # The feeds so named are found first, by themselves. Asked for across the join, they make
+    # Postgres read every item's words instead of using the index on them.
+    in_feed = Q(feed_id__in=list(named.values_list("pk", flat=True)))
     return all_words(" <-> ") | in_feed, all_words(" & ") | in_title | in_feed
 
 
