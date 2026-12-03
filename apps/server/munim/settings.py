@@ -25,7 +25,14 @@ DEBUG = env("DEBUG", "0") == "1"
 # supply its own, and starts with an error rather than with a guessable one.
 SECRET_KEY = env("SECRET_KEY", "dev-only-not-secret" if DEBUG else None)  # noqa: S105
 
-ALLOWED_HOSTS = [h.strip() for h in env("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")]
+# The names the install is reached by, and always this machine's own: the container's health
+# check asks the app as 127.0.0.1, and an install that listed only its public name would
+# refuse it and be marked unhealthy.
+ALLOWED_HOSTS = [
+    *(h.strip() for h in env("ALLOWED_HOSTS", "").split(",") if h.strip()),
+    "localhost",
+    "127.0.0.1",
+]
 
 # Origins, other than the server's own, whose pages may call the API: the address people type
 # when Munim sits behind a reverse proxy, e.g. "https://munim.example.com". In development the
