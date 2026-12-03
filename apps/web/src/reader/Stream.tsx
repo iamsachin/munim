@@ -22,11 +22,12 @@ import { Cell, RowButton, Table, TableBody, TableHeader, TableRow, Th } from '..
 import { AskCard } from './AskCard';
 import { Blocks } from './Blocks';
 import { EMPTY } from './copy';
+import { foldsOf } from './folds';
 import { NO_REPLY } from './marks';
 import { RemovePage } from './RemovePage';
 import { marksFor, type Cited } from './units';
 import { MediaPreview } from './MediaPreview';
-import { age, TEXTS, useChangeItem, useItem, useItems } from './queries';
+import { age, TEXTS, useChangeItem, useFoldReply, useItem, useItems } from './queries';
 
 const COLS = 'grid-cols-[34px_minmax(0,1fr)_40px_30px_16px]';
 const FILTERS = ['All', 'Unread', 'Saved', 'Video'] as const;
@@ -471,7 +472,10 @@ function Thread({
   const matches = useFoundMarks(
     scroller,
     text,
-    `${String(id)} ${JSON.stringify(item.data?.found)} ${cited?.quote ?? ''}`,
+    // And whenever a reply is folded or unfolded: its matches go and come with it.
+    `${String(id)} ${JSON.stringify(item.data?.found)} ${cited?.quote ?? ''} ${
+      item.data?.comments.map((c) => (c.folded ? 1 : 0)).join('') ?? ''
+    }`,
   );
   // What to mark in the text and in each reply: highlights, and what the search matched.
   const marks = useMemo(() => {
@@ -483,6 +487,13 @@ function Thread({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item.data, cited?.quote, cited?.reply]);
   const change = useChangeItem();
+  const fold = useFoldReply();
+  // How each reply is drawn. One a search matched in, or a citation points at, is never hidden.
+  const folds = useMemo(() => {
+    const replies = item.data?.comments ?? [];
+    const open = replies.flatMap((_, n) => (marks[n + 1]?.some((u) => u.found.length) ? [n] : []));
+    return foldsOf(replies, new Set(open));
+  }, [item.data, marks]);
   const frame = 'flex min-h-0 min-w-0 flex-col gap-12 border-l border-line bg-panel p-14';
 
   if (!item.data) {
@@ -569,23 +580,45 @@ function Thread({
                 className="pb-12"
               />
             )}
-            {it.comments.map((c, n) => (
-              <div
-                key={n}
-                style={{ '--depth': c.depth } as CSSProperties}
-                className="thread-indent border-b border-l border-b-rule border-l-line py-dn-4 pl-10"
-              >
-                <span className="font-semibold text-a2">{c.who}</span>{' '}
-                <span className="font-mono text-code text-mute">{c.meta}</span>
-                <Blocks
-                  compact
-                  blocks={c.blocks}
-                  where={{ item: it.id, reply: n }}
-                  marks={marks[n + 1]}
-                  links={it.links}
-                />
-              </div>
-            ))}
+            {it.comments.map((c, n) => {
+              const drawn = folds[n];
+              if (!drawn || drawn.hidden) return null;
+              return (
+                <div
+                  key={n}
+                  style={{ '--depth': c.depth } as CSSProperties}
+                  className="thread-indent border-b border-l border-b-rule border-l-line py-dn-4 pl-10"
+                >
+                  <div className="flex items-baseline gap-6">
+                    <span className="font-semibold text-a2">{c.who}</span>
+                    <span className="font-mono text-code text-mute">
+                      {c.meta}
+                      {drawn.folded && ` · ${String(drawn.hides)} hidden`}
+                    </span>
+                    {/* Folded, a reply is this one line; the replies under it go with it. */}
+                    <Button
+                      className="-my-3 ml-auto shrink-0 self-center font-sans"
+                      aria-expanded={!drawn.folded}
+                      aria-label={`${drawn.folded ? 'Unfold' : 'Fold'} reply by ${c.who}`}
+                      onClick={() => {
+                        fold.mutate({ id: it.id, reply: n, folded: !drawn.folded });
+                      }}
+                    >
+                      {drawn.folded ? '+' : '−'}
+                    </Button>
+                  </div>
+                  {!drawn.folded && (
+                    <Blocks
+                      compact
+                      blocks={c.blocks}
+                      where={{ item: it.id, reply: n }}
+                      marks={marks[n + 1]}
+                      links={it.links}
+                    />
+                  )}
+                </div>
+              );
+            })}
             {/* A feed article has no replies to wait for, so it does not say "none yet". */}
             {it.comments.length === 0 && !isArticle && (
               <EmptyState compact>

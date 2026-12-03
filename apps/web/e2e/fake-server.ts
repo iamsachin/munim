@@ -317,6 +317,8 @@ export async function fakeServer(page: Page, start: State = 'open') {
       },
     ],
   };
+  // The replies folded, each as "item reply".
+  const folded = new Set<string>();
   let digestsOn = true;
   let digests = {
     daily: {
@@ -944,6 +946,12 @@ export async function fakeServer(page: Page, start: State = 'open') {
       items.splice(0, items.length, ...items.filter((item) => item.id !== Number(removed)));
       return reply(204);
     }
+    const [, inItem, nth] = /^PATCH items\/(\d+)\/replies\/(\d+)$/.exec(call) ?? [];
+    if (inItem && nth) {
+      if (body.folded) folded.add(`${inItem} ${nth}`);
+      else folded.delete(`${inItem} ${nth}`);
+      return reply(204);
+    }
     if (call === 'POST pages') {
       const url = String(body.url);
       if (url.endsWith('.pdf')) return refuse(422, 'That address is not a web page.');
@@ -1055,9 +1063,10 @@ export async function fakeServer(page: Page, start: State = 'open') {
             : []),
           ...(item.title === RICH_TITLE ? richBlocks(item.id) : item.paragraphs.map(paragraph)),
         ],
-        comments: item.comments.map(({ text: said, ...comment }) => ({
+        comments: item.comments.map(({ text: said, ...comment }, n) => ({
           ...comment,
           blocks: [paragraph(said)],
+          folded: folded.has(`${String(item.id)} ${String(n)}`),
         })),
         highlights: highlights.filter((highlight) => highlight.item_id === item.id),
         links: item.title === RICH_TITLE ? richLinks(item.id) : [],

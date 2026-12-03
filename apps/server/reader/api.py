@@ -10,7 +10,7 @@ import httpx
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Count, Max, Q, QuerySet
-from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
+from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import Field, Router, Schema, Status
@@ -43,6 +43,7 @@ from reader.models import (
     Sender,
     Source,
     Watch,
+    reply_key,
 )
 
 router = Router(tags=["reader"], auth=Open())
@@ -162,6 +163,8 @@ class Comment(Schema):
     # Nesting level, 0 for a top-level reply.
     depth: int
     blocks: list[Block]
+    # Whether the owner folded it. The browser then hides it and the replies under it.
+    folded: bool
 
 
 class HighlightPlace(Schema):
@@ -385,6 +388,28 @@ def save_page(request: HttpRequest, body: FeedIn) -> Status[dict[str, Any]] | St
         return Status(422, Error(detail=str(problem)))
 
 
+class ReplyPatch(Schema):
+    folded: bool
+
+
+@router.patch("/items/{item_id}/replies/{index}", response={204: None})
+def fold_reply(request: HttpRequest, item_id: int, index: int, body: ReplyPatch) -> Status[None]:
+    """Folds a reply, or unfolds it. Folds of replies that are no longer there are dropped.
+
+    shortcut: the reply is named by its place in the thread as the browser last saw it. If the
+    thread was fetched again in between, another reply is folded, which the owner sees at once
+    and can undo; send the reply's key instead if that ever bites.
+    """
+    item = get_object_or_404(Item, pk=item_id)
+    if not 0 <= index < len(item.comments):
+        raise Http404
+    key = reply_key(item.comments[index])
+    here = {reply_key(reply) for reply in item.comments} - {key}
+    item.folded = [k for k in item.folded if k in here] + ([key] if body.folded else [])
+    item.save(update_fields=["folded"])
+    return Status(204, None)
+
+
 @router.delete("/items/{item_id}", response={204: None})
 def remove_page(request: HttpRequest, item_id: int) -> Status[None]:
     """Removes a page the owner saved or an email that arrived, with its highlights and watch
@@ -481,8 +506,10 @@ def _age(at: datetime, now: datetime) -> str:
 
 def _comments(item: Item) -> list[dict[str, Any]]:
     now = timezone.now()
+    folded = set(item.folded)
     return [
         {
+            "folded": reply_key(comment) in folded,
             "who": comment["who"],
             "meta": _age(datetime.fromisoformat(comment["at"]), now),
             "depth": comment["depth"],

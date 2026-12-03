@@ -306,3 +306,43 @@ def test_items_need_an_open_session(stream: Client) -> None:
     assert stream.get(path).status_code == 423
     assert stream.patch(path, {"saved": True}, "application/json").status_code == 423
     assert Item.objects.filter(saved_at__isnull=False).count() == 0
+
+
+def test_a_folded_reply_stays_folded_when_the_thread_is_fetched_again(owner_client: Client) -> None:
+    def reply(who: str, minute: int, depth: int = 0) -> dict[str, Any]:
+        at = f"2026-12-01T10:{minute:02d}:00+00:00"
+        return {"who": who, "at": at, "depth": depth, "blocks": []}
+
+    item = Item.objects.create(
+        source="HN",
+        guid="1",
+        title="A story",
+        published_at=timezone.now(),
+        comments=[reply("ana", 1), reply("ben", 2, 1), reply("cy", 3)],
+    )
+
+    def fold(index: int, folded: bool) -> int:
+        path = f"/api/items/{item.pk}/replies/{index}"
+        return owner_client.patch(
+            path, {"folded": folded}, content_type="application/json"
+        ).status_code
+
+    def folded() -> list[str]:
+        opened = owner_client.get(f"/api/items/{item.pk}").json()
+        return [c["who"] for c in opened["comments"] if c["folded"]]
+
+    assert folded() == []
+    assert fold(1, True) == 204 and fold(2, True) == 204
+    assert folded() == ["ben", "cy"]
+    assert fold(3, True) == 404
+
+    # The discussion grew and one reply went: the folds follow their replies, not their places.
+    item.refresh_from_db()
+    item.comments = [reply("new", 0), reply("ana", 1), reply("ben", 2, 1)]
+    item.save()
+    assert folded() == ["ben"]
+    assert fold(2, False) == 204
+    assert folded() == []
+    item.refresh_from_db()
+    # The fold of the reply that went was dropped with it.
+    assert item.folded == []

@@ -73,6 +73,7 @@ def _item(item: Item) -> dict[str, Any]:
         "text": item.body,
         "blocks": item.blocks,
         "comments": item.comments,
+        "folded": item.folded,
     }
 
 

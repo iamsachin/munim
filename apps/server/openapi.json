@@ -542,6 +542,36 @@
         "security": [{ "Open": [] }]
       }
     },
+    "/api/items/{item_id}/replies/{index}": {
+      "patch": {
+        "operationId": "reader_api_fold_reply",
+        "summary": "Fold Reply",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "schema": { "title": "Item Id", "type": "integer" },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "schema": { "title": "Index", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "description": "Folds a reply, or unfolds it. Folds of replies that are no longer there are dropped.\n\nshortcut: the reply is named by its place in the thread as the browser last saw it. If the\nthread was fetched again in between, another reply is folded, which the owner sees at once\nand can undo; send the reply's key instead if that ever bites.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ReplyPatch" } }
+          },
+          "required": true
+        },
+        "security": [{ "Open": [] }]
+      }
+    },
     "/api/items/{item_id}": {
       "delete": {
         "operationId": "reader_api_remove_page",
@@ -1702,6 +1732,12 @@
         "title": "ItemOut",
         "type": "object"
       },
+      "ReplyPatch": {
+        "properties": { "folded": { "title": "Folded", "type": "boolean" } },
+        "required": ["folded"],
+        "title": "ReplyPatch",
+        "type": "object"
+      },
       "Code": {
         "properties": {
           "type": { "const": "code", "title": "Type", "type": "string" },
@@ -1742,9 +1778,10 @@
             },
             "title": "Blocks",
             "type": "array"
-          }
+          },
+          "folded": { "title": "Folded", "type": "boolean" }
         },
-        "required": ["who", "meta", "depth", "blocks"],
+        "required": ["who", "meta", "depth", "blocks", "folded"],
         "title": "Comment",
         "type": "object"
       },

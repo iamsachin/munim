@@ -88,6 +88,11 @@ class Channel(models.Model):
         return self.title
 
 
+def reply_key(reply: dict[str, Any]) -> str:
+    """What a reply is known by across fetches: its author and the moment it was written."""
+    return f"{reply['who']} {reply['at']}"
+
+
 class Item(models.Model):
     """One thing in the stream: a feed article, or a story from another source."""
 
@@ -132,6 +137,10 @@ class Item(models.Model):
         output_field=SearchVectorField(),
         db_persist=True,
     )
+
+    # The replies the owner folded, each named by who wrote it and when (see `reply_key`), so
+    # a fold holds when the discussion is fetched again and its replies have moved.
+    folded = models.JSONField(default=list, blank=True)
 
     class Meta:
         ordering = ["-published_at", "-id"]
