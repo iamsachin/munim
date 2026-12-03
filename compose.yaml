@@ -31,6 +31,8 @@ services:
       MUNIM_EMAIL_FROM: ${MUNIM_EMAIL_FROM:-}
       MUNIM_OWNER_EMAIL: ${MUNIM_OWNER_EMAIL:-}
       MUNIM_CODES_TO_LOG: ${MUNIM_CODES_TO_LOG:-0}
+      # How many processes answer the browser. 1 on a server with little memory.
+      MUNIM_WEB_PROCESSES: ${MUNIM_WEB_PROCESSES:-2}
       # Both set: newsletters sent to that address are collected from Resend.
       MUNIM_RESEND_KEY: ${MUNIM_RESEND_KEY:-}
       MUNIM_NEWSLETTER_ADDRESS: ${MUNIM_NEWSLETTER_ADDRESS:-}
