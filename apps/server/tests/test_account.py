@@ -408,3 +408,15 @@ def test_a_made_up_forwarded_address_does_not_buy_more_guesses(
         guess = sign_in("a guess", forwarded=f"10.0.0.{n}, 192.0.2.50")
         assert guess[1] == 401
     assert sign_in(forwarded="10.0.0.200, 192.0.2.50")[1] == 429
+
+
+def test_the_ai_box_is_hidden_until_asked_for_and_the_choice_is_kept(
+    owner_client: Client, client: Client
+) -> None:
+    assert owner_client.get("/api/ai-tools").json() == {"shown": False}
+    shown = {"shown": True}
+    assert owner_client.put("/api/ai-tools", shown, "application/json").json() == shown
+    assert owner_client.get("/api/ai-tools").json() == shown
+    # Not without an open session.
+    owner_client.post("/api/sign-out")
+    assert owner_client.get("/api/ai-tools").status_code == 401

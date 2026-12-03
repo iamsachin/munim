@@ -116,6 +116,7 @@ def export() -> IO[bytes]:
                     "ai_models": {c.feature: f"{c.provider}/{c.model}" for c in chosen},
                     "ai_limit": prefs.ai_limit,
                     "digest_on": prefs.digest_on,
+                    "ai_tools": prefs.ai_tools,
                     "time_zone": prefs.time_zone,
                     "ai_prices": {
                         f"{p.provider}/{p.model}": {"input": p.input, "output": p.output}

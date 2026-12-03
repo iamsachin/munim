@@ -43,6 +43,9 @@ class Preferences(models.Model):
     # The owner's time zone, as their browser named it when Digest was switched on ("" until
     # then): "at seven" is on their clock, not the server's.
     time_zone = models.CharField(max_length=64, blank=True)
+    # Whether an open item shows its AI box (the Ask field and "Summarize this ..."). Hidden
+    # until the owner asks for it with the AI button.
+    ai_tools = models.BooleanField(default=False)
 
     def __str__(self) -> str:
         return "preferences"

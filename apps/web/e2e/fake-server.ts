@@ -319,6 +319,8 @@ export async function fakeServer(page: Page, start: State = 'open') {
   };
   // The replies folded, each as "item reply".
   const folded = new Set<string>();
+  // The AI box on an open item is hidden until asked for.
+  let aiTools = false;
   let digestsOn = true;
   let digests = {
     daily: {
@@ -607,6 +609,11 @@ export async function fakeServer(page: Page, start: State = 'open') {
     if (state === 'locked') return refuse(423, 'Locked');
     if (call === 'POST active') return reply(204);
     if (call === 'GET devices') return reply(200, devices);
+    if (call === 'GET ai-tools') return reply(200, { shown: aiTools });
+    if (call === 'PUT ai-tools') {
+      aiTools = Boolean(body.shown);
+      return reply(200, { shown: aiTools });
+    }
     if (call === 'GET lock-settings') return reply(200, { minutes });
     if (call === 'GET security') {
       const sealed = Object.values(aiKeys).filter(Boolean).length;

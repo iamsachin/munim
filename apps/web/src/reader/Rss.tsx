@@ -9,10 +9,10 @@ import { Input } from '../ui/Input';
 import { Modal } from '../ui/Modal';
 import { PaneEdge, PaneFill, usePane } from '../ui/pane';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
-import { AskCard } from './AskCard';
+import { AiToolsButton, AskCard } from './AskCard';
 import { Blocks } from './Blocks';
 import { EMPTY, removalOf } from './copy';
-import { age, useChangeItem, useFeeds, useItem, useItems } from './queries';
+import { age, useAiTools, useChangeItem, useFeeds, useItem, useItems } from './queries';
 import { marksFor } from './units';
 
 export function Rss() {
@@ -22,6 +22,7 @@ export function Rss() {
   const change = useChangeItem();
   const [chosenFeed, setChosenFeed] = useState<number | undefined>(undefined);
   const [pane, paneGrid] = usePane('rss', 460);
+  const ai = useAiTools();
   const [chosen, setChosen] = useState<number | undefined>(undefined);
   const [url, setUrl] = useState('');
   // Ages are worked out against one moment, so they do not change while the screen is open.
@@ -85,7 +86,11 @@ export function Rss() {
         move(-1);
       },
       a: () => {
-        focusId('item-ask');
+        // The AI box may be hidden: it is shown, and its field takes the cursor once drawn.
+        ai.show();
+        requestAnimationFrame(() => {
+          focusId('item-ask');
+        });
       },
       f: pane.toggle,
     },
@@ -257,12 +262,13 @@ export function Rss() {
                   Open original
                 </Button>
               )}
+              <AiToolsButton ai={ai} />
               <PaneFill pane={pane} />
             </div>
             <h2 className="text-headline leading-headline font-semibold text-pretty">
               {current.title}
             </h2>
-            <AskCard what="article" item={current.id} />
+            {ai.shown && <AskCard what="article" item={current.id} />}
             {article.isPending && <LoadingRows what="the article" rows={4} />}
             {article.isError && (
               <ErrorState what="the article" onRetry={() => void article.refetch()} />

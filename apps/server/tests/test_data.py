@@ -115,6 +115,7 @@ def test_the_export_holds_everything_the_owner_put_in_and_no_secrets(filled: Cli
             "ai_models": {"ask": "openai/gpt-example"},
             "ai_limit": "10.00",
             "digest_on": False,
+            "ai_tools": False,
             "time_zone": "",
             "ai_prices": {"openai/gpt-example": {"input": "2.0000", "output": "8.0000"}},
         }
