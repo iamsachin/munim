@@ -47,3 +47,24 @@ export function foldsOf(
   });
   return folds;
 }
+
+/** The deepest level a reply is indented to. Deeper ones line up there. */
+export const DEEPEST = 6;
+
+/**
+ * Whose thread line runs down at each level to the left of each reply: the replies it is under,
+ * outermost first, and last the reply itself. A line is its reply's fold control, all the way
+ * down the replies under it.
+ */
+export function linesOf(replies: readonly { depth: number }[]): number[][] {
+  const path: number[] = [];
+  return replies.map((reply, n) => {
+    const depth = Math.min(Math.max(reply.depth, 0), DEEPEST);
+    path.length = depth;
+    // A reply deeper than the one above it by more than a level has no reply at the levels
+    // between: those lines are its own.
+    for (let level = 0; level < depth; level++) path[level] ??= n;
+    path.push(n);
+    return [...path];
+  });
+}

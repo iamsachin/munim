@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { foldsOf } from './folds';
+import { foldsOf, linesOf } from './folds';
 
 const thread = (...replies: [depth: number, folded?: boolean][]) =>
   replies.map(([depth, folded = false]) => ({ depth, folded }));
@@ -20,4 +20,14 @@ test('a reply that must be seen is drawn open, with those above it', () => {
   // The third reply is where a search matched: its two parents open, its folded sibling's
   // subtree and the last reply stay as they were.
   expect(drawn(foldsOf(replies, new Set([2])))).toBe('o o o o +1');
+});
+
+test('each reply has the lines of the replies it is under, then its own', () => {
+  expect(linesOf(thread([0], [1], [2], [1], [0]))).toEqual([[0], [0, 1], [0, 1, 2], [0, 3], [4]]);
+});
+
+test('a reply past the deepest level lines up there, and a skipped level is its own', () => {
+  const deep = linesOf(thread([0], [1], [2], [3], [4], [5], [6], [7]));
+  expect(deep[7]).toEqual([0, 1, 2, 3, 4, 5, 7]);
+  expect(linesOf(thread([0], [2]))[1]).toEqual([0, 1, 1]);
 });

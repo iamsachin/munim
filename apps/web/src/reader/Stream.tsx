@@ -23,7 +23,7 @@ import { Cell, RowButton, Table, TableBody, TableHeader, TableRow, Th } from '..
 import { AiToolsButton, AskCard } from './AskCard';
 import { Blocks } from './Blocks';
 import { EMPTY } from './copy';
-import { foldsOf } from './folds';
+import { foldsOf, linesOf } from './folds';
 import { NO_REPLY } from './marks';
 import { RemovePage } from './RemovePage';
 import { marksFor, type Cited } from './units';
@@ -522,6 +522,9 @@ function Thread({
     const open = replies.flatMap((_, n) => (marks[n + 1]?.some((u) => u.found.length) ? [n] : []));
     return foldsOf(replies, new Set(open));
   }, [item.data, marks]);
+  const lines = useMemo(() => linesOf(item.data?.comments ?? []), [item.data]);
+  // The reply whose line is under the pointer, or has the keyboard: it is lit all the way down.
+  const [hot, setHot] = useState<number | null>(null);
   const frame = cx(
     'relative flex min-h-0 min-w-0 flex-col gap-12 border-l border-line bg-panel p-14',
     // Expanded, the text keeps a line length that is easy to read, in the middle.
@@ -627,38 +630,85 @@ function Thread({
               const drawn = folds[n];
               if (!drawn || drawn.hidden) return null;
               return (
-                <div
-                  key={n}
-                  style={{ '--depth': c.depth } as CSSProperties}
-                  className="thread-indent border-b border-l border-b-rule border-l-line py-dn-4 pl-10"
-                >
-                  <div className="flex items-baseline gap-6">
-                    <span className="font-semibold text-a2">{c.who}</span>
-                    <span className="font-mono text-code text-mute">
-                      {c.meta}
-                      {drawn.folded && ` · ${String(drawn.hides)} hidden`}
-                    </span>
-                    {/* Folded, a reply is this one line; the replies under it go with it. */}
-                    <Button
-                      className="-my-3 ml-auto shrink-0 self-center font-sans"
-                      aria-expanded={!drawn.folded}
-                      aria-label={`${drawn.folded ? 'Unfold' : 'Fold'} reply by ${c.who}`}
-                      onClick={() => {
-                        fold.mutate({ id: it.id, reply: n, folded: !drawn.folded });
-                      }}
-                    >
-                      {drawn.folded ? '+' : '−'}
-                    </Button>
+                <div key={n} className="flex">
+                  {/* The thread lines: each is the fold control of the reply it runs down
+                      from, here and beside every reply under that one. */}
+                  {lines[n]?.map((owner, level) => {
+                    const own = owner === n;
+                    const lit = hot === owner;
+                    const over = {
+                      onPointerEnter: () => {
+                        setHot(owner);
+                      },
+                      onPointerLeave: () => {
+                        setHot(null);
+                      },
+                    };
+                    const look = cx(
+                      'relative shrink-0 cursor-pointer outline-none before:absolute before:inset-y-0 before:left-0',
+                      lit ? 'before:w-2 before:bg-accent' : 'before:w-px before:bg-line',
+                    );
+                    return own ? (
+                      <button
+                        key={level}
+                        type="button"
+                        aria-expanded={!drawn.folded}
+                        aria-label={`${drawn.folded ? 'Unfold' : 'Fold'} reply by ${c.who}`}
+                        // Folded, a plus stands where the line was.
+                        className={cx(
+                          look,
+                          'w-11 text-left font-mono text-code',
+                          drawn.folded && 'before:hidden',
+                          lit ? 'text-accent' : 'text-mute',
+                        )}
+                        onClick={() => {
+                          fold.mutate({ id: it.id, reply: n, folded: !drawn.folded });
+                        }}
+                        // By keyboard the line is lit as it is under the pointer.
+                        onFocus={(e) => {
+                          if (e.currentTarget.matches(':focus-visible')) setHot(n);
+                        }}
+                        onBlur={() => {
+                          setHot(null);
+                        }}
+                        {...over}
+                      >
+                        {drawn.folded && '+'}
+                      </button>
+                    ) : (
+                      // For the pointer: the keyboard has each reply's own line.
+                      <button
+                        key={level}
+                        type="button"
+                        tabIndex={-1}
+                        aria-hidden="true"
+                        className={cx(look, 'w-16')}
+                        onClick={() => {
+                          fold.mutate({ id: it.id, reply: owner, folded: true });
+                        }}
+                        {...over}
+                      />
+                    );
+                  })}
+                  <div className="min-w-0 flex-1 border-b border-b-rule py-dn-4">
+                    <div className="flex items-baseline gap-6">
+                      <span className="font-semibold text-a2">{c.who}</span>
+                      {/* Folded, a reply is this one line; the replies under it go with it. */}
+                      <span className="font-mono text-code text-mute">
+                        {c.meta}
+                        {drawn.folded && ` · ${String(drawn.hides)} hidden`}
+                      </span>
+                    </div>
+                    {!drawn.folded && (
+                      <Blocks
+                        compact
+                        blocks={c.blocks}
+                        where={{ item: it.id, reply: n }}
+                        marks={marks[n + 1]}
+                        links={it.links}
+                      />
+                    )}
                   </div>
-                  {!drawn.folded && (
-                    <Blocks
-                      compact
-                      blocks={c.blocks}
-                      where={{ item: it.id, reply: n }}
-                      marks={marks[n + 1]}
-                      links={it.links}
-                    />
-                  )}
                 </div>
               );
             })}
