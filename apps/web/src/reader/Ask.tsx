@@ -1,3 +1,4 @@
+import { PaneEdge, PaneFill, usePane } from '../ui/pane';
 import { useMutationState } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -197,6 +198,7 @@ export function Ask() {
   const highlights = useHighlights();
   // Ages are worked out against one moment, so they do not change while the screen is open.
   const [now] = useState(() => Date.now());
+  const [pane, paneGrid] = usePane('ask', 320);
   // Questions that never reached the server, so are not in its list: they are said here.
   const unsent = useMutationState({
     filters: { mutationKey: ['ask'], status: 'error' },
@@ -221,6 +223,7 @@ export function Ask() {
       k: () => {
         move(-1);
       },
+      f: pane.toggle,
     },
     theme.shortcuts === 'On',
   );
@@ -240,9 +243,23 @@ export function Ask() {
             {s}
           </Chip>
         ))}
+        <span className="ml-auto">
+          <PaneFill pane={pane} />
+        </span>
       </ScreenHeader>
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-        <div className="flex min-h-0 min-w-0 flex-col">
+      <div
+        ref={paneGrid}
+        style={pane.style}
+        className={cx(
+          'grid min-h-0 flex-1',
+          pane.filled
+            ? 'grid-cols-1'
+            : pane.width === null
+              ? 'grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]'
+              : 'grid-cols-[minmax(320px,1fr)_minmax(0,var(--pane))]',
+        )}
+      >
+        <div className={cx('flex min-h-0 min-w-0 flex-col', pane.filled && 'hidden')}>
           <Table label="Conversations" className="flex min-h-0 flex-1 flex-col">
             <TableHeader className={COLS}>
               <Th>Src</Th>
@@ -330,8 +347,13 @@ export function Ask() {
 
         <section
           aria-label="Conversation"
-          className="flex min-h-0 min-w-0 flex-col gap-12 border-l border-line bg-panel p-14"
+          className={cx(
+            'relative flex min-h-0 min-w-0 flex-col gap-12 border-l border-line bg-panel p-14',
+            // Expanded, the text keeps a line length that is easy to read, in the middle.
+            pane.filled && 'px-[max(14px,calc((100%-88ch)/2))]',
+          )}
         >
+          <PaneEdge pane={pane} />
           {first && last && (
             <>
               {first.about && (

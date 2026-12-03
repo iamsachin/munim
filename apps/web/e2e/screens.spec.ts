@@ -2357,3 +2357,67 @@ test('stream: a reply is folded with those under it, stays folded after a reload
   await expect(thread.getByText('tin_orchard')).toBeVisible();
   await expect(thread.getByText('hidden')).toHaveCount(0);
 });
+
+test('reading pane: it expands to fill the area, its edge can be dragged, and both are kept', async ({
+  page,
+}) => {
+  await open(page, '/stream');
+  const thread = page.getByRole('complementary', { name: 'Thread' });
+  const list = page.getByRole('table', { name: 'Stream' });
+  const width = async () => (await thread.boundingBox())?.width ?? 0;
+  const narrow = await width();
+
+  // The edge follows the pointer, and arrow keys move it too.
+  const edge = thread.getByRole('separator', { name: 'Width of the reading pane' });
+  const box = await edge.boundingBox();
+  if (!box) throw new Error('no edge');
+  await page.mouse.move(box.x + 4, box.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(box.x - 196, box.y + 200, { steps: 4 });
+  await page.mouse.up();
+  const dragged = await width();
+  expect(dragged - narrow).toBeGreaterThan(190);
+  await edge.press('ArrowRight');
+  expect(await width()).toBe(dragged - 24);
+  await expect(page).toHaveScreenshot('stream-pane-wide-dark.png');
+
+  await thread.getByRole('button', { name: 'Expand' }).click();
+  await expect(list).toBeHidden();
+  // With the list put away, the thread is the page's main part.
+  await expect(
+    page.getByRole('main', { name: 'Thread' }).getByRole('button', { name: 'Show list' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(page).toHaveScreenshot('stream-pane-filled-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  // Kept in this browser: still filled after a reload, and the width is there under it.
+  await page.reload();
+  await expect(list).toBeHidden();
+  await page.keyboard.press('f');
+  await expect(list).toBeVisible();
+  expect(await width()).toBe(dragged - 24);
+  // A double click on the edge puts the screen's own split back.
+  await edge.dblclick();
+  expect(await width()).toBeCloseTo(narrow, 0);
+});
+
+test('reading pane: the RSS article and the Ask conversation expand too, each on its own', async ({
+  page,
+}) => {
+  await open(page, '/rss');
+  await page.getByRole('button', { name: 'Expand' }).click();
+  // The lists are put away; the page still says which screen it is.
+  await expect(page.getByRole('button', { name: /^Low Tech Notes/ })).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1, name: 'RSS' })).toHaveCount(1);
+  await expect(page).toHaveScreenshot('rss-pane-filled-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  // Ask was not expanded with it.
+  await page.getByRole('link', { name: 'Ask', exact: true }).click();
+  await expect(page.getByRole('table', { name: 'Conversations' })).toBeVisible();
+  await page.keyboard.press('f');
+  await expect(page.getByRole('table', { name: 'Conversations' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Show list' })).toBeVisible();
+  expect(await axeFailures(page)).toEqual([]);
+  await expect(page).toHaveScreenshot('ask-pane-filled-dark.png');
+});

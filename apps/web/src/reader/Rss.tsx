@@ -7,6 +7,7 @@ import { Button, buttonClass } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { Input } from '../ui/Input';
 import { Modal } from '../ui/Modal';
+import { PaneEdge, PaneFill, usePane } from '../ui/pane';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { AskCard } from './AskCard';
 import { Blocks } from './Blocks';
@@ -20,6 +21,7 @@ export function Rss() {
   const feeds = useFeeds();
   const change = useChangeItem();
   const [chosenFeed, setChosenFeed] = useState<number | undefined>(undefined);
+  const [pane, paneGrid] = usePane('rss', 460);
   const [chosen, setChosen] = useState<number | undefined>(undefined);
   const [url, setUrl] = useState('');
   // Ages are worked out against one moment, so they do not change while the screen is open.
@@ -85,14 +87,31 @@ export function Rss() {
       a: () => {
         focusId('item-ask');
       },
+      f: pane.toggle,
     },
     theme.shortcuts === 'On',
   );
 
   return (
-    <main className="grid min-h-0 flex-1 grid-cols-[220px_minmax(0,1fr)_minmax(0,1.2fr)]">
+    <main
+      ref={paneGrid}
+      style={pane.style}
+      className={cx(
+        'grid min-h-0 flex-1',
+        pane.filled
+          ? 'grid-cols-1'
+          : pane.width === null
+            ? 'grid-cols-[220px_minmax(0,1fr)_minmax(0,1.2fr)]'
+            : 'grid-cols-[220px_minmax(240px,1fr)_minmax(0,var(--pane))]',
+      )}
+    >
       <title>RSS · Munim</title>
-      <div className="flex min-h-0 flex-col gap-2 border-r border-line px-8 py-12">
+      <div
+        className={cx(
+          'flex min-h-0 flex-col gap-2 border-r border-line px-8 py-12',
+          pane.filled && 'hidden',
+        )}
+      >
         <h1 className="mb-8 px-8 text-title font-semibold">RSS</h1>
         <div className="flex min-h-0 flex-col gap-2 overflow-y-auto">
           {feeds.isPending && <LoadingRows what="feeds" rows={3} />}
@@ -148,7 +167,7 @@ export function Rss() {
         </form>
       </div>
 
-      <div className="min-h-0 overflow-y-auto border-r border-line">
+      <div className={cx('min-h-0 overflow-y-auto border-r border-line', pane.filled && 'hidden')}>
         {feed && (
           <div className="flex items-center gap-8 border-b border-rule px-16 py-dn-4">
             <span className="font-mono text-meta text-mute">
@@ -197,7 +216,16 @@ export function Rss() {
         ))}
       </div>
 
-      <article className="flex min-h-0 flex-col gap-12 overflow-y-auto bg-panel px-24 py-20">
+      <article
+        className={cx(
+          'relative flex min-h-0 flex-col gap-12 overflow-y-auto bg-panel px-24 py-20',
+          // Expanded, the text keeps a line length that is easy to read, in the middle.
+          pane.filled && 'px-[max(24px,calc((100%-88ch)/2))]',
+        )}
+      >
+        <PaneEdge pane={pane} />
+        {/* Expanded, the "RSS" heading is put away with the lists; it is still said. */}
+        {pane.filled && <h1 className="sr-only">RSS</h1>}
         {current && feed ? (
           <>
             <div className="flex items-center gap-8 font-mono text-meta text-mute">
@@ -229,6 +257,7 @@ export function Rss() {
                   Open original
                 </Button>
               )}
+              <PaneFill pane={pane} />
             </div>
             <h2 className="text-headline leading-headline font-semibold text-pretty">
               {current.title}
