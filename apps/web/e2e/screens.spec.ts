@@ -2697,3 +2697,25 @@ test('today: what is new can be opened from it, the most discussed first', async
     }),
   ).toBeVisible();
 });
+
+test('digest: an item it names says what it is, in its own words, and opens', async ({ page }) => {
+  await open(page, '/digest');
+  const main = page.getByRole('main');
+  // A feed's article: its first words and its feed. They are the article's own, not a model's.
+  const article = main.getByRole('link', { name: /A year of running my own feed reader/ });
+  await expect(article).toContainText('I started the year with 130 feeds');
+  await expect(article).toContainText('Low Tech Notes');
+  // A discussion with no text of its own says where it is from and how many replied.
+  const thread = main.getByRole('link', { name: /Show HN: A local-first archive/ });
+  await expect(thread).toContainText('612 points · 388 replies');
+  // A video is shown with its still.
+  const video = main.getByRole('link', { name: /Building a home server rack/ });
+  // Its source's icon comes first; the still is the picture after it.
+  await expect(video.locator('img').last()).toHaveAttribute(
+    'src',
+    /^\/api\/items\/\d+\/images\/0$/,
+  );
+  expect(await axeFailures(page)).toEqual([]);
+  await article.click();
+  await expect(page).toHaveURL(/\/stream\?item=\d+$/);
+});
