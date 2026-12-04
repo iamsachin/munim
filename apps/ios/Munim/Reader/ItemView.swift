@@ -232,7 +232,9 @@ struct ItemView: View {
                 NavigationLink(value: Place.asking(item: id)) { Label("Ask about this", systemImage: "sparkles") }
                 if let url = URL(string: item.url), ["http", "https"].contains(url.scheme) {
                     ShareLink(item: url)
-                    Link(destination: url) { Label("Open the original", systemImage: "safari") }
+                    // Opened at once, not asked about: Save and Read later are in this same bar
+                    // (owner's decision, 2026-12-04).
+                    Button("Open the original", systemImage: "safari") { UIApplication.shared.open(url) }
                 }
             }
         }

@@ -256,6 +256,7 @@ export function Rss() {
                     href={article.data.url}
                     target="_blank"
                     rel="noreferrer"
+                    data-direct
                     className={`${buttonClass()} font-sans`}
                   >
                     Open original
