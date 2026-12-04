@@ -184,7 +184,7 @@ A native app for the newest iOS only, for the owner's own use (owner's decision,
 - [x] Connections (Hacker News on and off, YouTube's state, the X token kept and forgotten), Newsletters (the address, senders blocked or unsubscribed from) and the AI screen (keys, the model for each feature, prices, the monthly limit, what was used)
 - [x] Security and data: the Encryption card in the approved words, the idle lock, changing the passphrase, the export, and deleting everything after the passphrase; first-run setup of a new Munim; a video played in place once Play is tapped; the Stream asking for what is new each minute
 - [x] Activity: the log of what was fetched, with All, Problems, X and AI
-- [ ] Saving from another app's share sheet
+- [x] Saving from another app's share sheet: "Save to Munim" puts the link shared in Read later
 - [ ] Run on the owner's iPhone
 
 ## Later
