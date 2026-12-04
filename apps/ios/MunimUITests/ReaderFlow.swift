@@ -194,7 +194,14 @@ import XCTest
         app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Read later")).firstMatch.tap()
         XCTAssert(row("How to do great work").waitForExistence(timeout: 10))
         shot("09-later")
+        // It is long and half read: its row says how much is left, and it opens where it was left.
+        XCTAssert(row("How to do great work").label.contains("min left"))
         row("How to do great work").tap()
+        let progress = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Read so far")).firstMatch
+        XCTAssert(progress.waitForExistence(timeout: 10))
+        sleep(2)
+        XCTAssertFalse(app.staticTexts["How to do great work"].isHittable, "its title is above, out of sight")
+        shot("09d-progress")
         app.buttons["Remove from Munim"].tap()
         XCTAssert(app.staticTexts["Remove this page from Munim?"].waitForExistence(timeout: 5))
         app.buttons["Remove it"].tap()

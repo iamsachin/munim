@@ -247,6 +247,26 @@ import Testing
     }
 }
 
+@Suite struct Progress {
+    /// The web app's cases (`reader/progress.test.ts`).
+    @Test func aLongItemKeepsItsPlaceAndSaysWhatIsLeft() {
+        #expect(tracked(minutes: 5, video: false))
+        #expect(!tracked(minutes: 4, video: false))
+        // A video is watched, not read: its place is not kept, however long its description.
+        #expect(!tracked(minutes: 12, video: true))
+        #expect(started(minutes: 8, video: false, progress: 0.64))
+        // At the very top or the very end there is nowhere to go on from.
+        #expect(!started(minutes: 8, video: false, progress: 0.01))
+        #expect(!started(minutes: 8, video: false, progress: 0.99))
+        #expect(!started(minutes: 3, video: false, progress: 0.5))
+        #expect(minutesLeft(minutes: 8, progress: 0.64) == 3)
+        #expect(minutesLeft(minutes: 7, progress: 0) == 7)
+        #expect(minutesLeft(minutes: 5, progress: 0.97) == 1)
+        #expect(lengthOf(words: 1670, minutes: 7) == "1,670 words · 7 min")
+        #expect(lengthOf(words: 1, minutes: 1) == "1 word · 1 min")
+    }
+}
+
 @Suite struct Following {
     /// The web app's cases (`reader/copy.test.ts`).
     @Test func todaySaysWhenASourceWasLastCheckedAndHowManyLastWentWrong() {
@@ -373,7 +393,7 @@ import Testing
     @Test func anItemIsReadWithItsNulls() throws {
         let sent = """
         {"id": 7, "source": "HN", "title": "A title", "origin": "ana", "sub": "3 points", "replies": 1,
-         "published_at": "2026-12-03T22:46:45.123456Z", "minutes": 2, "unread": true, "saved_at": null,
+         "published_at": "2026-12-03T22:46:45.123456Z", "words": 420, "minutes": 2, "progress": 0.25, "unread": true, "saved_at": null,
          "later_at": "2026-12-03T22:46:45Z", "media": null, "thumb": null, "icon": null, "url": "https://a.example",
          "blocks": [{"type": "paragraph", "spans": [{"text": "Hello", "marks": ["bold"], "href": null}]},
                     {"type": "list", "ordered": false, "items": [[{"text": "one"}]]},

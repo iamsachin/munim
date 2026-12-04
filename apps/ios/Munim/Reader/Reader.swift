@@ -75,6 +75,15 @@ import Observation
         await loadCounts()
     }
 
+    /// Notes how far down an item the owner has read. Nothing else can have changed, so nothing
+    /// is asked for again.
+    func note(_ id: Int, progress: Double) async {
+        await call { api in
+            let now = try await api.readerApiChangeItem(path: .init(itemId: id), body: .json(.init(progress: progress))).ok.body.json
+            self.took(now)
+        }
+    }
+
     /// Saves the page at an address to Read later. Throws the server's reason if it would not.
     func savePage(_ address: String, saved: Bool = false) async throws {
         guard let api = session.api else { return }
@@ -170,6 +179,7 @@ import Observation
         items[item.id]?.unread = item.unread
         items[item.id]?.savedAt = item.savedAt
         items[item.id]?.laterAt = item.laterAt
+        items[item.id]?.progress = item.progress
     }
 
     /// Drops the lists of items, which something else has changed (a feed removed, a page saved).
