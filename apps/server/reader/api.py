@@ -305,8 +305,14 @@ def _thumb(item: Item) -> str | None:
 
     shortcut: the full-size still, shown small; keep a small one too if lists get slow to load.
     """
+    return _picture(item) if item.media else None
+
+
+def _picture(item: Item) -> str | None:
+    """The first picture an item has, whatever kind of item it is: an article's as well as a
+    video's still."""
     pictures = (b for b in item.blocks if b["type"] in ("image", "video") and b.get("src"))
-    return f"/api/items/{item.pk}/images/0" if item.media and next(pictures, None) else None
+    return f"/api/items/{item.pk}/images/0" if next(pictures, None) else None
 
 
 def _row(item: Item) -> dict[str, Any]:
@@ -983,7 +989,8 @@ def ask_question(request: HttpRequest, body: AskIn) -> Status[AskOut]:
 
 class DigestCite(Cite):
     """An item a digest names, with what it is, as it is now: the first words of its own text,
-    its still if it has one, and how many replied. Empty for an item that has gone."""
+    its first picture if it has one (an article's as well as a video's still), and how many
+    replied. Empty for an item that has gone."""
 
     opening: str = ""
     thumb: str | None = None
@@ -1046,7 +1053,7 @@ def _digests() -> DigestsOut:
         for cite in section["cites"]
     }
     kept = {
-        item.pk: {"opening": _opening(item), "thumb": _thumb(item), "replies": item.replies}
+        item.pk: {"opening": _opening(item), "thumb": _picture(item), "replies": item.replies}
         for item in Item.objects.filter(pk__in=named).defer("comments", "search", "folded")
     }
 

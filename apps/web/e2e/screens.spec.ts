@@ -2710,8 +2710,8 @@ test('digest: an item it names says what it is, in its own words, and opens', as
   await expect(thread).toContainText('612 points · 388 replies');
   // A video is shown with its still.
   const video = main.getByRole('link', { name: /Building a home server rack/ });
-  // Its source's icon comes first; the still is the picture after it.
-  await expect(video.locator('img').last()).toHaveAttribute(
+  // The still is on the left; its source's icon is the picture after it.
+  await expect(video.locator('img').first()).toHaveAttribute(
     'src',
     /^\/api\/items\/\d+\/images\/0$/,
   );
