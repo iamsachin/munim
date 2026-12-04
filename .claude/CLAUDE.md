@@ -7,7 +7,7 @@ The quality bar is the point of this project. Prefer a smaller thing finished pr
 ## Design source of truth
 
 - `design/handoff/Atrium.dc.html` is the design. Read it, do not render or screenshot it unless asked. Every dimension, colour and layout rule is in its inline styles; the mock data and behaviour are in the script at the bottom.
-- The prototype calls the app "Atrium". The product is **Munim**: replace the wordmark and any copy that says Atrium.
+- The prototype calls the app "Atrium". The product is **Munim**: replace the wordmark and any copy that says Atrium. The mark beside the wordmark is the owner's app icon, the one the iPhone app has (owner's request, approved 2026-12-04), in place of the handoff's accent square; it is also the web app's tab and home-screen icon (`apps/web/src/assets/icon.png`, made from the iPhone app's `AppIcon` with rounded corners). It does not follow the accent.
 - `Feed*.dc.html`, `Pairings.dc.html` and `uploads/` are earlier explorations. Reference only; Atrium wins any conflict.
 - Do not use the "Organic" design system that Claude Design may attach. It is deliberately excluded.
 - Recreate the visual output pixel-perfectly. Do not copy the prototype's structure: it is one file of inline styles with clickable `div`s.
