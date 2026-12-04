@@ -89,6 +89,18 @@ import Observation
         return true
     }
 
+    /// Runs a call whose refusal the screen wants to show: it throws the server's reason, unless
+    /// the session is locked or over, which is the app's to show.
+    func attempt<T>(_ work: (Client) async throws -> T) async throws -> T? {
+        guard let api else { return nil }
+        do {
+            return try await work(api)
+        } catch {
+            if refused(error) { return nil }
+            throw error
+        }
+    }
+
     func signOut() async {
         _ = try? await api?.accountApiSignOut()
         place = .signedOut

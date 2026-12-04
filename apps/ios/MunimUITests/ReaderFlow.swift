@@ -13,6 +13,7 @@ import XCTest
         // A run before this one may have left the app signed in.
         if app.tabBars.buttons["Settings"].waitForExistence(timeout: 5) {
             app.tabBars.buttons["Settings"].tap()
+            app.swipeUp()
             app.buttons["Sign out"].tap()
         }
         XCTAssert(app.secureTextFields["Passphrase"].waitForExistence(timeout: 10))
@@ -95,6 +96,12 @@ import XCTest
         row("Building a home server").tap()
         XCTAssert(words("Twelve units").waitForExistence(timeout: 10))
         shot("06b-video")
+        // Play puts the source's own player where the still was; nothing is loaded from it before.
+        XCTAssertFalse(app.webViews.firstMatch.exists)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Play ")).firstMatch.tap()
+        XCTAssert(app.webViews.firstMatch.waitForExistence(timeout: 10))
+        sleep(8)
+        shot("06c-playing")
         app.navigationBars.buttons.firstMatch.tap()
 
         app.tabBars.buttons["Library"].tap()
@@ -236,9 +243,11 @@ import XCTest
 
         // The look, and the way out.
         app.tabBars.buttons["Settings"].tap()
-        // The server lists this app by name, not as an unknown browser.
-        XCTAssert(app.staticTexts["Munim app on iPhone"].waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Connections"].waitForExistence(timeout: 10))
         shot("10-settings")
+        // The devices are further down. The server lists this app by name, not as an unknown browser.
+        app.swipeUp()
+        XCTAssert(app.staticTexts["Munim app on iPhone"].waitForExistence(timeout: 10))
 
         // Revoking asks first: backing out leaves the device signed in, saying yes signs it out.
         let revoke = app.buttons.matching(identifier: "Revoke")
@@ -266,6 +275,61 @@ import XCTest
         waitForExpectations(timeout: 10)
         XCTAssert(app.staticTexts["Munim app on iPhone"].exists)
         XCTAssertFalse(app.buttons["Sign out all other devices"].exists)
+        // Connections: a source switched on, a token kept and forgotten, and how newsletters are set up.
+        app.swipeDown()
+        app.buttons["Connections"].tap()
+        let hackerNews = app.switches["Hacker News"]
+        XCTAssert(hackerNews.waitForExistence(timeout: 10))
+        XCTAssert(app.staticTexts["Disconnected"].firstMatch.exists)
+        hackerNews.switches.firstMatch.tap()
+        XCTAssert(app.staticTexts["Connected"].waitForExistence(timeout: 10))
+        let token = app.secureTextFields["Bearer Token of your X app"]
+        app.swipeUp()
+        token.tap()
+        token.typeText("made-up-token-of-an-x-app-9f3a")
+        shot("10c-typed")
+        app.buttons["Save"].tap()
+        shot("10c-saved")
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Token ending 9f3a")).firstMatch.waitForExistence(timeout: 10))
+        shot("10c-connections")
+        app.buttons["Forget token"].tap()
+        app.buttons["Forget it"].tap()
+        XCTAssert(token.waitForExistence(timeout: 10))
+        app.swipeDown()
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Newsletters")).firstMatch.tap()
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "MUNIM_NEWSLETTER_ADDRESS")).firstMatch.waitForExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+        app.navigationBars.buttons.firstMatch.tap()
+
+        // The AI screen: no key yet, and a monthly limit changed.
+        app.buttons["AI"].tap()
+        XCTAssert(app.staticTexts["OpenAI"].waitForExistence(timeout: 10))
+        XCTAssert(app.staticTexts["no key"].firstMatch.exists)
+        shot("10d-ai")
+        app.navigationBars.buttons.firstMatch.tap()
+
+        // The activity log: a line for each run, and the ones that went wrong shown alone.
+        app.buttons["Activity"].tap()
+        XCTAssert(app.staticTexts["Front page"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssert(app.staticTexts["3 posts returned"].exists)
+        shot("10f-activity")
+        app.buttons["Problems"].tap()
+        XCTAssert(app.staticTexts["This page has too little text to keep."].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Subscriptions"].exists)
+        app.navigationBars.buttons.firstMatch.tap()
+
+        // Security and data: what is sealed, said in the approved words, and an archive made.
+        app.buttons["Security and data"].tap()
+        XCTAssert(app.staticTexts["Secrets are sealed"].waitForExistence(timeout: 10))
+        // A labelled line is read as one element: its label, then its value.
+        XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "Nothing yet", "Nothing yet")).firstMatch.waitForExistence(timeout: 10))
+        shot("10e-security")
+        app.swipeUp()
+        app.buttons["Export everything"].tap()
+        XCTAssert(app.buttons["Save or share the archive"].waitForExistence(timeout: 20))
+        app.navigationBars.buttons.firstMatch.tap()
+        app.swipeDown()
+
         app.buttons["Light"].tap()
         app.buttons["Blue"].tap()
         shot("11-light")
@@ -274,7 +338,51 @@ import XCTest
         app.tabBars.buttons["Settings"].tap()
         app.buttons["Dark"].tap()
         app.buttons["Amber"].tap()
+
+        // Everything deleted, confirmed with the passphrase: a wrong one is refused, the right one empties Munim.
+        app.buttons["Security and data"].tap()
+        app.swipeUp()
+        app.buttons["Delete all data"].tap()
+        let confirm = app.secureTextFields["Passphrase"]
+        XCTAssert(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        confirm.typeText("not the passphrase")
+        app.buttons["Delete everything"].tap()
+        XCTAssert(app.staticTexts["That passphrase is not right."].waitForExistence(timeout: 10))
+        confirm.tap()
+        confirm.typeText("four unrelated words")
+        app.buttons["Delete everything"].tap()
+        XCTAssert(app.staticTexts["Everything was deleted."].waitForExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+        app.tabBars.buttons["Library"].tap()
+        XCTAssert(app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH %@", "Saved", "0")).firstMatch.waitForExistence(timeout: 10))
+        app.tabBars.buttons["Settings"].tap()
+        app.swipeUp()
         app.buttons["Sign out"].tap()
         XCTAssert(app.secureTextFields["Passphrase"].waitForExistence(timeout: 10))
+    }
+
+    /// A Munim nobody has set up: the first person to open it chooses its passphrase. It needs a
+    /// test server that was started and not seeded, so it runs only when asked for: set
+    /// `TEST_RUNNER_MUNIM_FRESH=1` and run this test alone.
+    func testSettingUpAFreshMunim() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["MUNIM_FRESH"] == "1", "needs a server with no owner")
+        XCTAssert(app.staticTexts["Set up Munim"].waitForExistence(timeout: 10))
+        shot("00-set-up")
+        app.secureTextFields["Passphrase"].tap()
+        app.secureTextFields["Passphrase"].typeText("short")
+        app.secureTextFields["Repeat passphrase"].tap()
+        app.secureTextFields["Repeat passphrase"].typeText("short")
+        app.buttons["Set up"].tap()
+        // The server says why a passphrase will not do, and nothing is set up.
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] %@", "12 characters")).element(boundBy: 1).waitForExistence(timeout: 10))
+        for field in ["Passphrase", "Repeat passphrase"] {
+            app.secureTextFields[field].tap()
+            app.secureTextFields[field].typeText("four unrelated words")
+        }
+        app.buttons["Set up"].tap()
+        XCTAssert(app.staticTexts["Today"].waitForExistence(timeout: 10))
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Nothing here yet")).firstMatch.waitForExistence(timeout: 10))
+        shot("00-fresh-today")
     }
 }

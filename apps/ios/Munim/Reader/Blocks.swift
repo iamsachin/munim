@@ -8,7 +8,8 @@ enum Block: Hashable {
     case list(ordered: Bool, [[Api.Span]])
     case code(String)
     case image(src: String, alt: String)
-    case video(src: String, alt: String)
+    /// `video` is what the source calls the video, for its own player.
+    case video(src: String, alt: String, video: String)
 }
 
 extension Api.ItemDetail.BlocksPayloadPayload {
@@ -20,7 +21,7 @@ extension Api.ItemDetail.BlocksPayloadPayload {
         case .list(let it): .list(ordered: it.ordered, it.items)
         case .code(let it): .code(it.text)
         case .image(let it): .image(src: it.src, alt: it.alt)
-        case .video(let it): .video(src: it.src, alt: it.alt)
+        case .video(let it): .video(src: it.src, alt: it.alt, video: it.video)
         }
     }
 }
@@ -34,7 +35,7 @@ extension Api.Comment.BlocksPayloadPayload {
         case .list(let it): .list(ordered: it.ordered, it.items)
         case .code(let it): .code(it.text)
         case .image(let it): .image(src: it.src, alt: it.alt)
-        case .video(let it): .video(src: it.src, alt: it.alt)
+        case .video(let it): .video(src: it.src, alt: it.alt, video: it.video)
         }
     }
 }
@@ -144,22 +145,10 @@ struct Blocks: View {
                 picture(src, alt: alt)
             }
             .buttonStyle(.plain)
-        case .video(let src, let alt):
-            // Only the still is shown, which came through the owner's Munim. Play is their own
-            // tap, and opens the video where its source plays it.
-            picture(src, alt: alt)
-                .overlay {
-                    if let watch {
-                        Link(destination: watch) {
-                            Image(systemName: "play.fill")
-                                .font(.system(size: 24))
-                                .foregroundStyle(theme.onAccent)
-                                .frame(width: 64, height: 64)
-                                .background(theme.accent, in: .circle)
-                        }
-                        .accessibilityLabel("Play at its source")
-                    }
-                }
+        case .video(let src, let alt, let video):
+            // Only the still is shown, which came through the owner's Munim, until Play is
+            // pressed: that is the owner's own choice to load the source's player.
+            Player(video: video, alt: alt, watch: watch) { picture(src, alt: alt) }
         }
     }
 
@@ -242,5 +231,46 @@ private struct PictureView: View {
                 .background(.black.opacity(0.5), in: .circle)
                 .padding(16)
         }
+    }
+}
+
+/// A video: its still until Play is pressed, then YouTube's own player in its place, from the
+/// address that sets no cookies until something plays. Video is never downloaded or kept.
+private struct Player<Still: View>: View {
+    @Environment(\.theme) private var theme
+    @Environment(Session.self) private var session
+    let video: String
+    let alt: String
+    /// Where the video is on its source, for when it has no player here.
+    let watch: URL?
+    @ViewBuilder var still: Still
+    @State private var playing = false
+
+    /// What YouTube calls a video is letters, digits, dashes and underscores: nothing else is put in an address.
+    private var known: Bool { video.wholeMatch(of: /[A-Za-z0-9_-]{6,20}/) != nil }
+
+    var body: some View {
+        if playing, let server = session.server {
+            Embedded(video: video, origin: server).aspectRatio(16 / 9, contentMode: .fit).clipShape(.rect(cornerRadius: 6))
+        } else {
+            still.overlay {
+                Group {
+                    if known {
+                        Button { playing = true } label: { mark }
+                    } else if let watch {
+                        Link(destination: watch) { mark }
+                    }
+                }
+                .accessibilityLabel(known ? "Play \(alt.isEmpty ? "video" : alt)" : "Play at its source")
+            }
+        }
+    }
+
+    private var mark: some View {
+        Image(systemName: "play.fill")
+            .font(.system(size: 24))
+            .foregroundStyle(theme.onAccent)
+            .frame(width: 64, height: 64)
+            .background(theme.accent, in: .circle)
     }
 }

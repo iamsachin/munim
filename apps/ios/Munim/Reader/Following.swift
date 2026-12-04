@@ -104,6 +104,27 @@ enum Empty {
     static let digest = "No digest yet. The first one is written at 7:00."
     static let watches = "No watches yet. Add a keyword, person or topic."
     static let matches = "No matches yet."
+    static let activity = "Nothing fetched yet. A line appears each time a source is checked."
+    static let filter = "Nothing matches this filter."
     /// Digest calls a model without being asked each time, so it says what switching it on does.
     static let digestOff = "Digest is off. Switched on, one is written each day at 7:00 and each Sunday, by the model chosen for Digest under AI."
 }
+
+/// What came of one line of the activity log, in a few words: the web app's `outcomeOf`, with its
+/// cases. A search of X says how many posts X returned, since each is charged for; a call to a
+/// model says its tokens and what it cost, or that its cost is not known.
+func outcomeOf(source: String, found: Int, tokensIn: Int? = nil, tokensOut: Int? = nil, cost: Double? = nil) -> String {
+    func count(_ n: Int, _ one: String, _ many: String) -> String {
+        "\(n.formatted(.number.locale(Locale(identifier: "en_US")))) \(n == 1 ? one : many)"
+    }
+    switch source {
+    case "AI":
+        // A call can cost a fraction of a cent, which two decimals would show as nothing.
+        let said = cost.map { "$" + String(format: "%.4f", $0) } ?? "cost unknown"
+        return "\(count((tokensIn ?? 0) + (tokensOut ?? 0), "token", "tokens")) · \(said)"
+    case "X": return found > 0 ? "\(count(found, "post", "posts")) returned" : "No posts returned"
+    case "WEB": return found > 0 ? "Saved" : "Not saved"
+    default: return found > 0 ? "\(found.formatted(.number.locale(Locale(identifier: "en_US")))) new" : "Nothing new"
+    }
+}
+
