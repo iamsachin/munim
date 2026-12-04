@@ -9,6 +9,8 @@ export const EMPTY = {
   search: 'Nothing matches that search.',
   replies: 'No replies yet.',
   youtubeComments: 'YouTube comments are not fetched.',
+  // How many replied is known and shown; each reply would be charged for as a post.
+  xReplies: 'Replies on X are not fetched: X charges for each one.',
   later: 'The queue is empty.',
   saved: 'Nothing saved yet.',
   highlights: 'No highlights yet.',

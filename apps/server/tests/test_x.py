@@ -86,7 +86,9 @@ def test_a_watch_switched_on_for_x_is_searched_once_a_day_and_its_posts_become_m
     params = dict(request.url.params)
     assert params["query"] == '"sync protocols" -is:retweet'
     assert (params["max_results"], params["sort_order"]) == ("10", "relevancy")
-    assert params["expansions"] == "author_id"
+    # Who wrote each, and its pictures, beside the posts; never another post.
+    assert params["expansions"] == "author_id,attachments.media_keys"
+    assert params["tweet.fields"] == "entities,note_tweet,attachments,public_metrics"
     since = datetime.strptime(params["start_time"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
     assert 86_300 < (timezone.now() - since).total_seconds() < 86_500
 
@@ -94,6 +96,8 @@ def test_a_watch_switched_on_for_x_is_searched_once_a_day_and_its_posts_become_m
     assert (first.title, first.origin) == ("Sync protocols should be boring.", "@lena_builds")
     assert first.url == "https://x.com/lena_builds/status/1990000000000000000"
     assert first.body == "Sync protocols should be boring.\nA thread."
+    # The first line is the title, so the text goes on after it and is not read twice.
+    assert first.blocks == [{"type": "paragraph", "spans": [{"text": "A thread."}]}]
     # When it was made is read from its number.
     assert first.published_at == x.made_at("1990000000000000000")
     assert 2025 <= first.published_at.year <= 2027
@@ -120,6 +124,78 @@ def test_a_watch_switched_on_for_x_is_searched_once_a_day_and_its_posts_become_m
     owner_client.patch(f"/api/watches/{number}", {"on": True, "on_x": False}, "application/json")
     x.look_all()
     assert len(asked) == 2
+
+
+def test_a_post_is_kept_with_its_links_its_pictures_and_how_many_replied(
+    owner_client: Client, web: Any
+) -> None:
+    long = "Trust &amp; travel: a long post. " + "More of it. " * 30
+    found = {
+        "data": [
+            {
+                "id": "1990000000000000002",
+                "text": "Tours &amp; trains &lt;3 https://t.co/aaa111\n\nThe route https://t.co/bbb222",
+                "author_id": "7",
+                "entities": {
+                    "urls": [
+                        {"url": "https://t.co/aaa111", "expanded_url": "https://rail.example/map"},
+                        {"url": "https://t.co/bbb222", "media_key": "3_1", "expanded_url": "x"},
+                    ]
+                },
+                "attachments": {"media_keys": ["3_1", "7_2", "gone"]},
+                "public_metrics": {"reply_count": 12, "like_count": 340, "retweet_count": 5},
+            },
+            {
+                "id": "1990000000000000003",
+                "text": "Trust &amp; travel: a long post. More of it… https://t.co/ccc333",
+                "note_tweet": {"text": long},
+                "public_metrics": {"reply_count": 0, "like_count": 1},
+            },
+            {"id": "1990000000000000004", "text": "https://t.co/ddd444"},
+        ],
+        "includes": {
+            "users": [{"id": "7", "username": "lena_builds"}],
+            "media": [
+                {"media_key": "3_1", "type": "photo", "url": "https://pbs.example/a.jpg"},
+                {
+                    "media_key": "7_2",
+                    "type": "video",
+                    "preview_image_url": "https://pbs.example/still.jpg",
+                },
+            ],
+        },
+    }
+    web(lambda request: httpx.Response(200, json=found))
+    save_token(owner_client)
+    watch(owner_client, "travel")
+    x.look_all()
+
+    post, noted, bare = Item.objects.filter(source="X").order_by("guid")
+    # X writes &, < and > as HTML does: they are read back. The first line is the title.
+    assert post.title == "Tours & trains <3 https://rail.example/map"
+    # Each short address is the address it stands for, shown as any bare address is; the one
+    # that stood for the post's own picture is gone, and the picture is there. A video is its
+    # still. The first line is not said twice.
+    assert post.blocks == [
+        {"type": "paragraph", "spans": [{"text": "The route"}]},
+        {"type": "image", "src": "https://pbs.example/a.jpg", "alt": ""},
+        {"type": "image", "src": "https://pbs.example/still.jpg", "alt": "A video's still"},
+    ]
+    assert post.body == "Tours & trains <3 https://rail.example/map\n\nThe route"
+    # How many replied and liked is told; the replies themselves are not fetched.
+    assert (post.replies, post.sub, post.media, post.comments) == (12, "340 likes", "Image", [])
+    row = next(
+        row for row in owner_client.get("/api/items?source=X").json() if row["id"] == post.pk
+    )
+    assert (row["replies"], row["thumb"]) == (12, f"/api/items/{post.pk}/images/0")
+
+    # A long post is kept whole, not as X cuts it. Its title is cut, so its text starts from
+    # the beginning.
+    assert noted.body == long.replace("&amp;", "&").strip()
+    assert noted.title.endswith("…") and noted.blocks[0]["spans"][0]["text"].startswith("Trust & ")
+    assert (noted.sub, noted.media) == ("1 like", "")
+    # A post that is only an address X did not explain keeps it, as a link.
+    assert (bare.title, bare.blocks) == ("https://t.co/ddd444", [])
 
 
 def test_a_person_is_asked_for_by_account_and_a_topic_is_never_looked_for_on_x(
