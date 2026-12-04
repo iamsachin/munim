@@ -1,0 +1,4138 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Munim",
+    "version": "0.1.0",
+    "description": ""
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "operationId": "munim_api_health",
+        "summary": "Is the server able to work?",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        },
+        "description": "Reports ok only if the database answers, so an install's health check means something."
+      }
+    },
+    "/api/session": {
+      "get": {
+        "operationId": "account_api_session",
+        "summary": "Where this browser stands",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Also sets the CSRF cookie, so call it before anything else.",
+        "tags": ["account"]
+      }
+    },
+    "/api/setup": {
+      "post": {
+        "operationId": "account_api_setup",
+        "summary": "Setup",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "First run: sets the passphrase and signs in. Works once.",
+        "tags": ["account"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassphraseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Csrf": []
+          }
+        ]
+      }
+    },
+    "/api/sign-in": {
+      "post": {
+        "operationId": "account_api_sign_in",
+        "summary": "Sign In",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wait"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["account"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassphraseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Csrf": []
+          }
+        ]
+      }
+    },
+    "/api/sign-in/code": {
+      "post": {
+        "operationId": "account_api_send_sign_in_code",
+        "summary": "Send Sign In Code",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wait"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Mails the owner a code to sign in with. Nobody says who they are: the code only ever\ngoes to the owner's address, which whoever runs the install has set.",
+        "tags": ["account"],
+        "security": [
+          {
+            "Csrf": []
+          }
+        ]
+      }
+    },
+    "/api/sign-in/code/confirm": {
+      "post": {
+        "operationId": "account_api_sign_in_with_code",
+        "summary": "Sign In With Code",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wait"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["account"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Csrf": []
+          }
+        ]
+      }
+    },
+    "/api/confirm/code": {
+      "post": {
+        "operationId": "account_api_send_confirm_code",
+        "summary": "Send Confirm Code",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wait"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Mails the owner a code to confirm that everything is to be deleted.",
+        "tags": ["account"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/sign-out": {
+      "post": {
+        "operationId": "account_api_sign_out",
+        "summary": "Sign Out",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "tags": ["account"],
+        "security": [
+          {
+            "SignedIn": []
+          }
+        ]
+      }
+    },
+    "/api/lock": {
+      "post": {
+        "operationId": "account_api_lock",
+        "summary": "Lock",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "tags": ["account"],
+        "security": [
+          {
+            "SignedIn": []
+          }
+        ]
+      }
+    },
+    "/api/unlock": {
+      "post": {
+        "operationId": "account_api_unlock",
+        "summary": "Unlock",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wait"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["account"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassphraseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SignedIn": []
+          }
+        ]
+      }
+    },
+    "/api/passphrase": {
+      "post": {
+        "operationId": "account_api_change_passphrase",
+        "summary": "Change Passphrase",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wait"
+                }
+              }
+            }
+          }
+        },
+        "description": "Changes the passphrase and signs every other device out.",
+        "tags": ["account"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/active": {
+      "post": {
+        "operationId": "account_api_active",
+        "summary": "The owner is using the app",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "description": "Keeps the idle lock away while the owner works without making other calls. Passing the\n`Open` check is what records the activity; the app calls this at most once a minute.",
+        "tags": ["account"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/devices": {
+      "get": {
+        "operationId": "account_api_list_devices",
+        "summary": "List Devices",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DeviceOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["account"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/devices/{device_id}": {
+      "delete": {
+        "operationId": "account_api_revoke_device",
+        "summary": "Revoke Device",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "schema": {
+              "title": "Device Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "description": "Signs a device out. Revoking the current one signs this browser out.",
+        "tags": ["account"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/ai-tools": {
+      "get": {
+        "operationId": "account_api_get_ai_tools",
+        "summary": "Get Ai Tools",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiTools"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["account"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "account_api_put_ai_tools",
+        "summary": "Put Ai Tools",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiTools"
+                }
+              }
+            }
+          }
+        },
+        "description": "Kept on the server, so the choice is the same on every device (owner's decision).",
+        "tags": ["account"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiTools"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/lock-settings": {
+      "get": {
+        "operationId": "account_api_get_lock_settings",
+        "summary": "Get Lock Settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LockSettings"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["account"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "account_api_put_lock_settings",
+        "summary": "Put Lock Settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LockSettings"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["account"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LockSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/security": {
+      "get": {
+        "operationId": "account_api_security",
+        "summary": "Security",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecurityOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["account"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/delete-all": {
+      "post": {
+        "operationId": "account_api_delete_all",
+        "summary": "Delete All",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wait"
+                }
+              }
+            }
+          }
+        },
+        "description": "Removes everything the owner put into Munim, after the passphrase, or where sign-in is\nby email after a code mailed for this. The account stays.",
+        "tags": ["account"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/feeds": {
+      "get": {
+        "operationId": "reader_api_list_feeds",
+        "summary": "List Feeds",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FeedOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "reader_api_add_feed",
+        "summary": "Add Feed",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Fetches the feed first; it is only added if it can be read. The worker keeps it fresh.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/feeds/{feed_id}": {
+      "delete": {
+        "operationId": "reader_api_remove_feed",
+        "summary": "Remove Feed",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "feed_id",
+            "schema": {
+              "title": "Feed Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "description": "Stops following a feed. Articles the owner saved, queued or highlighted stay, under the\nfeed's name; the rest go with it.",
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/pages": {
+      "post": {
+        "operationId": "reader_api_save_page",
+        "summary": "Save Page",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Fetches the page inside the request, as adding a feed does, and keeps it only if it\nhas text. Nothing is stored for a page that could not be read.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/items/{item_id}/replies/{index}": {
+      "patch": {
+        "operationId": "reader_api_fold_reply",
+        "summary": "Fold Reply",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "description": "Folds a reply, or unfolds it. Folds of replies that are no longer there are dropped.\n\nshortcut: the reply is named by its place in the thread as the browser last saw it. If the\nthread was fetched again in between, another reply is folded, which the owner sees at once\nand can undo; send the reply's key instead if that ever bites.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/items/{item_id}": {
+      "delete": {
+        "operationId": "reader_api_remove_page",
+        "summary": "Remove Page",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "description": "Removes a page the owner saved or an email that arrived, with its highlights and watch\nmatches. Nothing else can be removed: every other item belongs to its source.\n\nshortcut: pictures already kept for it stay in the data folder; sweep them if it grows.",
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      },
+      "get": {
+        "operationId": "reader_api_get_item",
+        "summary": "Get Item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemDetail"
+                }
+              }
+            }
+          }
+        },
+        "description": "One item. With `q`, the search it was opened from, it also says which of its words\nmatched, so they can be marked where they are.",
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "reader_api_change_item",
+        "summary": "Change Item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Marks an item read or unread, saved or not, queued for later or not.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/items": {
+      "get": {
+        "operationId": "reader_api_list_items",
+        "summary": "List Items",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "show",
+            "schema": {
+              "default": "all",
+              "enum": ["all", "unread", "saved", "later"],
+              "title": "Show",
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "schema": {
+              "title": "Source",
+              "enum": ["X", "HN", "YT", "RSS", "WEB", "NL"],
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "feed",
+            "schema": {
+              "title": "Feed",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ItemOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Items, newest first. Saved and queued lists are ordered by when that was done.",
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/highlights": {
+      "get": {
+        "operationId": "reader_api_list_highlights",
+        "summary": "List Highlights",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HighlightOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Every highlight, newest first.",
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/items/{item_id}/highlights": {
+      "post": {
+        "operationId": "reader_api_add_highlight",
+        "summary": "Add Highlight",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HighlightOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Marks a passage of an item's text or of one of its replies.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HighlightIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/asks/{ask_id}/highlights": {
+      "post": {
+        "operationId": "reader_api_add_answer_highlight",
+        "summary": "Add Answer Highlight",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ask_id",
+            "schema": {
+              "title": "Ask Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HighlightOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Marks a passage of an answer. `unit` is the number of the line it is in, counting only\nlines that have words.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HighlightIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/highlights/{highlight_id}": {
+      "patch": {
+        "operationId": "reader_api_change_highlight",
+        "summary": "Change Highlight",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "highlight_id",
+            "schema": {
+              "title": "Highlight Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HighlightOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Sets the note. An empty note removes it.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "reader_api_remove_highlight",
+        "summary": "Remove Highlight",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "highlight_id",
+            "schema": {
+              "title": "Highlight Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/sources/hacker-news": {
+      "get": {
+        "operationId": "reader_api_hacker_news",
+        "summary": "Hacker News",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "reader_api_set_hacker_news",
+        "summary": "Set Hacker News",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Switches Hacker News on or off. Off stops the fetching; what was fetched stays.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/sources/youtube": {
+      "get": {
+        "operationId": "reader_api_youtube_state",
+        "summary": "Youtube State",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YouTubeOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "reader_api_disconnect_youtube",
+        "summary": "Disconnect Youtube",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YouTubeOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Forgets the Google sign-in. Videos already fetched stay.",
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/sources/youtube/credentials": {
+      "put": {
+        "operationId": "reader_api_set_youtube_credentials",
+        "summary": "Set Youtube Credentials",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YouTubeOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Stores the Google Cloud project's client ID and secret, sealed. A sign-in made with other\ncredentials is of no use with these, so it is forgotten.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/YouTubeCredentials"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/asks": {
+      "get": {
+        "operationId": "reader_api_list_asks",
+        "summary": "List Asks",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AskOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "The questions asked, oldest first, as a conversation reads.",
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "reader_api_ask_question",
+        "summary": "Ask Question",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Takes a question. The worker puts it to the model, so the answer comes later; what\nstops it being asked at all (no model, the limit, no item) is its answer at once.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/digests": {
+      "get": {
+        "operationId": "reader_api_list_digests",
+        "summary": "List Digests",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DigestsOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The latest daily and weekly digest, and whether they are being written.",
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/digests/on": {
+      "put": {
+        "operationId": "reader_api_switch_digests",
+        "summary": "Switch Digests",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DigestsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Switches the writing of digests on or off. Switched on, today's is written by the\nworker at once if it is already past seven where the owner is.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DigestSwitch"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/sources/x": {
+      "get": {
+        "operationId": "reader_api_x_state",
+        "summary": "X State",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/XOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "reader_api_set_x_token",
+        "summary": "Set X Token",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/XOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Stores the token of the owner's X developer app, sealed. X is not asked anything here:\nit charges for what it returns, so the token is first used when a watch is looked for.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/XToken"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "reader_api_forget_x_token",
+        "summary": "Forget X Token",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/XOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Forgets the token. Posts already fetched stay; nothing more is asked of X.",
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/sources/newsletters": {
+      "get": {
+        "operationId": "reader_api_newsletters_state",
+        "summary": "Newsletters State",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewslettersOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/sources/newsletters/senders/{sender_id}": {
+      "patch": {
+        "operationId": "reader_api_block_sender",
+        "summary": "Block Sender",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sender_id",
+            "schema": {
+              "title": "Sender Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewslettersOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Blocked, a sender's later mail is not kept. What has arrived stays.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SenderPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/sources/newsletters/senders/{sender_id}/unsubscribe": {
+      "post": {
+        "operationId": "reader_api_unsubscribe_sender",
+        "summary": "Unsubscribe Sender",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sender_id",
+            "schema": {
+              "title": "Sender Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewslettersOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Sends the sender's own one-click unsubscribe request, inside this request so the owner\nsees at once whether it was accepted, and blocks the sender.",
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/watches": {
+      "get": {
+        "operationId": "reader_api_list_watches",
+        "summary": "List Watches",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchesOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The watches, and the latest items that matched them.",
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "reader_api_add_watch",
+        "summary": "Add Watch",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Adds a watch, which looks back over the past week at once.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/watches/{watch_id}": {
+      "patch": {
+        "operationId": "reader_api_switch_watch",
+        "summary": "Switch Watch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "watch_id",
+            "schema": {
+              "title": "Watch Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Switches a watch on or off, or on or off for X. Off, it looks at nothing and its\nmatches are not shown.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchSwitch"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "reader_api_remove_watch",
+        "summary": "Remove Watch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "watch_id",
+            "schema": {
+              "title": "Watch Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchesOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Removes a watch and its matches. The items themselves stay.",
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/counts": {
+      "get": {
+        "operationId": "reader_api_counts",
+        "summary": "Counts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Counts"
+                }
+              }
+            }
+          }
+        },
+        "description": "The numbers beside the sidebar's rows.",
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/ai/keys": {
+      "get": {
+        "operationId": "ai_api_list_keys",
+        "summary": "List Keys",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/KeyOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["ai"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/ai/keys/{provider}": {
+      "put": {
+        "operationId": "ai_api_set_key",
+        "summary": "Set Key",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "schema": {
+              "enum": ["openai", "anthropic"],
+              "title": "Provider",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Stores a key, sealed, after asking the provider whether it accepts it. A key the provider\nrejects is stored too, marked as rejected, so the owner sees which key that was.",
+        "tags": ["ai"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "ai_api_remove_key",
+        "summary": "Remove Key",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "schema": {
+              "enum": ["openai", "anthropic"],
+              "title": "Provider",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "tags": ["ai"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/ai/features": {
+      "get": {
+        "operationId": "ai_api_list_features",
+        "summary": "List Features",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChoiceOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["ai"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/ai/features/{feature}": {
+      "put": {
+        "operationId": "ai_api_choose_model",
+        "summary": "Choose Model",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "feature",
+            "schema": {
+              "enum": ["digest", "ask", "watch"],
+              "title": "Feature",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChoiceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Sets the model a feature runs on: one its provider lists for the owner's accepted key.",
+        "tags": ["ai"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChoiceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/ai/prices": {
+      "get": {
+        "operationId": "ai_api_list_prices",
+        "summary": "List Prices",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Price"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["ai"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "ai_api_set_price",
+        "summary": "Set Price",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Price"
+                }
+              }
+            }
+          }
+        },
+        "description": "Sets a model's price. It counts for calls made from now on; past calls keep their cost.",
+        "tags": ["ai"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Price"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/ai/limit": {
+      "get": {
+        "operationId": "ai_api_get_limit",
+        "summary": "Get Limit",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["ai"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "ai_api_set_limit",
+        "summary": "Set Limit",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["ai"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Limit"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/ai/usage": {
+      "get": {
+        "operationId": "ai_api_usage",
+        "summary": "Usage",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "schema": {
+              "default": "this",
+              "enum": ["this", "last"],
+              "title": "Period",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "A month's calls, summed for each feature and model.",
+        "tags": ["ai"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Health": {
+        "properties": {
+          "status": {
+            "enum": ["ok", "unavailable"],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": ["status"],
+        "title": "Health",
+        "type": "object"
+      },
+      "SessionOut": {
+        "properties": {
+          "state": {
+            "enum": ["setup", "signed_out", "locked", "open"],
+            "title": "State",
+            "type": "string"
+          },
+          "sign_in": {
+            "enum": ["passphrase", "email", "log"],
+            "title": "Sign In",
+            "type": "string"
+          }
+        },
+        "required": ["state", "sign_in"],
+        "title": "SessionOut",
+        "type": "object"
+      },
+      "Error": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": ["detail"],
+        "title": "Error",
+        "type": "object"
+      },
+      "PassphraseIn": {
+        "properties": {
+          "passphrase": {
+            "maxLength": 1024,
+            "title": "Passphrase",
+            "type": "string"
+          }
+        },
+        "required": ["passphrase"],
+        "title": "PassphraseIn",
+        "type": "object"
+      },
+      "Wait": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "wait_seconds": {
+            "title": "Wait Seconds",
+            "type": "integer"
+          }
+        },
+        "required": ["detail", "wait_seconds"],
+        "title": "Wait",
+        "type": "object"
+      },
+      "CodeIn": {
+        "properties": {
+          "code": {
+            "maxLength": 12,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": ["code"],
+        "title": "CodeIn",
+        "type": "object"
+      },
+      "ChangeIn": {
+        "properties": {
+          "current": {
+            "maxLength": 1024,
+            "title": "Current",
+            "type": "string"
+          },
+          "new": {
+            "maxLength": 1024,
+            "title": "New",
+            "type": "string"
+          }
+        },
+        "required": ["current", "new"],
+        "title": "ChangeIn",
+        "type": "object"
+      },
+      "DeviceOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "last_seen": {
+            "format": "date-time",
+            "title": "Last Seen",
+            "type": "string"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          }
+        },
+        "required": ["id", "name", "last_seen", "current"],
+        "title": "DeviceOut",
+        "type": "object"
+      },
+      "AiTools": {
+        "properties": {
+          "shown": {
+            "title": "Shown",
+            "type": "boolean"
+          }
+        },
+        "required": ["shown"],
+        "title": "AiTools",
+        "type": "object"
+      },
+      "LockSettings": {
+        "properties": {
+          "minutes": {
+            "title": "Minutes",
+            "enum": [5, 15, 60],
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "title": "LockSettings",
+        "type": "object"
+      },
+      "SecurityOut": {
+        "description": "What the Security screen says about encryption. Facts, read from this install.",
+        "properties": {
+          "master_key": {
+            "enum": ["environment", "file", "unmade"],
+            "title": "Master Key",
+            "type": "string"
+          },
+          "sealed": {
+            "title": "Sealed",
+            "type": "integer"
+          },
+          "sign_ins": {
+            "title": "Sign Ins",
+            "type": "integer"
+          }
+        },
+        "required": ["master_key", "sealed", "sign_ins"],
+        "title": "SecurityOut",
+        "type": "object"
+      },
+      "ConfirmIn": {
+        "description": "What confirms that everything is to be deleted: the passphrase, or where sign-in is by\nemail the code just mailed for it.",
+        "properties": {
+          "passphrase": {
+            "default": "",
+            "maxLength": 1024,
+            "title": "Passphrase",
+            "type": "string"
+          },
+          "code": {
+            "default": "",
+            "maxLength": 12,
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "title": "ConfirmIn",
+        "type": "object"
+      },
+      "FeedOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "articles": {
+            "title": "Articles",
+            "type": "integer"
+          },
+          "kept": {
+            "title": "Kept",
+            "type": "integer"
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "string"
+          },
+          "fetched_at": {
+            "title": "Fetched At",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": ["id", "title", "url", "articles", "kept", "problem"],
+        "title": "FeedOut",
+        "type": "object"
+      },
+      "FeedIn": {
+        "properties": {
+          "url": {
+            "maxLength": 1000,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": ["url"],
+        "title": "FeedIn",
+        "type": "object"
+      },
+      "ItemOut": {
+        "description": "An item as a row in a list.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "source": {
+            "enum": ["X", "HN", "YT", "RSS", "WEB", "NL"],
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "origin": {
+            "title": "Origin",
+            "type": "string"
+          },
+          "sub": {
+            "title": "Sub",
+            "type": "string"
+          },
+          "replies": {
+            "title": "Replies",
+            "type": "integer"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "boolean"
+          },
+          "saved_at": {
+            "title": "Saved At",
+            "format": "date-time",
+            "type": "string"
+          },
+          "later_at": {
+            "title": "Later At",
+            "format": "date-time",
+            "type": "string"
+          },
+          "media": {
+            "title": "Media",
+            "enum": ["Video", "Image"],
+            "type": "string"
+          },
+          "thumb": {
+            "title": "Thumb",
+            "type": "string"
+          },
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "title",
+          "origin",
+          "sub",
+          "replies",
+          "published_at",
+          "minutes",
+          "unread"
+        ],
+        "title": "ItemOut",
+        "type": "object"
+      },
+      "ReplyPatch": {
+        "properties": {
+          "folded": {
+            "title": "Folded",
+            "type": "boolean"
+          }
+        },
+        "required": ["folded"],
+        "title": "ReplyPatch",
+        "type": "object"
+      },
+      "Code": {
+        "properties": {
+          "type": {
+            "const": "code",
+            "title": "Type",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": ["type", "text"],
+        "title": "Code",
+        "type": "object"
+      },
+      "Comment": {
+        "properties": {
+          "who": {
+            "title": "Who",
+            "type": "string"
+          },
+          "meta": {
+            "title": "Meta",
+            "type": "string"
+          },
+          "depth": {
+            "title": "Depth",
+            "type": "integer"
+          },
+          "blocks": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "code": "#/components/schemas/Code",
+                  "heading": "#/components/schemas/Heading",
+                  "image": "#/components/schemas/Image",
+                  "list": "#/components/schemas/ListBlock",
+                  "paragraph": "#/components/schemas/Paragraph",
+                  "quote": "#/components/schemas/Quote",
+                  "video": "#/components/schemas/Video"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Paragraph"
+                },
+                {
+                  "$ref": "#/components/schemas/Heading"
+                },
+                {
+                  "$ref": "#/components/schemas/Quote"
+                },
+                {
+                  "$ref": "#/components/schemas/ListBlock"
+                },
+                {
+                  "$ref": "#/components/schemas/Code"
+                },
+                {
+                  "$ref": "#/components/schemas/Image"
+                },
+                {
+                  "$ref": "#/components/schemas/Video"
+                }
+              ]
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
+          "folded": {
+            "title": "Folded",
+            "type": "boolean"
+          }
+        },
+        "required": ["who", "meta", "depth", "blocks", "folded"],
+        "title": "Comment",
+        "type": "object"
+      },
+      "Heading": {
+        "properties": {
+          "type": {
+            "const": "heading",
+            "title": "Type",
+            "type": "string"
+          },
+          "level": {
+            "enum": [2, 3],
+            "title": "Level",
+            "type": "integer"
+          },
+          "spans": {
+            "items": {
+              "$ref": "#/components/schemas/Span"
+            },
+            "title": "Spans",
+            "type": "array"
+          }
+        },
+        "required": ["type", "level", "spans"],
+        "title": "Heading",
+        "type": "object"
+      },
+      "HighlightPlace": {
+        "description": "A highlight as the text it is in needs it: where it is, and its words.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "reply": {
+            "title": "Reply",
+            "type": "integer"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "integer"
+          },
+          "start": {
+            "title": "Start",
+            "type": "integer"
+          },
+          "end": {
+            "title": "End",
+            "type": "integer"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          }
+        },
+        "required": ["id", "unit", "start", "end", "quote"],
+        "title": "HighlightPlace",
+        "type": "object"
+      },
+      "Image": {
+        "properties": {
+          "type": {
+            "const": "image",
+            "title": "Type",
+            "type": "string"
+          },
+          "src": {
+            "title": "Src",
+            "type": "string"
+          },
+          "alt": {
+            "title": "Alt",
+            "type": "string"
+          }
+        },
+        "required": ["type", "src", "alt"],
+        "title": "Image",
+        "type": "object"
+      },
+      "ItemDetail": {
+        "description": "An item opened: its own page's address, its text as blocks, and its replies.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "source": {
+            "enum": ["X", "HN", "YT", "RSS", "WEB", "NL"],
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "origin": {
+            "title": "Origin",
+            "type": "string"
+          },
+          "sub": {
+            "title": "Sub",
+            "type": "string"
+          },
+          "replies": {
+            "title": "Replies",
+            "type": "integer"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "boolean"
+          },
+          "saved_at": {
+            "title": "Saved At",
+            "format": "date-time",
+            "type": "string"
+          },
+          "later_at": {
+            "title": "Later At",
+            "format": "date-time",
+            "type": "string"
+          },
+          "media": {
+            "title": "Media",
+            "enum": ["Video", "Image"],
+            "type": "string"
+          },
+          "thumb": {
+            "title": "Thumb",
+            "type": "string"
+          },
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "blocks": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "code": "#/components/schemas/Code",
+                  "heading": "#/components/schemas/Heading",
+                  "image": "#/components/schemas/Image",
+                  "list": "#/components/schemas/ListBlock",
+                  "paragraph": "#/components/schemas/Paragraph",
+                  "quote": "#/components/schemas/Quote",
+                  "video": "#/components/schemas/Video"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Paragraph"
+                },
+                {
+                  "$ref": "#/components/schemas/Heading"
+                },
+                {
+                  "$ref": "#/components/schemas/Quote"
+                },
+                {
+                  "$ref": "#/components/schemas/ListBlock"
+                },
+                {
+                  "$ref": "#/components/schemas/Code"
+                },
+                {
+                  "$ref": "#/components/schemas/Image"
+                },
+                {
+                  "$ref": "#/components/schemas/Video"
+                }
+              ]
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
+          "comments": {
+            "items": {
+              "$ref": "#/components/schemas/Comment"
+            },
+            "title": "Comments",
+            "type": "array"
+          },
+          "highlights": {
+            "items": {
+              "$ref": "#/components/schemas/HighlightPlace"
+            },
+            "title": "Highlights",
+            "type": "array"
+          },
+          "found": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Found",
+            "type": "array"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/LinkOut"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "links_pending": {
+            "title": "Links Pending",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "title",
+          "origin",
+          "sub",
+          "replies",
+          "published_at",
+          "minutes",
+          "unread",
+          "url",
+          "blocks",
+          "comments",
+          "highlights",
+          "found",
+          "links",
+          "links_pending"
+        ],
+        "title": "ItemDetail",
+        "type": "object"
+      },
+      "LinkOut": {
+        "description": "A page the item links to, as a link to it is shown.",
+        "properties": {
+          "href": {
+            "title": "Href",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          }
+        },
+        "required": ["href", "title", "icon"],
+        "title": "LinkOut",
+        "type": "object"
+      },
+      "ListBlock": {
+        "properties": {
+          "type": {
+            "const": "list",
+            "title": "Type",
+            "type": "string"
+          },
+          "ordered": {
+            "title": "Ordered",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/Span"
+              },
+              "type": "array"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": ["type", "ordered", "items"],
+        "title": "ListBlock",
+        "type": "object"
+      },
+      "Paragraph": {
+        "properties": {
+          "type": {
+            "const": "paragraph",
+            "title": "Type",
+            "type": "string"
+          },
+          "spans": {
+            "items": {
+              "$ref": "#/components/schemas/Span"
+            },
+            "title": "Spans",
+            "type": "array"
+          }
+        },
+        "required": ["type", "spans"],
+        "title": "Paragraph",
+        "type": "object"
+      },
+      "Quote": {
+        "properties": {
+          "type": {
+            "const": "quote",
+            "title": "Type",
+            "type": "string"
+          },
+          "spans": {
+            "items": {
+              "$ref": "#/components/schemas/Span"
+            },
+            "title": "Spans",
+            "type": "array"
+          }
+        },
+        "required": ["type", "spans"],
+        "title": "Quote",
+        "type": "object"
+      },
+      "Span": {
+        "description": "A run of text with the same look.",
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "marks": {
+            "default": [],
+            "items": {
+              "enum": ["bold", "italic", "code"],
+              "type": "string"
+            },
+            "title": "Marks",
+            "type": "array"
+          },
+          "href": {
+            "title": "Href",
+            "type": "string"
+          }
+        },
+        "required": ["text"],
+        "title": "Span",
+        "type": "object"
+      },
+      "Video": {
+        "description": "A video that can be played where it is, in its source's own player. Until the owner\nplays it only the still is shown, and that comes through Munim like any picture.",
+        "properties": {
+          "type": {
+            "const": "video",
+            "title": "Type",
+            "type": "string"
+          },
+          "src": {
+            "title": "Src",
+            "type": "string"
+          },
+          "alt": {
+            "title": "Alt",
+            "type": "string"
+          },
+          "video": {
+            "pattern": "^[A-Za-z0-9_-]{4,32}$",
+            "title": "Video",
+            "type": "string"
+          }
+        },
+        "required": ["type", "src", "alt", "video"],
+        "title": "Video",
+        "type": "object"
+      },
+      "ItemPatch": {
+        "description": "What to change. Anything left out stays as it is.",
+        "properties": {
+          "read": {
+            "title": "Read",
+            "type": "boolean"
+          },
+          "saved": {
+            "title": "Saved",
+            "type": "boolean"
+          },
+          "later": {
+            "title": "Later",
+            "type": "boolean"
+          }
+        },
+        "title": "ItemPatch",
+        "type": "object"
+      },
+      "HighlightOut": {
+        "description": "A highlight in the list of them all: with its note and what it was taken from.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "reply": {
+            "title": "Reply",
+            "type": "integer"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "integer"
+          },
+          "start": {
+            "title": "Start",
+            "type": "integer"
+          },
+          "end": {
+            "title": "End",
+            "type": "integer"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "ask_id": {
+            "title": "Ask Id",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "enum": ["X", "HN", "YT", "RSS", "WEB", "NL"],
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "origin": {
+            "title": "Origin",
+            "type": "string"
+          },
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "unit",
+          "start",
+          "end",
+          "quote",
+          "note",
+          "created_at",
+          "title",
+          "origin"
+        ],
+        "title": "HighlightOut",
+        "type": "object"
+      },
+      "HighlightIn": {
+        "properties": {
+          "reply": {
+            "title": "Reply",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unit": {
+            "minimum": 0,
+            "title": "Unit",
+            "type": "integer"
+          },
+          "start": {
+            "minimum": 0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "end": {
+            "exclusiveMinimum": 0,
+            "title": "End",
+            "type": "integer"
+          },
+          "quote": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Quote",
+            "type": "string"
+          }
+        },
+        "required": ["unit", "start", "end", "quote"],
+        "title": "HighlightIn",
+        "type": "object"
+      },
+      "NoteIn": {
+        "properties": {
+          "note": {
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": ["note"],
+        "title": "NoteIn",
+        "type": "object"
+      },
+      "ConnectionOut": {
+        "description": "A source that is switched on as a whole.",
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "synced_at": {
+            "title": "Synced At",
+            "format": "date-time",
+            "type": "string"
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "string"
+          }
+        },
+        "required": ["enabled", "problem"],
+        "title": "ConnectionOut",
+        "type": "object"
+      },
+      "ConnectionIn": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": ["enabled"],
+        "title": "ConnectionIn",
+        "type": "object"
+      },
+      "YouTubeOut": {
+        "description": "Where the YouTube connection stands. Nothing here is a secret.",
+        "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "account": {
+            "title": "Account",
+            "type": "string"
+          },
+          "synced_at": {
+            "title": "Synced At",
+            "format": "date-time",
+            "type": "string"
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "string"
+          },
+          "redirect_uri": {
+            "title": "Redirect Uri",
+            "type": "string"
+          },
+          "redirect_ok": {
+            "title": "Redirect Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "configured",
+          "connected",
+          "account",
+          "problem",
+          "redirect_uri",
+          "redirect_ok"
+        ],
+        "title": "YouTubeOut",
+        "type": "object"
+      },
+      "YouTubeCredentials": {
+        "properties": {
+          "client_id": {
+            "maxLength": 300,
+            "minLength": 10,
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_secret": {
+            "maxLength": 300,
+            "minLength": 10,
+            "title": "Client Secret",
+            "type": "string"
+          }
+        },
+        "required": ["client_id", "client_secret"],
+        "title": "YouTubeCredentials",
+        "type": "object"
+      },
+      "AskOut": {
+        "description": "A question and its answer. The answer cites items by number: [1] is the first cite.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "scope": {
+            "enum": ["everything", "saved", "week", "item"],
+            "title": "Scope",
+            "type": "string"
+          },
+          "follows": {
+            "title": "Follows",
+            "type": "integer"
+          },
+          "about": {
+            "$ref": "#/components/schemas/Cite"
+          },
+          "status": {
+            "enum": ["pending", "answered", "failed"],
+            "title": "Status",
+            "type": "string"
+          },
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "string"
+          },
+          "cites": {
+            "items": {
+              "$ref": "#/components/schemas/Cite"
+            },
+            "title": "Cites",
+            "type": "array"
+          },
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          }
+        },
+        "required": ["id", "question", "scope", "status", "answer", "problem", "cites", "asked_at"],
+        "title": "AskOut",
+        "type": "object"
+      },
+      "Cite": {
+        "description": "An item an answer cites, as it was when the answer was written.",
+        "properties": {
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "source": {
+            "enum": ["X", "HN", "YT", "RSS", "WEB", "NL"],
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "origin": {
+            "title": "Origin",
+            "type": "string"
+          },
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          },
+          "quote": {
+            "default": "",
+            "title": "Quote",
+            "type": "string"
+          },
+          "reply": {
+            "title": "Reply",
+            "type": "integer"
+          },
+          "who": {
+            "default": "",
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": ["source", "title", "origin"],
+        "title": "Cite",
+        "type": "object"
+      },
+      "AskIn": {
+        "properties": {
+          "question": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "scope": {
+            "enum": ["everything", "saved", "week", "item"],
+            "title": "Scope",
+            "type": "string"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "follows": {
+            "title": "Follows",
+            "type": "integer"
+          }
+        },
+        "required": ["question", "scope"],
+        "title": "AskIn",
+        "type": "object"
+      },
+      "DigestOut": {
+        "properties": {
+          "kind": {
+            "enum": ["daily", "weekly"],
+            "title": "Kind",
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "lead": {
+            "title": "Lead",
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/DigestSection"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "string"
+          },
+          "written_at": {
+            "format": "date-time",
+            "title": "Written At",
+            "type": "string"
+          }
+        },
+        "required": ["kind", "day", "lead", "sections", "problem", "written_at"],
+        "title": "DigestOut",
+        "type": "object"
+      },
+      "DigestSection": {
+        "properties": {
+          "head": {
+            "title": "Head",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "cites": {
+            "items": {
+              "$ref": "#/components/schemas/Cite"
+            },
+            "title": "Cites",
+            "type": "array"
+          }
+        },
+        "required": ["head", "text", "cites"],
+        "title": "DigestSection",
+        "type": "object"
+      },
+      "DigestsOut": {
+        "description": "Whether digests are written, and the latest of each kind, if any.",
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "daily": {
+            "$ref": "#/components/schemas/DigestOut"
+          },
+          "weekly": {
+            "$ref": "#/components/schemas/DigestOut"
+          }
+        },
+        "required": ["on"],
+        "title": "DigestsOut",
+        "type": "object"
+      },
+      "DigestSwitch": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "time_zone": {
+            "maxLength": 64,
+            "title": "Time Zone",
+            "type": "string"
+          }
+        },
+        "required": ["on", "time_zone"],
+        "title": "DigestSwitch",
+        "type": "object"
+      },
+      "XOut": {
+        "description": "Whether Munim has a token for X, and how its last search went. Never the token.",
+        "properties": {
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "tail": {
+            "title": "Tail",
+            "type": "string"
+          },
+          "synced_at": {
+            "title": "Synced At",
+            "format": "date-time",
+            "type": "string"
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "string"
+          }
+        },
+        "required": ["connected", "tail", "problem"],
+        "title": "XOut",
+        "type": "object"
+      },
+      "XToken": {
+        "properties": {
+          "token": {
+            "maxLength": 500,
+            "minLength": 20,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": ["token"],
+        "title": "XToken",
+        "type": "object"
+      },
+      "NewslettersOut": {
+        "properties": {
+          "set_up": {
+            "title": "Set Up",
+            "type": "boolean"
+          },
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "string"
+          },
+          "synced_at": {
+            "title": "Synced At",
+            "format": "date-time",
+            "type": "string"
+          },
+          "senders": {
+            "items": {
+              "$ref": "#/components/schemas/SenderOut"
+            },
+            "title": "Senders",
+            "type": "array"
+          }
+        },
+        "required": ["set_up", "address", "problem", "senders"],
+        "title": "NewslettersOut",
+        "type": "object"
+      },
+      "SenderOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "emails": {
+            "title": "Emails",
+            "type": "integer"
+          },
+          "last_at": {
+            "title": "Last At",
+            "format": "date-time",
+            "type": "string"
+          },
+          "blocked": {
+            "title": "Blocked",
+            "type": "boolean"
+          },
+          "can_unsubscribe": {
+            "title": "Can Unsubscribe",
+            "type": "boolean"
+          },
+          "unsubscribed_at": {
+            "title": "Unsubscribed At",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": ["id", "name", "address", "emails", "blocked", "can_unsubscribe"],
+        "title": "SenderOut",
+        "type": "object"
+      },
+      "SenderPatch": {
+        "properties": {
+          "blocked": {
+            "title": "Blocked",
+            "type": "boolean"
+          }
+        },
+        "required": ["blocked"],
+        "title": "SenderPatch",
+        "type": "object"
+      },
+      "MatchOut": {
+        "description": "An item that matched a watch.",
+        "properties": {
+          "watch": {
+            "title": "Watch",
+            "type": "string"
+          },
+          "judged": {
+            "title": "Judged",
+            "type": "boolean"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "source": {
+            "enum": ["X", "HN", "YT", "RSS", "WEB", "NL"],
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          }
+        },
+        "required": ["watch", "judged", "item_id", "source", "title", "published_at"],
+        "title": "MatchOut",
+        "type": "object"
+      },
+      "WatchOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "kind": {
+            "enum": ["keyword", "person", "topic"],
+            "title": "Kind",
+            "type": "string"
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "on_x": {
+            "title": "On X",
+            "type": "boolean"
+          },
+          "week": {
+            "title": "Week",
+            "type": "integer"
+          },
+          "last": {
+            "title": "Last",
+            "format": "date-time",
+            "type": "string"
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "string"
+          }
+        },
+        "required": ["id", "name", "kind", "on", "on_x", "week", "problem"],
+        "title": "WatchOut",
+        "type": "object"
+      },
+      "WatchesOut": {
+        "properties": {
+          "watches": {
+            "items": {
+              "$ref": "#/components/schemas/WatchOut"
+            },
+            "title": "Watches",
+            "type": "array"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/MatchOut"
+            },
+            "title": "Matches",
+            "type": "array"
+          }
+        },
+        "required": ["watches", "matches"],
+        "title": "WatchesOut",
+        "type": "object"
+      },
+      "WatchIn": {
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "kind": {
+            "enum": ["keyword", "person", "topic"],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": ["name", "kind"],
+        "title": "WatchIn",
+        "type": "object"
+      },
+      "WatchSwitch": {
+        "description": "What to change. Anything left out stays as it is.",
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "on_x": {
+            "title": "On X",
+            "type": "boolean"
+          }
+        },
+        "title": "WatchSwitch",
+        "type": "object"
+      },
+      "Counts": {
+        "properties": {
+          "stream": {
+            "title": "Stream",
+            "type": "integer"
+          },
+          "later": {
+            "title": "Later",
+            "type": "integer"
+          },
+          "saved": {
+            "title": "Saved",
+            "type": "integer"
+          },
+          "highlights": {
+            "title": "Highlights",
+            "type": "integer"
+          },
+          "watches": {
+            "title": "Watches",
+            "type": "integer"
+          },
+          "sources": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Sources",
+            "type": "object"
+          }
+        },
+        "required": ["stream", "later", "saved", "highlights", "watches", "sources"],
+        "title": "Counts",
+        "type": "object"
+      },
+      "KeyOut": {
+        "description": "What the browser may know about a stored key. Never the key.",
+        "properties": {
+          "provider": {
+            "enum": ["openai", "anthropic"],
+            "title": "Provider",
+            "type": "string"
+          },
+          "tail": {
+            "title": "Tail",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
+          }
+        },
+        "required": ["provider", "ok", "models"],
+        "title": "KeyOut",
+        "type": "object"
+      },
+      "KeyIn": {
+        "properties": {
+          "key": {
+            "maxLength": 500,
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": ["key"],
+        "title": "KeyIn",
+        "type": "object"
+      },
+      "ChoiceOut": {
+        "description": "The model a feature runs on. Both null: none chosen, so the feature is off.",
+        "properties": {
+          "feature": {
+            "enum": ["digest", "ask", "watch"],
+            "title": "Feature",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "enum": ["openai", "anthropic"],
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": ["feature"],
+        "title": "ChoiceOut",
+        "type": "object"
+      },
+      "ChoiceIn": {
+        "properties": {
+          "provider": {
+            "enum": ["openai", "anthropic"],
+            "title": "Provider",
+            "type": "string"
+          },
+          "model": {
+            "maxLength": 200,
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": ["provider", "model"],
+        "title": "ChoiceIn",
+        "type": "object"
+      },
+      "Price": {
+        "description": "What a model costs, in dollars for a million tokens, as the owner entered it.",
+        "properties": {
+          "provider": {
+            "enum": ["openai", "anthropic"],
+            "title": "Provider",
+            "type": "string"
+          },
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "input": {
+            "maximum": 10000,
+            "minimum": 0,
+            "title": "Input",
+            "type": "number"
+          },
+          "output": {
+            "maximum": 10000,
+            "minimum": 0,
+            "title": "Output",
+            "type": "number"
+          }
+        },
+        "required": ["provider", "model", "input", "output"],
+        "title": "Price",
+        "type": "object"
+      },
+      "LimitOut": {
+        "properties": {
+          "limit": {
+            "title": "Limit",
+            "maximum": 100000,
+            "minimum": 0,
+            "type": "number"
+          },
+          "spent": {
+            "title": "Spent",
+            "type": "number"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          }
+        },
+        "required": ["spent", "paused"],
+        "title": "LimitOut",
+        "type": "object"
+      },
+      "Limit": {
+        "properties": {
+          "limit": {
+            "title": "Limit",
+            "maximum": 100000,
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [],
+        "title": "Limit",
+        "type": "object"
+      },
+      "UsageOut": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/UsageRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "cost": {
+            "title": "Cost",
+            "type": "number"
+          }
+        },
+        "required": ["rows", "cost"],
+        "title": "UsageOut",
+        "type": "object"
+      },
+      "UsageRow": {
+        "properties": {
+          "feature": {
+            "enum": ["digest", "ask", "watch"],
+            "title": "Feature",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "requests": {
+            "title": "Requests",
+            "type": "integer"
+          },
+          "tokens_in": {
+            "title": "Tokens In",
+            "type": "integer"
+          },
+          "tokens_out": {
+            "title": "Tokens Out",
+            "type": "integer"
+          },
+          "cost": {
+            "title": "Cost",
+            "type": "number"
+          }
+        },
+        "required": ["feature", "model", "requests", "tokens_in", "tokens_out"],
+        "title": "UsageRow",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "Csrf": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "csrftoken"
+      },
+      "Open": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "sessionid"
+      },
+      "SignedIn": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "sessionid"
+      }
+    }
+  },
+  "servers": []
+}

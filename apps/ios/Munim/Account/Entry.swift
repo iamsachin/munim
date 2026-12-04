@@ -1,0 +1,300 @@
+import SwiftUI
+
+/// The frame every screen before the reader shares: the wordmark, a question, and what answers it.
+private struct EntryPage<Content: View>: View {
+    @Environment(\.theme) private var theme
+    let title: String
+    let lead: String
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                Brand()
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(title).font(.sans(28, .semibold, relativeTo: .largeTitle)).accessibilityAddTraits(.isHeader)
+                    Text(lead).font(.sans(16)).foregroundStyle(theme.mute)
+                }
+                content
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 24)
+            .padding(.top, 56)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .background(theme.bg)
+        .foregroundStyle(theme.ink)
+    }
+}
+
+/// A small line of explanation under a control.
+private struct Note: View {
+    @Environment(\.theme) private var theme
+    let text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text).font(.sans(13.5, relativeTo: .footnote)).foregroundStyle(theme.mute)
+    }
+}
+
+/// What a refused attempt says, and how long the server said to wait.
+private struct Refusal: View {
+    let refused: Refused?
+
+    var body: some View {
+        if let refused {
+            StatusLine(text: refused.waitSeconds.map { "\(refused.detail) Try again in \($0) seconds." } ?? refused.detail, bad: true)
+        }
+    }
+}
+
+/// First run of the app, or after "Use another server": which Munim to read from.
+struct ConnectView: View {
+    @Environment(Session.self) private var session
+    @State private var address = ""
+    @State private var busy = false
+    @State private var refused: Refused?
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        EntryPage(
+            title: "Where is your Munim?",
+            lead: "This app reads from the Munim you or someone you trust runs. Enter its address to connect."
+        ) {
+            VStack(alignment: .leading, spacing: 6) {
+                SectionLabel("Server address")
+                TextField("munim.example.com", text: $address)
+                    .keyboardType(.URL)
+                    .textContentType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.go)
+                    .focused($typing)
+                    .onSubmit(connect)
+                    .modifier(MunimField(focused: typing))
+                    .accessibilityLabel("Server address")
+            }
+            if case .unreachable(let why) = session.place, refused == nil {
+                StatusLine(text: why, bad: true)
+            }
+            Refusal(refused: refused)
+            Button(busy ? "Looking for it…" : "Continue", action: connect)
+                .buttonStyle(MunimButton())
+                .disabled(busy || address.trimmingCharacters(in: .whitespaces).isEmpty)
+            Note("An address without https:// is tried over https.")
+        }
+        .onAppear {
+            address = session.server?.absoluteString ?? ""
+            typing = session.server == nil
+        }
+    }
+
+    private func connect() {
+        guard !busy else { return }
+        busy = true
+        refused = nil
+        Task {
+            do { try await session.connect(to: address) } catch { refused = refusal(error) }
+            busy = false
+        }
+    }
+}
+
+/// Signing in, the way this install does it: by its passphrase, or by a code it sends its owner.
+struct SignInView: View {
+    @Environment(Session.self) private var session
+    @Environment(\.theme) private var theme
+    @State private var secret = ""
+    @State private var sent = false
+    @State private var busy = false
+    @State private var refused: Refused?
+    @FocusState private var typing: Bool
+
+    private var byCode: Bool { session.signIn != .passphrase }
+    private var host: String { session.server?.host() ?? "the server" }
+
+    var body: some View {
+        EntryPage(
+            title: byCode && sent ? "Enter the code" : "Sign in",
+            lead: lead
+        ) {
+            if byCode && !sent {
+                Button(busy ? "Sending…" : "Send me a code", action: send).buttonStyle(MunimButton()).disabled(busy)
+            } else {
+                if byCode {
+                    CodeField(code: $secret, focused: $typing)
+                } else {
+                    SecureField("Passphrase", text: $secret)
+                        .textContentType(.password)
+                        .submitLabel(.go)
+                        .focused($typing)
+                        .onSubmit(enter)
+                        .modifier(MunimField(focused: typing))
+                }
+                Button(busy ? "Signing in…" : "Sign in", action: enter)
+                    .buttonStyle(MunimButton())
+                    .disabled(busy || (byCode ? secret.count != CodeField.digits : secret.isEmpty))
+                if byCode {
+                    Button("Send another code", action: send).font(.sans(15, .medium)).tint(theme.accent).disabled(busy)
+                }
+            }
+            Refusal(refused: refused)
+            Button("Use another server", action: session.forget)
+                .font(.sans(15, .medium))
+                .tint(theme.mute)
+                .padding(.top, 8)
+        }
+        .onChange(of: secret) {
+            // A whole code is sent as soon as it is typed or pasted from the message.
+            if byCode, secret.count == CodeField.digits { enter() }
+        }
+    }
+
+    private var lead: String {
+        switch session.signIn {
+        case .passphrase: "Enter the passphrase of the Munim at \(host)."
+        case .email where sent: "Eight digits, sent to the owner's email address. It works once, for ten minutes, and only in this app."
+        case .email: "The Munim at \(host) sends a code to its owner's email address. It cannot be sent anywhere else."
+        case .log where sent: "Eight digits, written to the server's log. It works once, for ten minutes, and only in this app."
+        case .log: "The Munim at \(host) has no mail, so it writes a code to its own log on the server, where whoever runs it can read it."
+        }
+    }
+
+    private func send() {
+        attempt {
+            do {
+                _ = try await $0.accountApiSendSignInCode().noContent
+            } catch {
+                // Told to wait: one was sent a moment ago, so there is a code to enter.
+                guard refusal(error)?.status == 429 else { throw error }
+                refused = refusal(error)
+            }
+            sent = true
+            typing = true
+        }
+    }
+
+    private func enter() {
+        attempt {
+            let session = byCode
+                ? try await $0.accountApiSignInWithCode(body: .json(.init(code: secret))).ok.body.json
+                : try await $0.accountApiSignIn(body: .json(.init(passphrase: secret))).ok.body.json
+            self.session.took(session)
+        }
+    }
+
+    private func attempt(_ work: @escaping (Client) async throws -> Void) {
+        guard !busy, let api = session.api else { return }
+        busy = true
+        refused = nil
+        Task {
+            do {
+                try await work(api)
+            } catch {
+                refused = refusal(error) ?? Refused(status: 0, detail: reason(error))
+                // By the other way in: the install has changed how it signs in since it was asked.
+                if refused?.status == 409 { await session.ask() }
+                secret = ""
+            }
+            busy = false
+        }
+    }
+}
+
+/// The eight digits of a code, drawn as eight cells over one field, so that the keyboard offers
+/// the code from the message and a paste fills them all.
+struct CodeField: View {
+    static let digits = 8
+    @Environment(\.theme) private var theme
+    @Binding var code: String
+    var focused: FocusState<Bool>.Binding
+
+    var body: some View {
+        let typed = Array(code)
+        HStack(spacing: 6) {
+            ForEach(0..<Self.digits, id: \.self) { at in
+                Text(at < typed.count ? String(typed[at]) : " ")
+                    .font(.mono(22, .medium))
+                    .frame(maxWidth: 40, minHeight: 52)
+                    .background(theme.card, in: .rect(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(at == typed.count && focused.wrappedValue ? theme.accent : theme.line))
+                    .padding(.leading, at == 4 ? 8 : 0)
+            }
+        }
+        .accessibilityHidden(true)
+        .overlay {
+            TextField("Code", text: $code)
+                .keyboardType(.numberPad)
+                .textContentType(.oneTimeCode)
+                .focused(focused)
+                .foregroundStyle(.clear)
+                .tint(.clear)
+                .accessibilityLabel("Code")
+        }
+        .onChange(of: code) {
+            let digits = String(code.filter(\.isNumber).prefix(Self.digits))
+            if digits != code { code = digits }
+        }
+    }
+}
+
+/// A passphrase install locks a session left idle. The passphrase opens it again.
+struct UnlockView: View {
+    @Environment(Session.self) private var session
+    @Environment(\.theme) private var theme
+    @State private var passphrase = ""
+    @State private var busy = false
+    @State private var refused: Refused?
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        EntryPage(title: "Locked", lead: "Munim locked this session after it was left idle. Enter the passphrase to carry on.") {
+            SecureField("Passphrase", text: $passphrase)
+                .textContentType(.password)
+                .submitLabel(.go)
+                .focused($typing)
+                .onSubmit(unlock)
+                .modifier(MunimField(focused: typing))
+            Button(busy ? "Unlocking…" : "Unlock", action: unlock).buttonStyle(MunimButton()).disabled(busy || passphrase.isEmpty)
+            Refusal(refused: refused)
+            Button("Sign out") { Task { await session.signOut() } }.font(.sans(15, .medium)).tint(theme.mute)
+        }
+    }
+
+    private func unlock() {
+        guard !busy, let api = session.api else { return }
+        busy = true
+        refused = nil
+        Task {
+            do {
+                session.took(try await api.accountApiUnlock(body: .json(.init(passphrase: passphrase))).ok.body.json)
+            } catch {
+                refused = refusal(error) ?? Refused(status: 0, detail: reason(error))
+                if refused?.status == 401 { session.refused(error) }
+                passphrase = ""
+            }
+            busy = false
+        }
+    }
+}
+
+/// A Munim nobody has set up yet. Choosing its passphrase is done once, in a browser.
+struct SetupNotice: View {
+    @Environment(Session.self) private var session
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        EntryPage(
+            title: "Not set up yet",
+            lead: "The Munim at \(session.server?.host() ?? "that address") has no owner yet. Open it in a browser to set it up, then come back."
+        ) {
+            if let server = session.server {
+                Link("Open \(server.host() ?? "it") in a browser", destination: server).buttonStyle(MunimButton())
+            }
+            Button("Check again") { Task { await session.ask() } }.buttonStyle(MunimButton(quiet: true))
+            Button("Use another server", action: session.forget).font(.sans(15, .medium)).tint(theme.mute)
+        }
+    }
+}

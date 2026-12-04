@@ -35,6 +35,7 @@ from account.devices import device_name
             "Chrome/142.0.0.0 Mobile Safari/537.36",
             "Chrome on Android",
         ),
+        ("Munim-iOS/0.1.0 (iPhone)", "Munim app on iPhone"),
         ("curl/8.7.1", "Unknown browser"),
         ("", "Unknown browser"),
     ],

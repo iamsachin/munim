@@ -1,0 +1,119 @@
+"""What the iOS app's interface tests read: an owner and a few made-up items of every kind.
+
+For the disposable test server only (`pnpm test-stack:server`, which empties its database on
+every start). From apps/server:
+    MUNIM_DEBUG=1 MUNIM_DB_NAME=munim_e2e uv run python manage.py shell < ../ios/seed.py
+"""
+
+from datetime import timedelta
+
+from django.contrib.auth.models import User
+from django.utils import timezone
+
+from account.auth import OWNER
+from reader import blocks
+from reader.models import Item, Source
+
+PASSPHRASE = "four unrelated words"
+
+if not User.objects.filter(username=OWNER).exists():
+    User.objects.create_superuser(OWNER, password=PASSPHRASE)
+
+# Every run starts from the same items, whatever the last one saved, read or folded.
+Item.objects.all().delete()
+now = timezone.now()
+
+
+def reply(who: str, depth: int, text: str, hours: float) -> dict[str, object]:
+    return {"who": who, "at": (now - timedelta(hours=hours)).isoformat(), "depth": depth, "blocks": blocks.from_html(f"<p>{text}</p>")}
+
+
+def item(source: str, guid: str, title: str, html: str, hours: float, **more: object) -> None:
+    text = blocks.from_html(html)
+    Item.objects.update_or_create(
+        guid=guid,
+        defaults={"source": source, "title": title, "blocks": text, "body": blocks.text_of(text), "published_at": now - timedelta(hours=hours), **more},
+    )
+
+
+discussion = [
+    reply("lena_builds", 0, "I moved when the fifth app started showing me things twice. One list, one read state.", 2.5),
+    reply("tin_orchard", 1, "Same. The read state is the feature. Everything else is a list.", 2.2),
+    reply("okonkwo_dev", 2, "Until sync breaks and everything is unread again.", 2.0),
+    reply("marrow_k", 1, "I tried, and went back after a month.", 1.9),
+    reply("pale_fern", 2, "What made you go back?", 1.7),
+    reply("marrow_k", 3, "Search. None of them searched replies.", 1.5),
+    reply("quiet_harbor", 0, "RSS never left. What changed is that I stopped pretending the other four were optional.", 1.0),
+]
+item(
+    Source.HACKER_NEWS,
+    "hn-1",
+    "What finally got you to move your feeds off five different apps?",
+    '<p>I kept five readers for years. What made you give up and put it all in one place, and what did you lose?</p>'
+    '<p><a href="https://lowtech.example/a-year">https://lowtech.example/a-year</a></p>',
+    3,
+    url="https://news.ycombinator.com/item?id=1",
+    origin="pale_fern",
+    sub="241 points",
+    replies=len(discussion),
+    comments=discussion,
+)
+item(
+    Source.RSS,
+    "rss-1",
+    "A year of running my own feed reader",
+    "<p>Twelve months ago I moved every feed I follow onto <strong>one small server</strong> at home. I expected to spend my weekends repairing it.</p>"
+    "<p>Instead, the thing I maintain most is the list of what I chose to <em>stop</em> reading. The software has needed almost nothing, as <a href=\"https://lowtech.example/why\">I guessed last spring</a>.</p>"
+    "<h2>What broke</h2>"
+    "<p>Two feeds changed their address without a redirect, and one publisher began sending only the first paragraph.</p>"
+    "<ul><li>One feed moved to a new address</li><li>One started sending summaries</li><li>One stopped altogether</li></ul>"
+    "<blockquote>A reader you run yourself fails quietly, which is the only kind of failure I can live with.</blockquote>"
+    "<h3>The whole of my upkeep</h3>"
+    "<pre>docker compose pull\ndocker compose up -d</pre>"
+    "<p>That is run on the first Sunday of the month, with <code>cron</code> reminding me.</p>",
+    4,
+    url="https://lowtech.example/a-year",
+    origin="Low Tech Notes",
+)
+item(
+    Source.YOUTUBE,
+    "yt-1",
+    "Building a home server rack from scratch",
+    "<p>Twelve units, two shelves and far too many cable ties. This is the full build, from the bare frame to the first boot.</p>",
+    5,
+    url="https://www.youtube.com/watch?v=example",
+    origin="Studio Kiln",
+    sub="video 18:24",
+    media="Video",
+)
+item(
+    Source.NEWSLETTER,
+    "<sample-88@lowtech.example>",
+    "A year on paper",
+    "<p>For a year I have kept every note on paper, and it has changed how much I write down.</p>",
+    6,
+    origin="Low Tech Weekly",
+)
+item(
+    Source.WEB,
+    "https://essays.example/great-work",
+    "How to do great work",
+    "<p>The first step is to decide what to work on. The work you choose needs to have three qualities.</p>",
+    26,
+    url="https://essays.example/great-work",
+    origin="essays.example",
+    later_at=now - timedelta(hours=20),
+)
+item(
+    Source.HACKER_NEWS,
+    "hn-2",
+    "Show HN: A local-first archive for everything you read",
+    "<p>I built this over two years. It keeps the page, the discussion and your notes in one place.</p>",
+    8,
+    url="https://news.ycombinator.com/item?id=2",
+    origin="sorrel_w",
+    sub="612 points",
+    saved_at=now - timedelta(hours=7),
+    read_at=now - timedelta(hours=7),
+)
+print(Item.objects.count(), "items")

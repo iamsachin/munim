@@ -1,0 +1,151 @@
+import SwiftUI
+
+/// A colour as the design states it: lightness, chroma and hue in OKLCH. The values are the
+/// ones in the web app's token block (apps/web/src/styles.css), so the two cannot drift apart
+/// by a conversion done by hand.
+struct Oklch: Hashable {
+    var l: Double
+    var c: Double
+    var h: Double
+
+    init(_ l: Double, _ c: Double, _ h: Double) {
+        self.l = l
+        self.c = c
+        self.h = h
+    }
+
+    /// What CSS `color-mix(in oklch, self share, other)` gives.
+    func mixed(_ share: Double, into other: Oklch) -> Oklch {
+        var turn = h - other.h
+        if turn > 180 { turn -= 360 } else if turn < -180 { turn += 360 }
+        return Oklch(other.l + (l - other.l) * share, other.c + (c - other.c) * share, other.h + turn * share)
+    }
+
+    /// Red, green and blue before gamma, by Björn Ottosson's OKLab matrices.
+    var linear: (r: Double, g: Double, b: Double) {
+        let a = c * cos(h * .pi / 180)
+        let b = c * sin(h * .pi / 180)
+        let long = pow(l + 0.3963377774 * a + 0.2158037573 * b, 3)
+        let medium = pow(l - 0.1055613458 * a - 0.0638541728 * b, 3)
+        let short = pow(l - 0.0894841775 * a - 1.2914855480 * b, 3)
+        return (
+            4.0767416621 * long - 3.3077115913 * medium + 0.2309699292 * short,
+            -1.2684380046 * long + 2.6097574011 * medium - 0.3413193965 * short,
+            -0.0041960863 * long - 0.7034186147 * medium + 1.7076147010 * short
+        )
+    }
+
+    var color: Color {
+        let (r, g, b) = linear
+        return Color(.sRGBLinear, red: r, green: g, blue: b)
+    }
+}
+
+/// The five accents of the design. The owner picks one.
+enum Accent: String, CaseIterable, Identifiable {
+    case amber, blue, green, coral, gray
+
+    var id: String { rawValue }
+    var name: String { rawValue.capitalized }
+
+    var dark: Oklch {
+        switch self {
+        case .amber: Oklch(0.82, 0.13, 75)
+        case .blue: Oklch(0.76, 0.12, 250)
+        case .green: Oklch(0.82, 0.13, 155)
+        case .coral: Oklch(0.76, 0.13, 25)
+        case .gray: Oklch(0.9, 0.008, 255)
+        }
+    }
+
+    /// On a light ground the accent keeps its hue and chroma and drops to a lightness that holds contrast.
+    func tone(light: Bool) -> Oklch { light ? Oklch(0.45, dark.c, dark.h) : dark }
+}
+
+/// How much room a row is given, as the web app's three densities.
+enum Density: String, CaseIterable, Identifiable {
+    case compact, comfortable, roomy
+
+    var id: String { rawValue }
+    var name: String { rawValue.capitalized }
+
+    var rowPadding: CGFloat {
+        switch self {
+        case .compact: 7
+        case .comfortable: 12
+        case .roomy: 17
+        }
+    }
+}
+
+/// Every colour a screen may use. Nothing else is written into a view.
+struct Theme {
+    let light: Bool
+    let bg, panel, card, line, ink, mute, dim: Color
+    /// The owner's accent, and the colour of what is written on it.
+    let accent, onAccent: Color
+    /// Links to sources and who wrote a reply; what removes or warns; YouTube; what is well.
+    let a2, a3, a4, ok: Color
+    /// The fill and edge of anything a model wrote, a highlight, and a word a search found.
+    let aiFill, aiLine, mark, found: Color
+    let rowPadding: CGFloat
+
+    init(light: Bool = false, accent: Accent = .amber, density: Density = .comfortable) {
+        func gray(_ dark: Double, _ lit: Double) -> Oklch { Oklch(light ? lit : dark, 0.008, 255) }
+        func tone(_ dark: Double, _ chroma: Double, _ hue: Double) -> Oklch { Oklch(light ? 0.45 : dark, chroma, hue) }
+        let ground = gray(0.16, 0.975)
+        let raised = gray(0.225, 0.925)
+        let chosen = accent.tone(light: light)
+
+        self.light = light
+        bg = ground.color
+        panel = gray(0.185, 0.955).color
+        card = raised.color
+        line = gray(0.285, 0.87).color
+        ink = gray(0.93, 0.2).color
+        mute = gray(0.71, 0.46).color
+        dim = gray(0.54, 0.6).color
+        self.accent = chosen.color
+        onAccent = ground.color
+        a2 = tone(0.78, 0.09, 240).color
+        a3 = tone(0.76, 0.1, 20).color
+        a4 = tone(0.78, 0.1, 305).color
+        ok = tone(0.8, 0.1, 155).color
+        aiFill = chosen.mixed(0.09, into: raised).color
+        aiLine = chosen.color.opacity(0.45)
+        mark = chosen.color.opacity(0.22)
+        found = tone(0.78, 0.09, 240).color.opacity(0.28)
+        rowPadding = density.rowPadding
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var theme = Theme()
+}
+
+/// How the owner wants Munim to look. Kept on this iPhone: it depends on the screen in front of them.
+@MainActor @Observable final class Look {
+    var light: Bool { didSet { UserDefaults.standard.set(light, forKey: "munim.light") } }
+    var accent: Accent { didSet { UserDefaults.standard.set(accent.rawValue, forKey: "munim.accent") } }
+    var density: Density { didSet { UserDefaults.standard.set(density.rawValue, forKey: "munim.density") } }
+
+    init(_ kept: UserDefaults = .standard) {
+        light = kept.bool(forKey: "munim.light")
+        accent = Accent(rawValue: kept.string(forKey: "munim.accent") ?? "") ?? .amber
+        density = Density(rawValue: kept.string(forKey: "munim.density") ?? "") ?? .comfortable
+    }
+
+    var theme: Theme { Theme(light: light, accent: accent, density: density) }
+}
+
+extension Font {
+    /// IBM Plex Sans, which grows with the text size chosen in iOS.
+    static func sans(_ size: CGFloat, _ weight: Font.Weight = .regular, relativeTo style: Font.TextStyle = .body) -> Font {
+        .custom("IBM Plex Sans", size: size, relativeTo: style).weight(weight)
+    }
+
+    /// IBM Plex Mono: source codes, counts, ages and the upper-case labels.
+    static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        .custom("IBM Plex Mono", size: size, relativeTo: .caption).weight(weight)
+    }
+}

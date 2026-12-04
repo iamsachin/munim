@@ -1,0 +1,107 @@
+import Foundation
+import Observation
+
+/// Which Munim this app reads from, and where its sign-in stands there.
+@MainActor @Observable final class Session {
+    enum Place: Equatable {
+        /// Not asked yet.
+        case starting
+        /// No server has been named.
+        case noServer
+        /// The server named did not answer.
+        case unreachable(String)
+        /// It has no owner yet: that is done in a browser.
+        case setup
+        case signedOut
+        case locked
+        case open
+    }
+
+    private(set) var place = Place.starting
+    private(set) var server: URL?
+    private(set) var api: Client?
+    /// How this install signs its owner in: by passphrase, by a mailed code, or by a code in its log.
+    private(set) var signIn = Api.SessionOut.SignInPayload.passphrase
+
+    private let kept: UserDefaults
+    private static let key = "munim.server"
+
+    init(_ kept: UserDefaults = .standard) {
+        self.kept = kept
+        // Kept as text, so that a test can name the server on the command line.
+        if let server = kept.string(forKey: Self.key).flatMap(URL.init(string:)) {
+            self.server = server
+            api = client(for: server)
+        }
+    }
+
+    /// Asks the server where the session stands. Called at launch and whenever the app comes back.
+    func ask() async {
+        guard let api else {
+            place = .noServer
+            return
+        }
+        do {
+            took(try await api.accountApiSession().ok.body.json)
+        } catch {
+            // A session that was open stays on screen: what is already loaded can still be read.
+            if place != .open { place = .unreachable(reason(error)) }
+        }
+    }
+
+    /// Finds the Munim at the address typed, and remembers it if one answers.
+    func connect(to typed: String) async throws {
+        guard let address = serverAddress(from: typed) else {
+            throw Refused(status: 0, detail: "That is not an address Munim can be reached at.")
+        }
+        let found = client(for: address)
+        do {
+            _ = try await found.munimApiHealth().ok
+            let session = try await found.accountApiSession().ok.body.json
+            server = address
+            api = found
+            kept.set(address.absoluteString, forKey: Self.key)
+            took(session)
+        } catch {
+            throw Refused(status: 0, detail: refusal(error)?.detail ?? "No Munim answered at \(address.host() ?? typed).")
+        }
+    }
+
+    /// What the server said the session is, after a sign-in, an unlock or a question.
+    func took(_ session: Api.SessionOut) {
+        signIn = session.signIn
+        place = switch session.state {
+        case .setup: .setup
+        case .signedOut: .signedOut
+        case .locked: .locked
+        case .open: .open
+        }
+    }
+
+    /// A call was refused. True if that was because the session is locked or over, in which case
+    /// the app shows that as a whole and the screen that made the call has nothing to add.
+    @discardableResult func refused(_ error: any Error) -> Bool {
+        switch refusal(error)?.status {
+        case 401: place = .signedOut
+        case 423: place = .locked
+        default: return false
+        }
+        return true
+    }
+
+    func signOut() async {
+        _ = try? await api?.accountApiSignOut()
+        place = .signedOut
+    }
+
+    /// Forgets the server, to name another. Its sign-in cookie goes with it.
+    func forget() {
+        if let server {
+            HTTPCookieStorage.shared.cookies(for: server)?.forEach(HTTPCookieStorage.shared.deleteCookie)
+        }
+        kept.removeObject(forKey: Self.key)
+        server = nil
+        api = nil
+        place = .noServer
+    }
+}

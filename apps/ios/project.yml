@@ -1,0 +1,118 @@
+# The Xcode project is generated from this file: `xcodegen generate`. Munim.xcodeproj is not committed.
+name: Munim
+options:
+  deploymentTarget:
+    iOS: "27.0"
+  createIntermediateGroups: true
+
+# The developer team and bundle identifier: each person who builds the app has their own.
+configFiles:
+  Debug: Signing.xcconfig
+  Release: Signing.xcconfig
+
+packages:
+  swift-openapi-generator:
+    url: https://github.com/apple/swift-openapi-generator
+    from: "1.6.0"
+  swift-openapi-runtime:
+    url: https://github.com/apple/swift-openapi-runtime
+    from: "1.7.0"
+  swift-openapi-urlsession:
+    url: https://github.com/apple/swift-openapi-urlsession
+    from: "1.0.2"
+  # Already used by the three above; named so that the app may import it.
+  swift-http-types:
+    url: https://github.com/apple/swift-http-types
+    from: "1.0.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "27.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  Munim:
+    type: application
+    platform: iOS
+    sources:
+      - path: Munim
+    # The API's types and client are generated at build time from the server's OpenAPI document
+    # (Munim/Api/openapi.json, which `pnpm gen:api` writes from apps/server/openapi.json), never written by hand.
+    buildToolPlugins:
+      - plugin: OpenAPIGenerator
+        package: swift-openapi-generator
+    dependencies:
+      - package: swift-openapi-runtime
+        product: OpenAPIRuntime
+      - package: swift-openapi-urlsession
+        product: OpenAPIURLSession
+      - package: swift-http-types
+        product: HTTPTypes
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(MUNIM_BUNDLE_ID)
+        PRODUCT_NAME: Munim
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Munim/Info.plist
+      properties:
+        CFBundleDisplayName: Munim
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen:
+          UIColorName: Launch
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIAppFonts:
+          - IBMPlexSans-Regular.ttf
+          - IBMPlexSans-Italic.ttf
+          - IBMPlexSans-Medium.ttf
+          - IBMPlexSans-SemiBold.ttf
+          - IBMPlexSans-SemiBoldItalic.ttf
+          - IBMPlexMono-Regular.ttf
+          - IBMPlexMono-Medium.ttf
+        # A Munim on the home network is often reached by plain http, at an address like munim.local.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        ITSAppUsesNonExemptEncryption: false
+
+  MunimTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: MunimTests
+    dependencies:
+      - target: Munim
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(MUNIM_BUNDLE_ID).tests
+        GENERATE_INFOPLIST_FILE: YES
+
+  MunimUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: MunimUITests
+    dependencies:
+      - target: Munim
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(MUNIM_BUNDLE_ID).uitests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  Munim:
+    build:
+      targets:
+        Munim: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - MunimTests
+        - MunimUITests

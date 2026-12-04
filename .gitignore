@@ -15,3 +15,8 @@ __pycache__/
 apps/server/data/
 apps/server/static/
 *.tsbuildinfo
+# The iOS app (apps/ios): what Xcode and XcodeGen make, and each builder's own signing.
+apps/ios/Munim.xcodeproj/
+apps/ios/Signing.xcconfig
+apps/ios/build/
+*.xcresult

@@ -2,7 +2,7 @@
 
 Status of the build order in `.claude/CLAUDE.md`. Updated in the same commit as the work it describes. "Approved" means the owner has seen it running and said yes.
 
-Last updated: 2026-11-21
+Last updated: 2026-12-04
 
 ## Now
 
@@ -13,6 +13,8 @@ Everything on screen comes from the server: RSS, Hacker News and YouTube; the St
 Not possible today: replies to any source. X is read for watches only. Reddit and Instagram are dropped: Reddit stopped accepting requests for API access (its answer, 2026-11-20), and Instagram has no official way to read a personal feed.
 
 Milestone 5 has begun: a web page can be saved by its address and removed again. Newsletters by email are built, and wait for the owner's Resend key and subdomain to be tried for real. Next: PDF and EPUB uploads, which need a design first.
+
+Milestone 6 has begun: a native iPhone app (`apps/ios`) signs in, reads the Stream and an item with its discussion, and keeps things for later. It has run in the simulator against a real server, not yet on the owner's iPhone.
 
 ## 0. Preparation
 
@@ -133,9 +135,28 @@ What Munim takes from Readwise Reader (owner's decisions, 2026-12-03). Each piec
 
 Left out: automatic summaries, an original-email view, text-to-speech, public links, send to Kindle, podcasts, OPML and feed folders.
 
+## 6. The iPhone app
+
+A native app for the newest iOS only, for the owner's own use (owner's decision, 2026-12-04), drawn from the mockups on the design canvas and the web app's tokens. It talks to the same API as the web app and holds nothing of its own but the sign-in and the look.
+
+- [x] The project: generated with XcodeGen, signed with the builder's own team, IBM Plex bundled, the API client generated from the server's OpenAPI document
+- [x] Signing in: the server's address, then a code or the passphrase, as the install does it; unlock; sign out; the list of devices with Revoke
+- [x] Stream: All, Unread, Saved and Video; one source at a time; swipe to save, read later or mark read; pull to refresh
+- [x] An item: its text as blocks, link cards, pictures through the server, the discussion with thread lines and folding kept by the server; Save, Read later, share, open the original
+- [x] Search, across titles, text and replies
+- [x] Library: Read later, with a page saved by its address, and Saved
+- [x] Appearance: dark and light, the five accents, three densities
+- [ ] Today
+- [ ] Highlights: making one from selected text, notes, the list
+- [ ] RSS feeds, Watches and Digest
+- [ ] Ask, with citations and follow-ups
+- [ ] Connections, Newsletters and the AI screen
+- [ ] Saving from another app's share sheet
+- [ ] Run on the owner's iPhone
+
 ## Later
 
-Passkeys and two-step sign-in; a phone app (the owner expects one soon); more of X than watches; Calendar, Mail and Budget modules.
+Passkeys and two-step sign-in; more of X than watches; Calendar, Mail and Budget modules.
 
 ## Open decisions
 
