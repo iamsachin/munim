@@ -84,36 +84,19 @@ func nameOf(_ href: String) -> String {
     return name.count > 48 ? "\(name.prefix(48))…" : name
 }
 
-/// A stretch of a paragraph: words, or a bare address that is drawn as a card on a line of its own.
-enum Piece: Equatable {
-    case words([Api.Span])
-    case card(href: String)
-}
-
-/// A paragraph's runs as the pieces it is drawn in. A phone has no room for a card inside a
-/// line, as the web has, so a bare address breaks the paragraph and the words go on after it.
-func pieces(_ spans: [Api.Span]) -> [Piece] {
-    var all: [Piece] = []
-    var words: [Api.Span] = []
-    func close() {
-        if words.contains(where: { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) { all.append(.words(words)) }
-        words = []
-    }
-    for span in spans {
-        if let href = span.href, isBare(span.text, href: href) {
-            close()
-            all.append(.card(href: href))
-        } else if words.isEmpty, case .card = all.last {
-            // The words go on at the start of a new line: the space that stood before them is gone.
-            var first = span
-            first.text = String(span.text.drop(while: \.isWhitespace))
-            words.append(first)
-        } else {
-            words.append(span)
-        }
-    }
-    close()
-    return all
+/// A bare address as it is drawn: the page's title, or its site and path until that is known,
+/// on the card colour and in the accent. It runs in the line like any other words and is only
+/// as tall as they are (owner's request, 2026-12-04); a long title is cut short.
+func chip(_ href: String, title: String?, size: CGFloat, theme: Theme) -> AttributedString {
+    let known = title.flatMap { $0.isEmpty ? nil : $0 } ?? nameOf(href)
+    let name = known.count > 60 ? "\(known.prefix(60))…" : known
+    // The thin spaces are the card's padding, which a run of text cannot otherwise have.
+    var run = AttributedString("\u{2009}\(name)\u{2009}")
+    run.font = .sans(size * 0.94)
+    run.foregroundColor = theme.accent
+    run.backgroundColor = theme.card
+    if let url = URL(string: href), ["http", "https"].contains(url.scheme) { run.link = url }
+    return run
 }
 
 /// The icons of the sites that links go to, each asked of the owner's Munim once and kept while
@@ -207,21 +190,8 @@ struct Blocks: View {
         }
     }
 
-    /// A paragraph's words, with each bare address in it as a card on its own line.
     private func text(_ spans: [Api.Span]) -> some View {
-        VStack(alignment: .leading, spacing: size * 0.45) {
-            ForEach(Array(pieces(spans).enumerated()), id: \.offset) { _, piece in
-                switch piece {
-                case .words(let spans):
-                    Words(spans: spans, size: size, links: links)
-                case .card(let href):
-                    if let url = URL(string: href) {
-                        LinkCard(url: url, name: links[href].flatMap { $0.title.isEmpty ? nil : $0.title } ?? nameOf(href), icon: links[href]?.icon)
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        Words(spans: spans, size: size, links: links)
     }
 
     /// A picture, fetched from the owner's Munim and never from its publisher.
@@ -251,7 +221,10 @@ struct Words: View {
 
     var body: some View {
         spans.reduce(Text("")) { whole, span in
-            let run = Text(styled([span], size: size, theme: theme))
+            let bare = span.href.map { isBare(span.text, href: $0) } ?? false
+            let run = bare
+                ? Text(chip(span.href ?? "", title: links[span.href ?? ""]?.title, size: size, theme: theme))
+                : Text(styled([span], size: size, theme: theme))
             if let href = span.href, let icon = icons[href] {
                 return Text("\(whole)\(Text(icon).baselineOffset(-size * 0.12))\u{2009}\(run)")
             }
@@ -271,35 +244,5 @@ struct Words: View {
     /// The links in these words whose site's icon the server can be asked for: address and where.
     private var wanted: [String: String] {
         Dictionary(spans.compactMap { span in span.href.flatMap { href in links[href].map { (href, $0.icon) } } }, uniquingKeysWith: { first, _ in first })
-    }
-}
-
-/// A bare address, one line tall: its site's icon and the page's title, or its site and path
-/// until the title is known.
-struct LinkCard: View {
-    @Environment(\.theme) private var theme
-    @Environment(Session.self) private var session
-    let url: URL
-    let name: String
-    /// Where the site's icon is, at the owner's Munim.
-    var icon: String?
-
-    var body: some View {
-        Link(destination: url) {
-            HStack(spacing: 8) {
-                if let icon, let server = session.server {
-                    AsyncImage(url: URL(string: icon, relativeTo: server)) { $0.resizable().scaledToFit() } placeholder: { Color.clear }
-                        .frame(width: 16, height: 16)
-                        .clipShape(.rect(cornerRadius: 3))
-                }
-                Text(name).font(.sans(15)).foregroundStyle(theme.accent).lineLimit(1)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 12)
-            .frame(minHeight: 44)
-            .background(theme.card, in: .rect(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(theme.line))
-        }
-        .accessibilityLabel(name)
     }
 }

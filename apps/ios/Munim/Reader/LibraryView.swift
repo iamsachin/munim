@@ -25,6 +25,7 @@ struct LibraryView: View {
             .scrollContentBackground(.hidden)
             .background(theme.bg)
             .navigationTitle("Library")
+            .screenHeader("Library")
             .task { await reader.loadCounts() }
             .navigationDestination(for: Shelf.self) { ShelfView(shelf: $0) { path.append($0.id) } }
             .navigationDestination(for: Int.self) { ItemView(id: $0) }

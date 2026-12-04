@@ -83,7 +83,7 @@ import XCTest
         app.navigationBars.buttons.firstMatch.tap()
 
         app.tabBars.buttons["Library"].tap()
-        XCTAssert(app.navigationBars["Library"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["Library"].waitForExistence(timeout: 5))
         shot("07-library")
         app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Saved")).firstMatch.tap()
         XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
