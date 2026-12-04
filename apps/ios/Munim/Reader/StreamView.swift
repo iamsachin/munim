@@ -29,39 +29,58 @@ struct StreamView: View {
             ) {
                 EmptyView()
             }
-            // The filters stay put under the title while the list moves beneath them (owner's
-            // request, 2026-12-04): what is being looked at should not scroll out of sight.
+            // The header is the app's own and stays put: the large title at the top left, the
+            // source button and the filters, with the list moving beneath them (owner's requests,
+            // 2026-12-04: nothing being looked at should scroll out of sight, and the title stays large).
             .safeAreaInset(edge: .top, spacing: 0) {
-                ScrollView(.horizontal) {
-                    HStack(spacing: 8) {
-                        ForEach(Filter.allCases, id: \.self) { each in
-                            Chip(title: each.rawValue, on: filter == each) { filter = each }
+                VStack(alignment: .leading, spacing: 0) {
+                    // Laid out as the system lays out a large title, so the title sits where it
+                    // does on the other tabs: a bar's height for the button, then the title.
+                    HStack {
+                        Spacer()
+                        Menu {
+                            Picker("Source", selection: $source) {
+                                Text("Every source").tag(String?.none)
+                                ForEach(["X", "HN", "YT", "RSS", "WEB", "NL"], id: \.self) { code in
+                                    Text(SourceTag.names[code] ?? code).tag(String?.some(code))
+                                }
+                            }
+                        } label: {
+                            Image(systemName: "line.3.horizontal.decrease")
+                                .font(.system(size: 17, weight: .medium))
+                                .foregroundStyle(source == nil ? theme.ink : theme.onAccent)
+                                .frame(width: 44, height: 44)
+                                .background(source == nil ? .clear : theme.accent, in: .circle)
+                                .overlay(Circle().strokeBorder(source == nil ? theme.line : theme.accent))
                         }
+                        .accessibilityLabel("Source")
                     }
+                    .frame(height: 44)
                     .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                }
-                .scrollIndicators(.hidden)
-                .background(theme.bg)
-            }
-            .navigationTitle(source.flatMap { SourceCode.names[$0] } ?? "Stream")
-            // At one size, in the bar: a large title would scroll away with the list.
-            .navigationBarTitleDisplayMode(.inline)
-            .onChange(of: filter) { keptOpen = [] }
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Picker("Source", selection: $source) {
-                            Text("Every source").tag(String?.none)
-                            ForEach(["X", "HN", "YT", "RSS", "WEB", "NL"], id: \.self) { code in
-                                Text(SourceCode.names[code] ?? code).tag(String?.some(code))
+                    Text(source.flatMap { SourceTag.names[$0] } ?? "Stream")
+                        .font(.sans(30, .semibold, relativeTo: .largeTitle))
+                        .foregroundStyle(.primary)
+                        .accessibilityAddTraits(.isHeader)
+                        .frame(height: 52)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 9)
+                        .padding(.bottom, 6)
+                    ScrollView(.horizontal) {
+                        HStack(spacing: 8) {
+                            ForEach(Filter.allCases, id: \.self) { each in
+                                Chip(title: each.rawValue, on: filter == each) { filter = each }
                             }
                         }
-                    } label: {
-                        Label("Source", systemImage: source == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
+                        .padding(.horizontal, 16)
                     }
+                    .scrollIndicators(.hidden)
                 }
+                .padding(.bottom, 10)
+                .background(theme.bg)
             }
+            // The system's bar would put a second, small title over the app's own.
+            .toolbarVisibility(.hidden, for: .navigationBar)
+            .onChange(of: filter) { keptOpen = [] }
             .navigationDestination(for: Int.self) { ItemView(id: $0) }
         }
     }

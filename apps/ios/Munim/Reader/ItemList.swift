@@ -86,7 +86,7 @@ struct ItemRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            SourceCode(source: item.source.rawValue).frame(width: 34, alignment: .leading)
+            SourceTag(source: item.source.rawValue, icon: item.icon).frame(width: 24, alignment: .leading).alignmentGuide(.firstTextBaseline) { $0[.top] + 15 }
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.title)
                     .font(.sans(16, item.unread ? .semibold : .regular))

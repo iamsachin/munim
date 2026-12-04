@@ -13,16 +13,46 @@ struct Brand: View {
     }
 }
 
-/// A source's short code, in its colour: the first thing in every row.
-struct SourceCode: View {
+/// Where something came from, as the web app shows it (owner's decision, 2026-11-15): its site's
+/// own icon, or else the source's mark in the source's colour. The marks are the web app's
+/// (apps/web/src/ui/sourceIcons.ts), kept as vector pictures named `Source<code>`.
+struct SourceTag: View {
     @Environment(\.theme) private var theme
+    @Environment(Session.self) private var session
     let source: String
+    /// Where the site's own icon is, at the owner's Munim. Without one, or if it cannot be had,
+    /// the source's mark is drawn.
+    var icon: String?
+    var size: CGFloat = 18
 
     var body: some View {
-        Text(source)
-            .font(.mono(12, .medium))
+        Group {
+            if let icon, let server = session.server {
+                AsyncImage(url: URL(string: icon, relativeTo: server)) { phase in
+                    if let image = phase.image {
+                        VStack(alignment: .leading, spacing: 2) {
+                            image.resizable().scaledToFit().frame(width: size, height: size).clipShape(.rect(cornerRadius: 3))
+                            // A feed's own icon does not say it is a feed, so it is labelled.
+                            if source == "RSS" { Text("rss").font(.mono(9)).foregroundStyle(theme.a2) }
+                        }
+                    } else {
+                        mark
+                    }
+                }
+            } else {
+                mark
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(Self.names[source] ?? source)
+    }
+
+    private var mark: some View {
+        Image("Source\(source)")
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
             .foregroundStyle(source == "X" ? theme.ink : source == "YT" ? theme.a4 : theme.a2)
-            .accessibilityLabel(Self.names[source] ?? source)
     }
 
     static let names = ["X": "X", "HN": "Hacker News", "YT": "YouTube", "RSS": "RSS", "WEB": "Web pages", "NL": "Newsletters"]
