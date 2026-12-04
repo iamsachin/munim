@@ -34,11 +34,6 @@ import XCTest
         app.textViews.containing(NSPredicate(format: "value CONTAINS %@", some)).firstMatch
     }
 
-    /// The link to an item's own page, in the bar under it.
-    private var original: XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Open the original")).firstMatch
-    }
-
     private func signIn(_ passphrase: String) {
         app.secureTextFields["Passphrase"].tap()
         app.secureTextFields["Passphrase"].typeText(passphrase)
@@ -98,14 +93,9 @@ import XCTest
         shot("06-article")
         // A link that leaves Munim asks first: open it, save it or read it later. This page is
         // nowhere to be fetched, and the sheet says so in the server's words.
-        // A link in the text first (it runs over two lines: the end of its first line is pressed).
+        // The link runs over two lines: the end of its first line is pressed.
         let inText = app.links.matching(NSPredicate(format: "label CONTAINS %@", "guessed last spring")).firstMatch
         inText.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.25)).tap()
-        XCTAssert(app.buttons["Open"].waitForExistence(timeout: 5))
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
-        XCTAssertFalse(app.buttons["Open"].waitForExistence(timeout: 2))
-        // And the link to the article's own page, in the bar under it.
-        original.tap()
         XCTAssert(app.buttons["Open"].waitForExistence(timeout: 5))
         shot("06a-link")
         app.buttons["link-later"].tap()

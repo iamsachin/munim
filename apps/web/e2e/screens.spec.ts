@@ -2583,6 +2583,7 @@ test('links: pressing any link that leaves Munim asks whether to open it, save i
   await expect(menu.getByRole('menuitem')).toHaveText(['Open', 'Save', 'Read later']);
   await expect(menu.getByRole('menuitem', { name: 'Open' })).toBeFocused();
   expect(context.pages()).toHaveLength(1);
+  await expect(page).toHaveScreenshot('link-menu-dark.png');
   expect(await axeFailures(page)).toEqual([]);
   await page.keyboard.press('ArrowDown');
   await expect(menu.getByRole('menuitem', { name: 'Save' })).toBeFocused();
@@ -2596,19 +2597,19 @@ test('links: pressing any link that leaves Munim asks whether to open it, save i
   await expect(saved).toContainText('8');
   await worded.press('Enter');
   await menu.getByRole('menuitem', { name: 'Save' }).click();
-  await expect(menu.getByRole('status')).toHaveText('Saved');
+  await expect(page.getByRole('status', { name: 'Link' })).toHaveText('Saved');
   await expect(saved).toContainText('9');
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(
     'Designing a calendar that does less',
   );
   // Pressing elsewhere puts the answer away.
   await page.getByRole('heading', { level: 2 }).click();
-  await expect(menu).toBeHidden();
+  await expect(page.getByRole('status', { name: 'Link' })).toBeHidden();
 
   // A bare address, drawn as a card, is a link like any other: Read later queues its page.
   await page.getByRole('link', { name: 'Working notes: what a week view is for' }).click();
   await menu.getByRole('menuitem', { name: 'Read later' }).click();
-  await expect(menu.getByRole('status')).toHaveText('Added to Read later');
+  await expect(page.getByRole('status', { name: 'Link' })).toHaveText('Added to Read later');
   await expect(page.getByRole('link', { name: /^Read later/ })).toContainText('6');
   await page.keyboard.press('Escape');
 
@@ -2616,17 +2617,34 @@ test('links: pressing any link that leaves Munim asks whether to open it, save i
   await worded.evaluate((a: HTMLAnchorElement) => (a.href = 'https://fieldnotes.example/a.pdf'));
   await worded.click();
   await menu.getByRole('menuitem', { name: 'Save' }).click();
-  await expect(menu.getByRole('alert')).toHaveText('That address is not a web page.');
+  await expect(page.getByRole('alert', { name: 'Link' })).toHaveText(
+    'That address is not a web page.',
+  );
   await page.keyboard.press('Escape');
 
-  // The link beside the article asks too, and Open opens it in a new tab, as before.
-  await page.getByRole('link', { name: 'Open original' }).click();
+  // Open opens the page in a new tab, as a link did before.
+  await worded.click();
   const opening = context.waitForEvent('page');
   await menu.getByRole('menuitem', { name: 'Open' }).click();
   await (await opening).close();
   await expect(menu).toBeHidden();
 
+  // The article's own "Open original" opens at once: its Save is the button beside it.
+  const original = context.waitForEvent('page');
+  await page.getByRole('link', { name: 'Open original' }).click();
+  await (await original).close();
+  await expect(menu).toBeHidden();
+
   // With a modifier key the click is the browser's own: no menu.
   await worded.click({ modifiers: ['ControlOrMeta'] });
   await expect(menu).toBeHidden();
+});
+
+test('links: the menu in the light theme, after a page is saved', async ({ page }) => {
+  await open(page, '/rss', 'Light');
+  await page.getByRole('link', { name: 'An earlier note' }).click();
+  await page.getByRole('menuitem', { name: 'Save' }).click();
+  await expect(page.getByRole('status', { name: 'Link' })).toHaveText('Saved');
+  await expect(page).toHaveScreenshot('link-menu-saved-light.png');
+  expect(await axeFailures(page)).toEqual([]);
 });

@@ -771,7 +771,13 @@ function Thread({
           <RemovePage id={it.id} title={it.title} email={it.source === 'NL'} />
         )}
         {it.url ? (
-          <a href={it.url} target="_blank" rel="noreferrer" className={buttonClass({ size: 'md' })}>
+          <a
+            href={it.url}
+            target="_blank"
+            rel="noreferrer"
+            data-direct
+            className={buttonClass({ size: 'md' })}
+          >
             Open original
           </a>
         ) : (

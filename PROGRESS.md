@@ -143,7 +143,7 @@ Left out: automatic summaries, an original-email view, text-to-speech, public li
 ## Link menu
 
 - [x] Pressing any link that leaves Munim asks whether to open it, save it or read it later, in the web app and the iPhone app; a page can be saved straight to Saved
-- [ ] The web menu's design approved by the owner, and its baselines recorded
+- [x] The web menu's design approved by the owner (2026-12-04), and its baselines recorded; an open item's own "Open original" opens at once
 
 ## 6. The iPhone app
 
