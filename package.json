@@ -15,7 +15,7 @@
     "dev:server": "pnpm --filter server dev",
     "db": "docker compose -f compose.dev.yaml up -d --wait db",
     "gen:api": "pnpm --filter web gen:api",
-    "api:check": "pnpm gen:api && git diff --exit-code -- apps/server/openapi.json apps/web/src/api/schema.d.ts",
+    "api:check": "pnpm gen:api && git diff --exit-code -- apps/server/openapi.json apps/web/src/api/schema.d.ts apps/ios/Munim/Api/openapi.json",
     "dev:web": "pnpm --filter web dev",
     "test-stack:server": "./apps/server/e2e_server.sh",
     "test-stack:worker": "cd apps/server && MUNIM_DEBUG=1 MUNIM_DB_NAME=munim_e2e uv run python manage.py procrastinate worker",

@@ -6,8 +6,15 @@ from django.utils import timezone
 
 from account.models import Device
 
-# Order matters: Edge and Opera also say "Chrome", and Chrome also says "Safari".
-_BROWSERS = [("Edg/", "Edge"), ("OPR/", "Opera"), ("Firefox/", "Firefox"), ("Chrome/", "Chrome")]
+# Order matters: Edge and Opera also say "Chrome", and Chrome also says "Safari". The iOS app
+# names itself (apps/ios, `userAgent`), so that it is not listed as an unknown browser.
+_BROWSERS = [
+    ("Munim-iOS/", "Munim app"),
+    ("Edg/", "Edge"),
+    ("OPR/", "Opera"),
+    ("Firefox/", "Firefox"),
+    ("Chrome/", "Chrome"),
+]
 _SYSTEMS = [
     ("iPhone", "iPhone"),
     ("iPad", "iPad"),

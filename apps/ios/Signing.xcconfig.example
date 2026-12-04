@@ -1,0 +1,8 @@
+// Copy this file to Signing.xcconfig (which is not committed) and fill in both lines.
+//
+// DEVELOPMENT_TEAM: the ten-character Team ID of your Apple developer account
+// (developer.apple.com/account, under Membership details).
+// MUNIM_BUNDLE_ID: an identifier nobody else has registered, usually your own domain reversed.
+
+DEVELOPMENT_TEAM =
+MUNIM_BUNDLE_ID = com.example.munim

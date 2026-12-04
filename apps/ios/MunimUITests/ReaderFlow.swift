@@ -1,0 +1,126 @@
+import XCTest
+
+/// The app against a real Munim: the disposable test server (`pnpm test-stack:server`), seeded
+/// with apps/ios/seed.py. Everything that crosses to the server is tried here: the sign-in
+/// cookie, the token Django asks for, and what each screen reads and changes.
+@MainActor final class ReaderFlow: XCTestCase {
+    private let app = XCUIApplication()
+
+    override func setUp() async throws {
+        continueAfterFailure = false
+        app.launchArguments = ["-munim.server", "http://localhost:8001"]
+        app.launch()
+        // A run before this one may have left the app signed in.
+        if app.tabBars.buttons["Settings"].waitForExistence(timeout: 5) {
+            app.tabBars.buttons["Settings"].tap()
+            app.buttons["Sign out"].tap()
+        }
+        XCTAssert(app.secureTextFields["Passphrase"].waitForExistence(timeout: 10))
+    }
+
+    /// Keeps a picture of the screen where `MUNIM_SHOTS` says, for looking at after the run.
+    private func shot(_ name: String) {
+        guard let folder = ProcessInfo.processInfo.environment["MUNIM_SHOTS"] else { return }
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(filePath: folder).appending(path: "\(name).png"))
+    }
+
+    private func row(_ title: String) -> XCUIElement {
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+    }
+
+    private func signIn(_ passphrase: String) {
+        app.secureTextFields["Passphrase"].tap()
+        app.secureTextFields["Passphrase"].typeText(passphrase)
+        app.buttons["Sign in"].tap()
+    }
+
+    func testSigningInReadingAndKeeping() {
+        shot("01-sign-in")
+        signIn("not the passphrase")
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] %@", "passphrase")).element(boundBy: 1).waitForExistence(timeout: 10))
+        shot("02-refused")
+        signIn("four unrelated words")
+
+        // The Stream, newest first.
+        XCTAssert(app.navigationBars["Stream"].waitForExistence(timeout: 10))
+        XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
+        XCTAssert(row("How to do great work").exists)
+        shot("03-stream")
+
+        // Unread leaves out the one item the seed marked read.
+        app.buttons["Unread"].tap()
+        XCTAssert(row("A year of running").waitForExistence(timeout: 5))
+        XCTAssertFalse(row("Show HN").exists)
+        app.buttons["Video"].tap()
+        XCTAssert(row("Building a home server").waitForExistence(timeout: 5))
+        XCTAssertFalse(row("A year of running").exists)
+        app.buttons["All"].tap()
+
+        // A discussion: its replies, and folding one with those under it.
+        row("What finally got you").tap()
+        let fold = app.buttons["Fold reply by tin_orchard"]
+        XCTAssert(fold.waitForExistence(timeout: 10))
+        XCTAssert(app.staticTexts["Until sync breaks and everything is unread again."].exists)
+        shot("04-thread")
+        fold.tap()
+        XCTAssert(app.buttons["Unfold reply by tin_orchard"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Until sync breaks and everything is unread again."].exists)
+        shot("05-folded")
+
+        // Saving it, which the Library then shows.
+        app.buttons["Save"].tap()
+        XCTAssert(app.buttons["Saved"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+
+        row("A year of running").tap()
+        XCTAssert(app.staticTexts["What broke"].waitForExistence(timeout: 10))
+        shot("06-article")
+        app.navigationBars.buttons.firstMatch.tap()
+
+        app.tabBars.buttons["Library"].tap()
+        XCTAssert(app.navigationBars["Library"].waitForExistence(timeout: 5))
+        shot("07-library")
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Saved")).firstMatch.tap()
+        XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
+        XCTAssert(row("Show HN").exists)
+        shot("08-saved")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Read later")).firstMatch.tap()
+        XCTAssert(row("How to do great work").waitForExistence(timeout: 10))
+        shot("09-later")
+        app.navigationBars.buttons.firstMatch.tap()
+
+        // Search finds a word that only a reply has, and nothing that lacks it.
+        app.tabBars.buttons["Search"].tap()
+        app.searchFields.firstMatch.tap()
+        app.searchFields.firstMatch.typeText("optional")
+        XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
+        XCTAssertFalse(row("How to do great work").exists)
+        shot("09b-search")
+
+        // The fold was kept by the server: it is still there when the discussion is read again.
+        app.tabBars.buttons["Stream"].tap()
+        app.terminate()
+        app.launch()
+        XCTAssert(row("What finally got you").waitForExistence(timeout: 10), "the sign-in outlives the app")
+        row("What finally got you").tap()
+        XCTAssert(app.buttons["Unfold reply by tin_orchard"].waitForExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+
+        // The look, and the way out.
+        app.tabBars.buttons["Settings"].tap()
+        // The server lists this app by name, not as an unknown browser.
+        XCTAssert(app.staticTexts["Munim app on iPhone"].waitForExistence(timeout: 10))
+        shot("10-settings")
+        app.buttons["Light"].tap()
+        app.buttons["Blue"].tap()
+        shot("11-light")
+        app.tabBars.buttons["Stream"].tap()
+        shot("12-stream-light")
+        app.tabBars.buttons["Settings"].tap()
+        app.buttons["Dark"].tap()
+        app.buttons["Amber"].tap()
+        app.buttons["Sign out"].tap()
+        XCTAssert(app.secureTextFields["Passphrase"].waitForExistence(timeout: 10))
+    }
+}

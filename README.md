@@ -133,6 +133,10 @@ can be blocked on Connections, and unsubscribed from where it offers the standar
 unsubscribe. Resend keeps received mail for a limited time (30 days on its free plan), so a
 Munim that is switched off for longer misses what arrived meanwhile.
 
+## The iPhone app
+
+A native app for iPhone is in [`apps/ios`](apps/ios/README.md). It is not in the App Store: you build it yourself with Xcode and point it at your Munim's address.
+
 ## Upgrade
 
 ```sh
