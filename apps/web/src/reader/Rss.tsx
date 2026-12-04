@@ -12,7 +12,7 @@ import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { AiToolsButton, AskCard } from './AskCard';
 import { Blocks } from './Blocks';
 import { EMPTY, removalOf } from './copy';
-import { Left, lengthOf, minutesLeft, ProgressLine, started, useProgress } from './progress';
+import { Left, LeftNow, lengthOf, ProgressLine, started, useProgress } from './progress';
 import { age, useAiTools, useChangeItem, useFeeds, useItem, useItems } from './queries';
 import { marksFor } from './units';
 
@@ -228,7 +228,7 @@ export function Rss() {
 
       {/* The line that says how far it has been read stays at the top while the text moves. */}
       <div className="relative flex min-h-0 min-w-0 flex-col">
-        {read !== null && <ProgressLine at={read} className="absolute inset-x-0 top-0 z-1" />}
+        {read !== null && <ProgressLine place={read} className="absolute inset-x-0 top-0 z-1" />}
         <article
           ref={reading}
           className={cx(
@@ -249,9 +249,7 @@ export function Rss() {
                     <span className="font-medium text-a2">RSS</span>
                     <span className="min-w-0 truncate">
                       {feed.title} · {age(current.published_at, now)} · {lengthOf(current)}
-                      {read !== null &&
-                        started({ ...current, progress: read }) &&
-                        ` · ${String(minutesLeft({ ...current, progress: read }))} min left`}
+                      {read !== null && <LeftNow place={read} item={current} />}
                     </span>
                   </span>
                   <Button
