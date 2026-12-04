@@ -52,9 +52,23 @@ struct ItemView: View {
             problem = nil
             // Opening an item is reading it.
             if reader.items[id]?.unread == true { await reader.change(id, read: true) }
+            // The server looks up the titles of the pages it links to, a few at a time: while
+            // some are still to come the item is asked for again, less and less often.
+            var wait = 4.0
+            while reader.items[id]?.linksPending == true, !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(wait))
+                if Task.isCancelled { break }
+                try await reader.open(id)
+                wait = min(30, wait * 2)
+            }
         } catch {
-            problem = reason(error)
+            // A failed asking-again leaves what is already on screen.
+            if reader.items[id] == nil { problem = reason(error) }
         }
+    }
+
+    private func links(of item: Api.ItemDetail) -> [String: Api.LinkOut] {
+        Dictionary(item.links.map { ($0.href, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
     private func page(_ item: Api.ItemDetail) -> some View {
@@ -68,7 +82,7 @@ struct ItemView: View {
                     .foregroundStyle(theme.mute)
                 Blocks(
                     blocks: item.blocks.map(\.block),
-                    titles: Dictionary(item.links.map { ($0.href, $0.title) }, uniquingKeysWith: { first, _ in first }).filter { !$0.value.isEmpty },
+                    links: links(of: item),
                     watch: URL(string: item.url)
                 )
                 .padding(.top, 4)
@@ -81,7 +95,7 @@ struct ItemView: View {
                     // No gaps between replies, so that the thread lines run unbroken down the page.
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(shown(item.comments)) { reply in
-                            ReplyView(reply: item.comments[reply.index], hidden: reply.hidden) {
+                            ReplyView(reply: item.comments[reply.index], hidden: reply.hidden, links: links(of: item)) {
                                 Task { await reader.fold(item: id, reply: reply.index, !item.comments[reply.index].folded) }
                             }
                         }
@@ -95,7 +109,7 @@ struct ItemView: View {
         .toolbar {
             ToolbarItem(placement: .principal) {
                 HStack(spacing: 8) {
-                    SourceCode(source: item.source.rawValue)
+                    SourceTag(source: item.source.rawValue, icon: item.icon, size: 16)
                     Text(item.origin).font(.sans(16, .semibold)).lineLimit(1)
                 }
             }
@@ -122,6 +136,7 @@ struct ReplyView: View {
     @Environment(\.theme) private var theme
     let reply: Api.Comment
     let hidden: Int
+    var links: [String: Api.LinkOut] = [:]
     let fold: () -> Void
 
     var body: some View {
@@ -146,7 +161,7 @@ struct ReplyView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(reply.folded ? "Unfold" : "Fold") reply by \(reply.who)")
                 if !reply.folded {
-                    Blocks(blocks: reply.blocks.map(\.block), size: 15.5).padding(.bottom, 14)
+                    Blocks(blocks: reply.blocks.map(\.block), size: 15.5, links: links).padding(.bottom, 14)
                 }
             }
         }

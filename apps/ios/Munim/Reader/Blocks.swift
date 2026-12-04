@@ -55,18 +55,85 @@ func styled(_ spans: [Api.Span], size: CGFloat, theme: Theme) -> AttributedStrin
         if let href = span.href, let url = URL(string: href), ["http", "https"].contains(url.scheme) {
             run.link = url
             run.foregroundColor = theme.accent
+            // Underlined as well as coloured, so a link does not depend on colour alone.
+            run.underlineStyle = .single
         }
         whole += run
     }
     return whole
 }
 
-/// A link whose text is only its address, which the design draws as a card with the page's title.
-func bareLink(_ spans: [Api.Span]) -> String? {
-    guard spans.count == 1, let href = spans[0].href else { return nil }
-    let text = spans[0].text.trimmingCharacters(in: .whitespaces)
-    let short = href.replacing(/^https?:\/\/(www\.)?/, with: "").replacing(/\/$/, with: "")
-    return text == href || text.replacing(/^https?:\/\/(www\.)?/, with: "").replacing(/\/$/, with: "") == short ? href : nil
+private func plain(_ address: String) -> String {
+    address.replacing(/^https?:\/\//, with: "").replacing(/^www\./, with: "")
+}
+
+/// Whether a link's own text is nothing but its address, as when someone pastes one. Such a link
+/// says nothing by itself, so it is shown as a card with the page's title; a link with words of
+/// its own keeps them. The same rule as the web app's `isBare` (reader/links.ts).
+func isBare(_ text: String, href: String) -> Bool {
+    // Sources cut a long address short, with an ellipsis.
+    let shown = text.trimmingCharacters(in: .whitespaces).replacing(/(…|\.\.\.)$/, with: "")
+    if shown.isEmpty || shown.contains(/\s/) { return false }
+    if shown.contains(/^https?:\/\//) { return true }
+    return shown.contains(".") && plain(href).hasPrefix(plain(shown))
+}
+
+/// What a card is called until its page's title is known, or if it has none: its site and path.
+func nameOf(_ href: String) -> String {
+    let name = plain(href).replacing(/[?#].*$/, with: "").replacing(/\/$/, with: "")
+    return name.count > 48 ? "\(name.prefix(48))…" : name
+}
+
+/// A stretch of a paragraph: words, or a bare address that is drawn as a card on a line of its own.
+enum Piece: Equatable {
+    case words([Api.Span])
+    case card(href: String)
+}
+
+/// A paragraph's runs as the pieces it is drawn in. A phone has no room for a card inside a
+/// line, as the web has, so a bare address breaks the paragraph and the words go on after it.
+func pieces(_ spans: [Api.Span]) -> [Piece] {
+    var all: [Piece] = []
+    var words: [Api.Span] = []
+    func close() {
+        if words.contains(where: { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) { all.append(.words(words)) }
+        words = []
+    }
+    for span in spans {
+        if let href = span.href, isBare(span.text, href: href) {
+            close()
+            all.append(.card(href: href))
+        } else if words.isEmpty, case .card = all.last {
+            // The words go on at the start of a new line: the space that stood before them is gone.
+            var first = span
+            first.text = String(span.text.drop(while: \.isWhitespace))
+            words.append(first)
+        } else {
+            words.append(span)
+        }
+    }
+    close()
+    return all
+}
+
+/// The icons of the sites that links go to, each asked of the owner's Munim once and kept while
+/// the app is open. A site with none is remembered as having none.
+@MainActor enum SiteIcons {
+    private static var kept: [URL: UIImage?] = [:]
+
+    /// The icon at `url`, drawn `side` points square for a line of text.
+    static func icon(at url: URL, side: CGFloat) async -> UIImage? {
+        if let known = kept[url] { return known }
+        var found: UIImage?
+        if let (data, response) = try? await URLSession.shared.data(from: url),
+           (response as? HTTPURLResponse)?.statusCode == 200, let image = UIImage(data: data)
+        {
+            let size = CGSize(width: side, height: side)
+            found = UIGraphicsImageRenderer(size: size).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+        }
+        kept[url] = .some(found)
+        return found
+    }
 }
 
 /// An item's or a reply's text. Nothing a source sends is drawn as HTML: only these blocks.
@@ -76,8 +143,9 @@ struct Blocks: View {
     let blocks: [Block]
     /// The size of body text: larger for an article than for a reply.
     var size: CGFloat = 17
-    /// The titles the server found for the links in this text, by address.
-    var titles: [String: String] = [:]
+    /// What the server knows of the pages this text links to, by address: each link is shown
+    /// with its site's icon, and a bare address as a card with the page's title.
+    var links: [String: Api.LinkOut] = [:]
     /// Where the item's video plays, for a video block's Play.
     var watch: URL?
 
@@ -93,11 +161,7 @@ struct Blocks: View {
     @ViewBuilder private func view(of block: Block) -> some View {
         switch block {
         case .paragraph(let spans):
-            if let href = bareLink(spans), let url = URL(string: href) {
-                LinkCard(url: url, title: titles[href])
-            } else {
-                text(spans)
-            }
+            text(spans)
         case .heading(let level, let spans):
             Text(styled(spans, size: level == 2 ? size + 3 : size + 1, theme: theme))
                 .fontWeight(.semibold)
@@ -143,11 +207,21 @@ struct Blocks: View {
         }
     }
 
+    /// A paragraph's words, with each bare address in it as a card on its own line.
     private func text(_ spans: [Api.Span]) -> some View {
-        Text(styled(spans, size: size, theme: theme))
-            .lineSpacing(size * 0.35)
-            .textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: size * 0.45) {
+            ForEach(Array(pieces(spans).enumerated()), id: \.offset) { _, piece in
+                switch piece {
+                case .words(let spans):
+                    Words(spans: spans, size: size, links: links)
+                case .card(let href):
+                    if let url = URL(string: href) {
+                        LinkCard(url: url, name: links[href].flatMap { $0.title.isEmpty ? nil : $0.title } ?? nameOf(href), icon: links[href]?.icon)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// A picture, fetched from the owner's Munim and never from its publisher.
@@ -165,27 +239,67 @@ struct Blocks: View {
     }
 }
 
-/// A bare address, one line tall: the page's title if the server has found it, and its site.
+/// Words with their marks and links. A link has its site's icon before it, as on the web: the
+/// icons are asked for when the words come on screen, and the text is drawn again as they arrive.
+struct Words: View {
+    @Environment(\.theme) private var theme
+    @Environment(Session.self) private var session
+    let spans: [Api.Span]
+    let size: CGFloat
+    let links: [String: Api.LinkOut]
+    @State private var icons: [String: Image] = [:]
+
+    var body: some View {
+        spans.reduce(Text("")) { whole, span in
+            let run = Text(styled([span], size: size, theme: theme))
+            if let href = span.href, let icon = icons[href] {
+                return Text("\(whole)\(Text(icon).baselineOffset(-size * 0.12))\u{2009}\(run)")
+            }
+            return Text("\(whole)\(run)")
+        }
+        .lineSpacing(size * 0.35)
+        .textSelection(.enabled)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .task(id: wanted) {
+            for (href, path) in wanted {
+                guard let server = session.server, let url = URL(string: path, relativeTo: server) else { continue }
+                if let icon = await SiteIcons.icon(at: url.absoluteURL, side: size * 0.8) { icons[href] = Image(uiImage: icon) }
+            }
+        }
+    }
+
+    /// The links in these words whose site's icon the server can be asked for: address and where.
+    private var wanted: [String: String] {
+        Dictionary(spans.compactMap { span in span.href.flatMap { href in links[href].map { (href, $0.icon) } } }, uniquingKeysWith: { first, _ in first })
+    }
+}
+
+/// A bare address, one line tall: its site's icon and the page's title, or its site and path
+/// until the title is known.
 struct LinkCard: View {
     @Environment(\.theme) private var theme
+    @Environment(Session.self) private var session
     let url: URL
-    let title: String?
+    let name: String
+    /// Where the site's icon is, at the owner's Munim.
+    var icon: String?
 
     var body: some View {
         Link(destination: url) {
-            HStack(spacing: 10) {
-                Text(title ?? url.absoluteString.replacing(/^https?:\/\/(www\.)?/, with: ""))
-                    .font(.sans(15))
-                    .foregroundStyle(theme.accent)
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if title != nil {
-                    Text((url.host() ?? "").replacing(/^www\./, with: "")).font(.mono(11.5)).foregroundStyle(theme.mute).lineLimit(1)
+            HStack(spacing: 8) {
+                if let icon, let server = session.server {
+                    AsyncImage(url: URL(string: icon, relativeTo: server)) { $0.resizable().scaledToFit() } placeholder: { Color.clear }
+                        .frame(width: 16, height: 16)
+                        .clipShape(.rect(cornerRadius: 3))
                 }
+                Text(name).font(.sans(15)).foregroundStyle(theme.accent).lineLimit(1)
+                Spacer(minLength: 0)
             }
             .padding(.horizontal, 12)
             .frame(minHeight: 44)
+            .background(theme.card, in: .rect(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(theme.line))
         }
+        .accessibilityLabel(name)
     }
 }

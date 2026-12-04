@@ -83,11 +83,32 @@ import Testing
         Api.Span(text: text, href: href)
     }
 
+    /// The cases of the web app's own test (apps/web/src/reader/links.test.ts).
     @Test func aLinkIsBareWhenItsWordsAreItsAddress() {
-        #expect(bareLink([span("https://lowtech.example/a-year", href: "https://lowtech.example/a-year")]) != nil)
-        #expect(bareLink([span("lowtech.example/a-year", href: "https://www.lowtech.example/a-year/")]) != nil)
-        #expect(bareLink([span("I guessed last spring", href: "https://lowtech.example/why")]) == nil)
-        #expect(bareLink([span("See "), span("https://a.example", href: "https://a.example")]) == nil)
+        let href = "https://www.example.com/posts/a-year-of-feeds"
+        for text in [href, " https://www.example.com/posts/a-yea... ", "example.com/posts/a-year…", "www.example.com"] {
+            #expect(isBare(text, href: href), "\(text)")
+        }
+        for text in ["a year of feeds", "example.com has the story", "other.org/page", "here", ""] {
+            #expect(!isBare(text, href: href), "\(text)")
+        }
+    }
+
+    @Test func aCardIsNamedByItsSiteAndPath() {
+        #expect(nameOf("https://www.example.com/posts/a-year/?ref=hn#top") == "example.com/posts/a-year")
+        #expect(nameOf("http://example.com/") == "example.com")
+        #expect(nameOf("https://example.com/\(String(repeating: "x", count: 80))") == "example.com/\(String(repeating: "x", count: 36))…")
+    }
+
+    @Test func aBareAddressBreaksItsParagraph() {
+        let bare = span("https://a.example/page", href: "https://a.example/page")
+        #expect(pieces([span("See "), bare, span(" and "), span("this", href: "https://b.example")]) == [
+            .words([span("See ")]),
+            .card(href: "https://a.example/page"),
+            .words([span("and "), span("this", href: "https://b.example")]),
+        ])
+        // Nothing but space around a card is not a line of its own.
+        #expect(pieces([span(" "), bare, span("\n")]) == [.card(href: "https://a.example/page")])
     }
 
     @Test func onlyWebLinksAreLinks() {

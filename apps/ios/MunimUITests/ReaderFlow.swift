@@ -42,7 +42,7 @@ import XCTest
         signIn("four unrelated words")
 
         // The Stream, newest first.
-        XCTAssert(app.navigationBars["Stream"].waitForExistence(timeout: 10))
+        XCTAssert(app.staticTexts["Stream"].waitForExistence(timeout: 10))
         XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
         XCTAssert(row("How to do great work").exists)
         shot("03-stream")
@@ -110,6 +110,7 @@ import XCTest
         XCTAssert(row("What finally got you").waitForExistence(timeout: 10), "the sign-in outlives the app")
         row("What finally got you").tap()
         XCTAssert(app.buttons["Unfold reply by tin_orchard"].waitForExistence(timeout: 10))
+        shot("09c-thread-again")
         app.navigationBars.buttons.firstMatch.tap()
 
         // The look, and the way out.
