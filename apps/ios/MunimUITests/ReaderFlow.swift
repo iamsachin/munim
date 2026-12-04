@@ -118,6 +118,33 @@ import XCTest
         // The server lists this app by name, not as an unknown browser.
         XCTAssert(app.staticTexts["Munim app on iPhone"].waitForExistence(timeout: 10))
         shot("10-settings")
+
+        // Revoking asks first: backing out leaves the device signed in, saying yes signs it out.
+        let revoke = app.buttons.matching(identifier: "Revoke")
+        let asked = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH %@", "Sign out ", "?")).firstMatch
+        XCTAssert(app.staticTexts["Chrome on macOS"].exists && app.staticTexts["Firefox on Linux"].exists)
+        XCTAssertEqual(revoke.count, 2)
+        revoke.firstMatch.tap()
+        XCTAssert(asked.waitForExistence(timeout: 5))
+        shot("10b-revoke")
+        // There is no Cancel on a phone's popover: a tap anywhere else backs out.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        XCTAssert(asked.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(revoke.count, 2)
+        revoke.firstMatch.tap()
+        app.buttons["Sign it out"].tap()
+        XCTAssert(app.staticTexts["Munim app on iPhone"].waitForExistence(timeout: 10))
+        expectation(for: NSPredicate(format: "count == 1"), evaluatedWith: revoke)
+        waitForExpectations(timeout: 10)
+
+        // The others go together, and this iPhone stays.
+        app.buttons["Sign out all other devices"].tap()
+        XCTAssert(app.staticTexts["Sign out the other device?"].waitForExistence(timeout: 5))
+        app.buttons["Sign them out"].tap()
+        expectation(for: NSPredicate(format: "count == 0"), evaluatedWith: revoke)
+        waitForExpectations(timeout: 10)
+        XCTAssert(app.staticTexts["Munim app on iPhone"].exists)
+        XCTAssertFalse(app.buttons["Sign out all other devices"].exists)
         app.buttons["Light"].tap()
         app.buttons["Blue"].tap()
         shot("11-light")

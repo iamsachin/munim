@@ -7,6 +7,11 @@ struct SettingsView: View {
     @Environment(\.theme) private var theme
     /// Where the owner is signed in: this app, and every browser. Nil until the server has said.
     @State private var devices: [Api.DeviceOut]?
+    /// The device a tap on Revoke named, until the owner has said yes or no.
+    @State private var revoking: Api.DeviceOut?
+    @State private var revokingOthers = false
+
+    private var others: [Api.DeviceOut] { (devices ?? []).filter { !$0.current } }
 
     var body: some View {
         @Bindable var look = look
@@ -72,10 +77,32 @@ struct SettingsView: View {
                             }
                             Spacer()
                             if !device.current {
-                                Button("Revoke") { Task { await revoke(device) } }.tint(theme.a3).buttonStyle(.borderless)
+                                Button("Revoke") { revoking = device }
+                                    .tint(theme.a3)
+                                    .buttonStyle(.borderless)
+                                    // Revoking signs a device out at once, so it asks first (owner's
+                                    // request, 2026-12-04). The question opens from the button tapped.
+                                    .confirmationDialog("Sign out \(device.name)?", isPresented: asking(device), titleVisibility: .visible) {
+                                        Button("Sign it out", role: .destructive) { Task { await revoke([device]) } }
+                                    } message: {
+                                        Text("It is signed out at once and has to sign in again.")
+                                    }
                             }
                         }
-                        .accessibilityElement(children: .combine)
+                        .accessibilityElement(children: .contain)
+                    }
+                    if !others.isEmpty {
+                        Button("Sign out all other devices") { revokingOthers = true }
+                            .tint(theme.a3)
+                            .confirmationDialog(
+                                others.count == 1 ? "Sign out the other device?" : "Sign out the other \(others.count) devices?",
+                                isPresented: $revokingOthers,
+                                titleVisibility: .visible
+                            ) {
+                                Button("Sign them out", role: .destructive) { Task { await revoke(others) } }
+                            } message: {
+                                Text("This iPhone stays signed in. Every other device has to sign in again.")
+                            }
                     }
                 } header: {
                     SectionLabel("Signed in on")
@@ -107,12 +134,19 @@ struct SettingsView: View {
         }
     }
 
-    /// Signs another device out. The server ends its session; the list is read again to show it.
-    private func revoke(_ device: Api.DeviceOut) async {
-        do {
-            _ = try await session.api?.accountApiRevokeDevice(path: .init(deviceId: device.id))
-        } catch {
-            session.refused(error)
+    private func asking(_ device: Api.DeviceOut) -> Binding<Bool> {
+        Binding { revoking?.id == device.id } set: { if !$0 { revoking = nil } }
+    }
+
+    /// Signs other devices out. The server ends each one's session; the list is read again to
+    /// show what is left. This device is never among them: it has Sign out.
+    private func revoke(_ devices: [Api.DeviceOut]) async {
+        for device in devices where !device.current {
+            do {
+                _ = try await session.api?.accountApiRevokeDevice(path: .init(deviceId: device.id))
+            } catch {
+                if session.refused(error) { return }
+            }
         }
         await loadDevices()
     }
