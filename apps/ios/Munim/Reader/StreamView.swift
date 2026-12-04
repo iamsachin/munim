@@ -6,6 +6,7 @@ struct StreamView: View {
         case all = "All", unread = "Unread", saved = "Saved", video = "Video"
     }
 
+    @Environment(\.theme) private var theme
     @State private var filter = Filter.all
     @State private var source: String?
     /// Items opened while Unread is on. They stay listed until the filter changes, or opening
@@ -26,16 +27,26 @@ struct StreamView: View {
                     path.append(item.id)
                 }
             ) {
+                EmptyView()
+            }
+            // The filters stay put under the title while the list moves beneath them (owner's
+            // request, 2026-12-04): what is being looked at should not scroll out of sight.
+            .safeAreaInset(edge: .top, spacing: 0) {
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {
                         ForEach(Filter.allCases, id: \.self) { each in
                             Chip(title: each.rawValue, on: filter == each) { filter = each }
                         }
                     }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
                 }
                 .scrollIndicators(.hidden)
+                .background(theme.bg)
             }
             .navigationTitle(source.flatMap { SourceCode.names[$0] } ?? "Stream")
+            // At one size, in the bar: a large title would scroll away with the list.
+            .navigationBarTitleDisplayMode(.inline)
             .onChange(of: filter) { keptOpen = [] }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
