@@ -185,6 +185,8 @@ struct UnitText: View {
 }
 
 private struct Drawn: UIViewRepresentable {
+    /// How the app opens a link: one that leaves Munim asks first.
+    @Environment(\.openURL) var openURL
     let composed: Composed
     /// The unit's own text, which places in a highlight are counted in.
     let own: NSString
@@ -245,6 +247,11 @@ private struct Drawn: UIViewRepresentable {
         func textView(_ view: UITextView, primaryActionFor item: UITextItem, defaultAction: UIAction) -> UIAction? {
             if case .tag(let tag) = item.content, tag.hasPrefix("mark:"), let id = Int(tag.dropFirst(5)), let actions = parent.actions {
                 return UIAction { _ in actions.open(id) }
+            }
+            // A link is opened the app's way, which asks first, not straight by the system.
+            if case .link(let url) = item.content {
+                let open = parent.openURL
+                return UIAction { _ in open(url) }
             }
             return defaultAction
         }

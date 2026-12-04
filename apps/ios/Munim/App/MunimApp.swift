@@ -69,6 +69,9 @@ struct RootView: View {
 
 /// The reader's five tabs, which is as many as an iPhone shows. Search is in the Stream's header.
 struct MainView: View {
+    @Environment(Session.self) private var session
+    @State private var pressed: Pressed?
+
     var body: some View {
         TabView {
             Tab("Today", systemImage: "sun.max") { TodayView() }
@@ -77,5 +80,13 @@ struct MainView: View {
             Tab("Ask", systemImage: "sparkles") { AskView() }
             Tab("Settings", systemImage: "slider.horizontal.3") { SettingsView() }
         }
+        // Every link that leaves Munim asks what to do with it (owner's request, 2026-12-04), as
+        // in the web app. It is asked here, once, so a link added later asks too.
+        .environment(\.openURL, OpenURLAction { url in
+            guard leaves(url, from: session.server) else { return .systemAction }
+            pressed = Pressed(url: url)
+            return .handled
+        })
+        .sheet(item: $pressed) { LinkSheet(url: $0.url) }
     }
 }

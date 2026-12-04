@@ -74,11 +74,11 @@ import Observation
     }
 
     /// Saves the page at an address to Read later. Throws the server's reason if it would not.
-    func savePage(_ address: String) async throws {
+    func savePage(_ address: String, saved: Bool = false) async throws {
         guard let api = session.api else { return }
         do {
-            took(try await api.readerApiSavePage(body: .json(.init(url: address))).created.body.json)
-            await load(Query(show: .later))
+            took(try await api.readerApiSavePage(body: .json(.init(url: address, to: saved ? .saved : .later))).created.body.json)
+            await load(Query(show: saved ? .saved : .later))
             await loadCounts()
         } catch {
             if !session.refused(error) { throw error }
