@@ -94,6 +94,7 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .background(theme.bg)
             .navigationTitle("Settings")
+            .screenHeader("Settings")
             .task { await loadDevices() }
         }
     }

@@ -100,15 +100,15 @@ import Testing
         #expect(nameOf("https://example.com/\(String(repeating: "x", count: 80))") == "example.com/\(String(repeating: "x", count: 36))…")
     }
 
-    @Test func aBareAddressBreaksItsParagraph() {
-        let bare = span("https://a.example/page", href: "https://a.example/page")
-        #expect(pieces([span("See "), bare, span(" and "), span("this", href: "https://b.example")]) == [
-            .words([span("See ")]),
-            .card(href: "https://a.example/page"),
-            .words([span("and "), span("this", href: "https://b.example")]),
-        ])
-        // Nothing but space around a card is not a line of its own.
-        #expect(pieces([span(" "), bare, span("\n")]) == [.card(href: "https://a.example/page")])
+    @Test func aBareAddressIsDrawnAsItsPagesTitle() {
+        let href = "https://www.example.com/posts/a-year"
+        let known = chip(href, title: "A year of feeds", size: 17, theme: Theme())
+        #expect(String(known.characters) == "\u{2009}A year of feeds\u{2009}")
+        #expect(known.runs.first?.link?.absoluteString == href)
+        // Until the title is known, or if the page has none, its site and path.
+        #expect(String(chip(href, title: "", size: 17, theme: Theme()).characters) == "\u{2009}example.com/posts/a-year\u{2009}")
+        // A long title does not take over the paragraph.
+        #expect(chip(href, title: String(repeating: "x", count: 90), size: 17, theme: Theme()).characters.count == 63)
     }
 
     @Test func onlyWebLinksAreLinks() {

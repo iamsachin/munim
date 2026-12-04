@@ -159,3 +159,41 @@ struct Problem: View {
         }
     }
 }
+
+/// The head of a tab: its large title at the top left, and a control beside it if it has one.
+/// It is the app's own and stays put while the screen scrolls beneath it (owner's requests,
+/// 2026-12-04): the system's large title scrolls away, and leaves an empty bar above itself.
+struct ScreenHeader<Trailing: View, Below: View>: View {
+    @Environment(\.theme) private var theme
+    let title: String
+    @ViewBuilder var trailing: Trailing
+    @ViewBuilder var below: Below
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(title)
+                    .font(.sans(30, .semibold, relativeTo: .largeTitle))
+                    .foregroundStyle(.primary)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                trailing
+            }
+            .frame(minHeight: 44)
+            .padding(.horizontal, 16)
+            below
+        }
+        .padding(.top, 4)
+        .padding(.bottom, 10)
+        .background(theme.bg)
+    }
+}
+
+extension View {
+    /// Puts a tab's own header over it, in place of the system's bar.
+    func screenHeader(_ title: String, @ViewBuilder trailing: () -> some View = { EmptyView() }, @ViewBuilder below: () -> some View = { EmptyView() }) -> some View {
+        safeAreaInset(edge: .top, spacing: 0) { ScreenHeader(title: title, trailing: trailing, below: below) }
+            // The system's bar would put a second, small title over the app's own.
+            .toolbarVisibility(.hidden, for: .navigationBar)
+    }
+}
