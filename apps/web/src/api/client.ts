@@ -29,6 +29,10 @@ export type AiChoice = Schemas['ChoiceOut'];
 export type AiPrice = Schemas['Price'];
 export type AiLimit = Schemas['LimitOut'];
 export type AiUsage = Schemas['UsageOut'];
+/** One line of the activity log: a run of a source, a search of X, a page saved, a call to a model. */
+export type ActivityLine = Schemas['ActivityOut'];
+/** What the log is narrowed to. */
+export type ActivityShow = 'all' | 'problems' | 'x' | 'ai';
 
 /** Which items to list. Everything left out means "do not narrow by this". */
 export interface ItemQuery {
@@ -173,6 +177,7 @@ export const api = {
   setAiLimit: (limit: number | null) =>
     call<AiLimit>('PUT', 'ai/limit', { limit } satisfies Schemas['Limit']),
   aiUsage: (period: 'this' | 'last') => call<AiUsage>('GET', `ai/usage?period=${period}`),
+  activity: (show: ActivityShow) => call<ActivityLine[]>('GET', `activity?show=${show}`),
   aiFeatures: () => call<AiChoice[]>('GET', 'ai/features'),
   setAiFeature: ({ feature, ...choice }: { feature: AiChoice['feature'] } & Schemas['ChoiceIn']) =>
     call<AiChoice>('PUT', `ai/features/${feature}`, choice satisfies Schemas['ChoiceIn']),

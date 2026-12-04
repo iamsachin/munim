@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes, useSearchParams } from 'react-router';
+import { Activity } from './account/Activity';
 import { AiSettings } from './account/AiSettings';
 import { AuthCard } from './account/AuthCard';
 import { Connections } from './account/Connections';
@@ -62,6 +63,7 @@ export function App() {
         <Route path="ask" element={<Ask />} />
         <Route path="connections" element={<Connections />} />
         <Route path="ai" element={<AiSettings />} />
+        <Route path="activity" element={<Activity />} />
         <Route path="settings" element={<Settings />} />
       </Route>
       <Route path="sign-in" element={<AfterSignIn />} />

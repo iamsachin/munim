@@ -15,7 +15,8 @@ from django.utils import timezone
 from account.auth import OWNER
 from account.models import Device
 from reader import ask, blocks
-from reader.models import Ask, Digest, Feed, Highlight, Item, Match, Source, Watch
+from ai.models import Usage
+from reader.models import Activity, Ask, Digest, Feed, Highlight, Item, Match, Source, Watch
 
 PASSPHRASE = "four unrelated words"
 
@@ -29,6 +30,8 @@ Feed.objects.all().delete()
 Watch.objects.all().delete()
 Digest.objects.all().delete()
 Ask.objects.all().delete()
+Activity.objects.all().delete()
+Usage.objects.all().delete()
 Session.objects.all().delete()
 Device.objects.all().delete()
 for browser in (
@@ -173,4 +176,16 @@ answer, cites = ask.cited('One reader went back after a month, for want of searc
 Ask.objects.create(question="Did anyone go back?", scope=Ask.Scope.ITEM, item=discussion_item, follows=first, answer=answer, cites=cites, answered_at=now)
 answer, cites = ask.cited("You saved one piece about archives: a local-first archive built over two years [1].", [Item.objects.get(guid="hn-2")])
 Ask.objects.create(question="What did I save about archives?", scope=Ask.Scope.SAVED, answer=answer, cites=cites, answered_at=now)
+# A morning of the activity log: runs of each source, a search of X, a page refused, two calls.
+for minutes, source, what, found, problem in [
+    (6, Source.RSS, "2 feeds", 1, "The Slow Server: The address answers 404."),
+    (6, Source.HACKER_NEWS, "Front page", 2, ""),
+    (31, Source.WEB, "https://thin.example/login", 0, "This page has too little text to keep."),
+    (48, Source.X, "read state", 3, ""),
+    (53, Source.YOUTUBE, "Subscriptions", 1, ""),
+    (66, Source.RSS, "2 feeds", 0, ""),
+]:
+    Activity.objects.create(source=source, what=what, found=found, problem=problem, at=now - timedelta(minutes=minutes))
+Usage.objects.create(feature="ask", provider="openai", model="made-up-large", tokens_in=18400, tokens_out=620, cost="0.0582", at=now - timedelta(minutes=2))
+Usage.objects.create(feature="watch", provider="openai", model="made-up-small", tokens_in=2100, tokens_out=40, at=now - timedelta(minutes=60))
 print(Item.objects.count(), "items")

@@ -377,6 +377,41 @@ export async function fakeServer(page: Page, start: State = 'open') {
     tokens_out: number,
     cost: number | null,
   ) => ({ feature, model, requests, tokens_in, tokens_out, cost });
+  // The activity log: a morning of runs, a search of X, a page that was refused and two calls.
+  const line = (
+    minutes: number,
+    source: string,
+    what: string,
+    found: number,
+    problem = '',
+    call: { tokens_in: number; tokens_out: number; cost: number | null } | null = null,
+  ) => ({
+    at: ago(minutes * 60_000),
+    source,
+    what,
+    found,
+    problem,
+    tokens_in: call?.tokens_in ?? null,
+    tokens_out: call?.tokens_out ?? null,
+    cost: call?.cost ?? null,
+  });
+  const logged = [
+    line(2, 'AI', 'Ask · gpt-5.5', 0, '', { tokens_in: 18_400, tokens_out: 620, cost: 0.0582 }),
+    line(6, 'RSS', '12 feeds', 2, 'The Slow Server: The address answers 404.'),
+    line(6, 'HN', 'Front page', 4),
+    line(6, 'NL', 'news@example.com', 0),
+    line(31, 'WEB', 'https://thin.example/login', 0, 'This page has too little text to keep.'),
+    line(48, 'X', 'rate limits', 3),
+    line(48, 'X', '@lena_builds', 0, 'X answered 402, so nothing was fetched.'),
+    line(53, 'YT', 'Subscriptions', 1),
+    line(60, 'AI', 'Watch matching · gpt-5.4-mini', 0, '', {
+      tokens_in: 2_100,
+      tokens_out: 40,
+      cost: null,
+    }),
+    line(66, 'RSS', '12 feeds', 0),
+  ];
+  let activity: 'logged' | 'empty' | 'failing' = 'logged';
   let aiUsage = {
     this: {
       rows: [
@@ -868,6 +903,21 @@ export async function fakeServer(page: Page, start: State = 'open') {
       aiPrices = [...aiPrices.filter(other), price];
       return reply(200, price);
     }
+    if (call === 'GET activity') {
+      const show = new URL(request.url()).searchParams.get('show') ?? 'all';
+      if (activity === 'failing') return refuse(500, 'Something went wrong.');
+      const lines = activity === 'empty' ? [] : logged;
+      return reply(
+        200,
+        lines.filter(
+          (line) =>
+            show === 'all' ||
+            (show === 'problems' && line.problem !== '') ||
+            (show === 'x' && line.source === 'X') ||
+            (show === 'ai' && line.source === 'AI'),
+        ),
+      );
+    }
     if (call === 'GET ai/usage') {
       const last = new URL(request.url()).searchParams.get('period') === 'last';
       return reply(200, last ? aiUsage.last : aiUsage.this);
@@ -1127,6 +1177,10 @@ export async function fakeServer(page: Page, start: State = 'open') {
   });
 
   return {
+    /** The activity log with nothing in it yet, or one that cannot be read. */
+    activityIs(now: 'logged' | 'empty' | 'failing') {
+      activity = now;
+    },
     /** The wait after too many wrong passphrases is over. */
     waitIsOver() {
       wrong = 0;
