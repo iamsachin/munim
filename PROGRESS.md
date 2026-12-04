@@ -158,6 +158,10 @@ Left out: automatic summaries, an original-email view, text-to-speech, public li
 
 - [x] YouTube Shorts are not fetched, and those fetched before are removed once, sparing what was kept (owner's decision, 2026-12-04)
 
+## Back and forward
+
+- [x] Back and Forward buttons at the right of the web app's top bar (approved by the owner, 2026-12-04)
+
 ## 6. The iPhone app
 
 A native app for the newest iOS only, for the owner's own use (owner's decision, 2026-12-04), drawn from the mockups on the design canvas and the web app's tokens. It talks to the same API as the web app and holds nothing of its own but the sign-in and the look.
