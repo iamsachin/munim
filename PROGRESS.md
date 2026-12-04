@@ -135,6 +135,11 @@ What Munim takes from Readwise Reader (owner's decisions, 2026-12-03). Each piec
 
 Left out: automatic summaries, an original-email view, text-to-speech, public links, send to Kindle, podcasts, OPML and feed folders.
 
+## Activity log
+
+- [x] A record of what Munim fetched, kept thirty days: a line for each run of a source, each search of X (with the posts X returned), each page saved and each call to a model; a screen for it in the web app, with All, Problems, X and AI (designed as a gap and approved by the owner, 2026-12-04)
+- [ ] The same screen in the iPhone app
+
 ## 6. The iPhone app
 
 A native app for the newest iOS only, for the owner's own use (owner's decision, 2026-12-04), drawn from the mockups on the design canvas and the web app's tokens. It talks to the same API as the web app and holds nothing of its own but the sign-in and the look.
