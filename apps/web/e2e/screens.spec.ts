@@ -2538,6 +2538,7 @@ test('activity: each run is a line; problems, X and calls to a model can be show
   await expect(log.getByText('19,020 tokens · $0.0582')).toBeVisible();
   await expect(log.getByText('2,140 tokens · cost unknown')).toBeVisible();
   await expect(log.getByText('Not saved')).toBeVisible();
+  await expect(page).toHaveScreenshot('activity-dark.png');
   expect(await axeFailures(page)).toEqual([]);
 
   const show = page.getByRole('group', { name: 'Show' });
@@ -2561,4 +2562,11 @@ test('activity: each run is a line; problems, X and calls to a model can be show
   server.activityIs('failing');
   await show.getByRole('button', { name: 'Problems' }).click();
   await expect(page.getByRole('alert')).toContainText('Could not load the activity log.');
+});
+
+test('activity: the light theme', async ({ page }) => {
+  await open(page, '/activity', 'Light');
+  await expect(page.getByText('3 posts returned')).toBeVisible();
+  await expect(page).toHaveScreenshot('activity-light.png');
+  expect(await axeFailures(page)).toEqual([]);
 });
