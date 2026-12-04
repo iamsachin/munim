@@ -225,7 +225,8 @@ struct CodeField: View {
         }
         .accessibilityHidden(true)
         .overlay {
-            TextField("Code", text: $code)
+            // No placeholder: it would show through the first cell. The cells are what is seen.
+            TextField("", text: $code)
                 .keyboardType(.numberPad)
                 .textContentType(.oneTimeCode)
                 .focused(focused)
