@@ -60,6 +60,12 @@ class FeedIn(Schema):
     url: str = Field(max_length=1000)
 
 
+class PageIn(Schema):
+    url: str = Field(max_length=1000)
+    # The list the page lands on: Read later, as a pasted address does, or Saved.
+    to: Literal["later", "saved"] = "later"
+
+
 class FeedOut(Schema):
     id: int
     title: str
@@ -404,15 +410,19 @@ def add_feed(request: HttpRequest, body: FeedIn) -> Status[FeedOut] | Status[Err
 
 
 @router.post("/pages", response={201: ItemOut, 422: Error})
-def save_page(request: HttpRequest, body: FeedIn) -> Status[dict[str, Any]] | Status[Error]:
+def save_page(request: HttpRequest, body: PageIn) -> Status[dict[str, Any]] | Status[Error]:
     """Fetches the page inside the request, as adding a feed does, and keeps it only if it
-    has text. Nothing is stored for a page that could not be read."""
+    has text. Nothing is stored for a page that could not be read. It lands on Read later, or
+    among the saved when `to` says so: a link in an item can be kept either way."""
     try:
-        saved = pages.save(body.url)
+        saved = pages.save(body.url, saved=body.to == "saved")
     except feeds.FeedProblem as problem:
         activity.note(Source.WEB, feeds.with_scheme(body.url), problem=str(problem))
         return Status(422, Error(detail=str(problem)))
     activity.note(Source.WEB, saved.url or body.url, found=1)
+    if body.to == "saved":
+        # What is saved is kept whole, as when an item is marked saved.
+        tasks.keep_pictures.defer(item_id=saved.pk)
     return Status(201, _row(saved))
 
 

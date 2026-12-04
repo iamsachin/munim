@@ -399,7 +399,8 @@ export interface paths {
     /**
      * Save Page
      * @description Fetches the page inside the request, as adding a feed does, and keeps it only if it
-     *     has text. Nothing is stored for a page that could not be read.
+     *     has text. Nothing is stored for a page that could not be read. It lands on Read later, or
+     *     among the saved when `to` says so: a link in an item can be kept either way.
      */
     post: operations['reader_api_save_page'];
     delete?: never;
@@ -1176,6 +1177,17 @@ export interface components {
       thumb: string | null;
       /** Icon */
       icon: string | null;
+    };
+    /** PageIn */
+    PageIn: {
+      /** Url */
+      url: string;
+      /**
+       * To
+       * @default later
+       * @enum {string}
+       */
+      to: 'later' | 'saved';
     };
     /** ReplyPatch */
     ReplyPatch: {
@@ -2633,7 +2645,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['FeedIn'];
+        'application/json': components['schemas']['PageIn'];
       };
     };
     responses: {

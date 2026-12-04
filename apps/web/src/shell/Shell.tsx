@@ -1,3 +1,4 @@
+import { LinkMenus } from '../reader/LinkMenu';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Outlet, useNavigate } from 'react-router';
 import { IDLE_TICK_MS, idleStep } from '../account/auth';
@@ -132,6 +133,7 @@ export function Shell() {
       </div>
       {!locked && <SelectionHighlight />}
       {locked && <LockScreen />}
+      {!locked && <LinkMenus />}
       {!locked && overlay === 'palette' && <Palette onClose={close} onHelp={showShortcuts} />}
       {!locked && overlay === 'help' && <ShortcutHelp onClose={close} />}
     </>

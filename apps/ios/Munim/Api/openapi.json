@@ -898,13 +898,13 @@
             }
           }
         },
-        "description": "Fetches the page inside the request, as adding a feed does, and keeps it only if it\nhas text. Nothing is stored for a page that could not be read.",
+        "description": "Fetches the page inside the request, as adding a feed does, and keeps it only if it\nhas text. Nothing is stored for a page that could not be read. It lands on Read later, or\namong the saved when `to` says so: a link in an item can be kept either way.",
         "tags": ["reader"],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FeedIn"
+                "$ref": "#/components/schemas/PageIn"
               }
             }
           },
@@ -2755,6 +2755,24 @@
           "unread"
         ],
         "title": "ItemOut",
+        "type": "object"
+      },
+      "PageIn": {
+        "properties": {
+          "url": {
+            "maxLength": 1000,
+            "title": "Url",
+            "type": "string"
+          },
+          "to": {
+            "default": "later",
+            "enum": ["later", "saved"],
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": ["url"],
+        "title": "PageIn",
         "type": "object"
       },
       "ReplyPatch": {

@@ -1,6 +1,7 @@
 from typing import Any
 
 import httpx
+from django.db import connection
 from django.test import Client
 from django.utils import timezone
 
@@ -82,6 +83,27 @@ def test_a_page_already_saved_is_not_fetched_again(owner_client: Client, web: An
     assert again.status_code == 201
     assert (again.json()["id"], bool(again.json()["later_at"])) == (first["id"], True)
     assert len(served.asked) == 1 and Item.objects.count() == 1
+
+
+def test_a_page_can_be_kept_among_the_saved_instead(owner_client: Client, web: Any) -> None:
+    """A link in an item is kept either way: for later, or saved."""
+    served = page()
+    web(served)
+    saved = post(owner_client, "pages", {"url": "lowtech.example/notebook", "to": "saved"})
+    assert saved.status_code == 201
+    row = saved.json()
+    assert row["saved_at"] and row["later_at"] is None
+    assert [r["id"] for r in owner_client.get("/api/items?show=saved").json()] == [row["id"]]
+    # What is saved is kept whole: its pictures are queued for the worker.
+    with connection.cursor() as cursor:
+        cursor.execute("select task_name from procrastinate_jobs")
+        assert ("reader.tasks.keep_pictures",) in cursor.fetchall()
+
+    # The same page for later too: still one item, fetched once, now on both lists.
+    later = post(owner_client, "pages", {"url": "https://lowtech.example/notebook"}).json()
+    assert later["id"] == row["id"] and later["saved_at"] and later["later_at"]
+    assert len(served.asked) == 1
+    assert post(owner_client, "pages", {"url": "a.example", "to": "shelf"}).status_code == 422
 
 
 def test_a_page_that_cannot_be_read_is_not_kept(owner_client: Client, web: Any) -> None:
