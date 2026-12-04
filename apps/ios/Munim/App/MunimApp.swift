@@ -67,10 +67,11 @@ struct RootView: View {
     }
 }
 
-/// The reader's tabs. Only what is built is here: Today, Ask and the rest join as they are.
+/// The reader's tabs. Only what is built is here: Ask joins when it is.
 struct MainView: View {
     var body: some View {
         TabView {
+            Tab("Today", systemImage: "sun.max") { TodayView() }
             Tab("Stream", systemImage: "list.bullet") { StreamView() }
             Tab("Library", systemImage: "bookmark") { LibraryView() }
             Tab("Settings", systemImage: "slider.horizontal.3") { SettingsView() }

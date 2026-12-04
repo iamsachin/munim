@@ -46,7 +46,15 @@ import XCTest
         shot("02-refused")
         signIn("four unrelated words")
 
+        // Today: the morning's digest, what is new by source, and the watches that matched.
+        XCTAssert(app.staticTexts["Today"].waitForExistence(timeout: 10))
+        XCTAssert(app.staticTexts["This morning's digest"].waitForExistence(timeout: 10))
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Six new items since yesterday")).firstMatch.exists)
+        XCTAssert(app.staticTexts["read state"].waitForExistence(timeout: 10))
+        shot("02b-today")
+
         // The Stream, newest first.
+        app.tabBars.buttons["Stream"].tap()
         XCTAssert(app.staticTexts["Stream"].waitForExistence(timeout: 10))
         XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
         XCTAssert(row("How to do great work").exists)
@@ -130,6 +138,40 @@ import XCTest
         shot("08f-two-highlights")
         app.navigationBars.buttons.firstMatch.tap()
 
+        // RSS feeds: one that fetches and one that cannot; a feed's articles; a feed removed.
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "RSS feeds")).firstMatch.tap()
+        let feed = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Low Tech Notes")).firstMatch
+        XCTAssert(feed.waitForExistence(timeout: 10))
+        let broken = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "The Slow Server")).firstMatch
+        XCTAssert(broken.label.contains("Could not refresh this feed. The address answers 404."))
+        shot("08g-feeds")
+        feed.tap()
+        XCTAssert(row("A year of running").waitForExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+        broken.swipeLeft()
+        app.buttons["Remove"].tap()
+        XCTAssert(app.staticTexts["It has no articles."].waitForExistence(timeout: 5))
+        app.buttons["Remove feed"].tap()
+        XCTAssert(broken.waitForNonExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+
+        // Watches: what is watched, what matched, and one added.
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Watches")).firstMatch.tap()
+        XCTAssert(app.staticTexts["self-hosting"].waitForExistence(timeout: 10))
+        XCTAssert(app.staticTexts["pgvector"].exists)
+        app.textFields["Keyword, person or topic"].tap()
+        app.textFields["Keyword, person or topic"].typeText("sqlite")
+        app.buttons["Add watch"].tap()
+        XCTAssert(app.staticTexts["sqlite"].waitForExistence(timeout: 10))
+        shot("08h-watches")
+        app.navigationBars.buttons.firstMatch.tap()
+
+        // The digest: its sections, and what each drew on.
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Digest")).firstMatch.tap()
+        XCTAssert(app.staticTexts["THREADS WORTH OPENING"].waitForExistence(timeout: 10))
+        shot("08i-digest")
+        app.navigationBars.buttons.firstMatch.tap()
+
         // Read later, and a saved page removed from it after a confirmation.
         app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Read later")).firstMatch.tap()
         XCTAssert(row("How to do great work").waitForExistence(timeout: 10))
@@ -153,7 +195,9 @@ import XCTest
         app.tabBars.buttons["Stream"].tap()
         app.terminate()
         app.launch()
-        XCTAssert(row("What finally got you").waitForExistence(timeout: 10), "the sign-in outlives the app")
+        XCTAssert(app.staticTexts["Today"].waitForExistence(timeout: 10), "the sign-in outlives the app")
+        app.tabBars.buttons["Stream"].tap()
+        XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
         row("What finally got you").tap()
         XCTAssert(app.buttons["Unfold reply by tin_orchard"].waitForExistence(timeout: 10))
         shot("09c-thread-again")

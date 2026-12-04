@@ -12,7 +12,7 @@ struct StreamView: View {
     /// Items opened while Unread is on. They stay listed until the filter changes, or opening
     /// one would take it from under the owner's eyes.
     @State private var keptOpen: Set<Int> = []
-    @State private var path: [Opened] = []
+    @State private var path = NavigationPath()
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -58,7 +58,7 @@ struct StreamView: View {
                 .scrollIndicators(.hidden)
             }
             .onChange(of: filter) { keptOpen = [] }
-            .navigationDestination(for: Opened.self) { ItemView(opened: $0) }
+            .readerPlaces($path)
         }
     }
 }
@@ -69,7 +69,7 @@ struct SearchView: View {
     @State private var search = ""
     /// What was typed, once the typing has paused: that is what the server is asked.
     @State private var settled = ""
-    @State private var path: [Opened] = []
+    @State private var path = NavigationPath()
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -90,7 +90,7 @@ struct SearchView: View {
                 try? await Task.sleep(for: .milliseconds(250))
                 if !Task.isCancelled { settled = search.trimmingCharacters(in: .whitespaces) }
             }
-            .navigationDestination(for: Opened.self) { ItemView(opened: $0) }
+            .readerPlaces($path)
         }
     }
 }

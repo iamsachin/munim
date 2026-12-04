@@ -217,6 +217,34 @@ import Testing
     }
 }
 
+@Suite struct Following {
+    /// The cases of the web app's own test (reader/copy.test.ts): the same words, to the letter.
+    @Test func removingAFeedSaysWhatHappensToItsArticles() {
+        #expect(removalOf(articles: 0, kept: 0) == "It has no articles.")
+        #expect(removalOf(articles: 12, kept: 0) == "Its 12 articles are deleted.")
+        #expect(removalOf(articles: 1, kept: 0) == "Its 1 article is deleted.")
+        #expect(removalOf(articles: 12, kept: 2) == "10 articles are deleted. The 2 you saved, queued or highlighted are kept.")
+        #expect(removalOf(articles: 2, kept: 1) == "1 article is deleted. The 1 you saved, queued or highlighted is kept.")
+        #expect(removalOf(articles: 2, kept: 2) == "Its 2 articles you saved, queued or highlighted are kept. Nothing is deleted.")
+    }
+
+    @Test func aDigestIsHeadedByItsDayOrItsWeek() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Pacific/Auckland")!
+        #expect(digestTitle(kind: .daily, day: "2026-12-04", calendar: calendar) == "Friday 4 December")
+        // A weekly digest is written on a Sunday for the week that began on the Monday before.
+        #expect(digestTitle(kind: .weekly, day: "2026-12-06", calendar: calendar) == "Week of 30 November")
+        #expect(digestTitle(kind: .daily, day: "not a day", calendar: calendar) == "not a day")
+    }
+
+    @Test func theOwnersOwnDateIsWrittenAsADigestsDayIs() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Kolkata")!
+        // Half past midnight in India on the 5th is still the 4th in UTC.
+        #expect(dayWritten(Date(timeIntervalSince1970: 1_796_411_800), calendar: calendar) == "2026-12-05")
+    }
+}
+
 @Suite struct Wire {
     /// What the server really sends for an item: nulls where nothing is set, and a block of each kind.
     @Test func anItemIsReadWithItsNulls() throws {

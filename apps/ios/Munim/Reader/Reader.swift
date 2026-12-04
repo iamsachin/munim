@@ -11,6 +11,8 @@ import Observation
         var show = Show.all
         /// A source's code, or nil for every source.
         var source: String?
+        /// One feed's articles, by the feed's number.
+        var feed: Int?
         var search = ""
     }
 
@@ -21,6 +23,12 @@ import Observation
     private(set) var counts: Api.Counts?
     /// Every highlight, newest first. Nil until asked for, or after something made the list stale.
     private(set) var highlights: [Api.HighlightOut]?
+    /// What is followed, and what is made of it (Reader/Following.swift reads and changes these).
+    var feeds: [Api.FeedOut]?
+    var watches: Api.WatchesOut?
+    var digests: Api.DigestsOut?
+    /// Whether X is set up, which a watch needs before it can be looked for there.
+    var x: Api.XOut?
 
     private let session: Session
 
@@ -31,7 +39,7 @@ import Observation
     func load(_ query: Query) async {
         await call(or: { self.problems[query] = $0 }) { api in
             let source = query.source.flatMap(Operations.ReaderApiListItems.Input.Query.SourcePayload.init(rawValue:))
-            let asked = Operations.ReaderApiListItems.Input.Query(show: query.show, source: source, q: query.search)
+            let asked = Operations.ReaderApiListItems.Input.Query(show: query.show, source: source, feed: query.feed, q: query.search)
             self.lists[query] = try await api.readerApiListItems(query: asked).ok.body.json
             self.problems[query] = nil
         }
@@ -135,6 +143,10 @@ import Observation
         items = [:]
         counts = nil
         highlights = nil
+        feeds = nil
+        watches = nil
+        digests = nil
+        x = nil
     }
 
     /// Writes an item as the server now has it into the lists and the open item that hold it.
@@ -154,8 +166,25 @@ import Observation
         items[item.id]?.laterAt = item.laterAt
     }
 
+    /// Drops the lists of items, which something else has changed (a feed removed, a page saved).
+    func forgetLists() {
+        lists = [:]
+    }
+
+    /// Runs a call whose refusal the screen wants to show: it throws the server's reason, unless
+    /// the session is locked or over, which is the app's to show.
+    func attempt<T>(_ work: (Client) async throws -> T) async throws -> T? {
+        guard let api = session.api else { return nil }
+        do {
+            return try await work(api)
+        } catch {
+            if session.refused(error) { return nil }
+            throw error
+        }
+    }
+
     /// Runs a call that needs an open session. A locked or ended session is the app's to show.
-    private func call(or failed: (String) -> Void = { _ in }, _ work: (Client) async throws -> Void) async {
+    func call(or failed: (String) -> Void = { _ in }, _ work: (Client) async throws -> Void) async {
         guard let api = session.api else { return }
         do {
             try await work(api)

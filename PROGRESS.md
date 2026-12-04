@@ -146,9 +146,9 @@ A native app for the newest iOS only, for the owner's own use (owner's decision,
 - [x] Search, across titles, text and replies; an item opened from it is brought to what matched, which is marked
 - [x] Library: Read later, with a page saved by its address, and Saved
 - [x] Appearance: dark and light, the five accents, three densities
-- [ ] Today
+- [x] Today: the morning's digest, what is new by source, the watches that matched, the queue and the latest highlights
 - [x] Highlights: made from selected words in an item or a reply, marked where they are, with a note; the list, which opens the item at the highlight (one made in an answer is listed but waits for Ask to be opened)
-- [ ] RSS feeds, Watches and Digest
+- [x] RSS feeds (add by a feed's or a site's address, read one, remove one after being told what goes), Watches (add, switch on and off, also on X where X is set up, remove, latest matches) and Digest (daily and weekly, switched on and off, each section with what it drew on)
 - [ ] Ask, with citations and follow-ups
 - [ ] Connections, Newsletters and the AI screen
 - [ ] Saving from another app's share sheet

@@ -14,8 +14,8 @@ from django.utils import timezone
 
 from account.auth import OWNER
 from account.models import Device
-from reader import blocks
-from reader.models import Highlight, Item, Source
+from reader import ask, blocks
+from reader.models import Digest, Feed, Highlight, Item, Match, Source, Watch
 
 PASSPHRASE = "four unrelated words"
 
@@ -25,6 +25,9 @@ if not User.objects.filter(username=OWNER).exists():
 # Every run starts from the same items, whatever the last one saved, read or folded, and with
 # the same two browsers signed in besides the app, for it to revoke.
 Item.objects.all().delete()
+Feed.objects.all().delete()
+Watch.objects.all().delete()
+Digest.objects.all().delete()
 Session.objects.all().delete()
 Device.objects.all().delete()
 for browser in (
@@ -135,4 +138,26 @@ quote = "fails quietly"
 unit = 7  # before the quotation come two paragraphs, a heading, a paragraph and three list items
 start = "A reader you run yourself fails quietly, which is the only kind of failure I can live with.".index(quote)
 Highlight.objects.create(item=article, unit=unit, start=start, end=start + len(quote), quote=quote, note="The whole case for self-hosting.")
+article.feed = Feed.objects.create(url="https://lowtech.example/feed.xml", title="Low Tech Notes", site_url="https://lowtech.example/", fetched_at=now - timedelta(minutes=14))
+article.save()
+Feed.objects.create(url="https://slow.example/feed.xml", title="The Slow Server", problem="The address answers 404.")
+
+# Two watches with a match each, one of them a topic a model judged, and one watch that is off.
+discussion_item = Item.objects.get(guid="hn-1")
+sync = Watch.objects.create(name="read state", kind=Watch.Kind.KEYWORD)
+Match.objects.create(watch=sync, item=discussion_item)
+topic = Watch.objects.create(name="self-hosting", kind=Watch.Kind.TOPIC)
+Match.objects.create(watch=topic, item=article, judged=True)
+Watch.objects.create(name="pgvector", kind=Watch.Kind.KEYWORD, on=False)
+
+# Today's digest, as the worker would have written it, with what each section drew on.
+Digest.objects.create(
+    kind=Digest.Kind.DAILY,
+    day=timezone.localdate(),
+    lead="Six new items since yesterday. The longest discussion is about moving every feed into one reader.",
+    sections=[
+        {"head": "Threads worth opening", "text": "Most replies value one read state over any feature.", "cites": [ask.told(discussion_item)]},
+        {"head": "From your feeds", "text": "A calm account of a year of running a reader at home.", "cites": [ask.told(article)]},
+    ],
+)
 print(Item.objects.count(), "items")
