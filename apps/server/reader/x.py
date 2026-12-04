@@ -23,6 +23,13 @@ SEARCH = "https://api.x.com/2/tweets/search/recent"
 # will be asked for at once, so a watch costs one request a day.
 MOST_A_DAY = 10
 EVERY = timedelta(days=1)
+# What a keyword must have to be worth paying for (owner's decision, 2026-12-04, after a day of
+# posts nobody had read): at least this many likes, written in this language, and not a reply
+# to someone else or a promoted post. X filters in the search itself, so what fails this is
+# never returned and never charged for.
+MIN_LIKES = 50
+LANGUAGE = "en"
+WORTH_READING = f"-is:reply -is:nullcast min_likes:{MIN_LIKES} lang:{LANGUAGE}"
 TIMEOUT_SECONDS = 20
 TITLE_CHARACTERS = 140
 # When X's clock began, in milliseconds: a post's id holds the moment it was made.
@@ -120,8 +127,9 @@ def keep(token: str) -> None:
 
 
 def query_of(watch: Watch) -> str:
-    """What X is asked for: a person's own posts, or a keyword's words together. Reposts are
-    left out: they would be paid for twice."""
+    """What X is asked for: a person's own posts, or a keyword's words together in posts worth
+    reading. Reposts are left out: they would be paid for twice. A person's posts are all
+    asked for, whatever their reach: the owner chose the person."""
     if watch.kind == Watch.Kind.PERSON:
         account = _ACCOUNT.fullmatch(watch.name.strip())
         if account is None:
@@ -129,7 +137,7 @@ def query_of(watch: Watch) -> str:
         return f"from:{account.group(1)} -is:retweet"
     # In quotation marks, so that nothing in the words is read by X as an instruction.
     words = " ".join(watch.name.replace('"', " ").split())
-    return f'"{words}" -is:retweet'
+    return f'"{words}" -is:retweet {WORTH_READING}'
 
 
 def made_at(post_id: str) -> datetime:
@@ -156,6 +164,12 @@ def _search(client: httpx.Client, token: str, watch: Watch, since: datetime) -> 
     )
     if response.status_code in (401, 403):
         raise Problem(REJECTED)
+    if response.status_code == 400:
+        # Not a failure of the token or the credits: X would not take the search as written.
+        raise Problem(
+            f"X would not take the search for “{watch.name}”, so nothing was fetched. Its "
+            "filters may not be allowed for your X app's access."
+        )
     if response.status_code != 200:
         raise Problem(
             f"X answered {response.status_code}, so nothing was fetched. If its credits have "

@@ -84,7 +84,10 @@ def test_a_watch_switched_on_for_x_is_searched_once_a_day_and_its_posts_become_m
     assert request.headers["Authorization"] == f"Bearer {TOKEN}"
     assert request.url.host == "api.x.com"
     params = dict(request.url.params)
-    assert params["query"] == '"sync protocols" -is:retweet'
+    # Only posts worth paying for: liked by fifty, in English, not a reply or an advertisement.
+    assert params["query"] == (
+        '"sync protocols" -is:retweet -is:reply -is:nullcast min_likes:50 lang:en'
+    )
     assert (params["max_results"], params["sort_order"]) == ("10", "relevancy")
     # Who wrote each, and its pictures, beside the posts; never another post.
     assert params["expansions"] == "author_id,attachments.media_keys"
@@ -215,7 +218,13 @@ def test_a_person_is_asked_for_by_account_and_a_topic_is_never_looked_for_on_x(
 
 @pytest.mark.parametrize(
     ("status", "problem"),
-    [(401, x.REJECTED), (402, "X answered 402, so nothing was fetched."), (200, x.UNREADABLE)],
+    [
+        (401, x.REJECTED),
+        (402, "X answered 402, so nothing was fetched."),
+        # X will not take the search as written: said as that, not as a token or credits fault.
+        (400, "X would not take the search for “sync”, so nothing was fetched."),
+        (200, x.UNREADABLE),
+    ],
 )
 def test_when_x_gives_nothing_the_connection_says_why_and_the_watch_is_tried_again(
     owner_client: Client, web: Any, status: int, problem: str
