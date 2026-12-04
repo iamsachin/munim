@@ -9,8 +9,6 @@ export const EMPTY = {
   search: 'Nothing matches that search.',
   replies: 'No replies yet.',
   youtubeComments: 'YouTube comments are not fetched.',
-  // How many replied is known and shown; each reply would be charged for as a post.
-  xReplies: 'Replies on X are not fetched: X charges for each one.',
   later: 'The queue is empty.',
   saved: 'Nothing saved yet.',
   highlights: 'No highlights yet.',
@@ -23,6 +21,12 @@ export const EMPTY = {
   usage: 'No AI use in this period.',
   prices: 'No model is in use yet. Choose one above.',
 } as const;
+
+/**
+ * Said under a post from X in place of "No replies yet". How many replied is known and shown;
+ * each reply would be charged for as a post. Not one of the empty states the gallery lists.
+ */
+export const X_REPLIES = 'Replies on X are not fetched: X charges for each one.';
 
 /** Digest calls a model without being asked each time, so it says what switching it on does. */
 export const DIGEST_OFF =
