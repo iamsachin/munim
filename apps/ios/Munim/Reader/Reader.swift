@@ -27,6 +27,8 @@ import Observation
     var feeds: [Api.FeedOut]?
     var watches: Api.WatchesOut?
     var digests: Api.DigestsOut?
+    /// When a source was last checked, and how many sources' latest look went wrong.
+    var checked: (at: Date, problems: Int)?
     /// Every question asked, oldest first, with its answer as far as it is written.
     var asks: [Api.AskOut]?
     /// Whether X is set up, which a watch needs before it can be looked for there.
@@ -148,6 +150,7 @@ import Observation
         feeds = nil
         watches = nil
         digests = nil
+        checked = nil
         asks = nil
         x = nil
     }

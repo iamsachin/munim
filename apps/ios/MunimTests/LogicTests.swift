@@ -249,6 +249,25 @@ import Testing
 
 @Suite struct Following {
     /// The web app's cases (`reader/copy.test.ts`).
+    @Test func todaySaysWhenASourceWasLastCheckedAndHowManyLastWentWrong() {
+        func at(_ minute: Int) -> Date { Date(timeIntervalSince1970: 1_800_000_000 + Double(minute) * 60) }
+        #expect(lastChecked([]) == nil)
+        // A call to a model is not a look at a source.
+        #expect(lastChecked([(at(10), "AI", "")]) == nil)
+        let checked = lastChecked([
+            (at(10), "AI", ""),
+            (at(6), "RSS", "The Slow Server: The address answers 404."),
+            (at(6), "HN", ""),
+            // An earlier look that went wrong, since put right, is not a problem now.
+            (at(-9), "HN", "Hacker News did not answer."),
+            (at(-48), "X", "X answered 402, so nothing was fetched."),
+            (at(-48), "X", ""),
+        ])
+        #expect(checked?.at == at(6))
+        #expect(checked?.problems == 2)
+    }
+
+    /// The web app's cases (`reader/copy.test.ts`).
     @Test func aLineOfTheActivityLogSaysWhatCameOfIt() {
         #expect(outcomeOf(source: "RSS", found: 2) == "2 new")
         #expect(outcomeOf(source: "HN", found: 0) == "Nothing new")

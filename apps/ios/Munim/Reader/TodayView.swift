@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// Where a day starts: the morning's digest, what is new, the watches, the queue and the latest highlights.
+/// Where a day starts: the morning's digest and what it drew on, what is new to open, the new
+/// videos, the watches with their matches, the queue and the latest highlights.
 struct TodayView: View {
     @Environment(Reader.self) private var reader
     @Environment(\.theme) private var theme
+    @Environment(Session.self) private var session
     @State private var path = NavigationPath()
 
     private static let sources = ["X", "HN", "YT", "RSS", "WEB", "NL"]
@@ -12,8 +14,10 @@ struct TodayView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
+                    checked
                     digest
                     fresh
+                    videos
                     watches
                     later
                     highlights
@@ -41,65 +45,133 @@ struct TodayView: View {
         async let watches: Void = reader.loadWatches()
         async let highlights: Void = reader.loadHighlights()
         async let counts: Void = reader.loadCounts()
-        _ = await (items, queue, digests, watches, highlights, counts)
+        async let checked: Void = reader.loadChecked()
+        _ = await (items, queue, digests, watches, highlights, counts, checked)
     }
 
-    /// The morning's digest: what a model wrote, so it is marked and tinted as that.
-    private var digest: some View {
-        NavigationLink(value: Place.digest) {
-            VStack(alignment: .leading, spacing: 8) {
+    /// What was published in the last day.
+    private var recent: [Api.ItemOut]? {
+        reader.lists[Reader.Query()]?.filter { $0.publishedAt > Date.now.addingTimeInterval(-86400) }
+    }
+
+    /// When a source was last checked, and whether the last look at any went wrong: the way to
+    /// the activity log.
+    @ViewBuilder private var checked: some View {
+        if let checked = reader.checked {
+            NavigationLink(value: Place.activity) {
                 HStack(spacing: 8) {
-                    AIBadge()
-                    // Said as this morning's only if it is today's.
-                    Text(reader.digests?.daily.map { $0.day == dayWritten() } == false ? "The last digest" : "This morning's digest")
-                        .font(.sans(16, .semibold))
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.dim)
+                    Circle().fill(checked.problems > 0 ? theme.a3 : theme.ok).frame(width: 7, height: 7)
+                    Text("Last checked \(age(of: checked.at)) ago" + (checked.problems == 0 ? "" : " · \(checked.problems) \(checked.problems == 1 ? "source has" : "sources have") a problem"))
+                        .font(.mono(12))
+                        .foregroundStyle(theme.mute)
+                    Spacer(minLength: 0)
                 }
-                if let digests = reader.digests {
-                    Text(digests.daily.map { $0.lead.isEmpty ? $0.problem : $0.lead } ?? (digests.on ? Empty.digest : "Digest is off. Switch it on under Digest."))
-                        .font(.sans(15, relativeTo: .subheadline))
-                        .lineSpacing(4)
-                        .multilineTextAlignment(.leading)
-                } else {
-                    ProgressView()
+                .frame(minHeight: 28)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    /// The morning's digest: what a model wrote, so it is marked and tinted as that. Under it, the
+    /// items it says it drew on, each once, to open from here.
+    private var digest: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            NavigationLink(value: Place.digest) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        AIBadge()
+                        // Said as this morning's only if it is today's.
+                        Text(reader.digests?.daily.map { $0.day == dayWritten() } == false ? "The last digest" : "This morning's digest")
+                            .font(.sans(16, .semibold))
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.dim)
+                    }
+                    if let digests = reader.digests {
+                        Text(digests.daily.map { $0.lead.isEmpty ? $0.problem : $0.lead } ?? (digests.on ? Empty.digest : "Digest is off. Switch it on under Digest."))
+                            .font(.sans(15, relativeTo: .subheadline))
+                            .lineSpacing(4)
+                            .multilineTextAlignment(.leading)
+                    } else {
+                        ProgressView()
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            let picks = picked(reader.digests?.daily?.sections.flatMap(\.cites) ?? [])
+            if !picks.isEmpty {
+                SectionLabel("Drawn from")
+                ForEach(picks, id: \.id) { pick in
+                    NavigationLink(value: Opened(id: pick.id)) {
+                        HStack(spacing: 10) {
+                            SourceTag(source: pick.cite.source.rawValue, icon: pick.cite.icon, size: 16)
+                            Text(pick.cite.title).font(.sans(15)).lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 44)
+                        .background(theme.card, in: .rect(cornerRadius: 6))
+                    }
+                    .buttonStyle(.plain)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(14)
-            .background(theme.aiFill, in: .rect(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(theme.aiLine))
         }
-        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(theme.aiFill, in: .rect(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(theme.aiLine))
     }
 
-    /// What was published in the last day, grouped by where it came from.
+    /// The items a digest cites, each once, the first four.
+    private func picked(_ cites: [Api.Cite]) -> [(id: Int, cite: Api.Cite)] {
+        var seen = Set<Int>()
+        return Array(cites.compactMap { cite in cite.itemId.flatMap { seen.insert($0).inserted ? ($0, cite) : nil } }.prefix(4))
+    }
+
+    /// What was published in the last day: how much from each source, each a way into that
+    /// source, then the items to open first, the most discussed at the top.
     private var fresh: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionHead(title: "New since yesterday")
-            if let items = reader.lists[Reader.Query()] {
-                let recent = items.filter { $0.publishedAt > Date.now.addingTimeInterval(-86400) }
-                let groups = Self.sources.compactMap { code -> (String, [Api.ItemOut])? in
-                    let rows = recent.filter { $0.source.rawValue == code }
-                    return rows.isEmpty ? nil : (code, rows)
+            if let recent {
+                let groups = Self.sources.compactMap { code -> (String, Int)? in
+                    let count = recent.count { $0.source.rawValue == code }
+                    return count == 0 ? nil : (code, count)
                 }
                 if groups.isEmpty {
                     // A new install has nothing at all yet, and says where things come from.
                     Quiet(reader.counts?.stream == 0 ? "Nothing here yet. Switch on a source or add a feed, in your Munim in a browser." : Empty.newItems)
+                } else {
+                    ScrollView(.horizontal) {
+                        HStack(spacing: 14) {
+                            ForEach(groups, id: \.0) { code, count in
+                                NavigationLink(value: Place.source(code)) {
+                                    Text("\(SourceTag.names[code] ?? code) \(count)").font(.mono(12.5)).foregroundStyle(theme.mute)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .frame(minHeight: 32)
+                    }
+                    .scrollIndicators(.hidden)
                 }
-                ForEach(groups, id: \.0) { code, rows in
-                    NavigationLink(value: Place.source(code)) {
+                ForEach(topOf(recent)) { item in
+                    NavigationLink(value: Opened(id: item.id)) {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            // Feeds each have their own icon; the rest have one for the whole source.
-                            SourceTag(source: code, icon: code == "RSS" ? nil : rows[0].icon, size: 16)
+                            SourceTag(source: item.source.rawValue, icon: item.icon, size: 16)
                                 .frame(width: 22, alignment: .leading)
                                 .alignmentGuide(.firstTextBaseline) { $0[.top] + 13 }
-                            Text(SourceTag.names[code] ?? code).font(.sans(16, .medium))
-                            Text("\(rows.count)").font(.mono(12.5)).foregroundStyle(theme.mute)
-                            Text(rows[0].title).font(.sans(15)).foregroundStyle(theme.mute).lineLimit(1)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(item.title).font(.sans(16)).lineLimit(2).multilineTextAlignment(.leading)
+                                Text((item.replies > 0 ? "\(item.replies) \(item.replies == 1 ? "reply" : "replies") · " : "") + age(of: item.publishedAt))
+                                    .font(.mono(12))
+                                    .foregroundStyle(theme.mute)
+                            }
                             Spacer(minLength: 0)
                         }
-                        .frame(minHeight: 44)
+                        .padding(.vertical, 9)
                         .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
@@ -109,6 +181,37 @@ struct TodayView: View {
                 Quiet(problem, bad: true)
             } else {
                 ProgressView().padding(.vertical, 10)
+            }
+        }
+    }
+
+    /// The new videos by their stills, each asked of the owner's Munim like any picture.
+    @ViewBuilder private var videos: some View {
+        let new = (recent ?? []).filter { $0.media == .video }.prefix(6)
+        if !new.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                SectionHead(title: "New videos", more: "Open YouTube", place: .source("YT"))
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: 12) {
+                        ForEach(Array(new)) { item in
+                            NavigationLink(value: Opened(id: item.id)) {
+                                VStack(alignment: .leading, spacing: 5) {
+                                    AsyncImage(url: item.thumb.flatMap { thumb in session.server.flatMap { URL(string: thumb, relativeTo: $0) } }) { phase in
+                                        if let image = phase.image { image.resizable().scaledToFill() } else { theme.card }
+                                    }
+                                    .frame(width: 168, height: 94.5)
+                                    .clipShape(.rect(cornerRadius: 6))
+                                    .accessibilityHidden(true)
+                                    Text(item.title).font(.sans(14, relativeTo: .subheadline)).lineLimit(2).multilineTextAlignment(.leading)
+                                    Text(item.origin).font(.mono(11.5)).foregroundStyle(theme.mute).lineLimit(1)
+                                }
+                                .frame(width: 168, alignment: .leading)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
             }
         }
     }
@@ -131,6 +234,20 @@ struct TodayView: View {
                     }
                     .frame(minHeight: 44)
                     .overlay(alignment: .top) { Rectangle().fill(theme.line).frame(height: 1) }
+                    // Its newest matches, to open from here. Only one a model judged is marked as its work.
+                    ForEach(Array((reader.watches?.matches ?? []).filter { $0.watch == watch.name }.prefix(2).enumerated()), id: \.offset) { _, match in
+                        NavigationLink(value: Opened(id: match.itemId)) {
+                            HStack(spacing: 10) {
+                                SourceTag(source: match.source.rawValue, icon: match.icon, size: 16).frame(width: 22, alignment: .leading)
+                                Text(match.title).font(.sans(15)).foregroundStyle(theme.mute).lineLimit(1)
+                                Spacer(minLength: 0)
+                                if match.judged { AIBadge() }
+                            }
+                            .frame(minHeight: 40)
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             } else {
                 ProgressView().padding(.vertical, 10)
