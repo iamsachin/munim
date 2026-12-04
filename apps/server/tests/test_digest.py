@@ -82,6 +82,10 @@ def test_a_digest_is_written_from_what_came_in_and_names_only_what_it_was_given(
         ("From your feeds", ["The case for boring sync protocols"]),
     ]
     assert weekly["sections"][0]["cites"][0]["item_id"] == library["hn"].pk
+    # Each is told with what it is: the first words of its own text, and how many replied.
+    thread, article = (s["cites"][0] for s in weekly["sections"])
+    assert (thread["opening"], thread["replies"], thread["thumb"]) == ("", 0, None)
+    assert article["opening"] == "Sync protocols should be boring. Clever ones lose data."
     # The call is on the record as Digest's.
     assert Usage.objects.get().feature == "digest"
     # An item that has gone since is still named, but can no longer be opened.
@@ -183,3 +187,16 @@ def test_digest_is_switched_on_with_the_browsers_time_zone(owner_client: Client)
 
 def test_digests_need_an_open_session(client: Client, db: None) -> None:
     assert client.get("/api/digests").status_code == 401
+
+
+def test_an_items_opening_is_its_own_first_words(db: None) -> None:
+    from reader.api import _opening
+
+    long = Item(title="On queues", body="One  two\nthree. " + "word " * 60)
+    said = _opening(long)
+    assert said.startswith("One two three. word") and said.endswith("word…") and len(said) <= 181
+    # A post's title is the start of its text, so the line goes on from where the title stops.
+    post = Item(
+        title="Shipped offline sync this week…", body="Shipped offline sync this week. It was hard."
+    )
+    assert _opening(post) == "It was hard."

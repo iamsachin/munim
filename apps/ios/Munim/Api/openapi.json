@@ -3568,6 +3568,20 @@
             "default": "",
             "title": "Who",
             "type": "string"
+          },
+          "opening": {
+            "default": "",
+            "title": "Opening",
+            "type": "string"
+          },
+          "thumb": {
+            "title": "Thumb",
+            "type": "string"
+          },
+          "replies": {
+            "default": 0,
+            "title": "Replies",
+            "type": "integer"
           }
         },
         "required": ["source", "title", "origin"],

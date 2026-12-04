@@ -3,7 +3,7 @@ import type { Digests } from '../api/client';
 import { ScreenHeader } from '../shell/ScreenHeader';
 import { AiBadge, SectionLabel } from '../ui/atoms';
 import { Chip } from '../ui/Chip';
-import { CitationRow } from '../ui/CitationRow';
+import { Cited } from './Cited';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { Toggle } from '../ui/Toggle';
 import { DIGEST_OFF, EMPTY } from './copy';
@@ -92,14 +92,7 @@ export function DigestScreen() {
                 <SectionLabel as="h3">{section.head}</SectionLabel>
                 <div className="text-prose leading-prose text-pretty">{section.text}</div>
                 {section.cites.map((cite, i) => (
-                  <CitationRow
-                    key={i}
-                    src={cite.source}
-                    icon={cite.icon}
-                    title={cite.title}
-                    surface="card"
-                    to={cite.item_id === null ? undefined : `/stream?item=${String(cite.item_id)}`}
-                  />
+                  <Cited key={i} cite={cite} />
                 ))}
               </section>
             ))}

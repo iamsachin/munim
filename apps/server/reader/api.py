@@ -898,6 +898,11 @@ class Cite(Schema):
     quote: str = ""
     reply: int | None = None
     who: str = ""
+    # In a digest, what the item is, as it is now: the first words of its own text, its still
+    # if it has one, and how many replied. Empty for an item that has gone.
+    opening: str = ""
+    thumb: str | None = None
+    replies: int = 0
 
 
 class AskOut(Schema):
@@ -1013,6 +1018,17 @@ class DigestSwitch(Schema):
     time_zone: str = Field(max_length=64)
 
 
+def _opening(item: Item, limit: int = 180) -> str:
+    """The first words of an item's own text, to say under its title what it is. They are the
+    item's, never a model's."""
+    words = " ".join(item.body.split())
+    # A post's title is the start of its text: the line goes on from where the title stops.
+    head = item.title.rstrip("…").strip()
+    if head and words.startswith(head):
+        words = words[len(head) :].lstrip(" .,:;!?…")
+    return words if len(words) <= limit else words[:limit].rsplit(" ", 1)[0] + "…"
+
+
 def _digests() -> DigestsOut:
     latest = {
         kind: Digest.objects.filter(kind=kind).first()
@@ -1025,7 +1041,10 @@ def _digests() -> DigestsOut:
         for section in one.sections
         for cite in section["cites"]
     }
-    kept = set(Item.objects.filter(pk__in=named).values_list("pk", flat=True))
+    kept = {
+        item.pk: {"opening": _opening(item), "thumb": _thumb(item), "replies": item.replies}
+        for item in Item.objects.filter(pk__in=named).defer("comments", "search", "folded")
+    }
 
     def told(one: Digest | None) -> DigestOut | None:
         if one is None:
@@ -1034,7 +1053,11 @@ def _digests() -> DigestsOut:
             {
                 **section,
                 "cites": [
-                    {**cite, "item_id": cite["item"] if cite["item"] in kept else None}
+                    {
+                        **cite,
+                        "item_id": cite["item"] if cite["item"] in kept else None,
+                        **kept.get(cite["item"], {}),
+                    }
                     for cite in section["cites"]
                 ],
             }
