@@ -1,25 +1,50 @@
 import SwiftUI
 
-/// A reply that is drawn, and how many under it a fold has put away.
-struct ShownReply: Identifiable, Equatable {
-    let index: Int
-    let hidden: Int
-    var id: Int { index }
+/// How one reply of a thread is drawn.
+struct Fold: Equatable {
+    /// Not drawn at all: it is under a folded reply.
+    var hidden = false
+    /// Drawn as one line: its own text and the replies under it are hidden.
+    var folded = false
+    /// For a folded reply, how many it hides: itself and those under it.
+    var hides = 0
 }
 
-/// Which replies are drawn: a folded one hides every reply under it, down to the next of its own depth.
-func shown(_ replies: [Api.Comment]) -> [ShownReply] {
-    var drawn: [ShownReply] = []
-    var at = 0
-    while at < replies.count {
-        var next = at + 1
-        if replies[at].folded {
-            while next < replies.count, replies[next].depth > replies[at].depth { next += 1 }
+/// How each reply of a thread is drawn, given which the owner folded. `open` are replies that
+/// must be seen (a search matched in them, a citation points there, or the highlight the item
+/// was opened at is in them): they and the replies above them are drawn open whatever was
+/// folded, without changing what is remembered. (The web app's `foldsOf`, with its test cases.)
+func foldsOf(_ replies: [(depth: Int, folded: Bool)], open: Set<Int> = []) -> [Fold] {
+    var kept = Set<Int>()
+    for n in open where replies.indices.contains(n) {
+        var depth = replies[n].depth
+        kept.insert(n)
+        var up = n - 1
+        while up >= 0, depth > 0 {
+            if replies[up].depth < depth {
+                kept.insert(up)
+                depth = replies[up].depth
+            }
+            up -= 1
         }
-        drawn.append(ShownReply(index: at, hidden: next - at - 1))
-        at = next
     }
-    return drawn
+
+    var folds: [Fold] = []
+    // The folded reply now hiding those after it, until one at its depth or above comes.
+    var head: Int?
+    var under = 0
+    for (n, reply) in replies.enumerated() {
+        if let head, reply.depth > under {
+            folds[head].hides += 1
+            folds.append(Fold(hidden: true))
+            continue
+        }
+        let folded = reply.folded && !kept.contains(n)
+        folds.append(Fold(folded: folded, hides: folded ? 1 : 0))
+        head = folded ? n : nil
+        under = reply.depth
+    }
+    return folds
 }
 
 /// The first place to bring on screen in an item: the highlight it was opened at, or else the
@@ -90,13 +115,21 @@ struct ItemView: View {
     private func page(_ item: Api.ItemDetail) -> some View {
         let links = Dictionary(item.links.map { ($0.href, $0) }, uniquingKeysWith: { first, _ in first })
         // What to mark in the item's own text, then in each reply.
-        let marks = marksFor(parts: [item.blocks.map(\.block)] + item.comments.map { $0.blocks.map(\.block) }, highlights: item.highlights, found: item.found)
+        let marks = marksFor(parts: [item.blocks.map(\.block)] + item.comments.map { $0.blocks.map(\.block) }, highlights: item.highlights, found: item.found, cited: opened.quote.isEmpty ? nil : (opened.reply, opened.quote))
         let actions = TextActions(
             highlight: { reply, unit, start, end, quote in
                 Task { await reader.highlight(item: id, reply: reply, unit: unit, start: start, end: end, quote: quote) }
             },
             open: { editing = Editing(id: $0) }
         )
+        // A reply that a search matched in, a citation points at, or the highlight opened at is
+        // in, is never hidden by a fold.
+        let seen = Set(item.comments.indices.filter { n in
+            marks.indices.contains(n + 1) && marks[n + 1].contains { unit in
+                !unit.found.isEmpty || unit.marked.contains { $0.id == opened.highlight }
+            }
+        })
+        let folds = foldsOf(item.comments.map { ($0.depth, $0.folded) }, open: seen)
         return ScrollViewReader { scroll in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
@@ -116,16 +149,18 @@ struct ItemView: View {
                             .overlay(alignment: .top) { Rectangle().fill(theme.line).frame(height: 1) }
                         // No gaps between replies, so that the thread lines run unbroken down the page.
                         LazyVStack(alignment: .leading, spacing: 0) {
-                            ForEach(shown(item.comments)) { reply in
-                                ReplyView(
-                                    reply: item.comments[reply.index],
-                                    index: reply.index,
-                                    hidden: reply.hidden,
-                                    links: links,
-                                    marks: marks.indices.contains(reply.index + 1) ? marks[reply.index + 1] : [],
-                                    actions: actions
-                                ) {
-                                    Task { await reader.fold(item: id, reply: reply.index, !item.comments[reply.index].folded) }
+                            ForEach(Array(folds.enumerated()), id: \.offset) { index, fold in
+                                if !fold.hidden {
+                                    ReplyView(
+                                        reply: item.comments[index],
+                                        index: index,
+                                        fold: fold,
+                                        links: links,
+                                        marks: marks.indices.contains(index + 1) ? marks[index + 1] : [],
+                                        actions: actions
+                                    ) {
+                                        Task { await reader.fold(item: id, reply: index, !fold.folded) }
+                                    }
                                 }
                             }
                         }
@@ -136,7 +171,7 @@ struct ItemView: View {
             }
             .task(id: item.id) {
                 // Once: brought to the highlight it was opened at, or to what the search found.
-                guard !shownFocus, opened.highlight != nil || !opened.search.isEmpty, let place = focus(in: marks, highlight: opened.highlight) else { return }
+                guard !shownFocus, opened.highlight != nil || !opened.search.isEmpty || !opened.quote.isEmpty, let place = focus(in: marks, highlight: opened.highlight) else { return }
                 shownFocus = true
                 // A reply far down is not drawn yet: the list is brought to it first, then to the words.
                 if let reply = place.reply { scroll.scrollTo(reply, anchor: .top) }
@@ -184,6 +219,9 @@ struct ItemView: View {
                 Button(item.laterAt == nil ? "Read later" : "On the Read later list", systemImage: item.laterAt == nil ? "clock" : "clock.fill") {
                     Task { await reader.change(id, later: item.laterAt == nil) }
                 }
+                // Nothing is summarised automatically: a summary is one question away, and costs
+                // tokens only when asked for.
+                NavigationLink(value: Place.asking(item: id)) { Label("Ask about this", systemImage: "sparkles") }
                 if let url = URL(string: item.url), ["http", "https"].contains(url.scheme) {
                     ShareLink(item: url)
                     Link(destination: url) { Label("Open the original", systemImage: "safari") }
@@ -204,25 +242,26 @@ struct ReplyView: View {
     let reply: Api.Comment
     /// Which reply of the item this is: a highlight in it is kept under that number.
     let index: Int
-    let hidden: Int
+    /// How it is drawn: folded or not, which is not always what the owner last chose for it.
+    let fold: Fold
     var links: [String: Api.LinkOut] = [:]
     var marks: [Marks] = []
     var actions: TextActions?
-    let fold: () -> Void
+    let toggle: () -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
             ForEach(0..<min(reply.depth, 6), id: \.self) { _ in
                 Rectangle().fill(theme.line).frame(width: 2).padding(.trailing, 12)
             }
-            Rectangle().fill(reply.folded ? theme.accent : theme.line).frame(width: 2).padding(.trailing, 12)
+            Rectangle().fill(fold.folded ? theme.accent : theme.line).frame(width: 2).padding(.trailing, 12)
             VStack(alignment: .leading, spacing: 2) {
-                Button(action: fold) {
+                Button(action: toggle) {
                     HStack(spacing: 8) {
                         Text(reply.who).font(.sans(14.5, .medium, relativeTo: .subheadline)).foregroundStyle(theme.a2)
                         Text(reply.meta).font(.mono(12)).foregroundStyle(theme.mute)
-                        if reply.folded {
-                            Text(hidden > 0 ? "+ \(hidden) hidden" : "+ folded").font(.mono(12)).foregroundStyle(theme.accent)
+                        if fold.folded {
+                            Text("+ \(fold.hides) hidden").font(.mono(12)).foregroundStyle(theme.accent)
                         }
                         Spacer(minLength: 0)
                     }
@@ -230,8 +269,8 @@ struct ReplyView: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(reply.folded ? "Unfold" : "Fold") reply by \(reply.who)")
-                if !reply.folded {
+                .accessibilityLabel("\(fold.folded ? "Unfold" : "Fold") reply by \(reply.who)")
+                if !fold.folded {
                     Blocks(blocks: reply.blocks.map(\.block), size: 15.5, links: links, reply: index, marks: marks, actions: actions).padding(.bottom, 14)
                 }
             }

@@ -143,13 +143,13 @@ A native app for the newest iOS only, for the owner's own use (owner's decision,
 - [x] Signing in: the server's address, then a code or the passphrase, as the install does it; unlock; sign out; the list of devices, where one or all the others can be signed out after a confirmation
 - [x] Stream: All, Unread, Saved and Video; one source at a time; swipe to save, read later or mark read; pull to refresh
 - [x] An item: its text as blocks, links with their site's icon and page's title, pictures through the server that open large, the discussion with thread lines and folding kept by the server; Save, Read later, share, open the original; a saved page or an email removed after a confirmation
-- [x] Search, across titles, text and replies; an item opened from it is brought to what matched, which is marked
+- [x] Search, from the Stream's header, across titles, text and replies; an item opened from it is brought to what matched, which is marked
 - [x] Library: Read later, with a page saved by its address, and Saved
 - [x] Appearance: dark and light, the five accents, three densities
 - [x] Today: the morning's digest, what is new by source, the watches that matched, the queue and the latest highlights
 - [x] Highlights: made from selected words in an item or a reply, marked where they are, with a note; the list, which opens the item at the highlight (one made in an answer is listed but waits for Ask to be opened)
 - [x] RSS feeds (add by a feed's or a site's address, read one, remove one after being told what goes), Watches (add, switch on and off, also on X where X is set up, remove, latest matches) and Digest (daily and weekly, switched on and off, each section with what it drew on)
-- [ ] Ask, with citations and follow-ups
+- [x] Ask: conversations, a question about everything, what is saved or this week, or about an open item; answers marked as AI with the words they rest on, each opening its item there; follow-ups; a passage of an answer highlighted
 - [ ] Connections, Newsletters and the AI screen
 - [ ] Saving from another app's share sheet
 - [ ] Run on the owner's iPhone

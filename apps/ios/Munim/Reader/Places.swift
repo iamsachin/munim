@@ -2,22 +2,29 @@ import SwiftUI
 
 /// A screen that is reached from more than one tab.
 enum Place: Hashable {
-    case later, saved, highlights, feeds, watches, digest
+    case later, saved, highlights, feeds, watches, digest, search
     /// One feed's articles.
     case feed(id: Int, title: String)
     /// Everything from one source, by its code.
     case source(String)
+    /// A conversation with the model, by its first question; or the one about an item.
+    case conversation(first: Int)
+    case asking(item: Int)
 }
 
 extension View {
     /// Says how every shared screen and an open item are reached, for the stack this is in.
     func readerPlaces(_ path: Binding<NavigationPath>) -> some View {
         let open: (Opened) -> Void = { path.wrappedValue.append($0) }
+        let go: (Place) -> Void = { path.wrappedValue.append($0) }
         return navigationDestination(for: Place.self) { place in
             switch place {
             case .later: ShelfView(later: true) { open(Opened(id: $0.id)) }
             case .saved: ShelfView(later: false) { open(Opened(id: $0.id)) }
-            case .highlights: HighlightsView(open: open)
+            case .search: SearchView(open: open)
+            case .highlights: HighlightsView(open: open, go: go)
+            case .conversation(let first): ConversationView(talk: .conversation(first: first), open: open)
+            case .asking(let item): ConversationView(talk: .about(item: item), open: open)
             case .feeds: FeedsView()
             case .watches: WatchesView(open: open)
             case .digest: DigestView(open: open)

@@ -183,13 +183,44 @@ import XCTest
         XCTAssert(app.staticTexts["Nothing to read later."].waitForExistence(timeout: 10))
         app.navigationBars.buttons.firstMatch.tap()
 
+        // Ask: what was asked, as conversations; an answer with the words it rests on; a follow-up sent.
+        app.tabBars.buttons["Ask"].tap()
+        let about = app.buttons.containing(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "What finally got you", "2 questions")).firstMatch
+        XCTAssert(about.waitForExistence(timeout: 10))
+        XCTAssert(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "What did I save about archives?")).firstMatch.exists)
+        shot("09a-ask")
+        about.tap()
+        XCTAssert(app.staticTexts["Summarize this thread"].waitForExistence(timeout: 10))
+        XCTAssert(words("Most replies value one read state").exists)
+        XCTAssert(app.staticTexts["\u{201C}The read state is the feature\u{201D}"].exists)
+        shot("09a-conversation")
+        let followUp = app.textFields["Ask a follow-up"].exists ? app.textFields["Ask a follow-up"] : app.textViews["Ask a follow-up"]
+        followUp.tap()
+        followUp.typeText("And what was lost?")
+        app.buttons["send-question"].firstMatch.tap()
+        XCTAssert(app.staticTexts["And what was lost?"].waitForExistence(timeout: 10))
+        // The test server has no model chosen for Ask, and the answer's place says so in the server's words.
+        XCTAssert(app.staticTexts["No model is chosen for Ask. Choose one under AI."].waitForExistence(timeout: 10))
+        // A citation opens its item at the words quoted.
+        app.swipeDown()
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "The read state is the feature")).firstMatch.tap()
+        // The words are in a reply the test folded earlier: it is shown all the same, with the words in view.
+        XCTAssert(words("The read state is the feature").waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Fold reply by tin_orchard"].exists)
+        shot("09a-cited")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.navigationBars.buttons.firstMatch.tap()
+
         // Search finds a word that only a reply has, and nothing that lacks it.
-        app.tabBars.buttons["Search"].tap()
+        app.tabBars.buttons["Stream"].tap()
+        app.buttons["Search"].tap()
+        XCTAssert(app.searchFields.firstMatch.waitForExistence(timeout: 5))
         app.searchFields.firstMatch.tap()
         app.searchFields.firstMatch.typeText("optional")
         XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
-        XCTAssertFalse(row("How to do great work").exists)
+        XCTAssertFalse(row("A year on paper").exists)
         shot("09b-search")
+        app.navigationBars.buttons.firstMatch.tap()
 
         // The fold was kept by the server: it is still there when the discussion is read again.
         app.tabBars.buttons["Stream"].tap()

@@ -30,6 +30,14 @@ struct StreamView: View {
                 EmptyView()
             }
             .screenHeader(source.flatMap { SourceTag.names[$0] } ?? "Stream") {
+                NavigationLink(value: Place.search) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(theme.ink)
+                        .frame(width: 44, height: 44)
+                        .overlay(Circle().strokeBorder(theme.line))
+                }
+                .accessibilityLabel("Search")
                 Menu {
                     Picker("Source", selection: $source) {
                         Text("Every source").tag(String?.none)
@@ -63,34 +71,36 @@ struct StreamView: View {
     }
 }
 
-/// Search across everything in the Stream: titles, text and replies.
+/// Search across everything in the Stream: titles, text and replies. Reached from the Stream's
+/// header: an iPhone has room for five tabs, and they are Today, Stream, Library, Ask and Settings.
 struct SearchView: View {
     @Environment(\.theme) private var theme
+    let open: (Opened) -> Void
     @State private var search = ""
     /// What was typed, once the typing has paused: that is what the server is asked.
     @State private var settled = ""
-    @State private var path = NavigationPath()
+    @FocusState private var typing: Bool
 
     var body: some View {
-        NavigationStack(path: $path) {
-            Group {
-                if settled.isEmpty {
-                    ContentUnavailableView("Search your reading", systemImage: "magnifyingglass", description: Text("Titles, text and replies of everything in the Stream."))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(theme.bg)
-                } else {
-                    ItemList(query: Reader.Query(search: settled), empty: "Nothing matches \u{201C}\(settled)\u{201D}.", open: { path.append(Opened(id: $0.id, search: settled)) }) {
-                        EmptyView()
-                    }
+        Group {
+            if settled.isEmpty {
+                ContentUnavailableView("Search your reading", systemImage: "magnifyingglass", description: Text("Titles, text and replies of everything in the Stream."))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(theme.bg)
+            } else {
+                ItemList(query: Reader.Query(search: settled), empty: "Nothing matches \u{201C}\(settled)\u{201D}.", open: { open(Opened(id: $0.id, search: settled)) }) {
+                    EmptyView()
                 }
             }
-            .navigationTitle("Search")
-            .searchable(text: $search, prompt: "Titles, text and replies")
-            .task(id: search) {
-                try? await Task.sleep(for: .milliseconds(250))
-                if !Task.isCancelled { settled = search.trimmingCharacters(in: .whitespaces) }
-            }
-            .readerPlaces($path)
+        }
+        .navigationTitle("Search")
+        .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Titles, text and replies")
+        .searchFocused($typing)
+        .onAppear { typing = true }
+        .task(id: search) {
+            try? await Task.sleep(for: .milliseconds(250))
+            if !Task.isCancelled { settled = search.trimmingCharacters(in: .whitespaces) }
         }
     }
 }

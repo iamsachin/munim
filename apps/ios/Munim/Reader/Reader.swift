@@ -27,6 +27,8 @@ import Observation
     var feeds: [Api.FeedOut]?
     var watches: Api.WatchesOut?
     var digests: Api.DigestsOut?
+    /// Every question asked, oldest first, with its answer as far as it is written.
+    var asks: [Api.AskOut]?
     /// Whether X is set up, which a watch needs before it can be looked for there.
     var x: Api.XOut?
 
@@ -146,6 +148,7 @@ import Observation
         feeds = nil
         watches = nil
         digests = nil
+        asks = nil
         x = nil
     }
 
@@ -202,16 +205,16 @@ struct Opened: Hashable {
     var id: Int
     var search = ""
     var highlight: Int?
+    /// Words a citation rests on, and which reply they are in (nil for the item's own text).
+    var quote = ""
+    var reply: Int?
 }
 
-/// How long ago, in the few characters a row has room for.
+/// How long ago, in the largest whole unit and the short form, as the web app says it (`age`).
 func age(of date: Date, now: Date = .now) -> String {
-    let seconds = max(0, now.timeIntervalSince(date))
-    switch seconds {
-    case ..<3600: return "\(max(1, Int(seconds / 60)))m"
-    case ..<86400: return "\(Int(seconds / 3600))h"
-    case ..<(86400 * 7): return "\(Int(seconds / 86400))d"
-    case ..<(86400 * 365): return "\(Int(seconds / (86400 * 7)))w"
-    default: return "\(Int(seconds / (86400 * 365)))y"
-    }
+    // A source whose clock is ahead must not show a negative age.
+    let minutes = Int(max(0, now.timeIntervalSince(date)) / 60)
+    if minutes < 60 { return "\(minutes)m" }
+    if minutes < 60 * 24 { return "\(minutes / 60)h" }
+    return "\(minutes / (60 * 24))d"
 }
