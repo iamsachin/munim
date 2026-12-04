@@ -14,7 +14,7 @@ import {
 } from '../ui/atoms';
 import { buttonClass } from '../ui/Button';
 import { Card } from '../ui/Card';
-import { CitationRow } from '../ui/CitationRow';
+import { Cited } from './Cited';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { EMPTY, lastChecked } from './copy';
 import { itemPlace } from './links';
@@ -159,14 +159,7 @@ export function Today() {
               <div className="flex flex-col gap-2">
                 <SectionLabel as="h3">Drawn from</SectionLabel>
                 {picks.map((cite) => (
-                  <CitationRow
-                    key={cite.item_id}
-                    src={cite.source}
-                    icon={cite.icon}
-                    title={cite.title}
-                    surface="card"
-                    to={cite.item_id === null ? undefined : itemPlace(cite.item_id)}
-                  />
+                  <Cited key={cite.item_id} cite={cite} />
                 ))}
               </div>
             )}

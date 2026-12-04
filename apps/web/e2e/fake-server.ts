@@ -219,6 +219,10 @@ export async function fakeServer(page: Page, start: State = 'open') {
               title: item.title,
               origin: item.origin,
               icon: iconOf(item.source, item.feed),
+              // What the item is: the first words of its own text, its still, how many replied.
+              opening: item.paragraphs[0] ?? '',
+              thumb: item.source === 'YT' ? `/api/items/${String(id)}/images/0` : null,
+              replies: item.replies,
             },
           ]
         : [];

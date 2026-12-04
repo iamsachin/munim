@@ -1584,6 +1584,18 @@ export interface components {
        * @default
        */
       who: string;
+      /**
+       * Opening
+       * @default
+       */
+      opening: string;
+      /** Thumb */
+      thumb?: string | null;
+      /**
+       * Replies
+       * @default 0
+       */
+      replies: number;
     };
     /** AskIn */
     AskIn: {

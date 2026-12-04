@@ -2292,7 +2292,10 @@
           "icon": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Icon" },
           "quote": { "default": "", "title": "Quote", "type": "string" },
           "reply": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Reply" },
-          "who": { "default": "", "title": "Who", "type": "string" }
+          "who": { "default": "", "title": "Who", "type": "string" },
+          "opening": { "default": "", "title": "Opening", "type": "string" },
+          "thumb": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Thumb" },
+          "replies": { "default": 0, "title": "Replies", "type": "integer" }
         },
         "required": ["item_id", "source", "title", "origin", "icon"],
         "title": "Cite",
