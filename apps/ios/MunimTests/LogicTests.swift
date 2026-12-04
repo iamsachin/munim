@@ -236,6 +236,19 @@ import Testing
 }
 
 @Suite struct Following {
+    /// The web app's cases (`reader/copy.test.ts`).
+    @Test func aLineOfTheActivityLogSaysWhatCameOfIt() {
+        #expect(outcomeOf(source: "RSS", found: 2) == "2 new")
+        #expect(outcomeOf(source: "HN", found: 0) == "Nothing new")
+        #expect(outcomeOf(source: "X", found: 3) == "3 posts returned")
+        #expect(outcomeOf(source: "X", found: 1) == "1 post returned")
+        #expect(outcomeOf(source: "X", found: 0) == "No posts returned")
+        #expect(outcomeOf(source: "WEB", found: 1) == "Saved")
+        #expect(outcomeOf(source: "WEB", found: 0) == "Not saved")
+        #expect(outcomeOf(source: "AI", found: 0, tokensIn: 900, tokensOut: 120, cost: 0.0042) == "1,020 tokens · $0.0042")
+        #expect(outcomeOf(source: "AI", found: 0, tokensIn: 1, tokensOut: 0, cost: nil) == "1 token · cost unknown")
+    }
+
     /// The cases of the web app's own test (reader/copy.test.ts): the same words, to the letter.
     @Test func removingAFeedSaysWhatHappensToItsArticles() {
         #expect(removalOf(articles: 0, kept: 0) == "It has no articles.")
@@ -304,6 +317,23 @@ import Testing
         // If the line has changed, it is found by its words; another line's highlight is not this one's.
         #expect(answerMarks("A read state matters.", unit: 0, ask: 1, highlights: [highlight(0, 4, "read state")]).marked == [Marked(range: 2..<12, id: 5)])
         #expect(answerMarks("One read state matters.", unit: 0, ask: 1, highlights: [highlight(1, 4, "read state")]).marked.isEmpty)
+    }
+}
+
+@Suite struct Security {
+    /// The web app's own words (account/auth.ts).
+    @Test func whatIsSealedIsCountedInPlainWords() {
+        #expect(sealedNow(keys: 0, signIns: 0) == "Nothing yet")
+        #expect(sealedNow(keys: 1, signIns: 0) == "1 API key")
+        #expect(sealedNow(keys: 2, signIns: 1) == "2 API keys, 1 source sign-in")
+        #expect(sealedNow(keys: 0, signIns: 3) == "3 source sign-ins")
+    }
+
+    @Test func aPlainConnectionIsSaidToBeOne() {
+        #expect(connection(to: URL(string: "https://munim.example.com")).plain == false)
+        #expect(connection(to: URL(string: "https://munim.example.com")).says == "Encrypted (https)")
+        #expect(connection(to: URL(string: "http://munim.local:8000")).plain)
+        #expect(connection(to: URL(string: "http://munim.local:8000")).says == "Not encrypted (http): others on the network can read it")
     }
 }
 

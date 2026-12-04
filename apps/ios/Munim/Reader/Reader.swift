@@ -174,16 +174,9 @@ import Observation
         lists = [:]
     }
 
-    /// Runs a call whose refusal the screen wants to show: it throws the server's reason, unless
-    /// the session is locked or over, which is the app's to show.
+    /// Runs a call whose refusal the screen wants to show (see `Session.attempt`).
     func attempt<T>(_ work: (Client) async throws -> T) async throws -> T? {
-        guard let api = session.api else { return nil }
-        do {
-            return try await work(api)
-        } catch {
-            if session.refused(error) { return nil }
-            throw error
-        }
+        try await session.attempt(work)
     }
 
     /// Runs a call that needs an open session. A locked or ended session is the app's to show.

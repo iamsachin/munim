@@ -281,21 +281,48 @@ struct UnlockView: View {
     }
 }
 
-/// A Munim nobody has set up yet. Choosing its passphrase is done once, in a browser.
+/// A Munim nobody has set up yet. On an install that signs in by passphrase, the first person
+/// to open it chooses the passphrase; one that signs in by a code has nothing to choose.
 struct SetupNotice: View {
     @Environment(Session.self) private var session
     @Environment(\.theme) private var theme
+    @State private var passphrase = ""
+    @State private var again = ""
+    @State private var busy = false
+    @State private var refused: Refused?
+
+    private var host: String { session.server?.host() ?? "that address" }
 
     var body: some View {
         EntryPage(
-            title: "Not set up yet",
-            lead: "The Munim at \(session.server?.host() ?? "that address") has no owner yet. Open it in a browser to set it up, then come back."
+            title: "Set up Munim",
+            lead: "The Munim at \(host) has no owner yet. Choose the passphrase that signs you in to it."
         ) {
-            if let server = session.server {
-                Link("Open \(server.host() ?? "it") in a browser", destination: server).buttonStyle(MunimButton())
-            }
-            Button("Check again") { Task { await session.ask() } }.buttonStyle(MunimButton(quiet: true))
+            SecureField("Passphrase", text: $passphrase).textContentType(.newPassword).modifier(MunimField())
+            SecureField("Repeat passphrase", text: $again).textContentType(.newPassword).submitLabel(.go).onSubmit(setUp).modifier(MunimField())
+            Note("At least 12 characters. A few unrelated words work well.")
+            if !again.isEmpty, again != passphrase { StatusLine(text: "The two do not match.", bad: true) }
+            Refusal(refused: refused)
+            Button(busy ? "Setting up…" : "Set up", action: setUp)
+                .buttonStyle(MunimButton())
+                .disabled(busy || passphrase.isEmpty || passphrase != again)
             Button("Use another server", action: session.forget).font(.sans(15, .medium)).tint(theme.mute)
+        }
+    }
+
+    private func setUp() {
+        guard !busy, !passphrase.isEmpty, passphrase == again, let api = session.api else { return }
+        busy = true
+        refused = nil
+        Task {
+            do {
+                session.took(try await api.accountApiSetup(body: .json(.init(passphrase: passphrase))).ok.body.json)
+            } catch {
+                refused = refusal(error) ?? Refused(status: 0, detail: reason(error))
+                // Someone else set it up meanwhile, or it signs in another way: ask where it stands.
+                if refused?.status == 409 { await session.ask() }
+            }
+            busy = false
         }
     }
 }

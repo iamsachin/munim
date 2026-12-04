@@ -7,6 +7,7 @@ struct SettingsView: View {
     @Environment(\.theme) private var theme
     /// Where the owner is signed in: this app, and every browser. Nil until the server has said.
     @State private var devices: [Api.DeviceOut]?
+    @State private var path = NavigationPath()
     /// The device a tap on Revoke named, until the owner has said yes or no.
     @State private var revoking: Api.DeviceOut?
     @State private var revokingOthers = false
@@ -15,18 +16,25 @@ struct SettingsView: View {
 
     var body: some View {
         @Bindable var look = look
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 Section {
                     LabeledContent("Address", value: session.server?.host() ?? "")
-                    // Said plainly either way: over plain http anyone on the way can read along.
-                    if session.server?.scheme == "https" {
-                        StatusLine(text: "Reached over HTTPS")
-                    } else {
-                        StatusLine(text: "Reached over plain HTTP: not encrypted on the way", bad: true)
-                    }
+                    // Said plainly either way, in the web app's words.
+                    StatusLine(text: connection(to: session.server).says, bad: connection(to: session.server).plain)
                 } header: {
                     SectionLabel("Your Munim")
+                }
+                .listRowBackground(theme.panel)
+                .listRowSeparatorTint(theme.line)
+
+                Section {
+                    NavigationLink("Connections") { ConnectionsView() }
+                    NavigationLink("AI") { AiView() }
+                    NavigationLink("Activity") { ActivityView() }
+                    NavigationLink("Security and data") { SecurityView() }
+                } header: {
+                    SectionLabel("Sources, AI and security")
                 }
                 .listRowBackground(theme.panel)
                 .listRowSeparatorTint(theme.line)
@@ -123,6 +131,7 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .screenHeader("Settings")
             .task { await loadDevices() }
+            .readerPlaces($path)
         }
     }
 

@@ -37,7 +37,14 @@ struct ItemList<Header: View>: View {
         .scrollContentBackground(.hidden)
         .background(theme.bg)
         .refreshable { await reader.load(query) }
-        .task(id: query) { await reader.load(query) }
+        .task(id: query) {
+            await reader.load(query)
+            // Asked again once a minute while this list is on screen, as the web app does.
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                if !Task.isCancelled { await reader.load(query) }
+            }
+        }
     }
 
     private func quiet(_ view: some View) -> some View {

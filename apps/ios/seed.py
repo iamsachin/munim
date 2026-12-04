@@ -106,6 +106,11 @@ item(
     sub="video 18:24",
     media="Video",
 )
+# As YouTube's items are kept: the video first, by its still, then the words. A real, old video,
+# so that pressing Play has a player to load.
+video = Item.objects.get(guid="yt-1")
+video.blocks = [{"type": "video", "src": "https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg", "alt": video.title, "video": "jNQXAC9IVRw"}, *video.blocks]
+video.save()
 item(
     Source.NEWSLETTER,
     "<sample-88@lowtech.example>",

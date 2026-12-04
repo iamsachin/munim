@@ -138,7 +138,7 @@ Left out: automatic summaries, an original-email view, text-to-speech, public li
 ## Activity log
 
 - [x] A record of what Munim fetched, kept thirty days: a line for each run of a source, each search of X (with the posts X returned), each page saved and each call to a model; a screen for it in the web app, with All, Problems, X and AI (designed as a gap and approved by the owner, 2026-12-04)
-- [ ] The same screen in the iPhone app
+- [x] The same screen in the iPhone app, under Settings
 
 ## 6. The iPhone app
 
@@ -155,7 +155,9 @@ A native app for the newest iOS only, for the owner's own use (owner's decision,
 - [x] Highlights: made from selected words in an item or a reply, marked where they are, with a note; the list, which opens the item at the highlight (one made in an answer is listed but waits for Ask to be opened)
 - [x] RSS feeds (add by a feed's or a site's address, read one, remove one after being told what goes), Watches (add, switch on and off, also on X where X is set up, remove, latest matches) and Digest (daily and weekly, switched on and off, each section with what it drew on)
 - [x] Ask: conversations, a question about everything, what is saved or this week, or about an open item; answers marked as AI with the words they rest on, each opening its item there; follow-ups; a passage of an answer highlighted
-- [ ] Connections, Newsletters and the AI screen
+- [x] Connections (Hacker News on and off, YouTube's state, the X token kept and forgotten), Newsletters (the address, senders blocked or unsubscribed from) and the AI screen (keys, the model for each feature, prices, the monthly limit, what was used)
+- [x] Security and data: the Encryption card in the approved words, the idle lock, changing the passphrase, the export, and deleting everything after the passphrase; first-run setup of a new Munim; a video played in place once Play is tapped; the Stream asking for what is new each minute
+- [x] Activity: the log of what was fetched, with All, Problems, X and AI
 - [ ] Saving from another app's share sheet
 - [ ] Run on the owner's iPhone
 
