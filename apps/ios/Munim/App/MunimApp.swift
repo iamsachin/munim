@@ -67,15 +67,15 @@ struct RootView: View {
     }
 }
 
-/// The reader's tabs. Only what is built is here: Ask joins when it is.
+/// The reader's five tabs, which is as many as an iPhone shows. Search is in the Stream's header.
 struct MainView: View {
     var body: some View {
         TabView {
             Tab("Today", systemImage: "sun.max") { TodayView() }
             Tab("Stream", systemImage: "list.bullet") { StreamView() }
             Tab("Library", systemImage: "bookmark") { LibraryView() }
+            Tab("Ask", systemImage: "sparkles") { AskView() }
             Tab("Settings", systemImage: "slider.horizontal.3") { SettingsView() }
-            Tab(role: .search) { SearchView() }
         }
     }
 }

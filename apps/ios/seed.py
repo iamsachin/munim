@@ -15,7 +15,7 @@ from django.utils import timezone
 from account.auth import OWNER
 from account.models import Device
 from reader import ask, blocks
-from reader.models import Digest, Feed, Highlight, Item, Match, Source, Watch
+from reader.models import Ask, Digest, Feed, Highlight, Item, Match, Source, Watch
 
 PASSPHRASE = "four unrelated words"
 
@@ -28,6 +28,7 @@ Item.objects.all().delete()
 Feed.objects.all().delete()
 Watch.objects.all().delete()
 Digest.objects.all().delete()
+Ask.objects.all().delete()
 Session.objects.all().delete()
 Device.objects.all().delete()
 for browser in (
@@ -160,4 +161,16 @@ Digest.objects.create(
         {"head": "From your feeds", "text": "A calm account of a year of running a reader at home.", "cites": [ask.told(article)]},
     ],
 )
+# Two conversations as the worker would have left them: one about the discussion, with a
+# follow-up, whose answers quote its replies; and one about nothing in particular.
+answer, cites = ask.cited(
+    'Most replies value one read state over any single feature [1 "The read state is the feature"].\n\n'
+    'The cost people name is sync: when it breaks, everything is unread again [1 "Until sync breaks"].',
+    [discussion_item],
+)
+first = Ask.objects.create(question="Summarize this thread", scope=Ask.Scope.ITEM, item=discussion_item, answer=answer, cites=cites, answered_at=now)
+answer, cites = ask.cited('One reader went back after a month, for want of search in replies [1 "None of them searched replies"].', [discussion_item])
+Ask.objects.create(question="Did anyone go back?", scope=Ask.Scope.ITEM, item=discussion_item, follows=first, answer=answer, cites=cites, answered_at=now)
+answer, cites = ask.cited("You saved one piece about archives: a local-first archive built over two years [1].", [Item.objects.get(guid="hn-2")])
+Ask.objects.create(question="What did I save about archives?", scope=Ask.Scope.SAVED, answer=answer, cites=cites, answered_at=now)
 print(Item.objects.count(), "items")

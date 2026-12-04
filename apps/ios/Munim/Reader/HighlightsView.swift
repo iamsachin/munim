@@ -5,6 +5,7 @@ struct HighlightsView: View {
     @Environment(Reader.self) private var reader
     @Environment(\.theme) private var theme
     let open: (Opened) -> Void
+    let go: (Place) -> Void
     @State private var editing: Api.HighlightOut?
 
     var body: some View {
@@ -32,14 +33,22 @@ struct HighlightsView: View {
         .navigationTitle("Highlights")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await reader.loadHighlights() }
-        .task { await reader.loadHighlights() }
+        .task {
+            async let highlights: Void = reader.loadHighlights()
+            async let asks: Void = reader.loadAsks()
+            _ = await (highlights, asks)
+        }
         .sheet(item: $editing) { NoteSheet(id: $0.id) }
     }
 
     private func row(_ highlight: Api.HighlightOut) -> some View {
         Button {
-            // One made in an answer is opened from Ask, which the app does not have yet.
-            if let item = highlight.itemId { open(Opened(id: item, highlight: highlight.id)) }
+            // One made in an item opens the item at it; one made in an answer, its conversation.
+            if let item = highlight.itemId {
+                open(Opened(id: item, highlight: highlight.id))
+            } else if let ask = highlight.askId, let first = conversations(reader.asks ?? []).first(where: { $0.contains { $0.id == ask } })?.first {
+                go(.conversation(first: first.id))
+            }
         } label: {
             VStack(alignment: .leading, spacing: 8) {
                 Text(highlight.quote)

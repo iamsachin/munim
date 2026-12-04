@@ -32,13 +32,17 @@ import Testing
         #expect(try Dates().decode(written) == Date(timeIntervalSince1970: 1_796_338_005))
     }
 
+    /// The cases of the web app's own test: the largest whole unit, in the short form.
     @Test func agesAreShort() {
-        let now = Date(timeIntervalSince1970: 1_000_000)
-        #expect(age(of: now.addingTimeInterval(-30), now: now) == "1m")
-        #expect(age(of: now.addingTimeInterval(-3 * 3600), now: now) == "3h")
-        #expect(age(of: now.addingTimeInterval(-2 * 86400), now: now) == "2d")
-        #expect(age(of: now.addingTimeInterval(-15 * 86400), now: now) == "2w")
-        #expect(age(of: now.addingTimeInterval(60), now: now) == "1m")
+        let now = try! Dates().decode("2026-11-14T12:00:00Z")
+        func ago(_ written: String) -> String { age(of: try! Dates().decode(written), now: now) }
+        #expect(ago("2026-11-14T11:59:40Z") == "0m")
+        #expect(ago("2026-11-14T11:48:00Z") == "12m")
+        #expect(ago("2026-11-14T06:00:00Z") == "6h")
+        #expect(ago("2026-11-13T12:00:00Z") == "1d")
+        #expect(ago("2026-10-01T12:00:00Z") == "44d")
+        // A feed whose clock is ahead must not show a negative age.
+        #expect(ago("2026-11-14T12:05:00Z") == "0m")
     }
 }
 
@@ -62,19 +66,25 @@ import Testing
     }
 }
 
+/// The cases of the web app's own test (reader/folds.test.ts).
 @Suite struct Replies {
-    private func reply(_ depth: Int, folded: Bool = false) -> Api.Comment {
-        Api.Comment(who: "ana", meta: "1h", depth: depth, blocks: [], folded: folded)
+    private func drawn(_ replies: [(Int, Bool)], open: Set<Int> = []) -> String {
+        foldsOf(replies.map { (depth: $0.0, folded: $0.1) }, open: open)
+            .map { $0.hidden ? "." : $0.folded ? "+\($0.hides)" : "o" }
+            .joined(separator: " ")
     }
 
-    @Test func aFoldHidesWhatIsUnderIt() {
-        let replies = [reply(0), reply(1, folded: true), reply(2), reply(3), reply(1), reply(0, folded: true)]
-        #expect(shown(replies) == [
-            ShownReply(index: 0, hidden: 0),
-            ShownReply(index: 1, hidden: 2),
-            ShownReply(index: 4, hidden: 0),
-            ShownReply(index: 5, hidden: 0),
-        ])
+    @Test func aFoldedReplyHidesItselfAndEveryReplyUnderItAndNothingAfter() {
+        #expect(drawn([(0, true), (1, false), (2, false), (0, false), (1, true), (1, false)]) == "+3 . . o +1 o")
+    }
+
+    @Test func aFoldInsideAFoldedReplyIsHiddenWithIt() {
+        #expect(drawn([(0, true), (1, true), (2, false), (0, false)]) == "+3 . . o")
+    }
+
+    /// The third reply is where a search matched: its two parents open, and the last reply stays as it was.
+    @Test func aReplyThatMustBeSeenIsDrawnOpenWithThoseAboveIt() {
+        #expect(drawn([(0, true), (1, true), (2, false), (1, false), (0, true)], open: [2]) == "o o o o +1")
     }
 }
 
@@ -209,6 +219,14 @@ import Testing
         #expect(matched(["Nothing here."], []) == [[]])
     }
 
+    @Test func wordsACitationRestsOnAreMarkedWhereverTheyAre() {
+        let replies: [[Block]] = [[.paragraph([span("Agreed.")])], [.paragraph([span("Export first is right.")])]]
+        // Looked for where they are said to be, then everywhere: replies move as a discussion grows.
+        let marks = marksFor(parts: [article] + replies, highlights: [], found: [], cited: (reply: 0, quote: "export FIRST"))
+        #expect(marks[2][0].found == [0..<12])
+        #expect(focus(in: marks, highlight: nil) == UnitPlace(reply: 1, unit: 0))
+    }
+
     @Test func theFirstPlaceToShowIsTheHighlightOrTheMatch() {
         let marks = [[Marks()], [Marks(found: [0..<2])], [Marks(marked: [Marked(range: 0..<3, id: 7)])]]
         #expect(focus(in: marks, highlight: nil) == UnitPlace(reply: 0, unit: 0))
@@ -242,6 +260,50 @@ import Testing
         calendar.timeZone = TimeZone(identifier: "Asia/Kolkata")!
         // Half past midnight in India on the 5th is still the 4th in UTC.
         #expect(dayWritten(Date(timeIntervalSince1970: 1_796_411_800), calendar: calendar) == "2026-12-05")
+    }
+}
+
+@Suite struct Asking {
+    private func asked(_ id: Int, follows: Int? = nil, item: Int? = nil, answer: String = "", cites: [Api.Cite] = []) -> Api.AskOut {
+        Api.AskOut(
+            id: id, question: "q", scope: .everything, follows: follows,
+            about: item.map { Api.Cite(itemId: $0, source: .hn, title: "t", origin: "o") },
+            status: .answered, answer: answer, problem: "", cites: cites, askedAt: .now
+        )
+    }
+
+    private func ids(_ asks: [Api.AskOut]) -> [[Int]] { conversations(asks).map { $0.map(\.id) } }
+
+    /// The cases of the web app's own test (reader/queries.test.ts).
+    @Test func questionsAreGroupedIntoConversationsTheOneLastAddedToFirst() {
+        #expect(ids([]) == [])
+        #expect(ids([asked(1), asked(2)]) == [[2], [1]])
+        // A follow-up joins its question's conversation even when another was asked in between,
+        // and so does a follow-up to that follow-up.
+        #expect(ids([asked(1), asked(2), asked(3, follows: 1), asked(4, follows: 3), asked(5, follows: 2)]) == [[2, 5], [1, 3, 4]])
+        // What it follows is no longer listed: it stands by itself.
+        #expect(ids([asked(7, follows: 3), asked(8, follows: 7)]) == [[7, 8]])
+        // The questions about one item are one conversation, whether or not one follows another;
+        // a question about nothing in particular is not part of it.
+        #expect(ids([asked(1, item: 9), asked(2), asked(3, item: 9), asked(4, follows: 3, item: 9)]) == [[1, 3, 4], [2]])
+    }
+
+    @Test func saidPlainlyAnAnswerKeepsOnlyTheCitationsWithWordsToShow() {
+        let quoted = Api.Cite(source: .hn, title: "t", origin: "o", quote: "the words")
+        let bare = Api.Cite(source: .hn, title: "t", origin: "o")
+        let answer = asked(1, answer: "One thing [1].\n\nAnother [2].\n   \nLast.", cites: [quoted, bare])
+        #expect(answerLines(answer, plain: false) == ["One thing [1].", "Another [2].", "Last."])
+        #expect(answerLines(answer, plain: true) == ["One thing [1].", "Another.", "Last."])
+    }
+
+    @Test func aHighlightInAnAnswerIsMarkedInItsLine() {
+        func highlight(_ unit: Int, _ start: Int, _ quote: String) -> Api.HighlightOut {
+            Api.HighlightOut(id: 5, unit: unit, start: start, end: start + quote.count, quote: quote, note: "", createdAt: .now, askId: 1, title: "", origin: "")
+        }
+        #expect(answerMarks("One read state matters.", unit: 0, ask: 1, highlights: [highlight(0, 4, "read state")]).marked == [Marked(range: 4..<14, id: 5)])
+        // If the line has changed, it is found by its words; another line's highlight is not this one's.
+        #expect(answerMarks("A read state matters.", unit: 0, ask: 1, highlights: [highlight(0, 4, "read state")]).marked == [Marked(range: 2..<12, id: 5)])
+        #expect(answerMarks("One read state matters.", unit: 0, ask: 1, highlights: [highlight(1, 4, "read state")]).marked.isEmpty)
     }
 }
 

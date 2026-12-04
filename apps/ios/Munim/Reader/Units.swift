@@ -31,8 +31,9 @@ func unitsOf(_ blocks: [Block]) -> [[Api.Span]] {
 ///
 /// A highlight is marked where it was made if those characters are still its words. If the text
 /// has changed since, it is found again by its words, wherever they now are. What a search
-/// matched is marked in every part, the replies too.
-func marksFor(parts: [[Block]], highlights: [Api.HighlightPlace], found: [[String]]) -> [[Marks]] {
+/// matched is marked in every part, the replies too. Words the item was opened at (`cited`) are
+/// marked as a match is.
+func marksFor(parts: [[Block]], highlights: [Api.HighlightPlace], found: [[String]], cited: (reply: Int?, quote: String)? = nil) -> [[Marks]] {
     let texts = parts.map { unitsOf($0).map { $0.map(\.text).joined() as NSString } }
     var marks = texts.map { $0.map { _ in Marks() } }
 
@@ -65,6 +66,20 @@ func marksFor(parts: [[Block]], highlights: [Api.HighlightPlace], found: [[Strin
         for u in marks[p].indices {
             marks[p][u].found = ranges[n]
             n += 1
+        }
+    }
+
+    // Words the item was opened at, from a citation: marked as a match is, wherever they are.
+    if let cited, !cited.quote.isEmpty {
+        let words = cited.quote.lowercased()
+        // Looked for where they are said to be, then everywhere: replies move as a discussion grows.
+        look: for p in [cited.reply.map { $0 + 1 } ?? 0] + Array(texts.indices) where texts.indices.contains(p) {
+            for (u, text) in texts[p].enumerated() {
+                let at = (text.lowercased as NSString).range(of: words)
+                if at.location == NSNotFound { continue }
+                marks[p][u].found.append(at.location..<(at.location + at.length))
+                break look
+            }
         }
     }
     return marks
