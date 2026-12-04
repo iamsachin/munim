@@ -8,9 +8,12 @@ every start). From apps/server:
 from datetime import timedelta
 
 from django.contrib.auth.models import User
+from django.contrib.sessions.backends.db import SessionStore
+from django.contrib.sessions.models import Session
 from django.utils import timezone
 
 from account.auth import OWNER
+from account.models import Device
 from reader import blocks
 from reader.models import Item, Source
 
@@ -19,8 +22,18 @@ PASSPHRASE = "four unrelated words"
 if not User.objects.filter(username=OWNER).exists():
     User.objects.create_superuser(OWNER, password=PASSPHRASE)
 
-# Every run starts from the same items, whatever the last one saved, read or folded.
+# Every run starts from the same items, whatever the last one saved, read or folded, and with
+# the same two browsers signed in besides the app, for it to revoke.
 Item.objects.all().delete()
+Session.objects.all().delete()
+Device.objects.all().delete()
+for browser in (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0",
+):
+    signed_in = SessionStore()
+    signed_in.create()
+    Device.objects.create(session_key=signed_in.session_key, user_agent=browser)
 now = timezone.now()
 
 

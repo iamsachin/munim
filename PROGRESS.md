@@ -140,7 +140,7 @@ Left out: automatic summaries, an original-email view, text-to-speech, public li
 A native app for the newest iOS only, for the owner's own use (owner's decision, 2026-12-04), drawn from the mockups on the design canvas and the web app's tokens. It talks to the same API as the web app and holds nothing of its own but the sign-in and the look.
 
 - [x] The project: generated with XcodeGen, signed with the builder's own team, IBM Plex bundled, the API client generated from the server's OpenAPI document
-- [x] Signing in: the server's address, then a code or the passphrase, as the install does it; unlock; sign out; the list of devices with Revoke
+- [x] Signing in: the server's address, then a code or the passphrase, as the install does it; unlock; sign out; the list of devices, where one or all the others can be signed out after a confirmation
 - [x] Stream: All, Unread, Saved and Video; one source at a time; swipe to save, read later or mark read; pull to refresh
 - [x] An item: its text as blocks, link cards, pictures through the server, the discussion with thread lines and folding kept by the server; Save, Read later, share, open the original
 - [x] Search, across titles, text and replies
