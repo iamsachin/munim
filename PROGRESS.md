@@ -145,6 +145,10 @@ Left out: automatic summaries, an original-email view, text-to-speech, public li
 - [x] Pressing any link that leaves Munim asks whether to open it, save it or read it later, in the web app and the iPhone app; a page can be saved straight to Saved
 - [x] The web menu's design approved by the owner (2026-12-04), and its baselines recorded; an open item's own "Open original" opens at once
 
+## A fuller Today
+
+- [x] Today shows what the digest drew on, new items to open with the most discussed first, new videos by their stills, each watch's newest matches, and when a source was last checked, in the web app and the iPhone app (approved by the owner, 2026-12-04)
+
 ## 6. The iPhone app
 
 A native app for the newest iOS only, for the owner's own use (owner's decision, 2026-12-04), drawn from the mockups on the design canvas and the web app's tokens. It talks to the same API as the web app and holds nothing of its own but the sign-in and the look.
