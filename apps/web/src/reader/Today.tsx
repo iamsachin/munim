@@ -129,7 +129,9 @@ export function Today() {
           </Link>
         )}
       </ScreenHeader>
-      <div className="grid max-w-1120 grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] items-start gap-12 p-16">
+      {/* Two even columns across the width there is (owner's request, after the right side
+          stood empty): the digest and the videos, then what is new and what the owner keeps. */}
+      <div className="grid max-w-1600 grid-cols-2 items-start gap-12 p-16">
         <div className="flex min-w-0 flex-col gap-12">
           <Card tone="ai" className="gap-8">
             <div className="flex items-center gap-8">
@@ -165,6 +167,18 @@ export function Today() {
             )}
           </Card>
 
+          {videos.length > 0 && (
+            <Section label="New videos" to="/stream/yt" action="Open YouTube">
+              <div className="grid grid-cols-5 gap-10 px-6 pt-2">
+                {videos.map((item) => (
+                  <Video key={item.id} item={item} />
+                ))}
+              </div>
+            </Section>
+          )}
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-12">
           <Section label="New since yesterday" to="/stream" action="Open stream">
             {items.isPending && <LoadingRows what="new items" rows={3} />}
             {items.isError && <ErrorState what="new items" onRetry={() => void items.refetch()} />}
@@ -221,18 +235,6 @@ export function Today() {
             ))}
           </Section>
 
-          {videos.length > 0 && (
-            <Section label="New videos" to="/stream/yt" action="Open YouTube">
-              <div className="grid grid-cols-5 gap-10 px-6 pt-2">
-                {videos.map((item) => (
-                  <Video key={item.id} item={item} />
-                ))}
-              </div>
-            </Section>
-          )}
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-12">
           <Section label="Watches" to="/watches" action="All watches">
             {watching.isPending && <LoadingRows what="watches" rows={2} />}
             {watching.isError && (

@@ -207,6 +207,12 @@ export async function fakeServer(page: Page, start: State = 'open') {
   };
   let asks = [SAMPLE_POST_ASK, SAMPLE_ASK];
   // The latest digests, as the design has them, about what this install reads. Digest is on.
+  // The site a digest's item is on, said on a card with no picture.
+  const SITES: Partial<Record<string, string>> = {
+    HN: 'localfirst.example',
+    RSS: 'lowtech.example',
+    YT: 'youtube.com',
+  };
   const named = (...ids: number[]) =>
     ids.flatMap((id) => {
       const item = FAKE_ITEMS.find((one) => one.id === id);
@@ -223,6 +229,9 @@ export async function fakeServer(page: Page, start: State = 'open') {
               opening: item.paragraphs[0] ?? '',
               thumb: item.source === 'YT' ? `/api/items/${String(id)}/images/0` : null,
               replies: item.replies,
+              // The site its page is on, said on a card that has no picture.
+              site: SITES[item.source] ?? '',
+              site_icon: null,
             },
           ]
         : [];

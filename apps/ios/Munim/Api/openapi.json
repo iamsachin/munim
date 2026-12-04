@@ -3651,6 +3651,15 @@
             "default": 0,
             "title": "Replies",
             "type": "integer"
+          },
+          "site": {
+            "default": "",
+            "title": "Site",
+            "type": "string"
+          },
+          "site_icon": {
+            "title": "Site Icon",
+            "type": "string"
           }
         },
         "required": ["source", "title", "origin"],

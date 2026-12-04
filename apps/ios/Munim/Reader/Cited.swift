@@ -29,7 +29,17 @@ struct Cited: View {
                     }
                     .clipped()
                 } else {
-                    theme.line.overlay { SourceTag(source: cite.source.rawValue, icon: cite.icon, size: 18) }
+                    // A page with no picture says where it is instead: its site's icon, large, and
+                    // its name, so no card has an empty side.
+                    theme.line.overlay {
+                        VStack(spacing: 6) {
+                            SourceTag(source: cite.source.rawValue, icon: cite.siteIcon ?? cite.icon, size: 28)
+                            if let site = cite.site, !site.isEmpty {
+                                Text(site).font(.mono(10.5)).foregroundStyle(theme.mute).lineLimit(1).truncationMode(.middle)
+                            }
+                        }
+                        .padding(.horizontal, 6)
+                    }
                 }
             }
             .frame(width: 112)
@@ -45,8 +55,7 @@ struct Cited: View {
                         .multilineTextAlignment(.leading)
                 }
                 HStack(spacing: 6) {
-                    // Beside a picture, the source is said here.
-                    if picture != nil { SourceTag(source: cite.source.rawValue, icon: cite.icon, size: 13) }
+                    SourceTag(source: cite.source.rawValue, icon: cite.icon, size: 13)
                     Text(from).font(.mono(11.5)).foregroundStyle(theme.mute).lineLimit(1)
                 }
             }
