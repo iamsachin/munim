@@ -1,0 +1,109 @@
+import Foundation
+
+/// What the owner follows and what is made of it: feeds, watches and the digest.
+extension Reader {
+    func loadFeeds() async {
+        await call { self.feeds = try await $0.readerApiListFeeds().ok.body.json }
+    }
+
+    /// Follows the feed at an address, or the feed a site's own address names. Throws the reason if not.
+    func addFeed(_ address: String) async throws {
+        _ = try await attempt { try await $0.readerApiAddFeed(body: .json(.init(url: address))).created }
+        await loadFeeds()
+        forgetLists()
+        await loadCounts()
+    }
+
+    /// Stops following a feed. Its articles go, except those the owner saved, queued or highlighted.
+    func removeFeed(_ id: Int) async {
+        await call { _ = try await $0.readerApiRemoveFeed(path: .init(feedId: id)).noContent }
+        await loadFeeds()
+        forgetLists()
+        await loadCounts()
+    }
+
+    func loadWatches() async {
+        await call { self.watches = try await $0.readerApiListWatches().ok.body.json }
+    }
+
+    func addWatch(_ name: String, kind: Api.WatchIn.KindPayload) async throws {
+        _ = try await attempt { try await $0.readerApiAddWatch(body: .json(.init(name: name, kind: kind))).created }
+        await loadWatches()
+    }
+
+    /// Switches a watch on or off, or whether it is also looked for on X.
+    func switchWatch(_ id: Int, on: Bool? = nil, onX: Bool? = nil) async throws {
+        _ = try await attempt { try await $0.readerApiSwitchWatch(path: .init(watchId: id), body: .json(.init(on: on, onX: onX))).ok }
+        await loadWatches()
+    }
+
+    func removeWatch(_ id: Int) async {
+        await call { _ = try await $0.readerApiRemoveWatch(path: .init(watchId: id)).ok }
+        await loadWatches()
+        await loadCounts()
+    }
+
+    func loadDigests() async {
+        await call { self.digests = try await $0.readerApiListDigests().ok.body.json }
+    }
+
+    /// Switches the writing of digests on or off. The server is told the owner's clock, since a
+    /// digest is written at seven in the morning there.
+    func switchDigests(_ on: Bool) async throws {
+        let now = try await attempt {
+            try await $0.readerApiSwitchDigests(body: .json(.init(on: on, timeZone: TimeZone.current.identifier))).ok.body.json
+        }
+        if let now { digests = now }
+    }
+
+    func loadX() async {
+        await call { self.x = try await $0.readerApiXState().ok.body.json }
+    }
+}
+
+extension Api.FeedOut: Identifiable {}
+extension Api.WatchOut: Identifiable {}
+
+/// What removing a feed does to its articles, said before it is done. `kept` of them are ones the
+/// owner saved, queued or highlighted: those stay. (The web app's `removalOf`, word for word.)
+func removalOf(articles: Int, kept: Int) -> String {
+    func count(_ n: Int, _ noun: String) -> String { "\(n) \(noun)\(n == 1 ? "" : "s")" }
+    let gone = articles - kept
+    if articles == 0 { return "It has no articles." }
+    if kept == 0 { return "Its \(count(gone, "article")) \(gone == 1 ? "is" : "are") deleted." }
+    let yours = "you saved, queued or highlighted \(kept == 1 ? "is" : "are") kept"
+    if gone == 0 { return "Its \(count(kept, "article")) \(yours). Nothing is deleted." }
+    return "\(count(gone, "article")) \(gone == 1 ? "is" : "are") deleted. The \(kept) \(yours)."
+}
+
+/// The owner's own date as a digest's day is written: 2026-12-04.
+func dayWritten(_ date: Date = .now, calendar: Calendar = .current) -> String {
+    let parts = calendar.dateComponents([.year, .month, .day], from: date)
+    return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+}
+
+/// What a digest is headed: its day, or for a weekly one the Monday its week began. The day is
+/// the owner's own date, so it is read at noon: no time zone can move it to another day.
+func digestTitle(kind: Api.DigestOut.KindPayload, day: String, calendar: Calendar = .current) -> String {
+    let parts = day.split(separator: "-").compactMap { Int($0) }
+    guard parts.count == 3, var date = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12)) else { return day }
+    var style = Date.FormatStyle(locale: Locale(identifier: "en_GB"), calendar: calendar, timeZone: calendar.timeZone)
+    if kind == .daily { return date.formatted(style.weekday(.wide).day().month(.wide)) }
+    date = calendar.date(byAdding: .day, value: -6, to: date) ?? date
+    style = Date.FormatStyle(locale: Locale(identifier: "en_GB"), calendar: calendar, timeZone: calendar.timeZone)
+    return "Week of \(date.formatted(style.day().month(.wide)))"
+}
+
+/// What each list says when it is empty: the web app's own words (reader/copy.ts).
+enum Empty {
+    static let newItems = "Nothing new since yesterday."
+    static let later = "The queue is empty."
+    static let highlights = "No highlights yet."
+    static let feeds = "No feeds yet. Add one above."
+    static let articles = "No articles fetched yet."
+    static let digest = "No digest yet. The first one is written at 7:00."
+    static let watches = "No watches yet. Add a keyword, person or topic."
+    static let matches = "No matches yet."
+    /// Digest calls a model without being asked each time, so it says what switching it on does.
+    static let digestOff = "Digest is off. Switched on, one is written each day at 7:00 and each Sunday, by the model chosen for Digest under AI."
+}

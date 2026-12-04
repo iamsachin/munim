@@ -1,11 +1,7 @@
 import SwiftUI
 
-/// What the owner has kept: the second tab.
+/// What the owner has kept and what they follow: the second tab.
 struct LibraryView: View {
-    enum Shelf: Hashable {
-        case later, saved, highlights
-    }
-
     @Environment(Reader.self) private var reader
     @Environment(\.theme) private var theme
     @State private var path = NavigationPath()
@@ -14,11 +10,21 @@ struct LibraryView: View {
         NavigationStack(path: $path) {
             List {
                 Section {
-                    shelf("Read later", .later, reader.counts?.later)
-                    shelf("Saved", .saved, reader.counts?.saved)
-                    shelf("Highlights", .highlights, reader.counts?.highlights)
+                    row("Read later", .later, reader.counts?.later)
+                    row("Saved", .saved, reader.counts?.saved)
+                    row("Highlights", .highlights, reader.counts?.highlights)
                 } header: {
                     SectionLabel("Yours")
+                }
+                .listRowBackground(theme.panel)
+                .listRowSeparatorTint(theme.line)
+
+                Section {
+                    row("RSS feeds", .feeds, reader.feeds?.count)
+                    row("Watches", .watches, reader.counts?.watches)
+                    row("Digest", .digest, nil)
+                } header: {
+                    SectionLabel("Following")
                 }
                 .listRowBackground(theme.panel)
                 .listRowSeparatorTint(theme.line)
@@ -27,20 +33,17 @@ struct LibraryView: View {
             .background(theme.bg)
             .navigationTitle("Library")
             .screenHeader("Library")
-            .task { await reader.loadCounts() }
-            .navigationDestination(for: Shelf.self) { shelf in
-                if shelf == .highlights {
-                    HighlightsView { path.append($0) }
-                } else {
-                    ShelfView(shelf: shelf) { path.append(Opened(id: $0.id)) }
-                }
+            .task {
+                async let counts: Void = reader.loadCounts()
+                async let feeds: Void = reader.loadFeeds()
+                _ = await (counts, feeds)
             }
-            .navigationDestination(for: Opened.self) { ItemView(opened: $0) }
+            .readerPlaces($path)
         }
     }
 
-    private func shelf(_ name: String, _ shelf: Shelf, _ count: Int?) -> some View {
-        NavigationLink(value: shelf) {
+    private func row(_ name: String, _ place: Place, _ count: Int?) -> some View {
+        NavigationLink(value: place) {
             HStack {
                 Text(name).font(.sans(16))
                 Spacer()
@@ -55,7 +58,7 @@ struct LibraryView: View {
 struct ShelfView: View {
     @Environment(Reader.self) private var reader
     @Environment(\.theme) private var theme
-    let shelf: LibraryView.Shelf
+    let later: Bool
     let open: (Api.ItemOut) -> Void
 
     @State private var address = ""
@@ -65,11 +68,11 @@ struct ShelfView: View {
 
     var body: some View {
         ItemList(
-            query: Reader.Query(show: shelf == .later ? .later : .saved),
-            empty: shelf == .later ? "Nothing to read later." : "Nothing saved yet.",
+            query: Reader.Query(show: later ? .later : .saved),
+            empty: later ? "Nothing to read later." : "Nothing saved yet.",
             open: open
         ) {
-            if shelf == .later {
+            if later {
                 VStack(alignment: .leading, spacing: 8) {
                     SectionLabel("Page address")
                     HStack(spacing: 8) {
@@ -102,7 +105,7 @@ struct ShelfView: View {
                     .foregroundStyle(theme.mute)
             }
         }
-        .navigationTitle(shelf == .later ? "Read later" : "Saved")
+        .navigationTitle(later ? "Read later" : "Saved")
         .navigationBarTitleDisplayMode(.inline)
     }
 
