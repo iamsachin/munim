@@ -2648,3 +2648,44 @@ test('links: the menu in the light theme, after a page is saved', async ({ page 
   await expect(page).toHaveScreenshot('link-menu-saved-light.png');
   expect(await axeFailures(page)).toEqual([]);
 });
+
+test('today: what is new can be opened from it, the most discussed first', async ({ page }) => {
+  await open(page, '/today');
+  const main = page.getByRole('main');
+  // When a source was last checked, and that two last went wrong: the way to the activity log.
+  const checked = main.getByRole('link', { name: /^Last checked/ });
+  await expect(checked).toHaveText('Last checked 6m ago · 2 sources have a problem');
+  await expect(checked).toHaveAttribute('href', '/activity');
+
+  // The digest names what it drew on, each item once, to open from here.
+  const digest = main.getByRole('heading', { name: 'Drawn from' }).locator('xpath=..');
+  await expect(digest.getByRole('link')).toHaveCount(4);
+
+  // New items are rows to open, the one with the most replies at the top; videos are not among
+  // them, they are shown by their stills.
+  const fresh = main.getByRole('heading', { name: 'New since yesterday' }).locator('xpath=../..');
+  const rows = fresh.getByRole('link').filter({ hasText: /replies|reply/ });
+  await expect(rows.first()).toContainText(
+    'Show HN: A local-first archive for everything you read',
+  );
+  await expect(rows.first()).toContainText('388 replies');
+  await expect(fresh.getByRole('link', { name: 'Hacker News 7' })).toHaveAttribute(
+    'href',
+    '/stream/hn',
+  );
+  await expect(fresh.getByText('Building a home server rack from scratch')).toHaveCount(0);
+  const videos = main.getByRole('heading', { name: 'New videos' }).locator('xpath=../..');
+  await expect(videos.getByRole('link', { name: /Building a home server rack/ })).toBeVisible();
+
+  // Each watch lists its newest matches; only one a model judged is marked as its work.
+  const watches = main.getByRole('heading', { name: 'Watches' }).locator('xpath=../..');
+  await expect(watches.getByRole('link', { name: /Glaze test 14/ })).toBeVisible();
+  await expect(watches.getByText('AI', { exact: true })).toHaveCount(1);
+
+  // A row opens its item in the Stream.
+  await rows.first().click();
+  await expect(page).toHaveURL(/\/stream\?item=\d+/);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(
+    'Show HN: A local-first archive for everything you read',
+  );
+});
