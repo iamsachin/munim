@@ -113,6 +113,9 @@ def test_a_watch_switched_on_for_x_is_searched_once_a_day_and_its_posts_become_m
     assert {m["source"] for m in told["matches"]} == {"X"}
     assert Match.objects.filter(watch_id=number, judged=False).count() == 2
     assert owner_client.get("/api/sources/x").json()["synced_at"] is not None
+    # The search is a line of the activity log, with how many posts X returned: what it charged for.
+    (line,) = owner_client.get("/api/activity?show=x").json()
+    assert (line["what"], line["found"], line["problem"]) == ('sync "protocols"', 2, "")
 
     # Not again that day, however often the hourly run comes round. The day after, once more,
     # and a post already held is not made twice.
@@ -241,6 +244,9 @@ def test_when_x_gives_nothing_the_connection_says_why_and_the_watch_is_tried_aga
     x.look_all()
     told = owner_client.get("/api/sources/x").json()
     assert told["problem"].startswith(problem)
+    # The log says the same of that search, and that nothing was returned.
+    (line,) = owner_client.get("/api/activity?show=problems").json()
+    assert (line["source"], line["found"]) == ("X", 0) and line["problem"].startswith(problem)
     # Neither the token nor anything of it is in what the owner is told.
     assert TOKEN not in json.dumps(told)
     assert Item.objects.filter(source="X").count() == 0

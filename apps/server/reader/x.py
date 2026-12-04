@@ -16,6 +16,7 @@ from django.utils import timezone
 from pydantic import BaseModel, ValidationError
 
 from munim import vault
+from reader import activity
 from reader.models import Connection, Item, Match, Source, Watch
 
 SEARCH = "https://api.x.com/2/tweets/search/recent"
@@ -237,9 +238,10 @@ def shown(post: _Post, media: dict[str, _Media]) -> tuple[str, str, list[dict[st
     return title or "A post on X", body, blocks
 
 
-def look(watch: Watch, token: str, client: httpx.Client, now: datetime) -> None:
+def look(watch: Watch, token: str, client: httpx.Client, now: datetime) -> int:
     """Asks X for the past day's posts for one watch, and keeps each as an item that matches
-    it. A post already held is not made twice."""
+    it. A post already held is not made twice. Answers how many posts X returned, which is
+    what it charges for."""
     found = _search(client, token, watch, now - EVERY)
     names = {user.id: user.username for user in found.includes.users}
     media = {picture.media_key: picture for picture in found.includes.media}
@@ -268,6 +270,7 @@ def look(watch: Watch, token: str, client: httpx.Client, now: datetime) -> None:
             },
         )
         Match.objects.get_or_create(watch=watch, item=item)
+    return len(found.data)
 
 
 def look_all() -> None:
@@ -289,15 +292,19 @@ def look_all() -> None:
     with httpx.Client(timeout=TIMEOUT_SECONDS) as client:
         for watch in due:
             try:
-                look(watch, token, client, now)
+                returned = look(watch, token, client, now)
             except Problem as said:
                 problem = str(said)
+                activity.note(Source.X, watch.name, problem=problem)
                 if problem == REJECTED:
                     break
                 continue
             except httpx.HTTPError:
                 problem = UNREACHABLE
+                activity.note(Source.X, watch.name, problem=problem)
                 break
+            # Each search is a line of the activity log: these posts are what X charges for.
+            activity.note(Source.X, watch.name, found=returned)
             Watch.objects.filter(pk=watch.pk).update(x_looked_at=now)
     found.synced_at, found.problem = now, problem
     found.save(update_fields=["synced_at", "problem"])

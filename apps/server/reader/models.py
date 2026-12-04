@@ -4,6 +4,7 @@ from django.contrib.postgres.indexes import GinIndex
 from django.contrib.postgres.search import SearchVector, SearchVectorField
 from django.db import models
 from django.db.models.functions import Left
+from django.utils import timezone
 
 from reader import blocks
 
@@ -334,6 +335,26 @@ class Link(models.Model):
 
     def __str__(self) -> str:
         return self.title or self.url
+
+
+class Activity(models.Model):
+    """One line of what Munim fetched: a run of a source, a search of X, or a page the owner
+    saved. A call to a model is not here: `ai.Usage` already keeps each one."""
+
+    at = models.DateTimeField(default=timezone.now, db_index=True)
+    source = models.CharField(max_length=3, choices=Source.choices)
+    # What was asked for: "12 feeds", a watch's name, a page's address.
+    what = models.CharField(max_length=300)
+    # How many new items came of it. For X, how many posts it returned: what was charged for.
+    found = models.PositiveIntegerField(default=0)
+    # Why it gave nothing, or what went wrong on the way, in words for the owner.
+    problem = models.TextField(blank=True)
+
+    class Meta:
+        verbose_name_plural = "activity"
+
+    def __str__(self) -> str:
+        return f"{self.source} {self.what}"
 
 
 class Sender(models.Model):

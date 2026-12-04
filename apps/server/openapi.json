@@ -1331,6 +1331,42 @@
         "security": [{ "Open": [] }]
       }
     },
+    "/api/activity": {
+      "get": {
+        "operationId": "reader_api_list_activity",
+        "summary": "List Activity",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "show",
+            "schema": {
+              "default": "all",
+              "enum": ["all", "problems", "x", "ai"],
+              "title": "Show",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": { "$ref": "#/components/schemas/ActivityOut" },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "What Munim fetched in the last thirty days, newest first: every run of a source, every\nsearch of X, every page saved and every call to a model. `show` narrows it to what went\nwrong, to X, or to the calls to a model.",
+        "tags": ["reader"],
+        "security": [{ "Open": [] }]
+      }
+    },
     "/api/ai/keys": {
       "get": {
         "operationId": "ai_api_list_keys",
@@ -2484,6 +2520,32 @@
         },
         "required": ["stream", "later", "saved", "highlights", "watches", "sources"],
         "title": "Counts",
+        "type": "object"
+      },
+      "ActivityOut": {
+        "description": "One line of the activity log: a run of a source, a search of X, a page saved, or a\ncall to a model.",
+        "properties": {
+          "at": { "format": "date-time", "title": "At", "type": "string" },
+          "source": {
+            "enum": ["X", "HN", "YT", "RSS", "WEB", "NL", "AI"],
+            "title": "Source",
+            "type": "string"
+          },
+          "what": { "title": "What", "type": "string" },
+          "found": { "title": "Found", "type": "integer" },
+          "problem": { "title": "Problem", "type": "string" },
+          "tokens_in": {
+            "anyOf": [{ "type": "integer" }, { "type": "null" }],
+            "title": "Tokens In"
+          },
+          "tokens_out": {
+            "anyOf": [{ "type": "integer" }, { "type": "null" }],
+            "title": "Tokens Out"
+          },
+          "cost": { "anyOf": [{ "type": "number" }, { "type": "null" }], "title": "Cost" }
+        },
+        "required": ["at", "source", "what", "found", "problem"],
+        "title": "ActivityOut",
         "type": "object"
       },
       "KeyOut": {
