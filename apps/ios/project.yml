@@ -65,10 +65,12 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:
           UIColorName: Launch
-        # Upright only for now, which iOS allows an app that asks for the whole screen.
+        # Every way up: iOS no longer lets an app refuse to turn, and the screens are laid out to fit.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-        UIRequiresFullScreen: true
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         UIAppFonts:
           - IBMPlexSans-Regular.ttf
           - IBMPlexSans-Italic.ttf
