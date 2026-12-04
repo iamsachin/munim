@@ -140,6 +140,11 @@ Left out: automatic summaries, an original-email view, text-to-speech, public li
 - [x] A record of what Munim fetched, kept thirty days: a line for each run of a source, each search of X (with the posts X returned), each page saved and each call to a model; a screen for it in the web app, with All, Problems, X and AI (designed as a gap and approved by the owner, 2026-12-04)
 - [x] The same screen in the iPhone app, under Settings
 
+## Link menu
+
+- [x] Pressing any link that leaves Munim asks whether to open it, save it or read it later, in the web app and the iPhone app; a page can be saved straight to Saved
+- [ ] The web menu's design approved by the owner, and its baselines recorded
+
 ## 6. The iPhone app
 
 A native app for the newest iOS only, for the owner's own use (owner's decision, 2026-12-04), drawn from the mockups on the design canvas and the web app's tokens. It talks to the same API as the web app and holds nothing of its own but the sign-in and the look.

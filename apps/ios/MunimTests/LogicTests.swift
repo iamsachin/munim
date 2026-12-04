@@ -235,6 +235,18 @@ import Testing
     }
 }
 
+@Suite struct Links {
+    @Test func aLinkThatLeavesMunimAsksAndAnyOtherIsOpened() {
+        let server = URL(string: "https://munim.example.com")
+        #expect(leaves(URL(string: "https://lowtech.example/a-year")!, from: server))
+        #expect(leaves(URL(string: "HTTP://Lowtech.example")!, from: server))
+        // The owner's own Munim, in a browser, is not a page to save.
+        #expect(!leaves(URL(string: "https://MUNIM.example.com/connections")!, from: server))
+        #expect(!leaves(URL(string: "mailto:someone@example.com")!, from: server))
+        #expect(!leaves(URL(string: "munim://item/3")!, from: server))
+    }
+}
+
 @Suite struct Following {
     /// The web app's cases (`reader/copy.test.ts`).
     @Test func aLineOfTheActivityLogSaysWhatCameOfIt() {
