@@ -162,6 +162,10 @@ Left out: automatic summaries, an original-email view, text-to-speech, public li
 
 - [x] Back and Forward buttons at the right of the web app's top bar (approved by the owner, 2026-12-04)
 
+## Reading progress
+
+- [x] A long item keeps how far it was read, opens there again on either app, and says how much is left; every item says its words and minutes (approved by the owner, 2026-12-04)
+
 ## 6. The iPhone app
 
 A native app for the newest iOS only, for the owner's own use (owner's decision, 2026-12-04), drawn from the mockups on the design canvas and the web app's tokens. It talks to the same API as the web app and holds nothing of its own but the sign-in and the look.

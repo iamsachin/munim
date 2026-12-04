@@ -533,9 +533,8 @@ export async function fakeServer(page: Page, start: State = 'open') {
     laterAt: item.later ? ago((item.hoursAgo - 0.5) * HOUR) : null,
   }));
   type Stored = (typeof items)[number];
-  // How far down each begun item the owner has read. One long article is part read, as the
-  // design shows a list.
-  const progress = new Map<number, number>([[18, 0.64]]);
+  // How far down each begun item the owner has read. None is begun until a test says so.
+  const progress = new Map<number, number>();
   const row = (item: Stored) => ({
     id: item.id,
     source: item.source,
@@ -1198,6 +1197,10 @@ export async function fakeServer(page: Page, start: State = 'open') {
   });
 
   return {
+    /** The owner has read this far down an item, from 0 to 1. */
+    readSoFar(id: number, at: number) {
+      progress.set(id, at);
+    },
     /** The activity log with nothing in it yet, or one that cannot be read. */
     activityIs(now: 'logged' | 'empty' | 'failing') {
       activity = now;
