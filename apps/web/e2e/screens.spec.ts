@@ -2474,7 +2474,11 @@ test('opening: an item is opened from Saved, Read later, Today and its highlight
   // item at the words highlighted.
   await page.getByRole('link', { name: 'Today' }).click();
   await expect(page.getByText('Replies to you')).toHaveCount(0);
-  const queued = page.getByRole('link', { name: /Backups: what is your restore/ });
+  // The same item may also be among what is new: the one in the queue's card is meant.
+  const queued = page
+    .getByRole('heading', { name: 'Read later' })
+    .locator('xpath=../..')
+    .getByRole('link', { name: /Backups: what is your restore/ });
   await expect(queued).toHaveAttribute('href', /^\/stream\?item=\d+$/);
   await page.getByRole('link', { name: 'Highlights' }).first().click();
   const from = page.getByRole('main').getByRole('link').first();
