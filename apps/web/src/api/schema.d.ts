@@ -1643,6 +1643,13 @@ export interface components {
        * @default 0
        */
       replies: number;
+      /**
+       * Site
+       * @default
+       */
+      site: string;
+      /** Site Icon */
+      site_icon?: string | null;
     };
     /** DigestOut */
     DigestOut: {

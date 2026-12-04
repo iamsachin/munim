@@ -205,3 +205,7 @@ def test_an_items_opening_is_its_own_first_words(db: None) -> None:
         title="Shipped offline sync this week…", body="Shipped offline sync this week. It was hard."
     )
     assert _opening(post) == "It was hard."
+    # An address is not a description: a story that is only a link says nothing here.
+    link = Item(title="NixOS 26.11", body="https://nixos.org/blog/announcements/2026/nixos-2611/")
+    assert _opening(link) == ""
+    assert _opening(Item(title="T", body="See https://a.example/x for more.")) == "See for more."

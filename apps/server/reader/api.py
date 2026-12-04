@@ -1,5 +1,6 @@
 """The reader's API: feeds, and the items in the stream."""
 
+import re
 import secrets
 from datetime import date, datetime
 from typing import Annotated, Any, Literal
@@ -28,6 +29,7 @@ from reader import (
     links,
     newsletters,
     pages,
+    previews,
     search,
     tasks,
     watches,
@@ -1012,6 +1014,10 @@ class DigestCite(Cite):
     opening: str = ""
     thumb: str | None = None
     replies: int = 0
+    # The site its page is on ("nixos.org"), and where that site's icon is, for a card with no
+    # picture to show. A Hacker News story's page is what it links to, not its discussion.
+    site: str = ""
+    site_icon: str | None = None
 
 
 class DigestSection(Schema):
@@ -1049,12 +1055,28 @@ class DigestSwitch(Schema):
 def _opening(item: Item, limit: int = 180) -> str:
     """The first words of an item's own text, to say under its title what it is. They are the
     item's, never a model's."""
-    words = " ".join(item.body.split())
+    # An address is not a description: a story that is only a link has no words of its own.
+    words = " ".join(re.sub(r"https?://\S+", "", item.body).split())
     # A post's title is the start of its text: the line goes on from where the title stops.
     head = item.title.rstrip("…").strip()
     if head and words.startswith(head):
         words = words[len(head) :].lstrip(" .,:;!?…")
     return words if len(words) <= limit else words[:limit].rsplit(" ", 1)[0] + "…"
+
+
+def _card(item: Item) -> dict[str, Any]:
+    """What a digest's card says of an item besides its title."""
+    page = previews.page_of(item)
+    story = item.source == Source.HACKER_NEWS and page
+    return {
+        "opening": _opening(item),
+        # Its own picture, or failing that the one its page publishes for link previews.
+        "thumb": _picture(item) or (f"/api/items/{item.pk}/preview" if item.preview else None),
+        "replies": item.replies,
+        "site": (urlsplit(page).hostname or "").removeprefix("www."),
+        # A story's page is its first link, whose site's icon is served as any link's is.
+        "site_icon": f"/api/items/{item.pk}/links/0/icon" if story else None,
+    }
 
 
 def _digests() -> DigestsOut:
@@ -1070,12 +1092,7 @@ def _digests() -> DigestsOut:
         for cite in section["cites"]
     }
     kept = {
-        item.pk: {
-            "opening": _opening(item),
-            # Its own picture, or failing that the one its page publishes for link previews.
-            "thumb": _picture(item) or (f"/api/items/{item.pk}/preview" if item.preview else None),
-            "replies": item.replies,
-        }
+        item.pk: _card(item)
         for item in Item.objects.filter(pk__in=named).defer("comments", "search", "folded")
     }
 

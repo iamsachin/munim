@@ -13,6 +13,7 @@ import { itemPlace } from './links';
  */
 export function Cited({ cite }: { cite: components['schemas']['DigestCite'] }) {
   const [noStill, setNoStill] = useState(false);
+  const [noIcon, setNoIcon] = useState(false);
   const from = [
     cite.origin,
     cite.replies > 0 &&
@@ -27,9 +28,10 @@ export function Cited({ cite }: { cite: components['schemas']['DigestCite'] }) {
   const pictured = cite.thumb && !noStill;
   const cells = (
     <>
-      {/* A video's still, an article's first picture or its page's preview picture. Without
-          one, its source's icon stands in the same place, so the cards line up. */}
-      <span className="flex aspect-video h-full shrink-0 items-center justify-center bg-line">
+      {/* A video's still, an article's first picture or its page's preview picture. A page
+          with no picture says where it is instead: its site's icon and name, in the same
+          place, so the cards line up and none has an empty side. */}
+      <span className="flex aspect-video h-full shrink-0 flex-col items-center justify-center gap-6 bg-line px-8">
         {pictured ? (
           <img
             src={cite.thumb ?? undefined}
@@ -38,10 +40,30 @@ export function Cited({ cite }: { cite: components['schemas']['DigestCite'] }) {
             onError={() => {
               setNoStill(true);
             }}
-            className="size-full object-cover"
+            className="-mx-8 size-full max-w-none object-cover"
           />
         ) : (
-          <SourceTag src={cite.source} icon={cite.icon} />
+          <>
+            {/* Its site's own icon, large; failing that the source's mark. */}
+            {(cite.site_icon ?? cite.icon) && !noIcon ? (
+              <img
+                src={cite.site_icon ?? cite.icon ?? undefined}
+                alt=""
+                loading="lazy"
+                onError={() => {
+                  setNoIcon(true);
+                }}
+                className="size-28 rounded-4"
+              />
+            ) : (
+              <span className="scale-150">
+                <SourceTag src={cite.source} inheritSize />
+              </span>
+            )}
+            {cite.site && (
+              <span className="max-w-full truncate font-mono text-code text-mute">{cite.site}</span>
+            )}
+          </>
         )}
       </span>
       <span className="flex min-w-0 flex-1 flex-col justify-center gap-2 px-12">
@@ -50,8 +72,7 @@ export function Cited({ cite }: { cite: components['schemas']['DigestCite'] }) {
           <span className="line-clamp-2 text-note text-pretty text-mute">{cite.opening}</span>
         )}
         <span className="flex min-w-0 items-center gap-6 font-mono text-code text-mute">
-          {/* Beside a picture, the source is said here. */}
-          {pictured && <SourceTag src={cite.source} icon={cite.icon} />}
+          <SourceTag src={cite.source} icon={cite.icon} inheritSize />
           <span className="truncate">{from.join(' · ')}</span>
         </span>
       </span>

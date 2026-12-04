@@ -106,6 +106,13 @@ def test_a_digests_items_get_their_pages_preview_picture_once(
     assert len(asked) == 3
 
     told = owner_client.get("/api/digests").json()["daily"]["sections"][0]["cites"]
+    # A card with no picture names the site its page is on; a story's is what it links to.
+    assert [(cite["site"], cite["site_icon"]) for cite in told] == [
+        ("a.example", f"/api/items/{story.pk}/links/0/icon"),
+        ("b.example", None),
+        ("c.example", None),
+        ("d.example", None),
+    ]
     assert [cite["thumb"] for cite in told] == [
         f"/api/items/{story.pk}/preview",
         None,
