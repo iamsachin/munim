@@ -18,16 +18,18 @@ export function Cited({ cite }: { cite: components['schemas']['DigestCite'] }) {
     cite.replies > 0 &&
       `${cite.replies.toLocaleString('en-US')} ${cite.replies === 1 ? 'reply' : 'replies'}`,
   ].filter(Boolean);
+  // The picture is the card's left side, edge to edge, and sets its height (owner's request):
+  // the words beside it are fitted to that.
   const className = cx(
-    'grid grid-cols-[96px_minmax(0,1fr)] items-start gap-x-12 rounded-6 bg-card p-8',
+    'flex h-90 overflow-hidden rounded-6 bg-card',
     cite.item_id !== null && 'text-ink hover:bg-line',
   );
   const pictured = cite.thumb && !noStill;
   const cells = (
     <>
-      {/* Its picture, a video's still or an article's first one. Without one, its source's
-          icon stands in the same place, so the cards line up. */}
-      <span className="flex aspect-video items-center justify-center overflow-hidden rounded-4 border border-line bg-bg">
+      {/* A video's still, an article's first picture or its page's preview picture. Without
+          one, its source's icon stands in the same place, so the cards line up. */}
+      <span className="flex aspect-video h-full shrink-0 items-center justify-center bg-line">
         {pictured ? (
           <img
             src={cite.thumb ?? undefined}
@@ -42,7 +44,7 @@ export function Cited({ cite }: { cite: components['schemas']['DigestCite'] }) {
           <SourceTag src={cite.source} icon={cite.icon} />
         )}
       </span>
-      <span className="flex min-w-0 flex-col gap-2">
+      <span className="flex min-w-0 flex-1 flex-col justify-center gap-2 px-12">
         <span className="truncate font-medium">{cite.title}</span>
         {cite.opening && (
           <span className="line-clamp-2 text-note text-pretty text-mute">{cite.opening}</span>

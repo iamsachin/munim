@@ -17,6 +17,7 @@ from reader import (
     images,
     links,
     newsletters,
+    previews,
     watches,
     x,
     youtube,
@@ -121,6 +122,8 @@ def write_digests(timestamp: int) -> None:
     because seven o'clock is on the owner's clock, and so that one missed is written late
     rather than never. Run again, it leaves a digest that is already written alone."""
     digest.write_due()
+    # The items a digest names are shown with a picture: one that has none gets its page's own.
+    previews.fill()
 
 
 # Hourly, not with every poll: a topic is judged by a model, which is paid for.

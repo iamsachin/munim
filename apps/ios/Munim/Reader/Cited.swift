@@ -14,23 +14,26 @@ struct Cited: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            // Its picture, a video's still or an article's first one, asked of the owner's Munim
-            // like any picture. Without one, its source's icon stands in the same place.
-            let picture = cite.thumb.flatMap { thumb in session.server.flatMap { URL(string: thumb, relativeTo: $0) } }
+        // The picture is the card's left side, edge to edge (owner's request): a video's still,
+        // an article's first picture or its page's preview picture, asked of the owner's Munim
+        // like any picture. Without one, its source's icon stands in the same place.
+        let picture = cite.thumb.flatMap { thumb in session.server.flatMap { URL(string: thumb, relativeTo: $0) } }
+        HStack(alignment: .center, spacing: 0) {
             Group {
                 if let picture {
-                    AsyncImage(url: picture) { phase in
-                        if let image = phase.image { image.resizable().scaledToFill() } else { theme.bg }
+                    // A colour gives the picture its place; the picture is drawn over it, cut to it.
+                    theme.line.overlay {
+                        AsyncImage(url: picture) { phase in
+                            if let image = phase.image { image.resizable().scaledToFill() } else { theme.line }
+                        }
                     }
+                    .clipped()
                 } else {
-                    SourceTag(source: cite.source.rawValue, icon: cite.icon, size: 18)
+                    theme.line.overlay { SourceTag(source: cite.source.rawValue, icon: cite.icon, size: 18) }
                 }
             }
-            .frame(width: 88, height: 50)
-            .background(theme.bg)
-            .clipShape(.rect(cornerRadius: 5))
-            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(theme.line))
+            .frame(width: 112)
+            .frame(maxHeight: .infinity)
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(cite.title).font(.sans(15.5, .medium)).lineLimit(2).multilineTextAlignment(.leading)
@@ -47,11 +50,13 @@ struct Cited: View {
                     Text(from).font(.mono(11.5)).foregroundStyle(theme.mute).lineLimit(1)
                 }
             }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
             Spacer(minLength: 0)
         }
-        .padding(10)
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .background(theme.card, in: .rect(cornerRadius: 6))
+        .frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
+        .background(theme.card)
+        .clipShape(.rect(cornerRadius: 6))
         .contentShape(.rect)
     }
 }
