@@ -22,7 +22,7 @@ import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { Cell, RowButton, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
 import { AiToolsButton, AskCard } from './AskCard';
 import { Blocks } from './Blocks';
-import { EMPTY } from './copy';
+import { EMPTY, X_REPLIES } from './copy';
 import { foldsOf, linesOf } from './folds';
 import { RemovePage } from './RemovePage';
 import { marksFor, type Cited } from './units';
@@ -740,7 +740,7 @@ function Thread({
                 {it.source === 'YT'
                   ? EMPTY.youtubeComments
                   : it.source === 'X'
-                    ? EMPTY.xReplies
+                    ? X_REPLIES
                     : EMPTY.replies}
               </EmptyState>
             )}
