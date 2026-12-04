@@ -74,3 +74,20 @@ export function outcomeOf(line: {
   if (line.source === 'WEB') return line.found ? 'Saved' : 'Not saved';
   return line.found ? `${line.found.toLocaleString('en-US')} new` : 'Nothing new';
 }
+
+/**
+ * When a source was last checked, and how many sources' latest look went wrong, from the
+ * activity log (newest first). A call to a model is not a look at a source. Nothing if nothing
+ * was checked yet.
+ */
+export function lastChecked(
+  lines: readonly { at: string; source: string; problem: string }[],
+): { at: string; problems: number } | null {
+  const latest = new Map<string, string>();
+  for (const line of lines) {
+    if (line.source !== 'AI' && !latest.has(line.source)) latest.set(line.source, line.problem);
+  }
+  const at = lines.find((line) => line.source !== 'AI')?.at;
+  if (!at) return null;
+  return { at, problems: [...latest.values()].filter(Boolean).length };
+}

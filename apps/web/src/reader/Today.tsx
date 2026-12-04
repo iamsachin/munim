@@ -1,11 +1,22 @@
+import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
+import { api, type Item } from '../api/client';
 import { ScreenHeader } from '../shell/ScreenHeader';
-import { AiBadge, Highlight, SectionLabel, SourceTag, SOURCES, type Source } from '../ui/atoms';
+import {
+  AiBadge,
+  Highlight,
+  SectionLabel,
+  SourceTag,
+  SOURCES,
+  StatusDot,
+  type Source,
+} from '../ui/atoms';
 import { buttonClass } from '../ui/Button';
 import { Card } from '../ui/Card';
+import { CitationRow } from '../ui/CitationRow';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
-import { EMPTY } from './copy';
+import { EMPTY, lastChecked } from './copy';
 import { itemPlace } from './links';
 import { age, useCounts, useDigests, useHighlights, useItems, useWatches } from './queries';
 
@@ -39,6 +50,30 @@ function Section({
   );
 }
 
+/** A new video by its still, which opens it. Its title and who posted it are under it. */
+function Video({ item }: { item: Item }) {
+  const [noStill, setNoStill] = useState(false);
+  return (
+    <Link to={itemPlace(item.id)} className="group flex min-w-0 flex-col gap-4 text-ink">
+      <span className="stripes relative block aspect-video overflow-hidden rounded-6 border border-line group-hover:border-accent">
+        {item.thumb && !noStill && (
+          <img
+            src={item.thumb}
+            alt=""
+            loading="lazy"
+            onError={() => {
+              setNoStill(true);
+            }}
+            className="size-full object-cover"
+          />
+        )}
+      </span>
+      <span className="line-clamp-2 text-note text-pretty">{item.title}</span>
+      <span className="truncate font-mono text-code text-mute">{item.origin}</span>
+    </Link>
+  );
+}
+
 export function Today() {
   const highlights = useHighlights();
   const digests = useDigests();
@@ -56,13 +91,43 @@ export function Today() {
     source,
     rows: fresh.filter((item) => item.source === source),
   })).filter((group) => group.rows.length > 0);
+  // What to open first: the most discussed of them, and where nobody replied, the newest.
+  // Videos are shown by their stills, below.
+  const newest = (a: Item, b: Item) => Date.parse(b.published_at) - Date.parse(a.published_at);
+  const top = fresh
+    .filter((item) => item.media !== 'Video')
+    .sort((a, b) => b.replies - a.replies || newest(a, b))
+    .slice(0, 8);
+  const videos = fresh.filter((item) => item.media === 'Video').slice(0, 5);
+  // The items the digest says it drew on, each once.
+  const picks = (daily?.sections ?? [])
+    .flatMap((section) => section.cites)
+    .filter(
+      (cite, i, all) =>
+        cite.item_id !== null && all.findIndex((c) => c.item_id === cite.item_id) === i,
+    )
+    .slice(0, 4);
   const watching = useWatches();
   const watches = (watching.data?.watches ?? []).filter((w) => w.on && w.week > 0).slice(0, 4);
+  // When a source was last checked, and whether the last look at any of them went wrong.
+  const log = useQuery({ queryKey: ['activity', 'all'], queryFn: () => api.activity('all') });
+  const checked = lastChecked(log.data ?? []);
 
   return (
     <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <ScreenHeader title="Today">
         <span className="font-mono text-meta text-mute">{DATE.format(now)}</span>
+        {checked && (
+          <Link
+            to="/activity"
+            className="ml-auto flex items-center gap-6 font-mono text-meta text-mute hover:text-ink"
+          >
+            <StatusDot tone={checked.problems ? 'a3' : 'ok'} />
+            Last checked {age(checked.at, now)} ago
+            {checked.problems > 0 &&
+              ` · ${String(checked.problems)} ${checked.problems === 1 ? 'source has' : 'sources have'} a problem`}
+          </Link>
+        )}
       </ScreenHeader>
       <div className="grid max-w-1120 grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] items-start gap-12 p-16">
         <div className="flex min-w-0 flex-col gap-12">
@@ -90,6 +155,21 @@ export function Today() {
                     : 'Digest is off. Switch it on under Digest.'}
               </div>
             )}
+            {picks.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <SectionLabel as="h3">Drawn from</SectionLabel>
+                {picks.map((cite) => (
+                  <CitationRow
+                    key={cite.item_id}
+                    src={cite.source}
+                    icon={cite.icon}
+                    title={cite.title}
+                    surface="card"
+                    to={cite.item_id === null ? undefined : itemPlace(cite.item_id)}
+                  />
+                ))}
+              </div>
+            )}
           </Card>
 
           <Section label="New since yesterday" to="/stream" action="Open stream">
@@ -115,20 +195,48 @@ export function Today() {
                 )}
               </EmptyState>
             )}
-            {bySource.map(({ source, rows }) => (
+            {bySource.length > 0 && (
+              // How much is new from each source, each a way into that source's stream.
+              <div className="flex flex-wrap gap-x-14 gap-y-2 px-6 pb-4 font-mono text-meta">
+                {bySource.map(({ source, rows }) => (
+                  <Link
+                    key={source}
+                    to={`/stream/${source.toLowerCase()}`}
+                    className="text-mute hover:text-ink"
+                  >
+                    {SOURCES[source].name} {rows.length}
+                  </Link>
+                ))}
+              </div>
+            )}
+            {top.map((item) => (
               <Link
-                key={source}
-                to={`/stream/${source.toLowerCase()}`}
-                className="grid grid-cols-[30px_96px_24px_minmax(0,1fr)] items-baseline gap-x-10 rounded-5 px-6 py-dn-3 text-ink hover:bg-card"
+                key={item.id}
+                to={itemPlace(item.id)}
+                className="grid grid-cols-[30px_minmax(0,1fr)_auto_28px] items-baseline gap-x-10 rounded-5 px-6 py-dn-3 text-ink hover:bg-card"
               >
-                {/* Feeds each have their own icon; the rest have one for the whole source. */}
-                <SourceTag src={source} icon={source === 'RSS' ? null : rows[0]?.icon} />
-                <span className="font-medium">{SOURCES[source].name}</span>
-                <span className="text-right font-mono text-meta text-mute">{rows.length}</span>
-                <span className="truncate text-mute">{rows[0]?.title}</span>
+                <SourceTag src={item.source} icon={item.icon} />
+                <span className="truncate">{item.title}</span>
+                <span className="font-mono text-meta text-mute">
+                  {item.replies > 0 &&
+                    `${item.replies.toLocaleString('en-US')} ${item.replies === 1 ? 'reply' : 'replies'}`}
+                </span>
+                <span className="text-right font-mono text-meta text-mute">
+                  {age(item.published_at, now)}
+                </span>
               </Link>
             ))}
           </Section>
+
+          {videos.length > 0 && (
+            <Section label="New videos" to="/stream/yt" action="Open YouTube">
+              <div className="grid grid-cols-5 gap-10 px-6 pt-2">
+                {videos.map((item) => (
+                  <Video key={item.id} item={item} />
+                ))}
+              </div>
+            </Section>
+          )}
         </div>
 
         <div className="flex min-w-0 flex-col gap-12">
@@ -141,12 +249,29 @@ export function Today() {
               <EmptyState compact>{EMPTY.matches}</EmptyState>
             )}
             {watches.map((w) => (
-              <div key={w.name} className="flex items-baseline gap-10 px-6 py-dn-3">
-                <span className="font-medium">{w.name}</span>
-                <span className="font-mono text-meta text-accent">{w.week} new</span>
-                <span className="ml-auto font-mono text-meta text-mute">
-                  {w.last && `${age(w.last, now)} ago`}
-                </span>
+              <div key={w.name} className="flex flex-col">
+                <div className="flex items-baseline gap-10 px-6 py-dn-3">
+                  <span className="font-medium">{w.name}</span>
+                  <span className="font-mono text-meta text-accent">{w.week} new</span>
+                  <span className="ml-auto font-mono text-meta text-mute">
+                    {w.last && `${age(w.last, now)} ago`}
+                  </span>
+                </div>
+                {/* Its newest matches, to open from here. A topic's are a model's judgement. */}
+                {(watching.data?.matches ?? [])
+                  .filter((m) => m.watch === w.name)
+                  .slice(0, 2)
+                  .map((m) => (
+                    <Link
+                      key={m.item_id}
+                      to={itemPlace(m.item_id)}
+                      className="grid grid-cols-[30px_minmax(0,1fr)_auto] items-center gap-x-10 rounded-5 px-6 py-dn-2 text-mute hover:bg-card hover:text-ink"
+                    >
+                      <SourceTag src={m.source} icon={m.icon} />
+                      <span className="truncate">{m.title}</span>
+                      {m.judged && <AiBadge />}
+                    </Link>
+                  ))}
               </div>
             ))}
           </Section>
