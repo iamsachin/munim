@@ -142,12 +142,12 @@ A native app for the newest iOS only, for the owner's own use (owner's decision,
 - [x] The project: generated with XcodeGen, signed with the builder's own team, IBM Plex bundled, the API client generated from the server's OpenAPI document
 - [x] Signing in: the server's address, then a code or the passphrase, as the install does it; unlock; sign out; the list of devices, where one or all the others can be signed out after a confirmation
 - [x] Stream: All, Unread, Saved and Video; one source at a time; swipe to save, read later or mark read; pull to refresh
-- [x] An item: its text as blocks, link cards, pictures through the server, the discussion with thread lines and folding kept by the server; Save, Read later, share, open the original
-- [x] Search, across titles, text and replies
+- [x] An item: its text as blocks, links with their site's icon and page's title, pictures through the server that open large, the discussion with thread lines and folding kept by the server; Save, Read later, share, open the original; a saved page or an email removed after a confirmation
+- [x] Search, across titles, text and replies; an item opened from it is brought to what matched, which is marked
 - [x] Library: Read later, with a page saved by its address, and Saved
 - [x] Appearance: dark and light, the five accents, three densities
 - [ ] Today
-- [ ] Highlights: making one from selected text, notes, the list
+- [x] Highlights: made from selected words in an item or a reply, marked where they are, with a note; the list, which opens the item at the highlight (one made in an answer is listed but waits for Ask to be opened)
 - [ ] RSS feeds, Watches and Digest
 - [ ] Ask, with citations and follow-ups
 - [ ] Connections, Newsletters and the AI screen

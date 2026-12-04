@@ -28,6 +28,11 @@ import XCTest
         app.buttons.containing(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
     }
 
+    /// A piece of an item's text. It is drawn in a text view, so that words in it can be selected.
+    private func words(_ some: String) -> XCUIElement {
+        app.textViews.containing(NSPredicate(format: "value CONTAINS %@", some)).firstMatch
+    }
+
     private func signIn(_ passphrase: String) {
         app.secureTextFields["Passphrase"].tap()
         app.secureTextFields["Passphrase"].typeText(passphrase)
@@ -60,11 +65,11 @@ import XCTest
         row("What finally got you").tap()
         let fold = app.buttons["Fold reply by tin_orchard"]
         XCTAssert(fold.waitForExistence(timeout: 10))
-        XCTAssert(app.staticTexts["Until sync breaks and everything is unread again."].exists)
+        XCTAssert(words("Until sync breaks and everything is unread again.").exists)
         shot("04-thread")
         fold.tap()
         XCTAssert(app.buttons["Unfold reply by tin_orchard"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["Until sync breaks and everything is unread again."].exists)
+        XCTAssertFalse(words("Until sync breaks and everything is unread again.").exists)
         shot("05-folded")
 
         // Saving it, which the Library then shows.
@@ -73,12 +78,14 @@ import XCTest
         app.navigationBars.buttons.firstMatch.tap()
 
         row("A year of running").tap()
-        XCTAssert(app.staticTexts["What broke"].waitForExistence(timeout: 10))
+        XCTAssert(words("What broke").waitForExistence(timeout: 10))
+        // The highlight the seed made is there to tap: its note opens, and can be changed.
+        XCTAssert(words("fails quietly").exists)
         shot("06-article")
         app.navigationBars.buttons.firstMatch.tap()
 
         row("Building a home server").tap()
-        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Twelve units")).firstMatch.waitForExistence(timeout: 10))
+        XCTAssert(words("Twelve units").waitForExistence(timeout: 10))
         shot("06b-video")
         app.navigationBars.buttons.firstMatch.tap()
 
@@ -90,9 +97,48 @@ import XCTest
         XCTAssert(row("Show HN").exists)
         shot("08-saved")
         app.navigationBars.buttons.firstMatch.tap()
+
+        // Highlights: the one the seed made, its note changed, and the item opened at it.
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Highlights")).firstMatch.tap()
+        let seeded = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "fails quietly")).firstMatch
+        XCTAssert(seeded.waitForExistence(timeout: 10))
+        XCTAssert(app.staticTexts["The whole case for self-hosting."].exists)
+        shot("08b-highlights")
+        seeded.swipeLeft()
+        app.buttons["Note"].tap()
+        let note = app.textViews["Note"].exists ? app.textViews["Note"] : app.textFields["Note"]
+        XCTAssert(note.waitForExistence(timeout: 5))
+        shot("08c-note")
+        note.tap()
+        note.typeText(" Still true.")
+        app.buttons["Save"].tap()
+        // Wherever in the note the typing landed, it was kept.
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Still true.")).firstMatch.waitForExistence(timeout: 10))
+        seeded.tap()
+        XCTAssert(words("fails quietly").waitForExistence(timeout: 10))
+        shot("08d-at-highlight")
+
+        // A highlight is made by selecting words and choosing Highlight.
+        let paragraph = words("Two feeds changed their address")
+        paragraph.press(forDuration: 1.2)
+        let highlight = app.menuItems["Highlight"].exists ? app.menuItems["Highlight"] : app.buttons["Highlight"]
+        XCTAssert(highlight.waitForExistence(timeout: 5))
+        shot("08e-select")
+        highlight.tap()
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssert(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "A year of running")).element(boundBy: 1).waitForExistence(timeout: 10), "the new highlight is listed with the first")
+        shot("08f-two-highlights")
+        app.navigationBars.buttons.firstMatch.tap()
+
+        // Read later, and a saved page removed from it after a confirmation.
         app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Read later")).firstMatch.tap()
         XCTAssert(row("How to do great work").waitForExistence(timeout: 10))
         shot("09-later")
+        row("How to do great work").tap()
+        app.buttons["Remove from Munim"].tap()
+        XCTAssert(app.staticTexts["Remove this page from Munim?"].waitForExistence(timeout: 5))
+        app.buttons["Remove it"].tap()
+        XCTAssert(app.staticTexts["Nothing to read later."].waitForExistence(timeout: 10))
         app.navigationBars.buttons.firstMatch.tap()
 
         // Search finds a word that only a reply has, and nothing that lacks it.

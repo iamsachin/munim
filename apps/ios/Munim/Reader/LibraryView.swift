@@ -3,7 +3,7 @@ import SwiftUI
 /// What the owner has kept: the second tab.
 struct LibraryView: View {
     enum Shelf: Hashable {
-        case later, saved
+        case later, saved, highlights
     }
 
     @Environment(Reader.self) private var reader
@@ -16,6 +16,7 @@ struct LibraryView: View {
                 Section {
                     shelf("Read later", .later, reader.counts?.later)
                     shelf("Saved", .saved, reader.counts?.saved)
+                    shelf("Highlights", .highlights, reader.counts?.highlights)
                 } header: {
                     SectionLabel("Yours")
                 }
@@ -27,8 +28,14 @@ struct LibraryView: View {
             .navigationTitle("Library")
             .screenHeader("Library")
             .task { await reader.loadCounts() }
-            .navigationDestination(for: Shelf.self) { ShelfView(shelf: $0) { path.append($0.id) } }
-            .navigationDestination(for: Int.self) { ItemView(id: $0) }
+            .navigationDestination(for: Shelf.self) { shelf in
+                if shelf == .highlights {
+                    HighlightsView { path.append($0) }
+                } else {
+                    ShelfView(shelf: shelf) { path.append(Opened(id: $0.id)) }
+                }
+            }
+            .navigationDestination(for: Opened.self) { ItemView(opened: $0) }
         }
     }
 
