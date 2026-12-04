@@ -105,14 +105,7 @@ struct TodayView: View {
                 SectionLabel("Drawn from")
                 ForEach(picks, id: \.id) { pick in
                     NavigationLink(value: Opened(id: pick.id)) {
-                        HStack(spacing: 10) {
-                            SourceTag(source: pick.cite.source.rawValue, icon: pick.cite.icon, size: 16)
-                            Text(pick.cite.title).font(.sans(15)).lineLimit(1)
-                            Spacer(minLength: 0)
-                        }
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 44)
-                        .background(theme.card, in: .rect(cornerRadius: 6))
+                        Cited(cite: pick.cite)
                     }
                     .buttonStyle(.plain)
                 }

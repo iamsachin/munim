@@ -77,14 +77,7 @@ struct DigestView: View {
                     Button {
                         if let item = cite.itemId { open(Opened(id: item)) }
                     } label: {
-                        HStack(spacing: 10) {
-                            SourceTag(source: cite.source.rawValue, icon: cite.icon, size: 16)
-                            Text(cite.title).font(.sans(15)).lineLimit(1)
-                            Spacer(minLength: 0)
-                        }
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 44)
-                        .background(theme.card, in: .rect(cornerRadius: 6))
+                        Cited(cite: cite)
                     }
                     .buttonStyle(.plain)
                     .disabled(cite.itemId == nil)

@@ -167,6 +167,7 @@ Digest.objects.create(
     sections=[
         {"head": "Threads worth opening", "text": "Most replies value one read state over any feature.", "cites": [ask.told(discussion_item)]},
         {"head": "From your feeds", "text": "A calm account of a year of running a reader at home.", "cites": [ask.told(article)]},
+        {"head": "Video", "text": "One new video: a server rack built from the bare frame.", "cites": [ask.told(video)]},
     ],
 )
 # Two conversations as the worker would have left them: one about the discussion, with a
