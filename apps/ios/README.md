@@ -29,7 +29,7 @@ You need a Mac with the current Xcode and [XcodeGen](https://github.com/yonaskol
 
 ## How it is put together
 
-- **Save to Munim.** The share extension (`MunimShare`) puts a link shared from any app into Read later. Open the app and sign in once first: the extension uses the sign-in the app leaves for it in the keychain. Its bundle identifier is yours with `.share` added, which Xcode registers when it signs.
+- **Save to Munim.** An action in other apps' share sheets (`MunimShare`), listed under the row of apps, puts the link shared into Read later. Open the app and sign in once first: the extension uses the sign-in the app leaves for it in the keychain. Its bundle identifier is yours with `.share` added, which Xcode registers when it signs.
 
 - `project.yml` is the project; `Munim.xcodeproj` is generated from it.
 - `Munim/Api/openapi.json` is written by `pnpm gen:api` from the server's document (`openapi.py` says why it is not the same file). The Swift client and types are generated from it at build time: nothing about the API is written by hand.

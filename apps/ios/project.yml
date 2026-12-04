@@ -92,8 +92,8 @@ targets:
           NSAllowsLocalNetworking: true
         ITSAppUsesNonExemptEncryption: false
 
-  # The share extension: a small program of its own, with the API client and the theme and
-  # nothing else of the app.
+  # "Save to Munim": an action in other apps' share sheets. A small program of its own, with
+  # the API client and the theme and nothing else of the app.
   MunimShare:
     type: app-extension
     platform: iOS
@@ -115,6 +115,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(MUNIM_BUNDLE_ID).share
         PRODUCT_NAME: MunimShare
+        # The action's icon in the share sheet: a one-colour picture, which iOS tints itself.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     entitlements:
       path: MunimShare/MunimShare.entitlements
       properties:
@@ -129,7 +131,9 @@ targets:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         NSExtension:
-          NSExtensionPointIdentifier: com.apple.share-services
+          # An action, listed under the row of apps beside Copy and Add to Reading List (owner's
+          # request, 2026-12-04, after it first appeared in the row of apps instead).
+          NSExtensionPointIdentifier: com.apple.ui-services
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
           NSExtensionAttributes:
             # Offered for a link, a web page, or text that may hold a link.
