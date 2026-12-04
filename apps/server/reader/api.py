@@ -410,7 +410,7 @@ def save_page(request: HttpRequest, body: FeedIn) -> Status[dict[str, Any]] | St
     try:
         saved = pages.save(body.url)
     except feeds.FeedProblem as problem:
-        activity.note(Source.WEB, body.url, problem=str(problem))
+        activity.note(Source.WEB, feeds.with_scheme(body.url), problem=str(problem))
         return Status(422, Error(detail=str(problem)))
     activity.note(Source.WEB, saved.url or body.url, found=1)
     return Status(201, _row(saved))
