@@ -1210,6 +1210,11 @@ test('rss: choosing a feed and an article', async ({ page }) => {
   // An image that cannot be had says so where it would have been.
   const missing = page.getByText('An image could not be loaded: The month view it replaces');
   await missing.scrollIntoViewIfNeeded();
+  // The line across the top follows the scrolling: the picture is taken once it has.
+  await expect(page.getByRole('progressbar', { name: 'Read so far' })).not.toHaveAttribute(
+    'aria-valuenow',
+    '0',
+  );
   await expect(page).toHaveScreenshot('rss-article-end-dark.png');
   expect(await axeFailures(page)).toEqual([]);
 
