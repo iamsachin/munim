@@ -123,11 +123,14 @@ item(
     Source.WEB,
     "https://essays.example/great-work",
     "How to do great work",
-    "<p>The first step is to decide what to work on. The work you choose needs to have three qualities.</p>",
+    # Long, and half read: its place is kept, and it is opened there again.
+    "<p>The first step is to decide what to work on. The work you choose needs to have three qualities.</p>"
+    + "".join(f"<p>Part {n}. Curiosity is the best guide: follow what you find most interesting, and keep going past the point where others stop, because the frontier is nearer than it looks from far away.</p>" for n in range(1, 45)),
     26,
     url="https://essays.example/great-work",
     origin="essays.example",
     later_at=now - timedelta(hours=20),
+    progress=0.5,
 )
 item(
     Source.HACKER_NEWS,

@@ -100,7 +100,15 @@ struct ItemRow: View {
                     .foregroundStyle(theme.ink)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
-                Text(facts).font(.mono(12)).foregroundStyle(theme.mute).lineLimit(1)
+                HStack(spacing: 6) {
+                    if begun {
+                        // A long item that was begun: how much of it is read, as a short bar.
+                        Capsule().fill(theme.line).frame(width: 40, height: 3)
+                            .overlay(alignment: .leading) { Capsule().fill(theme.accent).frame(width: 40 * item.progress, height: 3) }
+                            .accessibilityHidden(true)
+                    }
+                    Text(facts).font(.mono(12)).foregroundStyle(theme.mute).lineLimit(1)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let thumb = item.thumb, let server = session.server {
@@ -127,12 +135,16 @@ struct ItemRow: View {
         .accessibilityValue(item.unread ? "Unread" : "")
     }
 
+    /// Begun and not finished: it says how much is left in place of how long it is.
+    private var begun: Bool { started(minutes: item.minutes, video: item.media == .video, progress: item.progress) }
+
     private var facts: String {
         [
+            begun ? "\(minutesLeft(minutes: item.minutes, progress: item.progress)) min left" : "",
             item.origin,
             item.sub,
             item.replies > 0 ? "\(item.replies) \(item.replies == 1 ? "reply" : "replies")" : "",
-            item.minutes > 0 && item.replies == 0 && item.media != .video ? "\(item.minutes) min" : "",
+            !begun && item.minutes > 0 && item.replies == 0 && item.media != .video ? "\(item.minutes) min" : "",
             age(of: item.publishedAt),
         ]
         .filter { !$0.isEmpty }

@@ -151,3 +151,24 @@ func topOf(_ fresh: [Api.ItemOut], _ count: Int = 8) -> [Api.ItemOut] {
     Array(fresh.filter { $0.media != .video }.sorted { ($0.replies, $0.publishedAt) > ($1.replies, $1.publishedAt) }.prefix(count))
 }
 
+// How far a long item has been read (owner's request, 2026-12-04): the web app's rules
+// (`reader/progress.tsx`), with their cases.
+
+/// Whether the owner's place in an item is kept: five minutes or more of reading, and read, not watched.
+func tracked(minutes: Int, video: Bool) -> Bool { minutes >= 5 && !video }
+
+/// Begun and not finished: it has a place to go on from.
+func started(minutes: Int, video: Bool, progress: Double) -> Bool {
+    tracked(minutes: minutes, video: video) && progress > 0.02 && progress < 0.98
+}
+
+/// The minutes still to read, at the pace the whole was reckoned at. Never less than one.
+func minutesLeft(minutes: Int, progress: Double) -> Int {
+    max(1, Int((Double(minutes) * (1 - progress)).rounded(.up)))
+}
+
+/// "1,670 words · 7 min": how long a thing is.
+func lengthOf(words: Int, minutes: Int) -> String {
+    "\(words.formatted(.number.locale(Locale(identifier: "en_US")))) \(words == 1 ? "word" : "words") · \(minutes) min"
+}
+

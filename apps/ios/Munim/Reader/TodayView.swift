@@ -261,7 +261,9 @@ struct TodayView: View {
                                 .alignmentGuide(.firstTextBaseline) { $0[.top] + 13 }
                             Text(item.title).font(.sans(16)).lineLimit(1)
                             Spacer(minLength: 0)
-                            Text("\(item.minutes) min").font(.mono(12.5)).foregroundStyle(theme.mute)
+                            Text(started(minutes: item.minutes, video: item.media == .video, progress: item.progress) ? "\(minutesLeft(minutes: item.minutes, progress: item.progress)) min left" : "\(item.minutes) min")
+                                .font(.mono(12.5))
+                                .foregroundStyle(theme.mute)
                         }
                         .frame(minHeight: 44)
                         .contentShape(.rect)

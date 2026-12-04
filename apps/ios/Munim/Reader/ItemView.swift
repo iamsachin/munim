@@ -70,6 +70,13 @@ struct ItemView: View {
     @State private var editing: Editing?
     @State private var removing = false
     @State private var shownFocus = false
+    /// How far down the owner is, from 0 to 1; where the item is, as the scroll view places it;
+    /// how far it can be scrolled; and whether it has been brought to where it was left.
+    @State private var read = 0.0
+    @State private var position = ScrollPosition()
+    @State private var room: CGFloat = 0
+    @State private var settled = false
+    @State private var telling: Task<Void, Never>?
 
     private var id: Int { opened.id }
 
@@ -130,13 +137,20 @@ struct ItemView: View {
             }
         })
         let folds = foldsOf(item.comments.map { ($0.depth, $0.folded) }, open: seen)
+        // A long item keeps the owner's place, and is opened there again.
+        let video = item.media == .video
+        let kept = tracked(minutes: item.minutes, video: video)
+        let length = [
+            video ? "" : lengthOf(words: item.words, minutes: item.minutes),
+            kept && started(minutes: item.minutes, video: video, progress: read) ? "\(minutesLeft(minutes: item.minutes, progress: read)) min left" : "",
+        ]
         return ScrollViewReader { scroll in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     Text(item.title)
                         .font(.sans(22, .semibold, relativeTo: .title2))
                         .accessibilityAddTraits(.isHeader)
-                    Text([item.sub, item.minutes > 0 && item.media != .video ? "\(item.minutes) min" : "", age(of: item.publishedAt)].filter { !$0.isEmpty }.joined(separator: " · "))
+                    Text(([item.sub] + length + [age(of: item.publishedAt)]).filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.mono(12))
                         .foregroundStyle(theme.mute)
                     Blocks(blocks: item.blocks.map(\.block), links: links, watch: URL(string: item.url), marks: marks[0], actions: actions)
@@ -177,14 +191,57 @@ struct ItemView: View {
                 .padding(.horizontal, 20)
                 .padding(.vertical, 16)
             }
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: [CGFloat].self) { place in
+                // How far down it is, and how far down it can go.
+                [place.contentOffset.y + place.contentInsets.top, place.contentSize.height + place.contentInsets.top + place.contentInsets.bottom - place.containerSize.height]
+            } action: { _, now in
+                room = now[1]
+                guard kept, settled, now[1] > 0 else { return }
+                let at = min(1, max(0, now[0] / now[1]))
+                read = at
+                // Told once the scrolling has paused, not for every line that goes by.
+                telling?.cancel()
+                telling = Task {
+                    try? await Task.sleep(for: .milliseconds(800))
+                    if !Task.isCancelled { await reader.note(id, progress: (at * 1000).rounded() / 1000) }
+                }
+            }
+            .overlay(alignment: .top) {
+                if kept {
+                    // How far through it the owner is, as a line under the bar.
+                    GeometryReader { across in
+                        Rectangle().fill(theme.accent).frame(width: across.size.width * read, height: 2)
+                    }
+                    .frame(height: 2)
+                    .accessibilityElement()
+                    .accessibilityLabel("Read so far")
+                    .accessibilityValue("\(Int((read * 100).rounded())) percent")
+                }
+            }
             .task(id: item.id) {
                 // Once: brought to the highlight it was opened at, or to what the search found.
-                guard !shownFocus, opened.highlight != nil || !opened.search.isEmpty || !opened.quote.isEmpty, let place = focus(in: marks, highlight: opened.highlight) else { return }
-                shownFocus = true
-                // A reply far down is not drawn yet: the list is brought to it first, then to the words.
-                if let reply = place.reply { scroll.scrollTo(reply, anchor: .top) }
-                try? await Task.sleep(for: .milliseconds(150))
-                withAnimation { scroll.scrollTo(place, anchor: .center) }
+                if !shownFocus, opened.highlight != nil || !opened.search.isEmpty || !opened.quote.isEmpty, let place = focus(in: marks, highlight: opened.highlight) {
+                    shownFocus = true
+                    // A reply far down is not drawn yet: the list is brought to it first, then to the words.
+                    if let reply = place.reply { scroll.scrollTo(reply, anchor: .top) }
+                    try? await Task.sleep(for: .milliseconds(150))
+                    withAnimation { scroll.scrollTo(place, anchor: .center) }
+                    settled = true
+                    return
+                }
+                guard !settled else { return }
+                // Otherwise a long item that was begun is brought to where it was left. What is
+                // below is not all drawn yet, so the place is found again as it settles.
+                if started(minutes: item.minutes, video: video, progress: item.progress) {
+                    let left = item.progress
+                    for _ in 0..<4 {
+                        try? await Task.sleep(for: .milliseconds(150))
+                        if room > 0 { position.scrollTo(y: left * room) }
+                    }
+                    read = left
+                }
+                settled = true
             }
         }
         .foregroundStyle(theme.ink)
