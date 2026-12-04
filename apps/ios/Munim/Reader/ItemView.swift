@@ -63,7 +63,7 @@ struct ItemView: View {
                 Text(item.title)
                     .font(.sans(22, .semibold, relativeTo: .title2))
                     .accessibilityAddTraits(.isHeader)
-                Text([item.sub, item.minutes > 0 ? "\(item.minutes) min" : "", age(of: item.publishedAt)].filter { !$0.isEmpty }.joined(separator: " · "))
+                Text([item.sub, item.minutes > 0 && item.media != .video ? "\(item.minutes) min" : "", age(of: item.publishedAt)].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.mono(12))
                     .foregroundStyle(theme.mute)
                 Blocks(

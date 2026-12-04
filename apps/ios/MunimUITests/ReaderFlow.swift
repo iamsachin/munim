@@ -77,6 +77,11 @@ import XCTest
         shot("06-article")
         app.navigationBars.buttons.firstMatch.tap()
 
+        row("Building a home server").tap()
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Twelve units")).firstMatch.waitForExistence(timeout: 10))
+        shot("06b-video")
+        app.navigationBars.buttons.firstMatch.tap()
+
         app.tabBars.buttons["Library"].tap()
         XCTAssert(app.navigationBars["Library"].waitForExistence(timeout: 5))
         shot("07-library")

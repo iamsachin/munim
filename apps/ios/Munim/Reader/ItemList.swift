@@ -81,6 +81,7 @@ struct ItemList<Header: View>: View {
 
 struct ItemRow: View {
     @Environment(\.theme) private var theme
+    @Environment(Session.self) private var session
     let item: Api.ItemOut
 
     var body: some View {
@@ -95,6 +96,20 @@ struct ItemRow: View {
                 Text(facts).font(.mono(12)).foregroundStyle(theme.mute).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            if let thumb = item.thumb, let server = session.server {
+                // The still of a video or a picture post, asked of the owner's Munim like any picture.
+                AsyncImage(url: URL(string: thumb, relativeTo: server)) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        theme.card
+                    }
+                }
+                .frame(width: 96, height: 54)
+                .clipShape(.rect(cornerRadius: 5))
+                .alignmentGuide(.firstTextBaseline) { $0[.top] + 14 }
+                .accessibilityHidden(true)
+            }
             if item.savedAt != nil {
                 Image(systemName: "bookmark.fill").font(.system(size: 11)).foregroundStyle(theme.accent).accessibilityLabel("Saved")
             }
