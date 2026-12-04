@@ -2750,3 +2750,43 @@ test('history: back and forward step through what was visited, and never leave M
   await expect(forward).toBeDisabled();
   expect(await axeFailures(page)).toEqual([]);
 });
+
+test('progress: a long article opens where it was left, says how much is left, and keeps the place', async ({
+  page,
+}) => {
+  await open(page, '/rss');
+  const pane = page.getByRole('article');
+  const bar = page.getByRole('progressbar', { name: 'Read so far' });
+  // It was left 64% of the way down: it opens there, and says how long it is and what is left.
+  await expect(pane.getByRole('heading', { level: 2 })).toHaveText(
+    'Designing a calendar that does less',
+  );
+  await expect.poll(() => pane.evaluate((el) => el.scrollTop)).toBeGreaterThan(30);
+  await expect(bar).toHaveAttribute('aria-valuenow', '64');
+  await expect(pane).toContainText('1,823 words · 8 min · 3 min left');
+  // Its row in the list says the same, in place of its whole length.
+  const row = page.getByRole('button', { name: /Designing a calendar that does less/ });
+  await expect(row).toContainText('3 min left');
+  expect(await axeFailures(page)).toEqual([]);
+
+  // Reading on moves the line, and once the scrolling has paused the place is kept.
+  const told = page.waitForRequest(
+    (request) => request.method() === 'PATCH' && /\/api\/items\/18$/.test(request.url()),
+  );
+  await pane.evaluate((el) => {
+    el.scrollTo({ top: el.scrollHeight });
+  });
+  await expect(bar).toHaveAttribute('aria-valuenow', '100');
+  expect((await told).postDataJSON()).toEqual({ progress: 1 });
+  // Finished, it has no place to go on from: its row says its length again.
+  await expect(row).not.toContainText('min left');
+  await expect(row).toContainText('8 min');
+
+  // A short read has no line: there is nothing to come back to.
+  await page.getByRole('button', { name: /^Release notes/ }).click();
+  await expect(pane.getByRole('heading', { level: 2 })).toHaveText(
+    'Reader 4.2: faster full-text search',
+  );
+  await expect(pane).toContainText('443 words · 2 min');
+  await expect(bar).toHaveCount(0);
+});

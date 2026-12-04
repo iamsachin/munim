@@ -96,7 +96,12 @@ class ItemOut(Schema):
     sub: str
     replies: int
     published_at: datetime
+    # How long it is: its words (the replies of a discussion count), and the minutes they take
+    # an average reader.
+    words: int
     minutes: int
+    # How far the owner has read, from 0 to 1 of the way down.
+    progress: float
     unread: bool
     # When it was saved or queued for later; null if it is not.
     saved_at: datetime | None
@@ -251,6 +256,8 @@ class ItemPatch(Schema):
     read: bool | None = None
     saved: bool | None = None
     later: bool | None = None
+    # How far down the owner has read, from 0 to 1.
+    progress: float | None = Field(default=None, ge=0, le=1)
 
 
 class ConnectionOut(Schema):
@@ -328,8 +335,10 @@ def _row(item: Item) -> dict[str, Any]:
         "sub": item.sub,
         "replies": item.replies,
         "published_at": item.published_at,
-        # A discussion is read too: its replies count towards the time.
+        # A discussion is read too: its replies count towards the length and the time.
+        "words": len(f"{item.body} {item.said}".split()),
         "minutes": feeds.minutes(f"{item.body} {item.said}"),
+        "progress": item.progress,
         "unread": item.read_at is None,
         "saved_at": item.saved_at,
         "later_at": item.later_at,
@@ -662,7 +671,8 @@ def feed_icon(request: HttpRequest, feed_id: int) -> HttpResponse:
 
 @router.patch("/items/{item_id}", response=ItemOut)
 def change_item(request: HttpRequest, item_id: int, body: ItemPatch) -> ItemOut:
-    """Marks an item read or unread, saved or not, queued for later or not."""
+    """Marks an item read or unread, saved or not, queued for later or not, and notes how far
+    the owner has read."""
     item = get_object_or_404(Item.objects.select_related("feed"), pk=item_id)
     now = timezone.now()
     changed = []
@@ -679,6 +689,9 @@ def change_item(request: HttpRequest, item_id: int, body: ItemPatch) -> ItemOut:
                 # What is saved is kept whole: the worker fetches its pictures, even ones
                 # that were never shown.
                 tasks.keep_pictures.defer(item_id=item.pk)
+    if body.progress is not None:
+        item.progress = body.progress
+        changed.append("progress")
     # Only the marks: a discussion's row is hundreds of kilobytes to write back whole.
     item.save(update_fields=changed)
     return ItemOut(**_row(item))

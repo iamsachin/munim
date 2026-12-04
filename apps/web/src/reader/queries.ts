@@ -81,6 +81,27 @@ export function useChangeItem() {
   });
 }
 
+/**
+ * Notes how far down an item the owner has read. Written into the lists and the open item that
+ * hold it, as any change to an item is; nothing else could have changed, so nothing is asked for.
+ */
+export function useNoteProgress() {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, progress }: { id: number; progress: number }) =>
+      api.changeItem(id, { progress }),
+    onSuccess: (item) => {
+      queries.setQueriesData<Item[]>({ queryKey: ['items'] }, (rows) =>
+        rows?.map((row) => (row.id === item.id ? item : row)),
+      );
+      queries.setQueriesData<ItemDetail>(
+        { queryKey: ['item', item.id] },
+        (open) => open && { ...open, ...item },
+      );
+    },
+  });
+}
+
 /** Every highlight, newest first. Shared by the Highlights screen and Today. */
 export const useHighlights = () => useQuery({ queryKey: ['highlights'], queryFn: api.highlights });
 

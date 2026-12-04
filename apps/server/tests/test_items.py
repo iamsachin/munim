@@ -46,7 +46,7 @@ def the(client: Client, word: str) -> dict[str, Any]:
     return next(i for i in client.get("/api/items").json() if i["title"].startswith(word))
 
 
-def change(client: Client, item: dict[str, Any], **body: bool) -> dict[str, Any]:
+def change(client: Client, item: dict[str, Any], **body: bool | float) -> dict[str, Any]:
     response = client.patch(f"/api/items/{item['id']}", body, "application/json")
     assert response.status_code == 200
     return dict(response.json())
@@ -63,7 +63,9 @@ def test_the_stream_lists_items_newest_first(stream: Client) -> None:
         "sub": "",
         "replies": 0,
         "published_at": "2026-11-14T11:00:00Z",
+        "words": first["words"],
         "minutes": 1,
+        "progress": 0.0,
         "unread": True,
         "saved_at": None,
         "later_at": None,
@@ -245,6 +247,23 @@ def test_reading_saving_and_queueing_are_separate_and_reversible(stream: Client)
     undone = change(stream, sync, read=False, saved=False, later=False)
     assert (undone["unread"], undone["saved_at"], undone["later_at"]) == (True, None, None)
     assert titles(stream, "?show=saved") == []
+
+
+def test_how_far_the_owner_has_read_is_kept_and_its_length_is_told(stream: Client) -> None:
+    sync = the(stream, "Sync")
+    # Its length is its words, and the minutes they take: the same words are counted for both.
+    words = len(Item.objects.get(pk=sync["id"]).body.split())
+    assert (sync["words"], sync["progress"]) == (words, 0.0) and words > 0
+    assert change(stream, sync, progress=0.64)["progress"] == 0.64
+    # Kept beside the other marks, which it does not touch; and it is what a list says too.
+    assert change(stream, sync, saved=True)["progress"] == 0.64
+    assert the(stream, "Sync")["progress"] == 0.64
+    assert stream.get(f"/api/items/{sync['id']}").json()["progress"] == 0.64
+    # It is a part of the way down: nothing below the top or past the end.
+    for wrong in (-0.1, 1.5, "half"):
+        refused = stream.patch(f"/api/items/{sync['id']}", {"progress": wrong}, "application/json")
+        assert refused.status_code == 422
+    assert the(stream, "Sync")["progress"] == 0.64
 
 
 def test_saving_again_keeps_the_time_it_was_first_saved(stream: Client) -> None:

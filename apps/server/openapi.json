@@ -676,7 +676,7 @@
             }
           }
         },
-        "description": "Marks an item read or unread, saved or not, queued for later or not.",
+        "description": "Marks an item read or unread, saved or not, queued for later or not, and notes how far\nthe owner has read.",
         "tags": ["reader"],
         "requestBody": {
           "content": {
@@ -1777,7 +1777,9 @@
           "sub": { "title": "Sub", "type": "string" },
           "replies": { "title": "Replies", "type": "integer" },
           "published_at": { "format": "date-time", "title": "Published At", "type": "string" },
+          "words": { "title": "Words", "type": "integer" },
           "minutes": { "title": "Minutes", "type": "integer" },
+          "progress": { "title": "Progress", "type": "number" },
           "unread": { "title": "Unread", "type": "boolean" },
           "saved_at": {
             "anyOf": [{ "format": "date-time", "type": "string" }, { "type": "null" }],
@@ -1802,7 +1804,9 @@
           "sub",
           "replies",
           "published_at",
+          "words",
           "minutes",
+          "progress",
           "unread",
           "saved_at",
           "later_at",
@@ -1927,7 +1931,9 @@
           "sub": { "title": "Sub", "type": "string" },
           "replies": { "title": "Replies", "type": "integer" },
           "published_at": { "format": "date-time", "title": "Published At", "type": "string" },
+          "words": { "title": "Words", "type": "integer" },
           "minutes": { "title": "Minutes", "type": "integer" },
+          "progress": { "title": "Progress", "type": "number" },
           "unread": { "title": "Unread", "type": "boolean" },
           "saved_at": {
             "anyOf": [{ "format": "date-time", "type": "string" }, { "type": "null" }],
@@ -2001,7 +2007,9 @@
           "sub",
           "replies",
           "published_at",
+          "words",
           "minutes",
+          "progress",
           "unread",
           "saved_at",
           "later_at",
@@ -2103,7 +2111,11 @@
         "properties": {
           "read": { "anyOf": [{ "type": "boolean" }, { "type": "null" }], "title": "Read" },
           "saved": { "anyOf": [{ "type": "boolean" }, { "type": "null" }], "title": "Saved" },
-          "later": { "anyOf": [{ "type": "boolean" }, { "type": "null" }], "title": "Later" }
+          "later": { "anyOf": [{ "type": "boolean" }, { "type": "null" }], "title": "Later" },
+          "progress": {
+            "anyOf": [{ "maximum": 1, "minimum": 0, "type": "number" }, { "type": "null" }],
+            "title": "Progress"
+          }
         },
         "title": "ItemPatch",
         "type": "object"
