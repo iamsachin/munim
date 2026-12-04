@@ -86,6 +86,11 @@ def test_a_digest_is_written_from_what_came_in_and_names_only_what_it_was_given(
     thread, article = (s["cites"][0] for s in weekly["sections"])
     assert (thread["opening"], thread["replies"], thread["thumb"]) == ("", 0, None)
     assert article["opening"] == "Sync protocols should be boring. Clever ones lose data."
+    # An article's first picture stands for it, as a video's still does.
+    library["sync"].blocks = [{"type": "image", "src": "https://wire.example/a.png", "alt": ""}]
+    library["sync"].save()
+    pictured = owner_client.get("/api/digests").json()["weekly"]["sections"][1]["cites"][0]
+    assert pictured["thumb"] == f"/api/items/{library['sync'].pk}/images/0"
     # The call is on the record as Digest's.
     assert Usage.objects.get().feature == "digest"
     # An item that has gone since is still named, but can no longer be opened.

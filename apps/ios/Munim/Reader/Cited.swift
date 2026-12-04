@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// An item a digest names, as a card that says what it is (owner's request, 2026-12-04; the web
-/// app's `Cited`): its title, the first words of its own text, where it is from and how many
-/// replied, and its still if it has one. The words are the item's own, never a model's.
+/// app's `Cited`): its picture on the left if it has one, its title, the first words of its own
+/// text, and where it is from with how many replied. The words are the item's own, never a model's.
 struct Cited: View {
     @Environment(\.theme) private var theme
     @Environment(Session.self) private var session
@@ -14,8 +14,24 @@ struct Cited: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            SourceTag(source: cite.source.rawValue, icon: cite.icon, size: 16).padding(.top, 3)
+        HStack(alignment: .top, spacing: 12) {
+            // Its picture, a video's still or an article's first one, asked of the owner's Munim
+            // like any picture. Without one, its source's icon stands in the same place.
+            let picture = cite.thumb.flatMap { thumb in session.server.flatMap { URL(string: thumb, relativeTo: $0) } }
+            Group {
+                if let picture {
+                    AsyncImage(url: picture) { phase in
+                        if let image = phase.image { image.resizable().scaledToFill() } else { theme.bg }
+                    }
+                } else {
+                    SourceTag(source: cite.source.rawValue, icon: cite.icon, size: 18)
+                }
+            }
+            .frame(width: 88, height: 50)
+            .background(theme.bg)
+            .clipShape(.rect(cornerRadius: 5))
+            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(theme.line))
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(cite.title).font(.sans(15.5, .medium)).lineLimit(2).multilineTextAlignment(.leading)
                 if let opening = cite.opening, !opening.isEmpty {
@@ -25,23 +41,15 @@ struct Cited: View {
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                 }
-                if !from.isEmpty {
+                HStack(spacing: 6) {
+                    // Beside a picture, the source is said here.
+                    if picture != nil { SourceTag(source: cite.source.rawValue, icon: cite.icon, size: 13) }
                     Text(from).font(.mono(11.5)).foregroundStyle(theme.mute).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
-            if let thumb = cite.thumb, let server = session.server {
-                // The still of a video or a picture post, asked of the owner's Munim like any picture.
-                AsyncImage(url: URL(string: thumb, relativeTo: server)) { phase in
-                    if let image = phase.image { image.resizable().scaledToFill() } else { theme.bg }
-                }
-                .frame(width: 96, height: 54)
-                .clipShape(.rect(cornerRadius: 5))
-                .accessibilityHidden(true)
-            }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
+        .padding(10)
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .background(theme.card, in: .rect(cornerRadius: 6))
         .contentShape(.rect)
