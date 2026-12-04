@@ -2719,3 +2719,34 @@ test('digest: an item it names says what it is, in its own words, and opens', as
   await article.click();
   await expect(page).toHaveURL(/\/stream\?item=\d+$/);
 });
+
+test('history: back and forward step through what was visited, and never leave Munim', async ({
+  page,
+}) => {
+  await open(page, '/today');
+  const history = page.getByRole('group', { name: 'History' });
+  const back = history.getByRole('button', { name: 'Back' });
+  const forward = history.getByRole('button', { name: 'Forward' });
+  // Nothing was visited before this, so there is nowhere to go either way.
+  await expect(back).toBeDisabled();
+  await expect(forward).toBeDisabled();
+
+  await page.getByRole('link', { name: /^Stream/ }).click();
+  await page.getByRole('link', { name: /^Saved/ }).click();
+  await expect(page).toHaveURL(/\/saved$/);
+  await expect(back).toBeEnabled();
+  await expect(forward).toBeDisabled();
+
+  await back.click();
+  await expect(page).toHaveURL(/\/stream$/);
+  await expect(forward).toBeEnabled();
+  await back.click();
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(back).toBeDisabled();
+
+  await forward.click();
+  await forward.click();
+  await expect(page).toHaveURL(/\/saved$/);
+  await expect(forward).toBeDisabled();
+  expect(await axeFailures(page)).toEqual([]);
+});

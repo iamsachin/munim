@@ -1,3 +1,4 @@
+import { History } from './History';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useAsk } from '../reader/queries';
@@ -42,6 +43,7 @@ export function AskBar() {
           Ask
         </Button>
       </form>
+      <History />
     </header>
   );
 }
