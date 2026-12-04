@@ -6,8 +6,10 @@ posts come back, the most relevant first. They become items like any other, each
 its watch. The owner's X developer app pays, with a token they paste into Connections.
 """
 
+import html
 import re
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import httpx
 from django.utils import timezone
@@ -27,16 +29,52 @@ TITLE_CHARACTERS = 140
 EPOCH_MS = 1288834974657
 
 _ACCOUNT = re.compile(r"@?([A-Za-z0-9_]{1,15})")
+# X writes every address in a post as one of its own short ones, and says beside the post what
+# each stands for.
+_SHORT = re.compile(r"https://t\.co/\w+")
+_BLANK_LINES = re.compile(r"\n\s*\n")
 
 REJECTED = "X rejected the token. Replace it under Connections."
 UNREACHABLE = "X could not be reached."
 UNREADABLE = "X sent something Munim could not read."
 
 
+class _Url(BaseModel):
+    """What one of X's short addresses stands for: a page, or one of the post's own pictures."""
+
+    url: str
+    expanded_url: str = ""
+    media_key: str = ""
+
+
+class _Entities(BaseModel):
+    urls: list[_Url] = []
+
+
+class _Note(BaseModel):
+    """The whole of a long post, which `text` only begins."""
+
+    text: str = ""
+    entities: _Entities = _Entities()
+
+
+class _Attachments(BaseModel):
+    media_keys: list[str] = []
+
+
+class _Counts(BaseModel):
+    reply_count: int = 0
+    like_count: int = 0
+
+
 class _Post(BaseModel):
     id: str
     text: str
     author_id: str = ""
+    entities: _Entities = _Entities()
+    note_tweet: _Note | None = None
+    attachments: _Attachments = _Attachments()
+    public_metrics: _Counts = _Counts()
 
 
 class _User(BaseModel):
@@ -44,8 +82,18 @@ class _User(BaseModel):
     username: str
 
 
+class _Media(BaseModel):
+    media_key: str
+    type: str = ""
+    # A photo's own address; a video or a GIF has only a still.
+    url: str = ""
+    preview_image_url: str = ""
+    alt_text: str = ""
+
+
 class _Includes(BaseModel):
     users: list[_User] = []
+    media: list[_Media] = []
 
 
 class _Found(BaseModel):
@@ -96,8 +144,13 @@ def _search(client: httpx.Client, token: str, watch: Watch, since: datetime) -> 
             "max_results": MOST_A_DAY,
             "sort_order": "relevancy",
             "start_time": since.strftime("%Y-%m-%dT%H:%M:%SZ"),
-            # Who wrote each post: without it there is only a number.
-            "expansions": "author_id",
+            # Who wrote each post, and its pictures: both come beside the posts in this one
+            # answer. Nothing here asks for another post (a quoted one, a reply): those are
+            # charged for as posts.
+            "expansions": "author_id,attachments.media_keys",
+            # What each short address stands for, a long post whole, and how many replied and liked.
+            "tweet.fields": "entities,note_tweet,attachments,public_metrics",
+            "media.fields": "type,url,preview_image_url,alt_text",
         },
         headers={"Authorization": f"Bearer {token}"},
     )
@@ -114,27 +167,89 @@ def _search(client: httpx.Client, token: str, watch: Watch, since: datetime) -> 
         raise Problem(UNREADABLE) from None
 
 
+def _spans(text: str, urls: dict[str, _Url]) -> list[dict[str, Any]]:
+    """A stretch of a post as runs of text and links. Each of X's short addresses becomes the
+    address it stands for, as a link whose words are that address, so that it is shown as any
+    bare address is: by its page's title. One that stands for the post's own picture is left
+    out, because the picture is shown."""
+    spans: list[dict[str, Any]] = []
+    at = 0
+    for short in _SHORT.finditer(text):
+        if short.start() > at:
+            spans.append({"text": text[at : short.start()]})
+        known = urls.get(short.group())
+        if known is None or not (known.media_key or known.expanded_url):
+            spans.append({"text": short.group(), "href": short.group()})
+        elif not known.media_key:
+            spans.append({"text": known.expanded_url, "href": known.expanded_url})
+        at = short.end()
+    if at < len(text):
+        spans.append({"text": text[at:]})
+    # No space is left hanging where a picture's address was taken out.
+    if spans and "href" not in spans[-1]:
+        spans[-1]["text"] = spans[-1]["text"].rstrip()
+    return [span for span in spans if span["text"]]
+
+
+def _plain(spans: list[dict[str, Any]]) -> str:
+    return "".join(span["text"] for span in spans).strip()
+
+
+def shown(post: _Post, media: dict[str, _Media]) -> tuple[str, str, list[dict[str, Any]]]:
+    """A post as Munim keeps it: its title, its words for the search, and its blocks. The title
+    is its first line; where that is the whole line, the text goes on after it, so that the
+    line is not read twice. Its pictures follow its words; a video is its still."""
+    note = post.note_tweet if post.note_tweet and post.note_tweet.text else None
+    # X writes &, < and > as HTML does, in a text that is not HTML.
+    text = html.unescape(note.text if note else post.text).strip()
+    urls = {url.url: url for url in [*post.entities.urls, *(note.entities.urls if note else [])]}
+
+    first, _, rest = text.partition("\n")
+    opening = _plain(_spans(first, urls))
+    cut = len(opening) > TITLE_CHARACTERS
+    title = f"{opening[:TITLE_CHARACTERS]}…" if cut else opening
+    blocks: list[dict[str, Any]] = []
+    for paragraph in _BLANK_LINES.split(text if cut or not opening else rest):
+        spans = _spans(paragraph.strip(), urls)
+        if spans:
+            blocks.append({"type": "paragraph", "spans": spans})
+    for key in post.attachments.media_keys:
+        picture = media.get(key)
+        src = picture and (picture.url or picture.preview_image_url)
+        if picture and src:
+            alt = picture.alt_text or ("" if picture.type == "photo" else "A video's still")
+            blocks.append({"type": "image", "src": src, "alt": alt[:300]})
+    body = "\n\n".join(_plain(_spans(part, urls)) for part in _BLANK_LINES.split(text))
+    return title or "A post on X", body, blocks
+
+
 def look(watch: Watch, token: str, client: httpx.Client, now: datetime) -> None:
     """Asks X for the past day's posts for one watch, and keeps each as an item that matches
     it. A post already held is not made twice."""
     found = _search(client, token, watch, now - EVERY)
     names = {user.id: user.username for user in found.includes.users}
+    media = {picture.media_key: picture for picture in found.includes.media}
     for post in found.data[:MOST_A_DAY]:
         if not post.id.isdigit():
             continue
         name = names.get(post.author_id, "")
-        first = post.text.strip().split("\n", 1)[0]
-        title = first if len(first) <= TITLE_CHARACTERS else f"{first[:TITLE_CHARACTERS]}…"
+        title, body, blocks = shown(post, media)
+        likes = post.public_metrics.like_count
         item, _ = Item.objects.update_or_create(
             source=Source.X,
             feed=None,
             guid=post.id,
             defaults={
                 "url": f"https://x.com/{name or 'i/web'}/status/{post.id}",
-                "title": title or "A post on X",
-                "body": post.text,
-                "blocks": [{"type": "paragraph", "spans": [{"text": post.text}]}],
+                "title": title,
+                "body": body,
+                "blocks": blocks,
                 "origin": f"@{name}" if name else "X",
+                "sub": f"{likes} {'like' if likes == 1 else 'likes'}" if likes else "",
+                # How many replied is known; the replies themselves are not fetched, because
+                # X charges for each one as a post.
+                "replies": post.public_metrics.reply_count,
+                "media": "Image" if any(block["type"] == "image" for block in blocks) else "",
                 "published_at": made_at(post.id),
             },
         )

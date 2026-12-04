@@ -737,7 +737,11 @@ function Thread({
             {/* A feed article has no replies to wait for, so it does not say "none yet". */}
             {it.comments.length === 0 && !isArticle && (
               <EmptyState compact>
-                {it.source === 'YT' ? EMPTY.youtubeComments : EMPTY.replies}
+                {it.source === 'YT'
+                  ? EMPTY.youtubeComments
+                  : it.source === 'X'
+                    ? EMPTY.xReplies
+                    : EMPTY.replies}
               </EmptyState>
             )}
           </div>

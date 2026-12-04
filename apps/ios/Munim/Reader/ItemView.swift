@@ -142,6 +142,14 @@ struct ItemView: View {
                     Blocks(blocks: item.blocks.map(\.block), links: links, watch: URL(string: item.url), marks: marks[0], actions: actions)
                         .padding(.top, 4)
 
+                    if item.source == .x, item.comments.isEmpty {
+                        // How many replied is known; the replies are not fetched, and it says why (the web's words).
+                        SectionLabel("\(item.replies) \(item.replies == 1 ? "reply" : "replies") on X")
+                            .padding(.top, 14)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .overlay(alignment: .top) { Rectangle().fill(theme.line).frame(height: 1) }
+                        Quiet("Replies on X are not fetched: X charges for each one.")
+                    }
                     if !item.comments.isEmpty {
                         SectionLabel("\(item.comments.count) \(item.comments.count == 1 ? "reply" : "replies")")
                             .padding(.top, 14)
