@@ -71,7 +71,8 @@ def test_a_page_saved_is_a_line_whether_kept_or_refused(owner_client: Client, we
     web(page())
     assert post(owner_client, "pages", {"url": "lowtech.example/notebook"}).status_code == 201
     web(page(b"<html><body><p>Too short.</p></body></html>"))
-    refused = post(owner_client, "pages", {"url": "https://thin.example/"})
+    # The address is logged whole, as the one kept is, however it was typed.
+    refused = post(owner_client, "pages", {"url": "thin.example/"})
     assert refused.status_code == 422
     assert lines() == [
         ("WEB", "https://lowtech.example/notebook", 1, ""),
