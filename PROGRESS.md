@@ -152,6 +152,7 @@ Left out: automatic summaries, an original-email view, text-to-speech, public li
 ## Digest cards
 
 - [x] An item a digest names is a card with its own opening words, where it is from, its replies and its still, on Digest and Today, in the web app and the iPhone app (approved by the owner, 2026-12-04)
+- [x] The card's picture fills its left side; an item with no picture of its own gets the one its page publishes for link previews, looked for once by the digest task
 
 ## 6. The iPhone app
 

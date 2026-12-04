@@ -3601,7 +3601,7 @@
         "type": "object"
       },
       "DigestCite": {
-        "description": "An item a digest names, with what it is, as it is now: the first words of its own text,\nits still if it has one, and how many replied. Empty for an item that has gone.",
+        "description": "An item a digest names, with what it is, as it is now: the first words of its own text,\nits first picture if it has one (an article's as well as a video's still), and how many\nreplied. Empty for an item that has gone.",
         "properties": {
           "item_id": {
             "title": "Item Id",

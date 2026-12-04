@@ -119,6 +119,9 @@ class Item(models.Model):
     media = models.CharField(max_length=5, blank=True)
     # How many replies the source says it has, which can be more than are kept below.
     replies = models.PositiveIntegerField(default=0)
+    # The picture its page publishes for link previews, for an item with no picture of its own
+    # (see `reader/previews.py`): null until it has been looked for, empty if the page has none.
+    preview = models.URLField(max_length=2000, null=True, blank=True)  # noqa: DJ001  not looked for is not none found
     # The discussion, flattened in reading order: who, at, depth, blocks.
     comments = models.JSONField(default=list, blank=True)
     # The words of the discussion, as plain text, so that search finds what was said in
