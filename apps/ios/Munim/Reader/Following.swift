@@ -22,6 +22,13 @@ extension Reader {
         await loadCounts()
     }
 
+    func loadChecked() async {
+        await call {
+            let lines = try await $0.readerApiListActivity(query: .init(show: .all)).ok.body.json
+            self.checked = lastChecked(lines.map { ($0.at, $0.source.rawValue, $0.problem) })
+        }
+    }
+
     func loadWatches() async {
         await call { self.watches = try await $0.readerApiListWatches().ok.body.json }
     }
@@ -126,5 +133,21 @@ func outcomeOf(source: String, found: Int, tokensIn: Int? = nil, tokensOut: Int?
     case "WEB": return found > 0 ? "Saved" : "Not saved"
     default: return found > 0 ? "\(found.formatted(.number.locale(Locale(identifier: "en_US")))) new" : "Nothing new"
     }
+}
+
+/// When a source was last checked, and how many sources' latest look went wrong, from the
+/// activity log (newest first): the web app's `lastChecked`, with its cases. A call to a model
+/// is not a look at a source. Nothing if nothing was checked yet.
+func lastChecked(_ lines: [(at: Date, source: String, problem: String)]) -> (at: Date, problems: Int)? {
+    var latest: [String: String] = [:]
+    for line in lines where line.source != "AI" && latest[line.source] == nil { latest[line.source] = line.problem }
+    guard let at = lines.first(where: { $0.source != "AI" })?.at else { return nil }
+    return (at, latest.values.filter { !$0.isEmpty }.count)
+}
+
+/// What Today shows first of what is new: the most discussed, and where nobody replied, the
+/// newest. Videos are left out: they are shown by their stills. (The web app's rule.)
+func topOf(_ fresh: [Api.ItemOut], _ count: Int = 8) -> [Api.ItemOut] {
+    Array(fresh.filter { $0.media != .video }.sorted { ($0.replies, $0.publishedAt) > ($1.replies, $1.publishedAt) }.prefix(count))
 }
 
