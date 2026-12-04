@@ -154,6 +154,10 @@ Left out: automatic summaries, an original-email view, text-to-speech, public li
 - [x] An item a digest names is a card with its own opening words, where it is from, its replies and its still, on Digest and Today, in the web app and the iPhone app (approved by the owner, 2026-12-04)
 - [x] The card's picture fills its left side; an item with no picture of its own gets the one its page publishes for link previews, looked for once by the digest task
 
+## No Shorts
+
+- [x] YouTube Shorts are not fetched, and those fetched before are removed once, sparing what was kept (owner's decision, 2026-12-04)
+
 ## 6. The iPhone app
 
 A native app for the newest iOS only, for the owner's own use (owner's decision, 2026-12-04), drawn from the mockups on the design canvas and the web app's tokens. It talks to the same API as the web app and holds nothing of its own but the sign-in and the look.

@@ -38,6 +38,14 @@ MAX_CHANNELS = 1000
 UPLOADS = 5
 # A channel seen for the first time brings only what it posted lately, not its whole past.
 FIRST_SIGHT = timedelta(days=7)
+# Shorts are left out (owner's decision, 2026-12-04). The API has no field that says a video
+# is one, so it is told as YouTube itself tells it (its help pages, read that day): at most
+# three minutes long, and square or vertical. The length is in the video's details; its shape
+# is that of the player the API describes when it is given a height to fit in.
+SHORT_SECONDS = 180
+DETAILS: dict[str, str | int] = {"part": "snippet,contentDetails,player", "maxHeight": 360}
+# In the connection's cursor once the Shorts fetched before then have been removed.
+SWEPT = "no-shorts"
 
 
 class Problem(Exception):
@@ -97,9 +105,16 @@ class _Video(BaseModel):
     class Details(BaseModel):
         duration: str = ""
 
+    class Player(BaseModel):
+        # The size of the player for this video, which keeps the video's shape. Absent if
+        # YouTube does not know the shape.
+        embedWidth: int = 0
+        embedHeight: int = 0
+
     id: str
     snippet: Snippet
     contentDetails: Details = Details()
+    player: Player = Player()
 
 
 # --- the connection and its sealed secrets
@@ -267,6 +282,35 @@ def length(duration: str) -> str:
     return f"{hours}:{minutes:02}:{seconds:02}" if hours else f"{minutes}:{seconds:02}"
 
 
+def is_short(video: _Video) -> bool:
+    """Whether a video is a Short: at most three minutes, and square or vertical. One whose
+    length or shape is not known is not taken for one."""
+    found = _DURATION.match(video.contentDetails.duration)
+    days, hours, minutes, seconds = (
+        (int(part or 0) for part in found.groups()) if found else [0] * 4
+    )
+    long = ((days * 24 + hours) * 60 + minutes) * 60 + seconds
+    shape = video.player
+    return 0 < long <= SHORT_SECONDS and 0 < shape.embedWidth <= shape.embedHeight
+
+
+def remove_shorts(client: httpx.Client, token: str, everything: bool = False) -> int:
+    """Removes the Shorts that were fetched before they were left out, and says how many.
+    Those the owner saved, queued or highlighted are spared unless `everything`: an upgrade
+    must not take away what someone chose to keep. Fifty videos cost one call."""
+    here = Item.objects.filter(source=Source.YOUTUBE, feed=None)
+    if not everything:
+        here = here.filter(saved_at=None, later_at=None, highlights=None)
+    shorts: list[str] = []
+    for ids in _chunks(list(here.values_list("guid", flat=True))):
+        body = _get(client, token, "videos", id=",".join(ids), **DETAILS)
+        found = (_read(_Video, raw) for raw in body.get("items", []))
+        shorts += [video.id for video in found if video and is_short(video)]
+    gone = list(here.filter(guid__in=shorts).values_list("pk", flat=True))
+    Item.objects.filter(pk__in=gone).delete()
+    return len(gone)
+
+
 def _chunks(ids: list[str]) -> Iterator[list[str]]:
     for start in range(0, len(ids), 50):
         yield ids[start : start + 50]
@@ -356,10 +400,12 @@ def _fetch(client: httpx.Client, token: str) -> None:
     have -= set(stale)
     wanted += stale
     for ids in _chunks([video for video in dict.fromkeys(wanted) if video not in have]):
-        body = _get(client, token, "videos", part="snippet,contentDetails", id=",".join(ids))
+        body = _get(client, token, "videos", id=",".join(ids), **DETAILS)
         for raw in body.get("items", []):
             video = _read(_Video, raw)
-            if video:
+            # A Short is left out. One that is already here, kept by the owner, is stored as
+            # it is now like any other, so it is not read again every hour.
+            if video and (video.id in stale or not is_short(video)):
                 _store(video)
 
 
@@ -380,7 +426,13 @@ def refresh() -> None:
                     "grant_type": "refresh_token",
                 },
             )
-            _fetch(client, str(granted["access_token"]))
+            token = str(granted["access_token"])
+            if found.cursor != SWEPT:
+                # Once: the Shorts fetched before they were left out go. If Google refuses,
+                # it is tried again with the next run.
+                remove_shorts(client, token)
+                found.cursor = SWEPT
+            _fetch(client, token)
         found.problem = ""
         found.synced_at = timezone.now()
     except Problem as problem:
@@ -388,4 +440,4 @@ def refresh() -> None:
     except httpx.HTTPError:
         found.problem = "Google could not be reached."
     # Only these: the sealed secrets may have been changed from the Connections screen meanwhile.
-    found.save(update_fields=["problem", "synced_at"])
+    found.save(update_fields=["problem", "synced_at", "cursor"])

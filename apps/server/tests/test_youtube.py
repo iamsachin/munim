@@ -7,7 +7,7 @@ import pytest
 from django.test import Client
 from django.utils import timezone
 
-from reader import images, youtube
+from reader import feeds, images, youtube
 from reader.models import Channel, Connection, Item
 from reader.tasks import poll_youtube
 
@@ -21,8 +21,13 @@ def ago(**delta: int) -> str:
     return (timezone.now() - timedelta(**delta)).isoformat()
 
 
-def video(number: int, channel: str, *, days: int = 1, length: str = "PT18M24S") -> Any:
+def video(
+    number: int, channel: str, *, days: int = 1, length: str = "PT18M24S", tall: bool | None = False
+) -> Any:
+    """A video as YouTube describes it. `tall` is its shape: vertical, or not known (None)."""
+    shape = {"embedWidth": "202" if tall else "640", "embedHeight": "360"}
     return {
+        "player": {"embedHtml": "<iframe></iframe>", **({} if tall is None else shape)},
         "id": f"vid{number}",
         "snippet": {
             "title": f"Video {number}",
@@ -114,6 +119,8 @@ class Google:
             ]
             return httpx.Response(200, json={"items": items})
         assert what == "videos"
+        # The shape of each video is asked for with its details, in the same call.
+        assert (query["part"], query["maxHeight"]) == ("snippet,contentDetails,player", "360")
         return httpx.Response(200, json={"items": [self.videos[v] for v in query["id"].split(",")]})
 
 
@@ -451,3 +458,54 @@ def test_youtube_needs_an_open_session(client: Client, db: None) -> None:
     assert client.get("/api/sources/youtube/callback?code=x&state=y").status_code == 401
     assert client.delete("/api/sources/youtube").status_code == 401
     assert Connection.objects.count() == 0
+
+
+def test_shorts_are_left_out_and_nothing_else_is(connected: Client, google: Google) -> None:
+    """A Short is what YouTube calls one: at most three minutes, and square or vertical."""
+    google.uploads["UUkiln"] = [(f"vid{n}", 1) for n in (3, 4, 5, 6, 7)]
+    google.videos |= {
+        "vid4": video(4, "Studio Kiln", length="PT58S", tall=True),  # a Short
+        "vid5": video(5, "Studio Kiln", length="PT3M", tall=True),  # a Short of three minutes
+        "vid6": video(6, "Studio Kiln", length="PT2M10S"),  # short, but an ordinary video
+        "vid7": video(7, "Studio Kiln", length="PT9M", tall=True),  # vertical, but long
+        "vid1": video(1, "Bench Hours", length="PT40S", tall=None),  # its shape is not known
+    }
+    poll_youtube(timestamp=0)
+    titles = sorted(item["title"] for item in connected.get("/api/items?source=YT").json())
+    assert titles == ["Video 1", "Video 3", "Video 6", "Video 7"]
+
+
+def test_shorts_fetched_before_are_removed_once_and_kept_ones_spared(
+    connected: Client, google: Google
+) -> None:
+    def short(guid: str, **more: Any) -> Item:
+        google.videos[guid] = video(9, "Studio Kiln", length="PT45S", tall=True) | {"id": guid}
+        return Item.objects.create(
+            source="YT", guid=guid, title=guid, published_at=timezone.now(), **more
+        )
+
+    # As an install that fetched before Shorts were left out: two Shorts, one of them saved,
+    # and an ordinary video.
+    gone, saved = short("old-short"), short("saved-short", saved_at=timezone.now())
+    google.videos["old-video"] = video(8, "Studio Kiln") | {"id": "old-video"}
+    kept = Item.objects.create(source="YT", guid="old-video", published_at=timezone.now())
+    Connection.objects.filter(source="YT").update(cursor="")
+    google.asked.clear()
+
+    poll_youtube(timestamp=0)
+    here = set(Item.objects.filter(source="YT").values_list("guid", flat=True))
+    # The Short nobody kept is gone; the saved one is spared, and is not asked about.
+    assert {"old-video", "saved-short"} <= here and "old-short" not in here
+    assert google.asked[:2] == ["videos", "subscriptions?mine"]
+    assert not Item.objects.filter(pk=gone.pk).exists()
+
+    # Once is enough: the next run does not look again.
+    google.asked.clear()
+    poll_youtube(timestamp=0)
+    assert "videos" not in google.asked
+
+    # Asked to remove everything, the saved one goes too.
+    with feeds.new_client() as client:
+        assert youtube.remove_shorts(client, "access-1", everything=True) == 1
+    assert not Item.objects.filter(pk=saved.pk).exists()
+    assert Item.objects.filter(pk=kept.pk).exists()
