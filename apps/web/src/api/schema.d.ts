@@ -848,6 +848,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/activity': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Activity
+     * @description What Munim fetched in the last thirty days, newest first: every run of a source, every
+     *     search of X, every page saved and every call to a model. `show` narrows it to what went
+     *     wrong, to X, or to the calls to a model.
+     */
+    get: operations['reader_api_list_activity'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/ai/keys': {
     parameters: {
       query?: never;
@@ -1762,6 +1784,35 @@ export interface components {
       sources: {
         [key: string]: number;
       };
+    };
+    /**
+     * ActivityOut
+     * @description One line of the activity log: a run of a source, a search of X, a page saved, or a
+     *     call to a model.
+     */
+    ActivityOut: {
+      /**
+       * At
+       * Format: date-time
+       */
+      at: string;
+      /**
+       * Source
+       * @enum {string}
+       */
+      source: 'X' | 'HN' | 'YT' | 'RSS' | 'WEB' | 'NL' | 'AI';
+      /** What */
+      what: string;
+      /** Found */
+      found: number;
+      /** Problem */
+      problem: string;
+      /** Tokens In */
+      tokens_in?: number | null;
+      /** Tokens Out */
+      tokens_out?: number | null;
+      /** Cost */
+      cost?: number | null;
     };
     /**
      * KeyOut
@@ -3334,6 +3385,28 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['Counts'];
+        };
+      };
+    };
+  };
+  reader_api_list_activity: {
+    parameters: {
+      query?: {
+        show?: 'all' | 'problems' | 'x' | 'ai';
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ActivityOut'][];
         };
       };
     };

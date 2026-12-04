@@ -78,6 +78,7 @@ def test_the_export_holds_everything_the_owner_put_in_and_no_secrets(filled: Cli
 
     assert sorted(archive.namelist()) == [
         "README.txt",
+        "activity.json",
         "ai-usage.json",
         "asks.json",
         "digests.json",

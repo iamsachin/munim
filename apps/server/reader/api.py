@@ -18,7 +18,9 @@ from procrastinate.exceptions import AlreadyEnqueued
 
 from account.auth import Open
 from account.models import Preferences
+from ai.models import Feature, Usage
 from reader import (
+    activity,
     ask,
     feeds,
     icons,
@@ -33,6 +35,7 @@ from reader import (
     youtube,
 )
 from reader.models import (
+    Activity,
     Ask,
     Connection,
     Digest,
@@ -405,9 +408,12 @@ def save_page(request: HttpRequest, body: FeedIn) -> Status[dict[str, Any]] | St
     """Fetches the page inside the request, as adding a feed does, and keeps it only if it
     has text. Nothing is stored for a page that could not be read."""
     try:
-        return Status(201, _row(pages.save(body.url)))
+        saved = pages.save(body.url)
     except feeds.FeedProblem as problem:
+        activity.note(Source.WEB, body.url, problem=str(problem))
         return Status(422, Error(detail=str(problem)))
+    activity.note(Source.WEB, saved.url or body.url, found=1)
+    return Status(201, _row(saved))
 
 
 class ReplyPatch(Schema):
@@ -1364,3 +1370,70 @@ def counts(request: HttpRequest) -> Counts:
         watches=_this_week().filter(watch__on=True).count(),
         sources={code: by_source.get(code, 0) for code in Source.values},
     )
+
+
+class ActivityOut(Schema):
+    """One line of the activity log: a run of a source, a search of X, a page saved, or a
+    call to a model."""
+
+    at: datetime
+    # A source's code, or AI for a call to a model.
+    source: Literal["X", "HN", "YT", "RSS", "WEB", "NL", "AI"]
+    # What was asked for: "12 feeds", a watch's name, a page's address, a feature and its model.
+    what: str
+    # How many new items came of it. For X, how many posts it returned: what was charged for.
+    found: int
+    problem: str
+    # For a call to a model: its tokens, and what it cost if its model had a price.
+    tokens_in: int | None = None
+    tokens_out: int | None = None
+    cost: float | None = None
+
+
+# As many lines as a screen is given at once: about a day of an install with everything on.
+ACTIVITY_LINES = 300
+
+
+@router.get("/activity", response=list[ActivityOut])
+def list_activity(
+    request: HttpRequest, show: Literal["all", "problems", "x", "ai"] = "all"
+) -> list[ActivityOut]:
+    """What Munim fetched in the last thirty days, newest first: every run of a source, every
+    search of X, every page saved and every call to a model. `show` narrows it to what went
+    wrong, to X, or to the calls to a model."""
+    since = timezone.now() - activity.KEEP
+    lines: list[ActivityOut] = []
+    if show != "ai":
+        runs = Activity.objects.filter(at__gte=since).order_by("-at")
+        if show == "problems":
+            runs = runs.exclude(problem="")
+        if show == "x":
+            runs = runs.filter(source=Source.X)
+        lines += [
+            # Validated, so that a source's code is read as one of those the screens know.
+            ActivityOut.model_validate(
+                {
+                    "at": r.at,
+                    "source": r.source,
+                    "what": r.what,
+                    "found": r.found,
+                    "problem": r.problem,
+                }
+            )
+            for r in runs[:ACTIVITY_LINES]
+        ]
+    if show in ("all", "ai"):
+        lines += [
+            ActivityOut(
+                at=call.at,
+                source="AI",
+                what=f"{Feature(call.feature).label} · {call.model}",
+                found=0,
+                problem="",
+                tokens_in=call.tokens_in,
+                tokens_out=call.tokens_out,
+                cost=None if call.cost is None else float(call.cost),
+            )
+            for call in Usage.objects.filter(at__gte=since).order_by("-at")[:ACTIVITY_LINES]
+        ]
+    return sorted(lines, key=lambda line: line.at, reverse=True)[:ACTIVITY_LINES]

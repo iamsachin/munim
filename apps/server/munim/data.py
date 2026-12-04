@@ -15,6 +15,7 @@ from django.utils.text import slugify
 from account.models import Preferences
 from ai.models import FeatureModel, ModelPrice, ProviderKey, Usage
 from reader.models import (
+    Activity,
     Ask,
     Channel,
     Connection,
@@ -42,6 +43,7 @@ asks.json         what you asked, what was answered, and the items each answer c
 digests.json      the digests written for you, and the items each names
 watches.json      your watches, and the items that matched each
 senders.json      who your newsletters come from, and which of them you blocked
+activity.json     what Munim fetched in the last thirty days, a line for each run
 settings.json     the settings kept on the server
 ai-usage.json     each call made to an AI model: when, by which feature, its tokens and cost
 saved/            the text of each item you saved, as a plain file
@@ -196,6 +198,20 @@ def export() -> IO[bytes]:
                 for sender in Sender.objects.iterator()
             ),
         )
+        _rows(
+            archive,
+            "activity.json",
+            (
+                {
+                    "at": line.at,
+                    "source": line.source,
+                    "what": line.what,
+                    "found": line.found,
+                    "problem": line.problem,
+                }
+                for line in Activity.objects.order_by("at").iterator(chunk_size=ROWS)
+            ),
+        )
         for item in items.filter(saved_at__isnull=False).iterator(chunk_size=ROWS):
             name = f"saved/{item.pk}-{slugify(item.title)[:60] or 'untitled'}.txt"
             archive.writestr(name, f"{item.title}\n{item.url}\n\n{item.body}\n")
@@ -205,14 +221,16 @@ def export() -> IO[bytes]:
 
 def delete_all() -> None:
     """Removes what the owner put in: feeds, items with their highlights, what was asked and
-    answered, the digests, the watches, the newsletter senders, which sources are on,
-    the API keys, the model chosen for each AI feature, the prices and the record of AI use. The
-    account itself (passphrase, devices, lock setting, AI limit) stays."""
+    answered, the digests, the watches, the newsletter senders, the activity log, which sources
+    are on, the API keys, the model chosen for each AI feature, the prices and the record of AI
+    use. The account itself (passphrase, devices, lock setting, AI limit) stays."""
     with transaction.atomic():
         Ask.objects.all().delete()
         Digest.objects.all().delete()
         Watch.objects.all().delete()
         Sender.objects.all().delete()
+        # It names the feeds, the watches and the pages saved.
+        Activity.objects.all().delete()
         # Not the owner's own, but it says what they read: the titles of pages they met.
         Link.objects.all().delete()
         Item.objects.all().delete()

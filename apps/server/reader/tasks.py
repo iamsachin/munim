@@ -1,11 +1,15 @@
 """Background jobs for the reader. Run by the worker: `manage.py procrastinate worker`."""
 
+from collections.abc import Callable
+
+from django.conf import settings
 from procrastinate import JobContext
 from procrastinate.contrib.django import app
 from procrastinate.exceptions import UniqueViolation
 from procrastinate.jobs import Status
 
 from reader import (
+    activity,
     ask,
     digest,
     feeds,
@@ -17,9 +21,22 @@ from reader import (
     x,
     youtube,
 )
-from reader.models import Item
+from reader.models import Connection, Feed, Item, Source
 
 POLL_EVERY = "*/15 * * * *"
+
+
+def _on(source: str) -> bool:
+    """Whether the owner has a source switched on: one that is off is not fetched, and leaves
+    no line in the activity log."""
+    return Connection.objects.filter(source=source, enabled=True).exists()
+
+
+def _said(source: str) -> Callable[[], str]:
+    """What a source's connection says went wrong, read once its run is over."""
+    return lambda: "".join(
+        Connection.objects.filter(source=source).values_list("problem", flat=True)[:1]
+    )
 
 
 # The two locks: if the worker was down, missed runs do not pile up; and a slow run is never
@@ -28,14 +45,27 @@ POLL_EVERY = "*/15 * * * *"
 @app.task(queueing_lock="poll_feeds", lock="poll_feeds")
 def poll_feeds(timestamp: int) -> None:
     """Every fifteen minutes: fetch every feed again."""
-    feeds.refresh_all()
+    count = Feed.objects.count()
+    if count:
+        activity.noted(
+            Source.RSS,
+            f"{count} {'feed' if count == 1 else 'feeds'}",
+            feeds.refresh_all,
+            # Each feed that could not be read, by its name.
+            lambda: "; ".join(
+                f"{feed.title}: {feed.problem}" for feed in Feed.objects.exclude(problem="")
+            ),
+        )
 
 
 @app.periodic(cron=POLL_EVERY)
 @app.task(queueing_lock="poll_hacker_news", lock="poll_hacker_news")
 def poll_hacker_news(timestamp: int) -> None:
     """Every fifteen minutes, and when it is switched on: fetch the Hacker News front page."""
-    hackernews.refresh()
+    if _on(Source.HACKER_NEWS):
+        activity.noted(
+            Source.HACKER_NEWS, "Front page", hackernews.refresh, _said(Source.HACKER_NEWS)
+        )
 
 
 @app.periodic(cron=POLL_EVERY)
@@ -43,7 +73,13 @@ def poll_hacker_news(timestamp: int) -> None:
 def collect_newsletters(timestamp: int) -> None:
     """Every fifteen minutes, on an install set up for it: keep the emails that have arrived
     at the newsletter address. Run again, it goes on from the last one kept."""
-    newsletters.collect()
+    if settings.RESEND_KEY:
+        activity.noted(
+            Source.NEWSLETTER,
+            settings.NEWSLETTER_ADDRESS,
+            newsletters.collect,
+            _said(Source.NEWSLETTER),
+        )
 
 
 # Hourly, not every quarter: each pass costs Google allowance (see reader/youtube.py).
@@ -51,7 +87,8 @@ def collect_newsletters(timestamp: int) -> None:
 @app.task(queueing_lock="poll_youtube", lock="poll_youtube")
 def poll_youtube(timestamp: int) -> None:
     """Every hour, and when it is connected: fetch new videos from subscribed channels."""
-    youtube.refresh()
+    if _on(Source.YOUTUBE) and youtube.secrets_of(youtube.connection()).get("refresh_token"):
+        activity.noted(Source.YOUTUBE, "Subscriptions", youtube.refresh, _said(Source.YOUTUBE))
 
 
 @app.task
@@ -95,6 +132,13 @@ def match_watches(timestamp: int) -> None:
     looked for there, once a day each. Run again, it finds nothing new and asks X nothing."""
     watches.check_all()
     x.look_all()
+
+
+@app.periodic(cron="41 3 * * *")
+@app.task(queueing_lock="trim_activity", lock="trim_activity")
+def trim_activity(timestamp: int) -> None:
+    """Every day: lines of the activity log older than thirty days are removed."""
+    activity.trim()
 
 
 @app.periodic(cron="*/5 * * * *")
