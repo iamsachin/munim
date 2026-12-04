@@ -52,11 +52,19 @@ targets:
         product: OpenAPIURLSession
       - package: swift-http-types
         product: HTTPTypes
+      # "Save to Munim" in other apps' share sheets, which comes inside the app.
+      - target: MunimShare
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(MUNIM_BUNDLE_ID)
         PRODUCT_NAME: Munim
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    # The app leaves its sign-in for the share extension in a keychain group the two share.
+    entitlements:
+      path: Munim/Munim.entitlements
+      properties:
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)$(MUNIM_BUNDLE_ID)
     info:
       path: Munim/Info.plist
       properties:
@@ -83,6 +91,52 @@ targets:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         ITSAppUsesNonExemptEncryption: false
+
+  # The share extension: a small program of its own, with the API client and the theme and
+  # nothing else of the app.
+  MunimShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: MunimShare
+      - path: Munim/Api
+      - path: Munim/Design/Theme.swift
+    buildToolPlugins:
+      - plugin: OpenAPIGenerator
+        package: swift-openapi-generator
+    dependencies:
+      - package: swift-openapi-runtime
+        product: OpenAPIRuntime
+      - package: swift-openapi-urlsession
+        product: OpenAPIURLSession
+      - package: swift-http-types
+        product: HTTPTypes
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(MUNIM_BUNDLE_ID).share
+        PRODUCT_NAME: MunimShare
+    entitlements:
+      path: MunimShare/MunimShare.entitlements
+      properties:
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)$(MUNIM_BUNDLE_ID)
+    info:
+      path: MunimShare/Info.plist
+      properties:
+        CFBundleDisplayName: Save to Munim
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            # Offered for a link, a web page, or text that may hold a link.
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsWebPageWithMaxCount: 1
+              NSExtensionActivationSupportsText: true
 
   MunimTests:
     type: bundle.unit-test

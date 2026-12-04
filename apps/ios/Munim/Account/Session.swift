@@ -17,7 +17,10 @@ import Observation
         case open
     }
 
-    private(set) var place = Place.starting
+    private(set) var place = Place.starting {
+        // The share extension saves as the owner only while this app is signed in.
+        didSet { handOver() }
+    }
     private(set) var server: URL?
     private(set) var api: Client?
     /// How this install signs its owner in: by passphrase, by a mailed code, or by a code in its log.
@@ -104,6 +107,21 @@ import Observation
     func signOut() async {
         _ = try? await api?.accountApiSignOut()
         place = .signedOut
+    }
+
+    /// Leaves the sign-in where "Save to Munim" finds it, or takes it away once there is none.
+    private func handOver() {
+        switch place {
+        case .open, .locked:
+            guard let server else { return }
+            let cookies = HTTPCookieStorage.shared.cookies(for: server) ?? []
+            Handoff.keep(.init(server: server, cookies: Dictionary(cookies.map { ($0.name, $0.value) }) { $1 }))
+        case .signedOut, .setup, .noServer:
+            Handoff.clear()
+        case .starting, .unreachable:
+            // Not known: what was left stays as it was.
+            break
+        }
     }
 
     /// Forgets the server, to name another. Its sign-in cookie goes with it.

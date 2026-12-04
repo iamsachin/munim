@@ -388,6 +388,73 @@ import Testing
     }
 }
 
+@Suite struct Sharing {
+    @Test func theLinkSharedIsTheFirstWebAddressInTheText() {
+        #expect(firstLink(in: "Worth reading: https://lowtech.example/a-year (via a friend)") == URL(string: "https://lowtech.example/a-year"))
+        #expect(firstLink(in: "First https://a.example/1 then https://b.example/2") == URL(string: "https://a.example/1"))
+        #expect(firstLink(in: "No address here.") == nil)
+        // Only a web address can be saved.
+        #expect(firstLink(in: "Write to someone@example.com") == nil)
+    }
+
+    /// Everything behind the tap, against the test server (`pnpm test-stack:server`, seeded): the
+    /// sign-in left in the keychain, put back where a program with no cookies of its own finds
+    /// it, and the call that saves. Passes without doing anything if no test server is running.
+    @Test @MainActor func aLinkIsSavedWithTheSignInTheAppLeft() async throws {
+        let server = URL(string: "http://localhost:8001")!
+        let api = client(for: server)
+        guard (try? await api.munimApiHealth().ok) != nil else { return }
+        let jar = HTTPCookieStorage.shared
+        func forget() { jar.cookies(for: server)?.forEach(jar.deleteCookie) }
+        forget()
+
+        // Nothing left for it: it says to sign in, and asks the server nothing.
+        Handoff.clear()
+        let unsigned = Saving()
+        await unsigned.save(URL(string: "https://lowtech.example/never"), then: {})
+        #expect(unsigned.stage == .failed("Open Munim and sign in first."))
+
+        // As the app does when it is signed in: the server's cookies are left in the keychain.
+        _ = try await api.accountApiSession().ok
+        _ = try await api.accountApiSignIn(body: .json(.init(passphrase: "four unrelated words"))).ok
+        let cookies = Dictionary((jar.cookies(for: server) ?? []).map { ($0.name, $0.value) }) { $1 }
+        #expect(cookies["sessionid"] != nil)
+        Handoff.keep(.init(server: server, cookies: cookies))
+        // The extension is another program: it has none of the app's cookies.
+        forget()
+
+        // A page nowhere to be fetched: the server's own reason comes back, which it gives only
+        // to a signed-in caller that sent Django's token. Nothing is stored.
+        let saving = Saving()
+        await saving.save(URL(string: "https://lowtech.example/nowhere"), then: {})
+        #expect(saving.stage == .failed("The page's server could not be reached."))
+        #expect(saving.address == "https://lowtech.example/nowhere")
+
+        // Signed out, the same link is refused, and it says what to do.
+        _ = try? await api.accountApiSignOut()
+        forget()
+        let after = Saving()
+        await after.save(URL(string: "https://lowtech.example/nowhere"), then: {})
+        #expect(after.stage == .failed("Munim has signed this iPhone out. Open the app and sign in."))
+        Handoff.clear()
+    }
+
+    @Test func theSignInLeftForTheShareExtensionIsReadBackAndTakenAway() {
+        Handoff.clear()
+        #expect(Handoff.read() == nil)
+        let kept = Handoff.Kept(server: URL(string: "https://munim.example.com")!, cookies: ["sessionid": "made-up", "csrftoken": "made-up-too"])
+        Handoff.keep(kept)
+        #expect(Handoff.read() == kept)
+        // Kept again, the newer one is what is read.
+        var newer = kept
+        newer.cookies["sessionid"] = "another"
+        Handoff.keep(newer)
+        #expect(Handoff.read() == newer)
+        Handoff.clear()
+        #expect(Handoff.read() == nil)
+    }
+}
+
 @Suite struct Wire {
     /// What the server really sends for an item: nulls where nothing is set, and a block of each kind.
     @Test func anItemIsReadWithItsNulls() throws {
