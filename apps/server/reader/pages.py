@@ -79,9 +79,9 @@ def clean(html: bytes, url: str) -> dict[str, object]:
     }
 
 
-def save(address: str) -> Item:
-    """The page as an item on the Read later list. A page already here is not fetched again,
-    so its highlights keep their place; it is only put back on the list."""
+def save(address: str, saved: bool = False) -> Item:
+    """The page as an item on the Read later list, or among the saved if `saved`. A page already
+    here is not fetched again, so its highlights keep their place; it is only put on the list."""
     url = urldefrag(feeds.with_scheme(address)).url
     now = timezone.now()
     item = Item.objects.filter(source=Source.WEB, feed=None, guid=url).first()
@@ -90,6 +90,9 @@ def save(address: str) -> Item:
         if fetched is None or "html" not in fetched.content_type:
             raise feeds.FeedProblem(NOT_A_PAGE)
         item = Item(source=Source.WEB, guid=url, url=url, **clean(fetched.content, url))
-    item.later_at = item.later_at or now
+    if saved:
+        item.saved_at = item.saved_at or now
+    else:
+        item.later_at = item.later_at or now
     item.save()
     return item

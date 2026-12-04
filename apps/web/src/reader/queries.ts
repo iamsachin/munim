@@ -124,7 +124,7 @@ export function useSavePage() {
   const queries = useQueryClient();
   return useMutation({
     mutationKey: ['page'],
-    mutationFn: api.savePage,
+    mutationFn: (url: string) => api.savePage(url),
     onSuccess: () =>
       Promise.all(['items', 'counts'].map((key) => queries.invalidateQueries({ queryKey: [key] }))),
   });

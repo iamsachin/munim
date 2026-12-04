@@ -1012,6 +1012,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
     if (call === 'POST pages') {
       const url = String(body.url);
       if (url.endsWith('.pdf')) return refuse(422, 'That address is not a web page.');
+      const saved = body.to === 'saved';
       const page = {
         ...items[0],
         id: 1000 + items.length,
@@ -1023,10 +1024,10 @@ export async function fakeServer(page: Page, start: State = 'open') {
         hoursAgo: 1,
         minutes: 4,
         unread: true,
-        saved: false,
-        later: true,
-        savedAt: null,
-        laterAt: new Date(NOW).toISOString(),
+        saved,
+        later: !saved,
+        savedAt: saved ? new Date(NOW).toISOString() : null,
+        laterAt: saved ? null : new Date(NOW).toISOString(),
         media: null,
         feed: null,
         paragraphs: ['The text of the saved page.'],

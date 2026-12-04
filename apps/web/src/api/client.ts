@@ -118,7 +118,8 @@ export const api = {
   security: () => call<Schemas['SecurityOut']>('GET', 'security'),
   feeds: () => call<Feed[]>('GET', 'feeds'),
   addFeed: (url: string) => call<Feed>('POST', 'feeds', { url } satisfies Schemas['FeedIn']),
-  savePage: (url: string) => call<Item>('POST', 'pages', { url } satisfies Schemas['FeedIn']),
+  savePage: (url: string, to: 'later' | 'saved' = 'later') =>
+    call<Item>('POST', 'pages', { url, to } satisfies Schemas['PageIn']),
   foldReply: (id: number, reply: number, folded: boolean) =>
     call<undefined>('PATCH', `items/${String(id)}/replies/${String(reply)}`, {
       folded,

@@ -2570,3 +2570,63 @@ test('activity: the light theme', async ({ page }) => {
   await expect(page).toHaveScreenshot('activity-light.png');
   expect(await axeFailures(page)).toEqual([]);
 });
+
+test('links: pressing any link that leaves Munim asks whether to open it, save it or read it later', async ({
+  page,
+  context,
+}) => {
+  await open(page, '/rss');
+  const worded = page.getByRole('link', { name: 'An earlier note' });
+  const menu = page.getByRole('menu', { name: 'Link' });
+  await worded.click();
+  // Nothing is opened yet: the three choices are under the link, the first one focused.
+  await expect(menu.getByRole('menuitem')).toHaveText(['Open', 'Save', 'Read later']);
+  await expect(menu.getByRole('menuitem', { name: 'Open' })).toBeFocused();
+  expect(context.pages()).toHaveLength(1);
+  expect(await axeFailures(page)).toEqual([]);
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitem', { name: 'Save' })).toBeFocused();
+  // Escape puts it away and gives the link the focus back; the article stays open.
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(worded).toBeFocused();
+
+  // Save keeps the page among the saved and says so, without leaving the article.
+  const saved = page.getByRole('link', { name: /^Saved/ });
+  await expect(saved).toContainText('8');
+  await worded.press('Enter');
+  await menu.getByRole('menuitem', { name: 'Save' }).click();
+  await expect(menu.getByRole('status')).toHaveText('Saved');
+  await expect(saved).toContainText('9');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(
+    'Designing a calendar that does less',
+  );
+  // Pressing elsewhere puts the answer away.
+  await page.getByRole('heading', { level: 2 }).click();
+  await expect(menu).toBeHidden();
+
+  // A bare address, drawn as a card, is a link like any other: Read later queues its page.
+  await page.getByRole('link', { name: 'Working notes: what a week view is for' }).click();
+  await menu.getByRole('menuitem', { name: 'Read later' }).click();
+  await expect(menu.getByRole('status')).toHaveText('Added to Read later');
+  await expect(page.getByRole('link', { name: /^Read later/ })).toContainText('6');
+  await page.keyboard.press('Escape');
+
+  // A page that cannot be kept says why, in the same place.
+  await worded.evaluate((a: HTMLAnchorElement) => (a.href = 'https://fieldnotes.example/a.pdf'));
+  await worded.click();
+  await menu.getByRole('menuitem', { name: 'Save' }).click();
+  await expect(menu.getByRole('alert')).toHaveText('That address is not a web page.');
+  await page.keyboard.press('Escape');
+
+  // The link beside the article asks too, and Open opens it in a new tab, as before.
+  await page.getByRole('link', { name: 'Open original' }).click();
+  const opening = context.waitForEvent('page');
+  await menu.getByRole('menuitem', { name: 'Open' }).click();
+  await (await opening).close();
+  await expect(menu).toBeHidden();
+
+  // With a modifier key the click is the browser's own: no menu.
+  await worded.click({ modifiers: ['ControlOrMeta'] });
+  await expect(menu).toBeHidden();
+});
