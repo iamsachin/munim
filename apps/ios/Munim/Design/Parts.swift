@@ -58,6 +58,21 @@ struct SourceTag: View {
     static let names = ["X": "X", "HN": "Hacker News", "YT": "YouTube", "RSS": "RSS", "WEB": "Web pages", "NL": "Newsletters"]
 }
 
+/// Marks anything a model wrote. Always shown beside it.
+struct AIBadge: View {
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Text("AI")
+            .font(.mono(10.5, .medium))
+            .foregroundStyle(theme.onAccent)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .background(theme.accent, in: .rect(cornerRadius: 4))
+            .accessibilityLabel("Written by AI")
+    }
+}
+
 /// The upper-case mono label over a group.
 struct SectionLabel: View {
     @Environment(\.theme) private var theme

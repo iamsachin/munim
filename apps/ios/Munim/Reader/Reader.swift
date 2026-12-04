@@ -19,6 +19,8 @@ import Observation
     private(set) var problems: [Query: String] = [:]
     private(set) var items: [Int: Api.ItemDetail] = [:]
     private(set) var counts: Api.Counts?
+    /// Every highlight, newest first. Nil until asked for, or after something made the list stale.
+    private(set) var highlights: [Api.HighlightOut]?
 
     private let session: Session
 
@@ -36,10 +38,12 @@ import Observation
     }
 
     /// Reads an item whole: its text and every reply. Throws so the screen can say why not.
-    func open(_ id: Int) async throws {
+    /// `search` is what the owner searched for, if that is how they came to it: the server then
+    /// says which of the item's words matched.
+    func open(_ id: Int, search: String = "") async throws {
         guard let api = session.api else { return }
         do {
-            items[id] = try await api.readerApiGetItem(path: .init(itemId: id)).ok.body.json
+            items[id] = try await api.readerApiGetItem(path: .init(itemId: id), query: .init(q: search)).ok.body.json
         } catch {
             if !session.refused(error) { throw error }
         }
@@ -77,12 +81,60 @@ import Observation
         await call { _ = try await $0.readerApiFoldReply(path: .init(itemId: id, index: index), body: .json(.init(folded: folded))) }
     }
 
+    func loadHighlights() async {
+        await call { self.highlights = try await $0.readerApiListHighlights().ok.body.json }
+    }
+
+    /// Keeps some words of an item as a highlight: where they are, and the words themselves.
+    func highlight(item id: Int, reply: Int?, unit: Int, start: Int, end: Int, quote: String) async {
+        await call { api in
+            let place = Api.HighlightIn(reply: reply, unit: unit, start: start, end: end, quote: quote)
+            let made = try await api.readerApiAddHighlight(path: .init(itemId: id), body: .json(place)).created.body.json
+            self.items[id]?.highlights.append(.init(id: made.id, reply: made.reply, unit: made.unit, start: made.start, end: made.end, quote: made.quote))
+            self.highlights?.insert(made, at: 0)
+        }
+        await loadCounts()
+    }
+
+    /// Writes, changes or (with nothing) clears a highlight's note.
+    func note(_ id: Int, _ note: String) async {
+        await call { api in
+            let now = try await api.readerApiChangeHighlight(path: .init(highlightId: id), body: .json(.init(note: note))).ok.body.json
+            if let at = self.highlights?.firstIndex(where: { $0.id == id }) { self.highlights?[at] = now }
+        }
+    }
+
+    func removeHighlight(_ id: Int) async {
+        await call { api in
+            _ = try await api.readerApiRemoveHighlight(path: .init(highlightId: id)).noContent
+            self.highlights?.removeAll { $0.id == id }
+            for item in self.items.keys { self.items[item]?.highlights.removeAll { $0.id == id } }
+        }
+        await loadCounts()
+    }
+
+    /// Removes a saved page or an email from Munim, with its highlights. Only those two kinds
+    /// can be removed. Throws the server's reason if it would not.
+    func remove(_ id: Int) async throws {
+        guard let api = session.api else { return }
+        do {
+            _ = try await api.readerApiRemovePage(path: .init(itemId: id)).noContent
+            for query in lists.keys { lists[query]?.removeAll { $0.id == id } }
+            items[id] = nil
+            highlights = nil
+            await loadCounts()
+        } catch {
+            if !session.refused(error) { throw error }
+        }
+    }
+
     /// Drops everything read. Called when the session is locked, over, or moved to another server.
     func forget() {
         lists = [:]
         problems = [:]
         items = [:]
         counts = nil
+        highlights = nil
     }
 
     /// Writes an item as the server now has it into the lists and the open item that hold it.
@@ -114,6 +166,14 @@ import Observation
 }
 
 extension Api.ItemOut: Identifiable {}
+extension Api.HighlightOut: Identifiable {}
+
+/// An item to open, and where in it: at what a search found, or at one of its highlights.
+struct Opened: Hashable {
+    var id: Int
+    var search = ""
+    var highlight: Int?
+}
 
 /// How long ago, in the few characters a row has room for.
 func age(of date: Date, now: Date = .now) -> String {

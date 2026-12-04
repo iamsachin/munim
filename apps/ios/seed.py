@@ -15,7 +15,7 @@ from django.utils import timezone
 from account.auth import OWNER
 from account.models import Device
 from reader import blocks
-from reader.models import Item, Source
+from reader.models import Highlight, Item, Source
 
 PASSPHRASE = "four unrelated words"
 
@@ -129,4 +129,10 @@ item(
     saved_at=now - timedelta(hours=7),
     read_at=now - timedelta(hours=7),
 )
+# One highlight with a note, in the article, for the app to mark, open and list.
+article = Item.objects.get(guid="rss-1")
+quote = "fails quietly"
+unit = 7  # before the quotation come two paragraphs, a heading, a paragraph and three list items
+start = "A reader you run yourself fails quietly, which is the only kind of failure I can live with.".index(quote)
+Highlight.objects.create(item=article, unit=unit, start=start, end=start + len(quote), quote=quote, note="The whole case for self-hosting.")
 print(Item.objects.count(), "items")

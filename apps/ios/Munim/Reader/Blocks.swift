@@ -39,30 +39,6 @@ extension Api.Comment.BlocksPayloadPayload {
     }
 }
 
-/// Runs of text with their bold, italic, code and links, as one piece of styled text.
-func styled(_ spans: [Api.Span], size: CGFloat, theme: Theme) -> AttributedString {
-    var whole = AttributedString()
-    for span in spans {
-        var run = AttributedString(span.text)
-        let marks = span.marks ?? []
-        if marks.contains(.code) {
-            run.font = .mono(size * 0.9)
-            run.backgroundColor = theme.card
-        } else {
-            let font = Font.sans(size, marks.contains(.bold) ? .semibold : .regular)
-            run.font = marks.contains(.italic) ? font.italic() : font
-        }
-        if let href = span.href, let url = URL(string: href), ["http", "https"].contains(url.scheme) {
-            run.link = url
-            run.foregroundColor = theme.accent
-            // Underlined as well as coloured, so a link does not depend on colour alone.
-            run.underlineStyle = .single
-        }
-        whole += run
-    }
-    return whole
-}
-
 private func plain(_ address: String) -> String {
     address.replacing(/^https?:\/\//, with: "").replacing(/^www\./, with: "")
 }
@@ -82,21 +58,6 @@ func isBare(_ text: String, href: String) -> Bool {
 func nameOf(_ href: String) -> String {
     let name = plain(href).replacing(/[?#].*$/, with: "").replacing(/\/$/, with: "")
     return name.count > 48 ? "\(name.prefix(48))…" : name
-}
-
-/// A bare address as it is drawn: the page's title, or its site and path until that is known,
-/// on the card colour and in the accent. It runs in the line like any other words and is only
-/// as tall as they are (owner's request, 2026-12-04); a long title is cut short.
-func chip(_ href: String, title: String?, size: CGFloat, theme: Theme) -> AttributedString {
-    let known = title.flatMap { $0.isEmpty ? nil : $0 } ?? nameOf(href)
-    let name = known.count > 60 ? "\(known.prefix(60))…" : known
-    // The thin spaces are the card's padding, which a run of text cannot otherwise have.
-    var run = AttributedString("\u{2009}\(name)\u{2009}")
-    run.font = .sans(size * 0.94)
-    run.foregroundColor = theme.accent
-    run.backgroundColor = theme.card
-    if let url = URL(string: href), ["http", "https"].contains(url.scheme) { run.link = url }
-    return run
 }
 
 /// The icons of the sites that links go to, each asked of the owner's Munim once and kept while
@@ -127,32 +88,38 @@ struct Blocks: View {
     /// The size of body text: larger for an article than for a reply.
     var size: CGFloat = 17
     /// What the server knows of the pages this text links to, by address: each link is shown
-    /// with its site's icon, and a bare address as a card with the page's title.
+    /// with its site's icon, and a bare address by the page's title.
     var links: [String: Api.LinkOut] = [:]
     /// Where the item's video plays, for a video block's Play.
     var watch: URL?
+    /// Which reply this text is (nil for the item's own), and what to mark in each of its units.
+    var reply: Int?
+    var marks: [Marks] = []
+    var actions: TextActions?
+    @State private var zoomed: Zoomed?
 
     var body: some View {
+        // The number of each block's first unit: a highlight is stored by its unit's number.
+        let first = blocks.reduce(into: [0]) { at, block in at.append((at.last ?? 0) + unitsOf([block]).count) }
         VStack(alignment: .leading, spacing: size * 0.7) {
-            ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
-                view(of: block)
+            ForEach(Array(blocks.enumerated()), id: \.offset) { n, block in
+                view(of: block, unit: first[n])
             }
         }
         .tint(theme.accent)
+        .fullScreenCover(item: $zoomed) { PictureView(url: $0.url) }
     }
 
-    @ViewBuilder private func view(of block: Block) -> some View {
+    @ViewBuilder private func view(of block: Block, unit: Int) -> some View {
         switch block {
         case .paragraph(let spans):
-            text(spans)
+            text(spans, unit)
         case .heading(let level, let spans):
-            Text(styled(spans, size: level == 2 ? size + 3 : size + 1, theme: theme))
-                .fontWeight(.semibold)
+            text(spans, unit, size: level == 2 ? size + 3 : size + 1, heading: true)
                 .padding(.top, 4)
                 .accessibilityAddTraits(.isHeader)
         case .quote(let spans):
-            text(spans)
-                .foregroundStyle(theme.mute)
+            text(spans, unit, quiet: true)
                 .padding(.leading, 14)
                 .overlay(alignment: .leading) { Rectangle().fill(theme.line).frame(width: 2) }
         case .list(let ordered, let items):
@@ -160,7 +127,7 @@ struct Blocks: View {
                 ForEach(Array(items.enumerated()), id: \.offset) { at, spans in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(ordered ? "\(at + 1)." : "•").font(.mono(size * 0.8)).foregroundStyle(theme.mute)
-                        text(spans)
+                        text(spans, unit + at)
                     }
                 }
             }
@@ -170,7 +137,13 @@ struct Blocks: View {
             }
             .background(theme.card, in: .rect(cornerRadius: 6))
         case .image(let src, let alt):
-            picture(src, alt: alt)
+            // A tap opens the picture large, to look at closely.
+            Button {
+                if let url = address(src) { zoomed = Zoomed(url: url) }
+            } label: {
+                picture(src, alt: alt)
+            }
+            .buttonStyle(.plain)
         case .video(let src, let alt):
             // Only the still is shown, which came through the owner's Munim. Play is their own
             // tap, and opens the video where its source plays it.
@@ -190,13 +163,28 @@ struct Blocks: View {
         }
     }
 
-    private func text(_ spans: [Api.Span]) -> some View {
-        Words(spans: spans, size: size, links: links)
+    private func text(_ spans: [Api.Span], _ unit: Int, size: CGFloat? = nil, quiet: Bool = false, heading: Bool = false) -> some View {
+        UnitText(
+            spans: spans,
+            size: size ?? self.size,
+            quiet: quiet,
+            heading: heading,
+            links: links,
+            marks: marks.indices.contains(unit) ? marks[unit] : Marks(),
+            place: (reply, unit),
+            actions: actions
+        )
+        // Named, so that the screen can be brought to a highlight or to what a search found.
+        .id(UnitPlace(reply: reply, unit: unit))
+    }
+
+    private func address(_ src: String) -> URL? {
+        session.server.flatMap { URL(string: src, relativeTo: $0) }?.absoluteURL
     }
 
     /// A picture, fetched from the owner's Munim and never from its publisher.
     private func picture(_ src: String, alt: String) -> some View {
-        AsyncImage(url: session.server.flatMap { URL(string: src, relativeTo: $0) }) { phase in
+        AsyncImage(url: address(src)) { phase in
             if let image = phase.image {
                 image.resizable().scaledToFit()
             } else {
@@ -209,40 +197,50 @@ struct Blocks: View {
     }
 }
 
-/// Words with their marks and links. A link has its site's icon before it, as on the web: the
-/// icons are asked for when the words come on screen, and the text is drawn again as they arrive.
-struct Words: View {
-    @Environment(\.theme) private var theme
-    @Environment(Session.self) private var session
-    let spans: [Api.Span]
-    let size: CGFloat
-    let links: [String: Api.LinkOut]
-    @State private var icons: [String: Image] = [:]
+/// Where a unit of text is in an item: in which reply (nil for the item's own text), and which unit.
+struct UnitPlace: Hashable {
+    var reply: Int?
+    var unit: Int
+}
+
+private struct Zoomed: Identifiable {
+    let url: URL
+    var id: URL { url }
+}
+
+/// A picture on the whole screen, to pinch larger and move about in.
+private struct PictureView: View {
+    @Environment(\.dismiss) private var dismiss
+    let url: URL
+    @State private var scale = 1.0
+    @State private var settled = 1.0
 
     var body: some View {
-        spans.reduce(Text("")) { whole, span in
-            let bare = span.href.map { isBare(span.text, href: $0) } ?? false
-            let run = bare
-                ? Text(chip(span.href ?? "", title: links[span.href ?? ""]?.title, size: size, theme: theme))
-                : Text(styled([span], size: size, theme: theme))
-            if let href = span.href, let icon = icons[href] {
-                return Text("\(whole)\(Text(icon).baselineOffset(-size * 0.12))\u{2009}\(run)")
+        GeometryReader { room in
+            ScrollView([.horizontal, .vertical]) {
+                AsyncImage(url: url) { $0.resizable().scaledToFit() } placeholder: { ProgressView().tint(.white) }
+                    .frame(width: room.size.width * scale, height: room.size.height * scale)
             }
-            return Text("\(whole)\(run)")
-        }
-        .lineSpacing(size * 0.35)
-        .textSelection(.enabled)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .task(id: wanted) {
-            for (href, path) in wanted {
-                guard let server = session.server, let url = URL(string: path, relativeTo: server) else { continue }
-                if let icon = await SiteIcons.icon(at: url.absoluteURL, side: size * 0.8) { icons[href] = Image(uiImage: icon) }
+            .scrollBounceBehavior(.basedOnSize)
+            .gesture(
+                MagnifyGesture()
+                    .onChanged { scale = min(5, max(1, settled * $0.magnification)) }
+                    .onEnded { _ in settled = scale }
+            )
+            .onTapGesture(count: 2) {
+                withAnimation { scale = scale > 1 ? 1 : 2.5 }
+                settled = scale
             }
         }
-    }
-
-    /// The links in these words whose site's icon the server can be asked for: address and where.
-    private var wanted: [String: String] {
-        Dictionary(spans.compactMap { span in span.href.flatMap { href in links[href].map { (href, $0.icon) } } }, uniquingKeysWith: { first, _ in first })
+        .background(.black)
+        .overlay(alignment: .topTrailing) {
+            Button("Close", systemImage: "xmark") { dismiss() }
+                .labelStyle(.iconOnly)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 44, height: 44)
+                .background(.black.opacity(0.5), in: .circle)
+                .padding(16)
+        }
     }
 }

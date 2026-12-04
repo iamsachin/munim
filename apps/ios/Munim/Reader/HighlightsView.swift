@@ -1,0 +1,145 @@
+import SwiftUI
+
+/// Every passage the owner has marked, newest first, with its note and where it is from.
+struct HighlightsView: View {
+    @Environment(Reader.self) private var reader
+    @Environment(\.theme) private var theme
+    let open: (Opened) -> Void
+    @State private var editing: Api.HighlightOut?
+
+    var body: some View {
+        List {
+            if let highlights = reader.highlights {
+                if highlights.isEmpty {
+                    Text("Nothing highlighted yet. Select some words in an item and choose Highlight.")
+                        .font(.sans(15))
+                        .foregroundStyle(theme.mute)
+                        .frame(maxWidth: .infinity, minHeight: 120)
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(theme.bg)
+                } else {
+                    ForEach(highlights) { highlight in
+                        row(highlight)
+                    }
+                }
+            } else {
+                ProgressView().frame(maxWidth: .infinity, minHeight: 120).listRowSeparator(.hidden).listRowBackground(theme.bg)
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(theme.bg)
+        .navigationTitle("Highlights")
+        .navigationBarTitleDisplayMode(.inline)
+        .refreshable { await reader.loadHighlights() }
+        .task { await reader.loadHighlights() }
+        .sheet(item: $editing) { NoteSheet(id: $0.id) }
+    }
+
+    private func row(_ highlight: Api.HighlightOut) -> some View {
+        Button {
+            // One made in an answer is opened from Ask, which the app does not have yet.
+            if let item = highlight.itemId { open(Opened(id: item, highlight: highlight.id)) }
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(highlight.quote)
+                    .font(.sans(16))
+                    .foregroundStyle(theme.ink)
+                    .padding(.horizontal, 3)
+                    .background(theme.mark, in: .rect(cornerRadius: 2))
+                    .multilineTextAlignment(.leading)
+                if !highlight.note.isEmpty {
+                    Text(highlight.note).font(.sans(14.5, relativeTo: .subheadline)).foregroundStyle(theme.mute).multilineTextAlignment(.leading)
+                }
+                HStack(spacing: 8) {
+                    if let source = highlight.source {
+                        SourceTag(source: source.rawValue, icon: highlight.icon, size: 14)
+                    } else {
+                        AIBadge()
+                    }
+                    Text(highlight.title).font(.mono(12)).foregroundStyle(theme.mute).lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+        }
+        .listRowInsets(EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16))
+        .listRowSeparator(.hidden)
+        .listRowBackground(theme.bg.overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1).padding(.horizontal, 16) })
+        .swipeActions(edge: .trailing) {
+            Button("Note", systemImage: "square.and.pencil") { editing = highlight }.tint(theme.a2)
+        }
+    }
+}
+
+/// A highlight's note, to write or change, and the way to remove the highlight.
+struct NoteSheet: View {
+    @Environment(Reader.self) private var reader
+    @Environment(\.theme) private var theme
+    @Environment(\.dismiss) private var dismiss
+    let id: Int
+    @State private var note = ""
+    @State private var removing = false
+    @FocusState private var typing: Bool
+
+    private var highlight: Api.HighlightOut? { reader.highlights?.first { $0.id == id } }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(highlight?.quote ?? " ")
+                        .font(.sans(16))
+                        .padding(.horizontal, 3)
+                        .background(theme.mark, in: .rect(cornerRadius: 2))
+                    SectionLabel("Note")
+                    TextField("What you want to remember about it", text: $note, axis: .vertical)
+                        .lineLimit(3...8)
+                        .focused($typing)
+                        .font(.sans(16))
+                        .padding(12)
+                        .background(theme.card, in: .rect(cornerRadius: 8))
+                        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(typing ? theme.accent : theme.line))
+                        .accessibilityLabel("Note")
+                    Button("Remove highlight") { removing = true }
+                        .font(.sans(15, .medium))
+                        .tint(theme.a3)
+                        .frame(minHeight: 44)
+                        // Asked first, like anything that cannot be taken back with one tap.
+                        .confirmationDialog("Remove this highlight?", isPresented: $removing, titleVisibility: .visible) {
+                            Button("Remove it", role: .destructive) {
+                                Task {
+                                    await reader.removeHighlight(id)
+                                    dismiss()
+                                }
+                            }
+                        } message: {
+                            Text("Its note goes with it.")
+                        }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(20)
+            }
+            .foregroundStyle(theme.ink)
+            .background(theme.bg)
+            .navigationTitle("Highlight")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        Task {
+                            await reader.note(id, note.trimmingCharacters(in: .whitespacesAndNewlines))
+                            dismiss()
+                        }
+                    }
+                }
+            }
+            .task {
+                if reader.highlights == nil { await reader.loadHighlights() }
+                note = highlight?.note ?? ""
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}

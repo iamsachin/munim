@@ -12,7 +12,7 @@ struct StreamView: View {
     /// Items opened while Unread is on. They stay listed until the filter changes, or opening
     /// one would take it from under the owner's eyes.
     @State private var keptOpen: Set<Int> = []
-    @State private var path: [Int] = []
+    @State private var path: [Opened] = []
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -24,7 +24,7 @@ struct StreamView: View {
                 empty: "Nothing here yet.",
                 open: { item in
                     if filter == .unread { keptOpen.insert(item.id) }
-                    path.append(item.id)
+                    path.append(Opened(id: item.id))
                 }
             ) {
                 EmptyView()
@@ -58,7 +58,7 @@ struct StreamView: View {
                 .scrollIndicators(.hidden)
             }
             .onChange(of: filter) { keptOpen = [] }
-            .navigationDestination(for: Int.self) { ItemView(id: $0) }
+            .navigationDestination(for: Opened.self) { ItemView(opened: $0) }
         }
     }
 }
@@ -69,7 +69,7 @@ struct SearchView: View {
     @State private var search = ""
     /// What was typed, once the typing has paused: that is what the server is asked.
     @State private var settled = ""
-    @State private var path: [Int] = []
+    @State private var path: [Opened] = []
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -79,7 +79,7 @@ struct SearchView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(theme.bg)
                 } else {
-                    ItemList(query: Reader.Query(search: settled), empty: "Nothing matches \u{201C}\(settled)\u{201D}.", open: { path.append($0.id) }) {
+                    ItemList(query: Reader.Query(search: settled), empty: "Nothing matches \u{201C}\(settled)\u{201D}.", open: { path.append(Opened(id: $0.id, search: settled)) }) {
                         EmptyView()
                     }
                 }
@@ -90,7 +90,7 @@ struct SearchView: View {
                 try? await Task.sleep(for: .milliseconds(250))
                 if !Task.isCancelled { settled = search.trimmingCharacters(in: .whitespaces) }
             }
-            .navigationDestination(for: Int.self) { ItemView(id: $0) }
+            .navigationDestination(for: Opened.self) { ItemView(opened: $0) }
         }
     }
 }
