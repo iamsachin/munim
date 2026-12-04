@@ -1219,7 +1219,8 @@ test('rss: choosing a feed and an article', async ({ page }) => {
   );
   await page.getByRole('button', { name: /What a retry budget is/ }).click();
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('What a retry budget is');
-  await expect(page.getByText('Wire Notes · 2d · 4 min')).toBeVisible();
+  // Its length is told in words and in the minutes they take.
+  await expect(page.getByText('Wire Notes · 2d · 903 words · 4 min')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open original' })).toHaveAttribute(
     'href',
     /^https:\/\/example\.com\/items\/\d+$/,
@@ -2754,7 +2755,10 @@ test('history: back and forward step through what was visited, and never leave M
 test('progress: a long article opens where it was left, says how much is left, and keeps the place', async ({
   page,
 }) => {
-  await open(page, '/rss');
+  // An article of eight minutes that was left 64% of the way down, on this device or another.
+  const server = await open(page, '/today');
+  server.readSoFar(18, 0.64);
+  await page.getByRole('navigation').getByRole('link', { name: /^RSS/ }).click();
   const pane = page.getByRole('article');
   const bar = page.getByRole('progressbar', { name: 'Read so far' });
   // It was left 64% of the way down: it opens there, and says how long it is and what is left.
@@ -2767,6 +2771,7 @@ test('progress: a long article opens where it was left, says how much is left, a
   // Its row in the list says the same, in place of its whole length.
   const row = page.getByRole('button', { name: /Designing a calendar that does less/ });
   await expect(row).toContainText('3 min left');
+  await expect(page).toHaveScreenshot('progress-rss-dark.png');
   expect(await axeFailures(page)).toEqual([]);
 
   // Reading on moves the line, and once the scrolling has paused the place is kept.
