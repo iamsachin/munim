@@ -2522,3 +2522,43 @@ test('stream: moving to the next item asks only for what is not already known', 
   expect(asked).not.toContain('GET /api/items');
   expect(asked).not.toContain('GET /api/feeds');
 });
+
+test('activity: each run is a line; problems, X and calls to a model can be shown alone', async ({
+  page,
+}) => {
+  const server = await open(page, '/activity');
+  await expect(page.getByRole('heading', { name: 'Activity' })).toBeVisible();
+  const log = page.getByRole('table', { name: 'Activity' });
+  // One line for a run however many feeds it checked, with each failing feed by its name.
+  await expect(log.getByText('12 feeds').first()).toBeVisible();
+  await expect(log.getByText('The Slow Server: The address answers 404.')).toBeVisible();
+  // A search of X says how many posts X returned, which is what it charged for.
+  await expect(log.getByText('3 posts returned')).toBeVisible();
+  // A call to a model says its tokens, and its cost or that none is known.
+  await expect(log.getByText('19,020 tokens · $0.0582')).toBeVisible();
+  await expect(log.getByText('2,140 tokens · cost unknown')).toBeVisible();
+  await expect(log.getByText('Not saved')).toBeVisible();
+  expect(await axeFailures(page)).toEqual([]);
+
+  const show = page.getByRole('group', { name: 'Show' });
+  await show.getByRole('button', { name: 'Problems' }).click();
+  await expect(log.getByText('Front page')).toBeHidden();
+  await expect(log.getByText('This page has too little text to keep.')).toBeVisible();
+  await expect(log.getByText('X answered 402, so nothing was fetched.')).toBeVisible();
+
+  await show.getByRole('button', { name: 'X', exact: true }).click();
+  await expect(log.getByText('rate limits')).toBeVisible();
+  await expect(log.getByText('12 feeds')).toBeHidden();
+
+  await show.getByRole('button', { name: 'AI', exact: true }).click();
+  await expect(log.getByText('Watch matching · gpt-5.4-mini')).toBeVisible();
+  await expect(log.getByText('rate limits')).toBeHidden();
+
+  // Nothing fetched yet, and a log that cannot be read, each say so.
+  server.activityIs('empty');
+  await show.getByRole('button', { name: 'All' }).click();
+  await expect(log.getByText('Nothing fetched yet.')).toBeVisible();
+  server.activityIs('failing');
+  await show.getByRole('button', { name: 'Problems' }).click();
+  await expect(page.getByRole('alert')).toContainText('Could not load the activity log.');
+});

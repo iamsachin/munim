@@ -54,6 +54,7 @@ export function Sidebar({ onCommands }: { onCommands: () => void }) {
         <Group label="Account">
           <NavRow name="Connections" to="/connections" />
           <NavRow name="AI" to="/ai" />
+          <NavRow name="Activity" to="/activity" />
           <NavRow name="Security and settings" to="/settings" />
         </Group>
         <Group label="Planned">

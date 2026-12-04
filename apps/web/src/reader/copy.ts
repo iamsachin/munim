@@ -20,6 +20,7 @@ export const EMPTY = {
   asks: 'Nothing asked yet.',
   usage: 'No AI use in this period.',
   prices: 'No model is in use yet. Choose one above.',
+  activity: 'Nothing fetched yet. A line appears each time a source is checked.',
 } as const;
 
 /**
@@ -44,4 +45,32 @@ export function removalOf({ articles, kept }: { articles: number; kept: number }
   const yours = `you saved, queued or highlighted ${kept === 1 ? 'is' : 'are'} kept`;
   if (gone === 0) return `Its ${count(kept, 'article')} ${yours}. Nothing is deleted.`;
   return `${count(gone, 'article')} ${gone === 1 ? 'is' : 'are'} deleted. The ${String(kept)} ${yours}.`;
+}
+
+const count = (n: number, one: string, many: string) =>
+  `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
+
+/**
+ * What came of one line of the activity log, in a few words. A search of X says how many posts X
+ * returned, since each is charged for; a call to a model says its tokens and what it cost, or
+ * that its cost is not known because its model had no price.
+ */
+export function outcomeOf(line: {
+  source: string;
+  found: number;
+  tokens_in?: number | null;
+  tokens_out?: number | null;
+  cost?: number | null;
+}): string {
+  if (line.source === 'AI') {
+    const tokens = count((line.tokens_in ?? 0) + (line.tokens_out ?? 0), 'token', 'tokens');
+    // A call can cost a fraction of a cent, which two decimals would show as nothing.
+    const cost = line.cost == null ? 'cost unknown' : `$${line.cost.toFixed(4)}`;
+    return `${tokens} · ${cost}`;
+  }
+  if (line.source === 'X') {
+    return line.found ? `${count(line.found, 'post', 'posts')} returned` : 'No posts returned';
+  }
+  if (line.source === 'WEB') return line.found ? 'Saved' : 'Not saved';
+  return line.found ? `${line.found.toLocaleString('en-US')} new` : 'Nothing new';
 }
