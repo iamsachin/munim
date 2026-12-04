@@ -11,7 +11,7 @@ import { itemPlace } from './links';
  * if it has one. The words are the item's own, never a model's. It opens the item, unless the
  * item has since gone.
  */
-export function Cited({ cite }: { cite: components['schemas']['Cite'] }) {
+export function Cited({ cite }: { cite: components['schemas']['DigestCite'] }) {
   const [noStill, setNoStill] = useState(false);
   const from = [
     cite.origin,

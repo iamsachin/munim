@@ -1584,18 +1584,6 @@ export interface components {
        * @default
        */
       who: string;
-      /**
-       * Opening
-       * @default
-       */
-      opening: string;
-      /** Thumb */
-      thumb?: string | null;
-      /**
-       * Replies
-       * @default 0
-       */
-      replies: number;
     };
     /** AskIn */
     AskIn: {
@@ -1610,6 +1598,50 @@ export interface components {
       item_id?: number | null;
       /** Follows */
       follows?: number | null;
+    };
+    /**
+     * DigestCite
+     * @description An item a digest names, with what it is, as it is now: the first words of its own text,
+     *     its still if it has one, and how many replied. Empty for an item that has gone.
+     */
+    DigestCite: {
+      /** Item Id */
+      item_id: number | null;
+      /**
+       * Source
+       * @enum {string}
+       */
+      source: 'X' | 'HN' | 'YT' | 'RSS' | 'WEB' | 'NL';
+      /** Title */
+      title: string;
+      /** Origin */
+      origin: string;
+      /** Icon */
+      icon: string | null;
+      /**
+       * Quote
+       * @default
+       */
+      quote: string;
+      /** Reply */
+      reply?: number | null;
+      /**
+       * Who
+       * @default
+       */
+      who: string;
+      /**
+       * Opening
+       * @default
+       */
+      opening: string;
+      /** Thumb */
+      thumb?: string | null;
+      /**
+       * Replies
+       * @default 0
+       */
+      replies: number;
     };
     /** DigestOut */
     DigestOut: {
@@ -1642,7 +1674,7 @@ export interface components {
       /** Text */
       text: string;
       /** Cites */
-      cites: components['schemas']['Cite'][];
+      cites: components['schemas']['DigestCite'][];
     };
     /**
      * DigestsOut

@@ -3568,20 +3568,6 @@
             "default": "",
             "title": "Who",
             "type": "string"
-          },
-          "opening": {
-            "default": "",
-            "title": "Opening",
-            "type": "string"
-          },
-          "thumb": {
-            "title": "Thumb",
-            "type": "string"
-          },
-          "replies": {
-            "default": 0,
-            "title": "Replies",
-            "type": "integer"
           }
         },
         "required": ["source", "title", "origin"],
@@ -3612,6 +3598,63 @@
         },
         "required": ["question", "scope"],
         "title": "AskIn",
+        "type": "object"
+      },
+      "DigestCite": {
+        "description": "An item a digest names, with what it is, as it is now: the first words of its own text,\nits still if it has one, and how many replied. Empty for an item that has gone.",
+        "properties": {
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "source": {
+            "enum": ["X", "HN", "YT", "RSS", "WEB", "NL"],
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "origin": {
+            "title": "Origin",
+            "type": "string"
+          },
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          },
+          "quote": {
+            "default": "",
+            "title": "Quote",
+            "type": "string"
+          },
+          "reply": {
+            "title": "Reply",
+            "type": "integer"
+          },
+          "who": {
+            "default": "",
+            "title": "Who",
+            "type": "string"
+          },
+          "opening": {
+            "default": "",
+            "title": "Opening",
+            "type": "string"
+          },
+          "thumb": {
+            "title": "Thumb",
+            "type": "string"
+          },
+          "replies": {
+            "default": 0,
+            "title": "Replies",
+            "type": "integer"
+          }
+        },
+        "required": ["source", "title", "origin"],
+        "title": "DigestCite",
         "type": "object"
       },
       "DigestOut": {
@@ -3663,7 +3706,7 @@
           },
           "cites": {
             "items": {
-              "$ref": "#/components/schemas/Cite"
+              "$ref": "#/components/schemas/DigestCite"
             },
             "title": "Cites",
             "type": "array"
