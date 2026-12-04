@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { itemPlace } from './links';
+import { Left, started } from './progress';
 import { useMutationState } from '@tanstack/react-query';
 import { useState } from 'react';
 import { reason, sessionOver } from '../api/client';
@@ -98,7 +99,9 @@ export function Later() {
                 </Link>
               </Cell>
               <Cell className={`${META} truncate`}>{item.origin}</Cell>
-              <Cell className={`${META} text-right`}>{item.minutes} min</Cell>
+              <Cell className={`${META} flex justify-end`}>
+                {started(item) ? <Left item={item} /> : `${String(item.minutes)} min`}
+              </Cell>
               <Cell className={META}>{item.later_at ? age(item.later_at, now) : ''}</Cell>
               <Cell className="justify-self-end">
                 <Button

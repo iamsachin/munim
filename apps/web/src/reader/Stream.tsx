@@ -25,6 +25,7 @@ import { Blocks } from './Blocks';
 import { EMPTY, X_REPLIES } from './copy';
 import { foldsOf, linesOf } from './folds';
 import { RemovePage } from './RemovePage';
+import { Left, lengthOf, minutesLeft, ProgressLine, started, useProgress } from './progress';
 import { marksFor, type Cited } from './units';
 import { MediaPreview } from './MediaPreview';
 import { age, TEXTS, useAiTools, useChangeItem, useFoldReply, useItem, useItems } from './queries';
@@ -270,6 +271,8 @@ export function Stream() {
                         {[item.origin, item.sub].filter(Boolean).join(' · ')}
                       </span>
                     </RowButton>
+                    {/* A long item that was begun says how much of it is left. */}
+                    {started(item) && <Left item={item} />}
                   </Cell>
                   <Cell className="text-right font-mono text-meta text-mute">
                     {item.replies || ''}
@@ -512,6 +515,9 @@ function Thread({
   const item = useItem(id, q);
   const scroller = useRef<HTMLDivElement>(null);
   const text = useRef<HTMLDivElement>(null);
+  // A long item is opened where it was left, unless it is opened at words a search or a
+  // citation points at.
+  const read = useProgress(scroller, item.data, !q && !cited);
   // Counted again whenever the text or what was searched for changes.
   const matches = useFoundMarks(
     scroller,
@@ -573,6 +579,7 @@ function Thread({
     <Frame aria-label="Thread" className={frame}>
       {heading}
       <PaneEdge pane={pane} />
+      {read !== null && <ProgressLine at={read} className="absolute inset-x-0 top-0" />}
       {/* In a narrow pane the source and age have a line of their own above the buttons;
           with room, they share one. */}
       <div className="@container">
@@ -581,6 +588,11 @@ function Thread({
             <SourceTag src={it.source} icon={it.icon} inheritSize />
             <span className="min-w-0 truncate">
               {it.origin} · {age(it.published_at, now)}
+              {/* How long it is, and once begun, how much is left. A video says its own length. */}
+              {it.media !== 'Video' && ` · ${lengthOf(it)}`}
+              {read !== null &&
+                started({ ...it, progress: read }) &&
+                ` · ${String(minutesLeft({ ...it, progress: read }))} min left`}
             </span>
           </span>
           <Button

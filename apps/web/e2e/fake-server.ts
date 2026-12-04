@@ -533,6 +533,9 @@ export async function fakeServer(page: Page, start: State = 'open') {
     laterAt: item.later ? ago((item.hoursAgo - 0.5) * HOUR) : null,
   }));
   type Stored = (typeof items)[number];
+  // How far down each begun item the owner has read. One long article is part read, as the
+  // design shows a list.
+  const progress = new Map<number, number>([[18, 0.64]]);
   const row = (item: Stored) => ({
     id: item.id,
     source: item.source,
@@ -541,7 +544,10 @@ export async function fakeServer(page: Page, start: State = 'open') {
     sub: item.sub,
     replies: item.replies,
     published_at: ago(item.hoursAgo * HOUR),
+    // About 230 words to the minute, as the server reckons it.
+    words: item.minutes * 230 - 17,
     minutes: item.minutes,
+    progress: progress.get(item.id) ?? 0,
     unread: item.unread,
     saved_at: item.savedAt,
     later_at: item.laterAt,
@@ -1108,6 +1114,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
       if (!item) return refuse(404, 'Not Found');
       if (oneItem[1] === 'PATCH') {
         if (typeof body.read === 'boolean') item.unread = !body.read;
+        if (typeof body.progress === 'number') progress.set(item.id, body.progress);
         // As on the server: asking for what is already so keeps the first time.
         if (typeof body.saved === 'boolean' && body.saved !== !!item.savedAt) {
           item.savedAt = body.saved ? ago(0) : null;

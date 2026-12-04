@@ -119,6 +119,9 @@ class Item(models.Model):
     media = models.CharField(max_length=5, blank=True)
     # How many replies the source says it has, which can be more than are kept below.
     replies = models.PositiveIntegerField(default=0)
+    # How far the owner has read, from 0 to 1 of the way down: where it is opened again, on
+    # whichever device. It is kept for anything long enough to be worth coming back to.
+    progress = models.FloatField(default=0)
     # The picture its page publishes for link previews, for an item with no picture of its own
     # (see `reader/previews.py`): null until it has been looked for, empty if the page has none.
     preview = models.URLField(max_length=2000, null=True, blank=True)  # noqa: DJ001  not looked for is not none found

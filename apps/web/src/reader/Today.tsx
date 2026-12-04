@@ -18,6 +18,7 @@ import { Cited } from './Cited';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { EMPTY, lastChecked } from './copy';
 import { itemPlace } from './links';
+import { Left, started } from './progress';
 import { age, useCounts, useDigests, useHighlights, useItems, useWatches } from './queries';
 
 const SOURCE_ORDER: Source[] = ['X', 'HN', 'YT', 'RSS', 'WEB', 'NL'];
@@ -283,7 +284,11 @@ export function Today() {
               >
                 <SourceTag src={item.source} icon={item.icon} />
                 <span className="truncate">{item.title}</span>
-                <span className="font-mono text-meta text-mute">{item.minutes} min</span>
+                {started(item) ? (
+                  <Left item={item} />
+                ) : (
+                  <span className="font-mono text-meta text-mute">{item.minutes} min</span>
+                )}
               </Link>
             ))}
           </Section>

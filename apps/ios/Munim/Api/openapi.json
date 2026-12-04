@@ -1063,7 +1063,7 @@
             }
           }
         },
-        "description": "Marks an item read or unread, saved or not, queued for later or not.",
+        "description": "Marks an item read or unread, saved or not, queued for later or not, and notes how far\nthe owner has read.",
         "tags": ["reader"],
         "requestBody": {
           "content": {
@@ -2711,9 +2711,17 @@
             "title": "Published At",
             "type": "string"
           },
+          "words": {
+            "title": "Words",
+            "type": "integer"
+          },
           "minutes": {
             "title": "Minutes",
             "type": "integer"
+          },
+          "progress": {
+            "title": "Progress",
+            "type": "number"
           },
           "unread": {
             "title": "Unread",
@@ -2751,7 +2759,9 @@
           "sub",
           "replies",
           "published_at",
+          "words",
           "minutes",
+          "progress",
           "unread"
         ],
         "title": "ItemOut",
@@ -2975,9 +2985,17 @@
             "title": "Published At",
             "type": "string"
           },
+          "words": {
+            "title": "Words",
+            "type": "integer"
+          },
           "minutes": {
             "title": "Minutes",
             "type": "integer"
+          },
+          "progress": {
+            "title": "Progress",
+            "type": "number"
           },
           "unread": {
             "title": "Unread",
@@ -3095,7 +3113,9 @@
           "sub",
           "replies",
           "published_at",
+          "words",
           "minutes",
+          "progress",
           "unread",
           "url",
           "blocks",
@@ -3257,6 +3277,12 @@
           "later": {
             "title": "Later",
             "type": "boolean"
+          },
+          "progress": {
+            "title": "Progress",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
           }
         },
         "title": "ItemPatch",

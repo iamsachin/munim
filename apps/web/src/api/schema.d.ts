@@ -460,7 +460,8 @@ export interface paths {
     head?: never;
     /**
      * Change Item
-     * @description Marks an item read or unread, saved or not, queued for later or not.
+     * @description Marks an item read or unread, saved or not, queued for later or not, and notes how far
+     *     the owner has read.
      */
     patch: operations['reader_api_change_item'];
     trace?: never;
@@ -1163,8 +1164,12 @@ export interface components {
        * Format: date-time
        */
       published_at: string;
+      /** Words */
+      words: number;
       /** Minutes */
       minutes: number;
+      /** Progress */
+      progress: number;
       /** Unread */
       unread: boolean;
       /** Saved At */
@@ -1295,8 +1300,12 @@ export interface components {
        * Format: date-time
        */
       published_at: string;
+      /** Words */
+      words: number;
       /** Minutes */
       minutes: number;
+      /** Progress */
+      progress: number;
       /** Unread */
       unread: boolean;
       /** Saved At */
@@ -1420,6 +1429,8 @@ export interface components {
       saved?: boolean | null;
       /** Later */
       later?: boolean | null;
+      /** Progress */
+      progress?: number | null;
     };
     /**
      * HighlightOut

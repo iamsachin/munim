@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { api, reason, sessionOver, type Feed } from '../api/client';
 import { useTheme } from '../settings';
 import { focusId, useKeys } from '../shell/keys';
@@ -12,6 +12,7 @@ import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { AiToolsButton, AskCard } from './AskCard';
 import { Blocks } from './Blocks';
 import { EMPTY, removalOf } from './copy';
+import { Left, lengthOf, minutesLeft, ProgressLine, started, useProgress } from './progress';
 import { age, useAiTools, useChangeItem, useFeeds, useItem, useItems } from './queries';
 import { marksFor } from './units';
 
@@ -33,6 +34,9 @@ export function Rss() {
   const articles = useItems({ feed: feed?.id }, feed !== undefined);
   const current = articles.data?.find((a) => a.id === chosen) ?? articles.data?.[0];
   const article = useItem(current?.id);
+  // A long article is opened where it was left, on whichever device that was.
+  const reading = useRef<HTMLElement>(null);
+  const read = useProgress(reading, article.data);
   const marks = useMemo(
     () => (article.data ? marksFor([article.data.blocks], article.data.highlights, [])[0] : []),
     [article.data],
@@ -213,87 +217,96 @@ export function Rss() {
               a.id === current?.id && 'row-bar bg-card',
             )}
           >
-            <span className="block font-mono text-code text-mute">
-              {age(a.published_at, now)} · {a.minutes} min
+            <span className="flex items-center gap-6 font-mono text-code text-mute">
+              {age(a.published_at, now)} ·{' '}
+              {started(a) ? <Left item={a} /> : `${String(a.minutes)} min`}
             </span>
             <span className={cx('block', a.unread && 'font-semibold')}>{a.title}</span>
           </button>
         ))}
       </div>
 
-      <article
-        className={cx(
-          'relative flex min-h-0 flex-col gap-12 overflow-y-auto bg-panel px-24 py-20',
-          // Expanded, the text keeps a line length that is easy to read, in the middle.
-          pane.filled && 'px-[max(24px,calc((100%-88ch)/2))]',
-        )}
-      >
-        <PaneEdge pane={pane} />
-        {/* Expanded, the "RSS" heading is put away with the lists; it is still said. */}
-        {pane.filled && <h1 className="sr-only">RSS</h1>}
-        {current && feed ? (
-          <>
-            {/* In a narrow pane the feed and age have a line of their own above the buttons. */}
-            <div className="@container">
-              <div className="flex flex-wrap items-center gap-8 font-mono text-meta text-mute">
-                <span className="flex min-w-0 basis-full items-center gap-8 @md:flex-1 @md:basis-0">
-                  <span className="font-medium text-a2">RSS</span>
-                  <span className="min-w-0 truncate">
-                    {feed.title} · {age(current.published_at, now)} · {current.minutes} min
+      {/* The line that says how far it has been read stays at the top while the text moves. */}
+      <div className="relative flex min-h-0 min-w-0 flex-col">
+        {read !== null && <ProgressLine at={read} className="absolute inset-x-0 top-0 z-1" />}
+        <article
+          ref={reading}
+          className={cx(
+            'relative flex min-h-0 flex-1 flex-col gap-12 overflow-y-auto bg-panel px-24 py-20',
+            // Expanded, the text keeps a line length that is easy to read, in the middle.
+            pane.filled && 'px-[max(24px,calc((100%-88ch)/2))]',
+          )}
+        >
+          <PaneEdge pane={pane} />
+          {/* Expanded, the "RSS" heading is put away with the lists; it is still said. */}
+          {pane.filled && <h1 className="sr-only">RSS</h1>}
+          {current && feed ? (
+            <>
+              {/* In a narrow pane the feed and age have a line of their own above the buttons. */}
+              <div className="@container">
+                <div className="flex flex-wrap items-center gap-8 font-mono text-meta text-mute">
+                  <span className="flex min-w-0 basis-full items-center gap-8 @md:flex-1 @md:basis-0">
+                    <span className="font-medium text-a2">RSS</span>
+                    <span className="min-w-0 truncate">
+                      {feed.title} · {age(current.published_at, now)} · {lengthOf(current)}
+                      {read !== null &&
+                        started({ ...current, progress: read }) &&
+                        ` · ${String(minutesLeft({ ...current, progress: read }))} min left`}
+                    </span>
                   </span>
-                </span>
-                <Button
-                  className="ml-auto font-sans"
-                  aria-pressed={current.saved_at !== null}
-                  onClick={() => {
-                    change.mutate({ id: current.id, saved: !current.saved_at });
-                  }}
-                >
-                  {current.saved_at ? 'Saved' : 'Save'}
-                </Button>
-                {article.data?.url ? (
-                  <a
-                    href={article.data.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    data-direct
-                    className={`${buttonClass()} font-sans`}
+                  <Button
+                    className="ml-auto font-sans"
+                    aria-pressed={current.saved_at !== null}
+                    onClick={() => {
+                      change.mutate({ id: current.id, saved: !current.saved_at });
+                    }}
                   >
-                    Open original
-                  </a>
-                ) : (
-                  <Button className="font-sans" disabled title="This feed gives no link for it">
-                    Open original
+                    {current.saved_at ? 'Saved' : 'Save'}
                   </Button>
-                )}
-                <AiToolsButton ai={ai} />
-                <PaneFill pane={pane} />
+                  {article.data?.url ? (
+                    <a
+                      href={article.data.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      data-direct
+                      className={`${buttonClass()} font-sans`}
+                    >
+                      Open original
+                    </a>
+                  ) : (
+                    <Button className="font-sans" disabled title="This feed gives no link for it">
+                      Open original
+                    </Button>
+                  )}
+                  <AiToolsButton ai={ai} />
+                  <PaneFill pane={pane} />
+                </div>
               </div>
-            </div>
-            <h2 className="text-headline leading-headline font-semibold text-pretty">
-              {current.title}
-            </h2>
-            {ai.shown && <AskCard what="article" item={current.id} />}
-            {article.isPending && <LoadingRows what="the article" rows={4} />}
-            {article.isError && (
-              <ErrorState what="the article" onRetry={() => void article.refetch()} />
-            )}
-            {article.data && (
-              <Blocks
-                blocks={article.data.blocks}
-                where={{ item: article.data.id, reply: null }}
-                marks={marks}
-                links={article.data.links}
-                className="max-w-[62ch]"
-              />
-            )}
-          </>
-        ) : (
-          feeds.data?.length === 0 && (
-            <EmptyState compact>Add a feed by its address to start reading.</EmptyState>
-          )
-        )}
-      </article>
+              <h2 className="text-headline leading-headline font-semibold text-pretty">
+                {current.title}
+              </h2>
+              {ai.shown && <AskCard what="article" item={current.id} />}
+              {article.isPending && <LoadingRows what="the article" rows={4} />}
+              {article.isError && (
+                <ErrorState what="the article" onRetry={() => void article.refetch()} />
+              )}
+              {article.data && (
+                <Blocks
+                  blocks={article.data.blocks}
+                  where={{ item: article.data.id, reply: null }}
+                  marks={marks}
+                  links={article.data.links}
+                  className="max-w-[62ch]"
+                />
+              )}
+            </>
+          ) : (
+            feeds.data?.length === 0 && (
+              <EmptyState compact>Add a feed by its address to start reading.</EmptyState>
+            )
+          )}
+        </article>
+      </div>
 
       {removing && feed && (
         <Modal
