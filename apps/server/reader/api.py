@@ -898,11 +898,6 @@ class Cite(Schema):
     quote: str = ""
     reply: int | None = None
     who: str = ""
-    # In a digest, what the item is, as it is now: the first words of its own text, its still
-    # if it has one, and how many replied. Empty for an item that has gone.
-    opening: str = ""
-    thumb: str | None = None
-    replies: int = 0
 
 
 class AskOut(Schema):
@@ -986,11 +981,20 @@ def ask_question(request: HttpRequest, body: AskIn) -> Status[AskOut]:
     return Status(201, _asks([asked])[0])
 
 
+class DigestCite(Cite):
+    """An item a digest names, with what it is, as it is now: the first words of its own text,
+    its still if it has one, and how many replied. Empty for an item that has gone."""
+
+    opening: str = ""
+    thumb: str | None = None
+    replies: int = 0
+
+
 class DigestSection(Schema):
     head: str
     text: str
     # The items the text is about, each as it was when the digest was written.
-    cites: list[Cite]
+    cites: list[DigestCite]
 
 
 class DigestOut(Schema):

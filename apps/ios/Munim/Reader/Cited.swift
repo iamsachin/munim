@@ -6,7 +6,7 @@ import SwiftUI
 struct Cited: View {
     @Environment(\.theme) private var theme
     @Environment(Session.self) private var session
-    let cite: Api.Cite
+    let cite: Api.DigestCite
 
     private var from: String {
         let replies = (cite.replies ?? 0) > 0 ? "\(cite.replies ?? 0) \(cite.replies == 1 ? "reply" : "replies")" : nil

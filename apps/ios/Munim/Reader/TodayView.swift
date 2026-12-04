@@ -118,7 +118,7 @@ struct TodayView: View {
     }
 
     /// The items a digest cites, each once, the first four.
-    private func picked(_ cites: [Api.Cite]) -> [(id: Int, cite: Api.Cite)] {
+    private func picked(_ cites: [Api.DigestCite]) -> [(id: Int, cite: Api.DigestCite)] {
         var seen = Set<Int>()
         return Array(cites.compactMap { cite in cite.itemId.flatMap { seen.insert($0).inserted ? ($0, cite) : nil } }.prefix(4))
     }

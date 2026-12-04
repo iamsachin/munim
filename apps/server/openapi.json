@@ -2292,10 +2292,7 @@
           "icon": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Icon" },
           "quote": { "default": "", "title": "Quote", "type": "string" },
           "reply": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Reply" },
-          "who": { "default": "", "title": "Who", "type": "string" },
-          "opening": { "default": "", "title": "Opening", "type": "string" },
-          "thumb": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Thumb" },
-          "replies": { "default": 0, "title": "Replies", "type": "integer" }
+          "who": { "default": "", "title": "Who", "type": "string" }
         },
         "required": ["item_id", "source", "title", "origin", "icon"],
         "title": "Cite",
@@ -2314,6 +2311,29 @@
         },
         "required": ["question", "scope"],
         "title": "AskIn",
+        "type": "object"
+      },
+      "DigestCite": {
+        "description": "An item a digest names, with what it is, as it is now: the first words of its own text,\nits still if it has one, and how many replied. Empty for an item that has gone.",
+        "properties": {
+          "item_id": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Item Id" },
+          "source": {
+            "enum": ["X", "HN", "YT", "RSS", "WEB", "NL"],
+            "title": "Source",
+            "type": "string"
+          },
+          "title": { "title": "Title", "type": "string" },
+          "origin": { "title": "Origin", "type": "string" },
+          "icon": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Icon" },
+          "quote": { "default": "", "title": "Quote", "type": "string" },
+          "reply": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Reply" },
+          "who": { "default": "", "title": "Who", "type": "string" },
+          "opening": { "default": "", "title": "Opening", "type": "string" },
+          "thumb": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Thumb" },
+          "replies": { "default": 0, "title": "Replies", "type": "integer" }
+        },
+        "required": ["item_id", "source", "title", "origin", "icon"],
+        "title": "DigestCite",
         "type": "object"
       },
       "DigestOut": {
@@ -2338,7 +2358,7 @@
           "head": { "title": "Head", "type": "string" },
           "text": { "title": "Text", "type": "string" },
           "cites": {
-            "items": { "$ref": "#/components/schemas/Cite" },
+            "items": { "$ref": "#/components/schemas/DigestCite" },
             "title": "Cites",
             "type": "array"
           }
