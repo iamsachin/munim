@@ -2685,7 +2685,11 @@ test('today: what is new can be opened from it, the most discussed first', async
   // A row opens its item in the Stream.
   await rows.first().click();
   await expect(page).toHaveURL(/\/stream\?item=\d+/);
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText(
-    'Show HN: A local-first archive for everything you read',
-  );
+  await expect(page.getByRole('heading', { name: 'Stream', level: 1 })).toBeVisible();
+  await expect(
+    page.getByRole('heading', {
+      level: 2,
+      name: 'Show HN: A local-first archive for everything you read',
+    }),
+  ).toBeVisible();
 });
