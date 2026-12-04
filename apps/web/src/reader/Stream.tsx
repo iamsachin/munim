@@ -25,7 +25,7 @@ import { Blocks } from './Blocks';
 import { EMPTY, X_REPLIES } from './copy';
 import { foldsOf, linesOf } from './folds';
 import { RemovePage } from './RemovePage';
-import { Left, lengthOf, minutesLeft, ProgressLine, started, useProgress } from './progress';
+import { Left, LeftNow, lengthOf, ProgressLine, started, useProgress } from './progress';
 import { marksFor, type Cited } from './units';
 import { MediaPreview } from './MediaPreview';
 import { age, TEXTS, useAiTools, useChangeItem, useFoldReply, useItem, useItems } from './queries';
@@ -579,7 +579,7 @@ function Thread({
     <Frame aria-label="Thread" className={frame}>
       {heading}
       <PaneEdge pane={pane} />
-      {read !== null && <ProgressLine at={read} className="absolute inset-x-0 top-0" />}
+      {read !== null && <ProgressLine place={read} className="absolute inset-x-0 top-0" />}
       {/* In a narrow pane the source and age have a line of their own above the buttons;
           with room, they share one. */}
       <div className="@container">
@@ -590,9 +590,7 @@ function Thread({
               {it.origin} · {age(it.published_at, now)}
               {/* How long it is, and once begun, how much is left. A video says its own length. */}
               {it.media !== 'Video' && ` · ${lengthOf(it)}`}
-              {read !== null &&
-                started({ ...it, progress: read }) &&
-                ` · ${String(minutesLeft({ ...it, progress: read }))} min left`}
+              {read !== null && <LeftNow place={read} item={it} />}
             </span>
           </span>
           <Button

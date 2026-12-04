@@ -59,6 +59,56 @@ func focus(in marks: [[Marks]], highlight: Int?) -> UnitPlace? {
     return nil
 }
 
+/// Where the owner is in the open item. It is an object of its own, read only by the line and
+/// the words that show it, so that following the scrolling draws those again and never the
+/// item's text: drawn again at every point scrolled, a long discussion stops the app for seconds
+/// (found on the owner's iPhone, 2026-12-04).
+@Observable final class ReadingPlace {
+    /// How far down the owner is, from 0 to 1.
+    var read = 0.0
+    /// How far the item can be scrolled; whether it has been brought to where it was left; and
+    /// the telling of the place that is waiting for the scrolling to pause.
+    @ObservationIgnored var room: CGFloat = 0
+    @ObservationIgnored var settled = false
+    @ObservationIgnored var telling: Task<Void, Never>?
+}
+
+/// How far through the open item the owner is, as a line under the bar.
+private struct ReadingLine: View {
+    @Environment(\.theme) private var theme
+    let place: ReadingPlace
+
+    var body: some View {
+        GeometryReader { across in
+            Rectangle().fill(theme.accent).frame(width: across.size.width * place.read, height: 2)
+        }
+        .frame(height: 2)
+        .accessibilityElement()
+        .accessibilityLabel("Read so far")
+        .accessibilityValue("\(Int((place.read * 100).rounded())) percent")
+    }
+}
+
+/// The line under an item's title: what kind it is, how long, how much is left of one that was
+/// begun, and how old it is.
+private struct ItemFacts: View {
+    @Environment(\.theme) private var theme
+    let sub: String
+    let words: Int
+    let minutes: Int
+    let video: Bool
+    let published: Date
+    /// Where the owner is in it, if its place is kept.
+    let place: ReadingPlace?
+
+    var body: some View {
+        let left = place.map { started(minutes: minutes, video: video, progress: $0.read) ? "\(minutesLeft(minutes: minutes, progress: $0.read)) min left" : "" } ?? ""
+        Text([sub, video ? "" : lengthOf(words: words, minutes: minutes), left, age(of: published)].filter { !$0.isEmpty }.joined(separator: " · "))
+            .font(.mono(12))
+            .foregroundStyle(theme.mute)
+    }
+}
+
 /// An item open to read: its text, then its whole discussion.
 struct ItemView: View {
     @Environment(Reader.self) private var reader
@@ -70,13 +120,9 @@ struct ItemView: View {
     @State private var editing: Editing?
     @State private var removing = false
     @State private var shownFocus = false
-    /// How far down the owner is, from 0 to 1; where the item is, as the scroll view places it;
-    /// how far it can be scrolled; and whether it has been brought to where it was left.
-    @State private var read = 0.0
+    /// How far down the owner is, and where the item is as the scroll view places it.
+    @State private var reading = ReadingPlace()
     @State private var position = ScrollPosition()
-    @State private var room: CGFloat = 0
-    @State private var settled = false
-    @State private var telling: Task<Void, Never>?
 
     private var id: Int { opened.id }
 
@@ -140,19 +186,13 @@ struct ItemView: View {
         // A long item keeps the owner's place, and is opened there again.
         let video = item.media == .video
         let kept = tracked(minutes: item.minutes, video: video)
-        let length = [
-            video ? "" : lengthOf(words: item.words, minutes: item.minutes),
-            kept && started(minutes: item.minutes, video: video, progress: read) ? "\(minutesLeft(minutes: item.minutes, progress: read)) min left" : "",
-        ]
         return ScrollViewReader { scroll in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     Text(item.title)
                         .font(.sans(22, .semibold, relativeTo: .title2))
                         .accessibilityAddTraits(.isHeader)
-                    Text(([item.sub] + length + [age(of: item.publishedAt)]).filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.mono(12))
-                        .foregroundStyle(theme.mute)
+                    ItemFacts(sub: item.sub, words: item.words, minutes: item.minutes, video: video, published: item.publishedAt, place: kept ? reading : nil)
                     Blocks(blocks: item.blocks.map(\.block), links: links, watch: URL(string: item.url), marks: marks[0], actions: actions)
                         .padding(.top, 4)
 
@@ -192,32 +232,26 @@ struct ItemView: View {
                 .padding(.vertical, 16)
             }
             .scrollPosition($position)
-            .onScrollGeometryChange(for: [CGFloat].self) { place in
-                // How far down it is, and how far down it can go.
-                [place.contentOffset.y + place.contentInsets.top, place.contentSize.height + place.contentInsets.top + place.contentInsets.bottom - place.containerSize.height]
+            .onScrollGeometryChange(for: [CGFloat].self) { scrolled in
+                // How far down it is, in four hundredths of the way, and how far down it can
+                // go: said only when one of them changes, not for every point scrolled.
+                let room = scrolled.contentSize.height + scrolled.contentInsets.top + scrolled.contentInsets.bottom - scrolled.containerSize.height
+                let at = room > 0 ? min(1, max(0, (scrolled.contentOffset.y + scrolled.contentInsets.top) / room)) : 0
+                return [(at * 400).rounded() / 400, (room / 40).rounded() * 40]
             } action: { _, now in
-                room = now[1]
-                guard kept, settled, now[1] > 0 else { return }
-                let at = min(1, max(0, now[0] / now[1]))
-                read = at
+                reading.room = now[1]
+                guard kept, reading.settled, now[1] > 0 else { return }
+                let at = Double(now[0])
+                reading.read = at
                 // Told once the scrolling has paused, not for every line that goes by.
-                telling?.cancel()
-                telling = Task {
+                reading.telling?.cancel()
+                reading.telling = Task {
                     try? await Task.sleep(for: .milliseconds(800))
-                    if !Task.isCancelled { await reader.note(id, progress: (at * 1000).rounded() / 1000) }
+                    if !Task.isCancelled { await reader.note(id, progress: at) }
                 }
             }
             .overlay(alignment: .top) {
-                if kept {
-                    // How far through it the owner is, as a line under the bar.
-                    GeometryReader { across in
-                        Rectangle().fill(theme.accent).frame(width: across.size.width * read, height: 2)
-                    }
-                    .frame(height: 2)
-                    .accessibilityElement()
-                    .accessibilityLabel("Read so far")
-                    .accessibilityValue("\(Int((read * 100).rounded())) percent")
-                }
+                if kept { ReadingLine(place: reading) }
             }
             .task(id: item.id) {
                 // Once: brought to the highlight it was opened at, or to what the search found.
@@ -227,21 +261,21 @@ struct ItemView: View {
                     if let reply = place.reply { scroll.scrollTo(reply, anchor: .top) }
                     try? await Task.sleep(for: .milliseconds(150))
                     withAnimation { scroll.scrollTo(place, anchor: .center) }
-                    settled = true
+                    reading.settled = true
                     return
                 }
-                guard !settled else { return }
+                guard !reading.settled else { return }
                 // Otherwise a long item that was begun is brought to where it was left. What is
                 // below is not all drawn yet, so the place is found again as it settles.
                 if started(minutes: item.minutes, video: video, progress: item.progress) {
                     let left = item.progress
                     for _ in 0..<4 {
                         try? await Task.sleep(for: .milliseconds(150))
-                        if room > 0 { position.scrollTo(y: left * room) }
+                        if reading.room > 0 { position.scrollTo(y: left * reading.room) }
                     }
-                    read = left
+                    reading.read = left
                 }
-                settled = true
+                reading.settled = true
             }
         }
         .foregroundStyle(theme.ink)
