@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { reason, sessionOver } from '../api/client';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
-import { EMPTY } from './copy';
+import { CONVERSATION_REMOVAL } from './copy';
 import { useRemoveConversation } from './queries';
 
 /**
@@ -29,7 +29,7 @@ export function RemoveConversation({ id }: { id: number }) {
         <Modal label="Remove conversation" onClose={close}>
           <div className="flex w-full max-w-420 flex-col gap-12 rounded-8 border border-line bg-panel p-14 font-sans text-body text-ink">
             <h2 className="text-title font-semibold text-pretty">Remove this conversation?</h2>
-            <p className="text-mute">{EMPTY.conversationRemoval}</p>
+            <p className="text-mute">{CONVERSATION_REMOVAL}</p>
             <div role="alert" className="text-note text-a3 empty:hidden">
               {remove.isError && !sessionOver(remove.error) ? reason(remove.error) : null}
             </div>

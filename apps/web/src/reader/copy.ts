@@ -21,10 +21,11 @@ export const EMPTY = {
   usage: 'No AI use in this period.',
   prices: 'No model is in use yet. Choose one above.',
   activity: 'Nothing fetched yet. A line appears each time a source is checked.',
-  // What removing a conversation does, said before it is done.
-  conversationRemoval:
-    'Its questions and answers, and the highlights in them, are deleted from Munim. What they cost stays on the record under AI.',
 } as const;
+
+/** What removing a conversation does, said before it is done. */
+export const CONVERSATION_REMOVAL =
+  'Its questions and answers, and the highlights in them, are deleted from Munim. What they cost stays on the record under AI.';
 
 /**
  * Said under a post from X in place of "No replies yet". How many replied is known and shown;
