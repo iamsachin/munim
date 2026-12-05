@@ -108,7 +108,7 @@ enum TranscriptWords {
     static func says(_ stands: Api.ItemDetail.TranscriptPayload) -> String {
         switch stands {
         case .asked: "Getting the transcript\u{2026}"
-        case .empty: "YouTube has no captions for this video."
+        case .empty: "This video has no English or Hindi captions."
         case .failed: "The transcript could not be fetched. Activity says why."
         case .missing, .kept: ""
         }

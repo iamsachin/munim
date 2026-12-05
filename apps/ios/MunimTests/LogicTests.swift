@@ -138,7 +138,7 @@ import Testing
         #expect(TranscriptWords.says(.missing).isEmpty)
         #expect(TranscriptWords.button(.asked) == nil)
         #expect(TranscriptWords.says(.asked) == "Getting the transcript\u{2026}")
-        #expect(TranscriptWords.says(.empty) == "YouTube has no captions for this video.")
+        #expect(TranscriptWords.says(.empty) == "This video has no English or Hindi captions.")
         #expect(TranscriptWords.button(.failed) == "Try again")
         #expect(TranscriptWords.button(.kept) == nil)
     }

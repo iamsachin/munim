@@ -38,7 +38,7 @@ export const X_REPLIES = 'Replies on X are not fetched: X charges for each one.'
 export const TRANSCRIPT = {
   missing: { says: '', button: 'Get transcript' },
   asked: { says: 'Getting the transcript…', button: '' },
-  empty: { says: 'YouTube has no captions for this video.', button: 'Try again' },
+  empty: { says: 'This video has no English or Hindi captions.', button: 'Try again' },
   failed: {
     says: 'The transcript could not be fetched. Activity says why.',
     button: 'Try again',
