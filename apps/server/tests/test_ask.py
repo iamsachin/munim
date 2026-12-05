@@ -565,3 +565,60 @@ def test_asks_need_an_open_session(client: Client, db: None, model: Any) -> None
     assert client.get("/api/asks").status_code == 401
     assert put(client, "Anything new?").status_code == 401
     assert not Ask.objects.exists()
+
+
+def test_a_conversation_is_removed_whole_and_the_others_stay(
+    owner_client: Client, library: dict[str, Item], model: Any
+) -> None:
+    ready()
+
+    def asked(question: str, *more: Any) -> int:
+        made = put(owner_client, question, *more).json()
+        answer_ask(ask_id=made["id"])
+        return int(made["id"])
+
+    def follow(question: str, earlier: int) -> int:
+        body = {"question": question, "scope": "everything", "follows": earlier}
+        made = owner_client.post("/api/asks", body, "application/json").json()
+        answer_ask(ask_id=made["id"])
+        return int(made["id"])
+
+    # Two conversations across everything, the first with a follow-up; and one about an item,
+    # whose questions are one conversation however they were asked.
+    first = asked("What about sync protocols?")
+    second = follow("And the archive?", first)
+    other = asked("Anything on gardening?")
+    about = asked("Summarize this", "item", library["sync"].pk)
+    again = asked("And its weak point?", "item", library["sync"].pk)
+    # A passage of an answer the owner highlighted.
+    mark = {"unit": 0, "start": 0, "end": 4, "quote": "Sync"}
+    kept = owner_client.post(f"/api/asks/{second}/highlights", mark, "application/json")
+    assert kept.status_code == 201
+    used = Usage.objects.count()
+
+    def here() -> list[int]:
+        return [one["id"] for one in owner_client.get("/api/asks").json()]
+
+    # Removed by any of its questions, the whole conversation goes, with its highlight.
+    assert owner_client.delete(f"/api/asks/{second}").status_code == 204
+    assert here() == [other, about, again]
+    assert owner_client.get("/api/highlights").json() == []
+    # What its calls cost stays on the record of AI use.
+    assert Usage.objects.count() == used
+    # Asked again, it removes nothing and is no error.
+    assert owner_client.delete(f"/api/asks/{second}").status_code == 204
+    assert here() == [other, about, again]
+
+    # The questions about one item go together.
+    assert owner_client.delete(f"/api/asks/{about}").status_code == 204
+    assert here() == [other]
+    # The item itself is untouched.
+    assert Item.objects.filter(pk=library["sync"].pk).exists()
+
+    # A question removed while it is being answered stays removed when the answer arrives.
+    late = put(owner_client, "Anything else?").json()["id"]
+    model.between = lambda: Ask.objects.filter(pk=late).delete()
+    answer_ask(ask_id=late)
+    model.between = None
+    assert here() == [other]
+    assert Client().delete(f"/api/asks/{other}").status_code == 401

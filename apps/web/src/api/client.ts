@@ -144,6 +144,7 @@ export const api = {
     call<Highlight>('PATCH', `highlights/${String(id)}`, { note } satisfies Schemas['NoteIn']),
   removeHighlight: (id: number) => call<undefined>('DELETE', `highlights/${String(id)}`),
   asks: () => call<Ask[]>('GET', 'asks'),
+  removeConversation: (id: number) => call<undefined>('DELETE', `asks/${String(id)}`),
   ask: (question: Schemas['AskIn']) => call<Ask>('POST', 'asks', question),
   aiKeys: () => call<AiKey[]>('GET', 'ai/keys'),
   setAiKey: ({ provider, key }: { provider: AiKey['provider']; key: string }) =>

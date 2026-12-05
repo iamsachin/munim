@@ -862,6 +862,27 @@ export async function fakeServer(page: Page, start: State = 'open') {
       );
       return reply(200, told);
     }
+    const [, talk] = /^DELETE asks\/(\d+)$/.exec(call) ?? [];
+    if (talk) {
+      // As the server does: the conversation that question is in, by its item or its follow-ups.
+      const found = new Set([Number(talk)]);
+      for (let grew = true; grew;) {
+        grew = false;
+        const mine = asks.filter((one) => found.has(one.id));
+        for (const one of asks) {
+          const joined =
+            mine.some((m) => m.follows === one.id || one.follows === m.id) ||
+            mine.some((m) => m.about !== null && m.about.item_id === one.about?.item_id);
+          if (joined && !found.has(one.id)) {
+            found.add(one.id);
+            grew = true;
+          }
+        }
+      }
+      asks = asks.filter((one) => !found.has(one.id));
+      highlights = highlights.filter((one) => one.ask_id === null || !found.has(one.ask_id));
+      return reply(204);
+    }
     if (call === 'POST asks') {
       const model = aiFeatures.find((choice) => choice.feature === 'ask');
       const usable = !!model?.provider && !!aiKeys[model.provider]?.ok;

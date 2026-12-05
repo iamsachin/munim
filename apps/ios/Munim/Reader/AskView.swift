@@ -169,10 +169,12 @@ struct ConversationView: View {
 
     @Environment(Reader.self) private var reader
     @Environment(\.theme) private var theme
+    @Environment(\.dismiss) private var dismiss
     let talk: Talk
     let open: (Opened) -> Void
     @State private var busy = false
     @State private var refused: String?
+    @State private var removing = false
 
     private var group: [Api.AskOut] {
         conversations(reader.asks ?? []).first { group in
@@ -238,6 +240,28 @@ struct ConversationView: View {
         .navigationTitle("Ask")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(.hidden, for: .tabBar)
+        .toolbar {
+            // A conversation is the owner's to remove, once there is one. It asks first.
+            if let first = group.first {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Remove conversation", systemImage: "trash") { removing = true }
+                        .confirmationDialog("Remove this conversation?", isPresented: $removing, titleVisibility: .visible) {
+                            Button("Remove it", role: .destructive) {
+                                Task {
+                                    do {
+                                        try await reader.removeConversation(first.id)
+                                        dismiss()
+                                    } catch {
+                                        refused = reason(error)
+                                    }
+                                }
+                            }
+                        } message: {
+                            Text(Removal.conversation)
+                        }
+                }
+            }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             AskBar(prompt: group.isEmpty ? "Ask about this" : "Ask a follow-up", busy: busy, send: ask)
                 .padding(.horizontal, 16)

@@ -9,7 +9,7 @@ import time
 from datetime import timedelta
 
 from django.contrib.postgres.search import SearchQuery, SearchRank
-from django.db.models import F, QuerySet
+from django.db.models import F, Q, QuerySet
 from django.utils import timezone
 
 from ai import providers, spend
@@ -263,5 +263,29 @@ def answer(ask_id: int) -> None:
     except (Unanswered, providers.Failed) as problem:
         # What had arrived before it failed is not kept: half an answer reads as a whole one.
         ask.answer, ask.cites, ask.problem = "", [], str(problem)
-    ask.answered_at = timezone.now()
-    ask.save()
+    # Written to the row that is there: a question removed while it was being answered stays
+    # removed, where saving it would bring it back.
+    Ask.objects.filter(pk=ask.pk).update(
+        answer=ask.answer,
+        cites=ask.cites,
+        problem=ask.problem,
+        given=ask.given,
+        answered_at=timezone.now(),
+    )
+
+
+def remove(ask_id: int) -> None:
+    """Removes the conversation a question is in, as the screens show one: the questions it
+    follows and those that follow it, and, asked about an item, every question about that
+    item. The highlights made in its answers go with it. One already gone is no error."""
+    found = set(Ask.objects.filter(pk=ask_id).values_list("pk", flat=True))
+    while True:
+        mine = Ask.objects.filter(pk__in=found)
+        items = mine.exclude(item=None).values_list("item_id", flat=True)
+        earlier = mine.exclude(follows=None).values_list("follows_id", flat=True)
+        joined = Q(pk__in=list(earlier)) | Q(follows__in=found) | Q(item__in=list(items))
+        more = set(Ask.objects.filter(joined).values_list("pk", flat=True)) - found
+        if not more:
+            break
+        found |= more
+    Ask.objects.filter(pk__in=found).delete()

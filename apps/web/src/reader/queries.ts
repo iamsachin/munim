@@ -241,6 +241,20 @@ export function useRemovePage() {
   });
 }
 
+/** Removes the conversation a question is in, with the highlights made in its answers. */
+export function useRemoveConversation() {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: api.removeConversation,
+    onSuccess: () =>
+      Promise.all(
+        ['asks', 'highlights', 'counts'].map((key) =>
+          queries.invalidateQueries({ queryKey: [key] }),
+        ),
+      ),
+  });
+}
+
 /** How long ago, in the stream's short form: "12m", "6h", "3d". */
 export function age(iso: string, now: number): string {
   const minutes = Math.max(0, Math.floor((now - Date.parse(iso)) / 60_000));

@@ -1575,6 +1575,35 @@
         ]
       }
     },
+    "/api/asks/{ask_id}": {
+      "delete": {
+        "operationId": "reader_api_remove_conversation",
+        "summary": "Remove Conversation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ask_id",
+            "schema": {
+              "title": "Ask Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "description": "Removes the conversation a question is in: every question and answer of it, and the\nhighlights made in those answers. What its calls to a model cost stays on the record of AI\nuse. Asked twice, the second time removes nothing and is no error.",
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
     "/api/digests": {
       "get": {
         "operationId": "reader_api_list_digests",

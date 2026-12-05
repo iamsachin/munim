@@ -19,6 +19,15 @@ extension Reader {
         return made
     }
 
+    /// Removes the conversation a question is in, with the highlights made in its answers.
+    func removeConversation(_ id: Int) async throws {
+        _ = try await attempt { try await $0.readerApiRemoveConversation(path: .init(askId: id)).noContent }
+        async let asks: Void = loadAsks()
+        async let highlights: Void = loadHighlights()
+        async let counts: Void = loadCounts()
+        _ = await (asks, highlights, counts)
+    }
+
     /// Keeps some words of a finished answer as a highlight: its line, and the characters within it.
     func highlight(answer id: Int, unit: Int, start: Int, end: Int, quote: String) async {
         await call { api in
@@ -86,3 +95,9 @@ func answerMarks(_ line: String, unit: Int, ask: Int, highlights: [Api.Highlight
     }
     return marks
 }
+
+/// What removing something says it does, in the web app's words.
+enum Removal {
+    static let conversation = "Its questions and answers, and the highlights in them, are deleted from Munim. What they cost stays on the record under AI."
+}
+

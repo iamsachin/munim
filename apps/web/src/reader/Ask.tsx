@@ -20,6 +20,7 @@ import { EMPTY } from './copy';
 import type { Range } from './found';
 import { Marked } from './Marked';
 import { age, conversations, useAsk, useAsks, useHighlights } from './queries';
+import { RemoveConversation } from './RemoveConversation';
 import { SCOPES, useReader } from './store';
 
 /** What a question was asked of, as the answer's card says it. */
@@ -348,12 +349,20 @@ export function Ask() {
           <PaneEdge pane={pane} />
           {first && last && (
             <>
-              {first.about && (
-                <>
-                  <div className="flex items-center gap-8 font-mono text-meta text-mute">
+              {/* What it is about, if it is about an item, and the way to remove it. */}
+              <div className="flex items-center gap-8 font-mono text-meta text-mute">
+                {first.about && (
+                  <>
                     <SourceTag src={first.about.source} icon={first.about.icon} inheritSize />
                     <span className="min-w-0 truncate">{first.about.origin}</span>
-                  </div>
+                  </>
+                )}
+                <span className="ml-auto">
+                  <RemoveConversation id={first.id} />
+                </span>
+              </div>
+              {first.about && (
+                <>
                   <h2 className="text-title leading-title font-semibold text-pretty">
                     {/* The post itself, open in the Stream. */}
                     <Link
