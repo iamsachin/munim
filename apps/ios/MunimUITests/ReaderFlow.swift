@@ -120,7 +120,17 @@ import XCTest
 
         row("Building a home server").tap()
         XCTAssert(words("Twelve units").waitForExistence(timeout: 10))
+        // A long description is folded to its first lines, with what was said in the video under it.
+        XCTAssert(app.buttons["Show more"].exists)
+        XCTAssert(words("Transcript (automatic captions)").exists)
+        XCTAssert(words("measure the doorway").exists)
         shot("06b-video")
+        app.buttons["Show more"].tap()
+        XCTAssert(app.buttons["Show less"].waitForExistence(timeout: 5))
+        XCTAssert(words("Chapters, sponsors and the music").isHittable)
+        shot("06b-described")
+        app.buttons["Show less"].tap()
+        XCTAssert(app.buttons["Show more"].waitForExistence(timeout: 5))
         // Play puts the source's own player where the still was; nothing is loaded from it before.
         XCTAssertFalse(app.webViews.firstMatch.exists)
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Play ")).firstMatch.tap()

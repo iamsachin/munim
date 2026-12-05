@@ -263,6 +263,10 @@ class ItemDetail(ItemOut):
     # still looking some of them up, and asking again will have more titles.
     links: list[LinkOut]
     links_pending: bool
+    # For a video with a long description: how many of the blocks after its player are that
+    # description. The apps show four lines of it until asked for the rest, so that what was
+    # said in the video (its transcript, which follows) is not pages below. Otherwise 0.
+    described: int
 
 
 class ItemPatch(Schema):
@@ -559,6 +563,7 @@ def get_item(request: HttpRequest, item_id: int, q: str = "") -> ItemDetail:
             **_row(item),
             "url": item.url,
             "blocks": _shown(item),
+            "described": _described(item),
             "comments": _comments(item),
             "highlights": list(item.highlights.all()),
             "found": search.found_words(item, q.strip()) if q.strip() else [],
@@ -590,6 +595,25 @@ def _comments(item: Item) -> list[dict[str, Any]]:
         }
         for comment in item.comments
     ]
+
+
+# A description of more than this is shown folded: lines as its writer broke them, or letters.
+FOLD_LINES = 4
+FOLD_LETTERS = 320
+
+
+def _described(item: Item) -> int:
+    """How many blocks after a video's player are its description, if that is long enough to
+    fold (owner's request, 2026-12-06). It runs to the transcript's heading: a description is
+    plain text, which has no headings of its own."""
+    text = item.blocks
+    if item.source != Source.YOUTUBE or not text or text[0]["type"] != "video":
+        return 0
+    about = text[1:]
+    count = next((n for n, block in enumerate(about) if block["type"] == "heading"), len(about))
+    said = [blocks.text_of([block]) for block in about[:count]]
+    long = sum(len(one) for one in said) > FOLD_LETTERS
+    return count if long or sum(one.count("\n") + 1 for one in said) > FOLD_LINES else 0
 
 
 def _shown(item: Item) -> list[dict[str, Any]]:

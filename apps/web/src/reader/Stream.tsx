@@ -26,7 +26,8 @@ import { EMPTY, X_REPLIES } from './copy';
 import { foldsOf, linesOf } from './folds';
 import { RemovePage } from './RemovePage';
 import { Left, LeftNow, lengthOf, ProgressLine, started, useProgress } from './progress';
-import { marksFor, type Cited } from './units';
+import { marksFor, unitsOf, type Cited } from './units';
+import { Described } from './Described';
 import { MediaPreview } from './MediaPreview';
 import { age, TEXTS, useAiTools, useChangeItem, useFoldReply, useItem, useItems } from './queries';
 
@@ -649,7 +650,7 @@ function Thread({
         <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
           <div ref={text} className="flex flex-col">
             {/* An article is read here, in the reading size the RSS screen uses. */}
-            {it.blocks.length > 0 && (
+            {it.blocks.length > 0 && it.described === 0 && (
               <Blocks
                 blocks={it.blocks}
                 where={{ item: it.id, reply: null }}
@@ -657,6 +658,37 @@ function Thread({
                 links={it.links}
                 className="pb-12"
               />
+            )}
+            {/* A video with a long description: the player, the description folded to a few
+                lines, then whatever follows it, which is the transcript. */}
+            {it.described > 0 && (
+              <div className="flex flex-col gap-12 pb-12">
+                <Blocks
+                  blocks={it.blocks.slice(0, 1)}
+                  where={{ item: it.id, reply: null }}
+                  marks={marks[0]}
+                />
+                <Described
+                  key={it.id}
+                  open={marks[0]
+                    ?.slice(0, unitsOf(it.blocks.slice(0, 1 + it.described)).length)
+                    .some((unit) => unit.marked.length + unit.found.length > 0)}
+                >
+                  <Blocks
+                    blocks={it.blocks.slice(1, 1 + it.described)}
+                    where={{ item: it.id, reply: null }}
+                    marks={marks[0]}
+                    links={it.links}
+                  />
+                </Described>
+                <Blocks
+                  blocks={it.blocks.slice(1 + it.described)}
+                  from={unitsOf(it.blocks.slice(0, 1 + it.described)).length}
+                  where={{ item: it.id, reply: null }}
+                  marks={marks[0]}
+                  links={it.links}
+                />
+              </div>
             )}
             {it.comments.map((c, n) => {
               const drawn = folds[n];

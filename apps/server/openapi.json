@@ -2019,7 +2019,8 @@
             "title": "Links",
             "type": "array"
           },
-          "links_pending": { "title": "Links Pending", "type": "boolean" }
+          "links_pending": { "title": "Links Pending", "type": "boolean" },
+          "described": { "title": "Described", "type": "integer" }
         },
         "required": [
           "id",
@@ -2044,7 +2045,8 @@
           "highlights",
           "found",
           "links",
-          "links_pending"
+          "links_pending",
+          "described"
         ],
         "title": "ItemDetail",
         "type": "object"

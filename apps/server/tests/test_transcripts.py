@@ -218,3 +218,41 @@ def test_an_install_with_a_proxy_asks_through_it_and_says_so(
 
 def test_without_a_proxy_the_library_asks_directly(tube: YouTube) -> None:
     assert transcripts._api()._fetcher._http_client.proxies == {}
+
+
+def test_an_opened_video_says_how_much_of_it_is_a_long_description(
+    owner_client: Any, tube: YouTube
+) -> None:
+    def paragraph(text: str) -> dict[str, Any]:
+        return {"type": "paragraph", "spans": [{"text": text}]}
+
+    def described(item: Item) -> int:
+        return int(owner_client.get(f"/api/items/{item.pk}").json()["described"])
+
+    # A short description is shown whole.
+    short = video("short-one")
+    assert described(short) == 0
+    # A long one is folded: by its letters, or by the lines its writer broke it into.
+    long = video("long-one")
+    long.blocks = [long.blocks[0], paragraph("About the video. " * 30), paragraph("Links below.")]
+    long.save()
+    assert described(long) == 2
+    lined = video("lined-one")
+    lined.blocks = [lined.blocks[0], paragraph("One\nTwo\nThree"), paragraph("Four\nFive")]
+    lined.save()
+    assert described(lined) == 2
+    # The description ends where the transcript begins.
+    tube.has["long-one"] = [Captions(["Here we are."], generated=False)]
+    read_transcripts(timestamp=0)
+    assert described(long) == 2
+    opened = owner_client.get(f"/api/items/{long.pk}").json()
+    assert [block["type"] for block in opened["blocks"]][3:] == ["heading", "paragraph"]
+    # Nothing but a video has a description to fold.
+    article = Item.objects.create(
+        source=Source.RSS,
+        guid="an-article",
+        title="An article",
+        blocks=[paragraph("Words. " * 100)],
+        published_at=timezone.now(),
+    )
+    assert described(article) == 0

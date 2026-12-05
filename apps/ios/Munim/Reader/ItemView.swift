@@ -202,8 +202,27 @@ struct ItemView: View {
                         .font(.sans(22, .semibold, relativeTo: .title2))
                         .accessibilityAddTraits(.isHeader)
                     ItemFacts(sub: item.sub, words: item.words, minutes: item.minutes, video: video, published: item.publishedAt, place: kept ? reading : nil)
-                    Blocks(blocks: item.blocks.map(\.block), links: links, watch: URL(string: item.url), marks: marks[0], actions: actions)
+                    let text = item.blocks.map(\.block)
+                    if item.described == 0 {
+                        Blocks(blocks: text, links: links, watch: URL(string: item.url), marks: marks[0], actions: actions)
+                            .padding(.top, 4)
+                    } else {
+                        // A video with a long description: the player, the description folded to a
+                        // few lines, then whatever follows it, which is the transcript.
+                        let about = Array(text.dropFirst().prefix(item.described))
+                        let units = unitsOf(about).count
+                        // One piece of the list, as an item's text always is, so that all of it
+                        // is drawn and the screen can be brought to any of its words.
+                        VStack(alignment: .leading, spacing: 17 * 1.05) {
+                            Blocks(blocks: Array(text.prefix(1)), watch: URL(string: item.url), marks: marks[0], actions: actions)
+                            // Open already if what the item was opened at is in it.
+                            Described(open: marks[0].prefix(units).contains { !$0.found.isEmpty || $0.marked.contains { $0.id == opened.highlight } }) {
+                                Blocks(blocks: about, links: links, marks: marks[0], actions: actions)
+                            }
+                            Blocks(blocks: Array(text.dropFirst(1 + item.described)), firstUnit: units, links: links, marks: marks[0], actions: actions)
+                        }
                         .padding(.top, 4)
+                    }
 
                     if item.source == .x, item.comments.isEmpty {
                         // How many replied is known; the replies are not fetched, and it says why (the web's words).

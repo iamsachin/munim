@@ -101,6 +101,9 @@ struct Blocks: View {
     let blocks: [Block]
     /// The size of body text: larger for an article than for a reply.
     var size: CGFloat = 17
+    /// The number of these blocks' first unit, when they are drawn apart from the ones before
+    /// them in the same text.
+    var firstUnit = 0
     /// What the server knows of the pages this text links to, by address: each link is shown
     /// with its site's icon, and a bare address by the page's title.
     var links: [String: Api.LinkOut] = [:]
@@ -114,7 +117,7 @@ struct Blocks: View {
 
     var body: some View {
         // The number of each block's first unit: a highlight is stored by its unit's number.
-        let first = blocks.reduce(into: [0]) { at, block in at.append((at.last ?? 0) + unitsOf([block]).count) }
+        let first = blocks.reduce(into: [firstUnit]) { at, block in at.append((at.last ?? 0) + unitsOf([block]).count) }
         // A whole line's height between paragraphs, so that each stands apart from the next
         // (owner's request, 2026-12-06: the text read as one crowded block).
         VStack(alignment: .leading, spacing: size * 1.05) {
@@ -232,6 +235,38 @@ struct Blocks: View {
         }
         .clipShape(.rect(cornerRadius: 6))
         .accessibilityLabel(alt.isEmpty ? "Picture" : alt)
+    }
+}
+
+/// A video's description, four lines of it until the owner asks for the rest (owner's request,
+/// 2026-12-06): a long one stood between the video and its transcript. The server says which
+/// descriptions are long enough to fold. `open` is how it starts.
+struct Described<Content: View>: View {
+    @Environment(\.theme) private var theme
+    @State var open = false
+    var size: CGFloat = 17
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if open {
+                content
+            } else {
+                // Laid out whole and cut at four lines, the last fading out rather than cut through.
+                content
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(height: size * 6.4, alignment: .top)
+                    .clipped()
+                    .mask(LinearGradient(stops: [.init(color: .black, location: 0.45), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+            }
+            Button(open ? "Show less" : "Show more") { open.toggle() }
+                .font(.sans(15, .semibold))
+                .foregroundStyle(theme.ink)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 36)
+                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(theme.line))
+                .buttonStyle(.plain)
+        }
     }
 }
 

@@ -68,6 +68,20 @@ const richLinks = (id: number) =>
     icon: `/api/items/${String(id)}/links/${String(n)}/icon`,
   }));
 
+/** What follows a video's player: a description of two paragraphs, long enough to fold, then
+ * its transcript under its heading. */
+const describedBlocks = [
+  paragraph(
+    'Twelve units, two shelves and far too many cable ties. This is the full build, from the bare frame to the first boot, with every mistake left in. Parts list, wiring diagram and the spreadsheet of what it all cost are linked below, with the three things I would do differently.',
+  ),
+  paragraph('Chapters, sponsors and the music are listed at the end of the description.'),
+  { type: 'heading', level: 2, spans: [text('Transcript (automatic captions)')] },
+  paragraph(
+    'all right so here we are in front of the rack and the first thing to say is that it is heavier than it looks',
+  ),
+  paragraph('the second thing is that you should measure the doorway before you build it'),
+];
+
 /** A paragraph, a table with a heading row, and a paragraph: units 0, then 1 to 18, then 19. */
 const cell = (value: string) => [text(value)];
 const tabledBlocks = [
@@ -567,6 +581,8 @@ export async function fakeServer(page: Page, start: State = 'open') {
   const progress = new Map<number, number>();
   // The item whose text is an essay with a footnote, if a test asked for one.
   let footnoted: number | undefined;
+  // The video whose description is long and whose transcript follows it, if a test asked.
+  let described: number | undefined;
   // The item whose text has a table in it, if a test asked for one.
   let tabled: number | undefined;
   const row = (item: Stored) => ({
@@ -1193,13 +1209,15 @@ export async function fakeServer(page: Page, start: State = 'open') {
                 },
               ]
             : []),
-          ...(item.id === tabled
-            ? tabledBlocks
-            : item.id === footnoted
-              ? footnotedBlocks
-              : item.title === RICH_TITLE
-                ? richBlocks(item.id)
-                : item.paragraphs.map(paragraph)),
+          ...(item.id === described
+            ? describedBlocks
+            : item.id === tabled
+              ? tabledBlocks
+              : item.id === footnoted
+                ? footnotedBlocks
+                : item.title === RICH_TITLE
+                  ? richBlocks(item.id)
+                  : item.paragraphs.map(paragraph)),
         ],
         comments: item.comments.map(({ text: said, ...comment }, n) => ({
           ...comment,
@@ -1209,6 +1227,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
         highlights: highlights.filter((highlight) => highlight.item_id === item.id),
         links: item.title === RICH_TITLE ? richLinks(item.id) : [],
         links_pending: false,
+        described: item.id === described ? 2 : 0,
         // The real server knows other forms of a word; here each word stands for itself.
         found: (
           (new URL(request.url()).searchParams.get('q') ?? '')
@@ -1258,6 +1277,10 @@ export async function fakeServer(page: Page, start: State = 'open') {
   });
 
   return {
+    /** A video has a long description (two blocks of it) and a transcript after it. */
+    hasLongDescription(id: number) {
+      described = id;
+    },
     /** An item's text has a table of six columns in it, wider than a narrow pane. */
     hasTable(id: number) {
       tabled = id;

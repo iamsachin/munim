@@ -486,7 +486,7 @@ import Testing
                     {"type": "list", "ordered": false, "items": [[{"text": "one"}]]},
                     {"type": "heading", "level": 2, "spans": []}, {"type": "code", "text": "x"}],
          "comments": [{"who": "ben", "meta": "1h", "depth": 0, "blocks": [], "folded": false}],
-         "highlights": [], "found": [], "links": [], "links_pending": false}
+         "highlights": [], "found": [], "links": [], "links_pending": false, "described": 0}
         """
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom { try Dates().decode($0.singleValueContainer().decode(String.self)) }

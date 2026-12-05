@@ -26,6 +26,7 @@ export function Blocks({
   marks,
   links,
   compact = false,
+  from = 0,
   className,
 }: {
   blocks: readonly Block[];
@@ -37,6 +38,9 @@ export function Blocks({
   /** What is known of the pages the item links to: each link is shown with its site's icon,
    * and a bare address by the page's title. */
   links?: readonly Linked[];
+  /** The number of these blocks' first unit, when they are drawn apart from the ones before
+   * them in the same text. */
+  from?: number;
   /** For a reply: the size of the text around it, and less space between blocks. */
   compact?: boolean;
   className?: string;
@@ -44,7 +48,7 @@ export function Blocks({
   // A reply wraps as the design draws it; only reading text is balanced.
   const read = compact ? '' : READ;
   // The number of each block's first unit. A highlight is stored by its unit's number.
-  const first = useMemo(() => firstUnits(blocks), [blocks]);
+  const first = useMemo(() => firstUnits(blocks).map((unit) => unit + from), [blocks, from]);
   const known = useMemo(() => new Map(links?.map((link) => [link.href, link])), [links]);
   /** The runs of one unit, each given the part of the unit's marks that falls in it. */
   const run = (unit: number, spans: readonly Span[]) =>
