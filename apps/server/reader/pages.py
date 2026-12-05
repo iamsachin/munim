@@ -74,17 +74,89 @@ def _place(picture: str) -> tuple[str | None, str]:
     return parts.hostname, parts.path
 
 
+# How a list's item begins when it is written as plain text: "1. " or "2) ", or a dash, a
+# bullet or a star.
+BULLET = re.compile(r"[-\u2022*]\s+")
+MARKED = re.compile(r"(?:\d{1,3}[.)]|[-\u2022*])\s+")
+
+
+def _numbered(n: int) -> re.Pattern[str]:
+    return re.compile(rf"{n}[.)]\s+")
+
+
+def _split(part: str) -> list[str]:
+    """A paragraph, or its lines apart if two or more of them begin as a list's items do: a
+    list written on lines that follow one another. A line that does not begin so stays with
+    the item above it."""
+    lines = [line.strip() for line in LINE.split(part.strip())]
+    if sum(1 for line in lines if MARKED.match(line)) < 2:
+        return [part.strip()]
+    parts: list[str] = []
+    for line in lines:
+        if MARKED.match(line) or not parts:
+            parts.append(line)
+        else:
+            parts[-1] += "\n" + line
+    return parts
+
+
+# How many plain paragraphs a numbered item may have under it before the next number.
+MOST_UNDER = 3
+
+
+def _items(parts: list[str], at: int) -> tuple[str, list[str], int]:
+    """The list that begins at a paragraph, if one does: its tag, its items without the numbers
+    or bullets they were written with, and how many paragraphs it takes up. A list is two or
+    more paragraphs numbered from one, or each begun with a bullet. A plain paragraph between
+    one number and the next belongs to the item above it, and is kept in it."""
+    items: list[str] = []
+    end = at
+    while end < len(parts) and (begun := BULLET.match(parts[end])):
+        items.append(parts[end][begun.end() :])
+        end += 1
+    if len(items) > 1:
+        return "ul", items, end - at
+    items, end = [], at
+    while True:
+        # The next number, here or a few paragraphs on.
+        ahead = range(end, min(end + (MOST_UNDER + 1 if items else 1), len(parts)))
+        found = next((k for k in ahead if _numbered(len(items) + 1).match(parts[k])), None)
+        if found is None:
+            break
+        if items:
+            # On lines of its own: the extractor keeps one line break in an item, never two.
+            items[-1] = "\n".join([items[-1], *parts[end:found]])
+        items.append(_numbered(len(items) + 1).sub("", parts[found], count=1))
+        end = found + 1
+    return "ol", items, end - at
+
+
+def _written(parts: list[str]) -> str:
+    """The paragraphs as HTML, with the lists among them as lists."""
+    made: list[str] = []
+    at = 0
+    while at < len(parts):
+        tag, items, taken = _items(parts, at)
+        if len(items) > 1:
+            listed = "".join(f"<li>{LINE.sub('<br>', item)}</li>" for item in items)
+            made.append(f"<{tag}>{listed}</{tag}>")
+            at += taken
+        else:
+            made.append(f"<p>{LINE.sub('<br>', parts[at])}</p>")
+            at += 1
+    return "".join(made)
+
+
 def _paragraphs(kept: Any) -> None:
-    """Rewrites an element whose line breaks are kept as paragraphs, a blank line between each."""
+    """Rewrites an element whose line breaks are kept as paragraphs, a blank line between each,
+    and as lists where it writes them."""
     inner = escape(kept.text or "", quote=False) + "".join(
         tostring(child, encoding="unicode") for child in kept
     )
     if "\n" not in inner.strip():
         return
-    parts = [part.strip() for part in BLANK_LINE.split(inner) if part.strip()]
-    made = fragment_fromstring(
-        "".join(f"<p>{LINE.sub('<br>', part)}</p>" for part in parts), create_parent="div"
-    )
+    parts = [one for part in BLANK_LINE.split(inner) if part.strip() for one in _split(part)]
+    made = fragment_fromstring(_written(parts), create_parent="div")
     kept.clear(keep_tail=True)
     kept.tag = "div"
     kept.extend(made)

@@ -192,7 +192,11 @@ My observations:
 One line under it, kept on its own line.
 
 2. The ones who do read them again keep far fewer, and
-<a href="https://example.com/fewer">write them by hand</a>.</span></div>
+<a href="https://example.com/fewer">write them by hand</a>.
+
+They say it is because writing is slow.
+
+3. Nobody kept an index.</span></div>
 <div class="carousel"><img src="/media/abc?format=jpg&amp;name=large" alt="Image"></div>
 </article></main></body></html>"""
 
@@ -209,23 +213,47 @@ def test_text_that_keeps_its_line_breaks_becomes_paragraphs() -> None:
         "src": "https://chirp.example/media/abc?format=webp&name=large",
         "alt": "",
     }
-    assert [block["type"] for block in found[1:]] == ["paragraph"] * 4
-    said = [blocks.text_of([block]) for block in found[1:]]
+    assert [block["type"] for block in found[1:]] == ["paragraph", "paragraph", "list"]
+    said = [blocks.text_of([block]) for block in found[1:3]]
+    # A single line break stays one, inside its paragraph.
     assert said[0] == (
         "I spent two days reading what people keep\nin notebooks, and what they do with it later."
     )
     assert said[1] == "My observations:"
-    # A single line break stays one, inside its paragraph.
-    assert said[2].startswith("1. Most people") and "\nOne line under it" in said[2]
+    # Paragraphs numbered from one are a list, without the numbers they were written with.
+    # What is written under a number, before the next, is kept in its item.
+    assert found[3]["ordered"] is True
+    first, second, third = (
+        blocks.text_of([{"type": "paragraph", "spans": item}]) for item in found[3]["items"]
+    )
+    assert first == (
+        "Most people never read their notes again, however carefully they were written."
+        "\nOne line under it, kept on its own line."
+    )
+    assert second.startswith("The ones who do read them again keep far fewer")
+    assert second.endswith("\nThey say it is because writing is slow.")
+    assert third == "Nobody kept an index."
     # A link in the text is still a link.
-    assert any(span.get("href") == "https://example.com/fewer" for span in found[4]["spans"])
+    assert any(span.get("href") == "https://example.com/fewer" for span in found[3]["items"][1])
+
+    # A list written on lines that follow one another, under the line that leads to it.
+    lines = POST.replace(b"My observations:\n\n", b"What they keep:\n- lists\n- quotations\n\n")
+    made = cleaned(lines)
+    assert blocks.text_of(made[2:3]) == "What they keep:"
+    assert made[3]["ordered"] is False
+    assert [item[0]["text"] for item in made[3]["items"]] == ["lists", "quotations"]
+    assert made[4]["type"] == "list" and len(made[4]["items"]) == 3
+
+    # Numbers that do not begin at one are no list: "3." may only be how a sentence starts.
+    late = POST.replace(b"\n1. Most", b"\n4. Most").replace(b"\n2. The", b"\n5. The")
+    assert all(block["type"] != "list" for block in cleaned(late))
 
     # Written on the element instead of as a class, it is the same.
     styled = POST.replace(
         b'class="text-lead whitespace-pre-wrap"', b'style="white-space: pre-wrap"'
     )
-    assert len(cleaned(styled)) == 5
+    assert len(cleaned(styled)) == 4
 
     # A preview picture the page does not show is a card drawn for sharing: it is not added.
     card = POST.replace(b"media/abc?format=webp", b"cards/abc?format=webp")
-    assert [block["type"] for block in cleaned(card)] == ["paragraph"] * 4
+    assert [block["type"] for block in cleaned(card)] == ["paragraph", "paragraph", "list"]
