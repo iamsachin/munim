@@ -37,8 +37,7 @@ def hrefs_of(item: Item) -> list[str]:
     parts = [item.blocks, *(reply["blocks"] for reply in item.comments)]
     for part in parts:
         for block in part:
-            runs = block["items"] if block["type"] == "list" else [block.get("spans", [])]
-            for spans in runs:
+            for spans in blocks.runs_of(block):
                 for span in spans:
                     href = span.get("href") or ""
                     if blocks.same_page(href, item.url):

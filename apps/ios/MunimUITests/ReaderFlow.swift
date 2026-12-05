@@ -110,6 +110,12 @@ import XCTest
         XCTAssertFalse(app.buttons["Open"].waitForExistence(timeout: 2))
         XCTAssert(words("What broke").isHittable)
         shot("06a-within")
+        // A table is drawn as one: its cells are there, each a piece of text of its own.
+        app.swipeUp()
+        app.swipeUp()
+        XCTAssert(words("34 min").waitForExistence(timeout: 5))
+        XCTAssert(words("Time lost").exists)
+        shot("06a-table")
         app.navigationBars.buttons.firstMatch.tap()
 
         row("Building a home server").tap()

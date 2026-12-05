@@ -6,6 +6,8 @@ enum Block: Hashable {
     case heading(level: Int, [Api.Span])
     case quote([Api.Span])
     case list(ordered: Bool, [[Api.Span]])
+    /// Rows of cells, each as wide as the first. `head` says the first row is the columns' headings.
+    case table(head: Bool, rows: [[[Api.Span]]])
     case code(String)
     case image(src: String, alt: String)
     /// `video` is what the source calls the video, for its own player.
@@ -19,6 +21,7 @@ extension Api.ItemDetail.BlocksPayloadPayload {
         case .heading(let it): .heading(level: it.level.rawValue, it.spans)
         case .quote(let it): .quote(it.spans)
         case .list(let it): .list(ordered: it.ordered, it.items)
+        case .table(let it): .table(head: it.head, rows: it.rows)
         case .code(let it): .code(it.text)
         case .image(let it): .image(src: it.src, alt: it.alt)
         case .video(let it): .video(src: it.src, alt: it.alt, video: it.video)
@@ -33,10 +36,20 @@ extension Api.Comment.BlocksPayloadPayload {
         case .heading(let it): .heading(level: it.level.rawValue, it.spans)
         case .quote(let it): .quote(it.spans)
         case .list(let it): .list(ordered: it.ordered, it.items)
+        case .table(let it): .table(head: it.head, rows: it.rows)
         case .code(let it): .code(it.text)
         case .image(let it): .image(src: it.src, alt: it.alt)
         case .video(let it): .video(src: it.src, alt: it.alt, video: it.video)
         }
+    }
+}
+
+/// How wide each column of a table is drawn, from its longest cell: no narrower than a short
+/// word and no wider than a comfortable line, at about half the text's size for each letter.
+func columnWidths(_ rows: [[[Api.Span]]], size: CGFloat) -> [CGFloat] {
+    (0..<(rows.first?.count ?? 0)).map { column in
+        let longest = rows.map { $0.indices.contains(column) ? $0[column].map(\.text).joined().count : 0 }.max() ?? 0
+        return min(max(CGFloat(longest) * size * 0.5, size * 3.5), size * 11)
     }
 }
 
@@ -142,6 +155,32 @@ struct Blocks: View {
             }
             // Set in from the text round it.
             .padding(.leading, size * 0.35)
+        case .table(let head, let rows):
+            // Each column is as wide as its words need, within limits, and a table wider than
+            // the screen moves sideways: squeezed to fit, six columns are a word a line.
+            let small = size * 0.9
+            let widths = columnWidths(rows, size: small)
+            let whole = widths.reduce(0, +) + CGFloat(widths.count) * 20
+            ScrollView(.horizontal) {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(rows.enumerated()), id: \.offset) { r, cells in
+                        HStack(alignment: .top, spacing: 0) {
+                            ForEach(Array(cells.enumerated()), id: \.offset) { c, spans in
+                                // Every cell is a unit, row by row, so words in it can be highlighted.
+                                text(spans, unit + r * widths.count + c, size: small, heading: head && r == 0)
+                                    .frame(width: widths.indices.contains(c) ? widths[c] : nil, alignment: .leading)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 8)
+                            }
+                        }
+                        .frame(width: whole, alignment: .leading)
+                        .background(head && r == 0 ? theme.card : .clear)
+                        if r < rows.count - 1 { Rectangle().fill(theme.line).frame(width: whole, height: 1) }
+                    }
+                }
+            }
+            .clipShape(.rect(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(theme.line))
         case .code(let code):
             ScrollView(.horizontal) {
                 Text(code).font(.mono(size * 0.8)).textSelection(.enabled).padding(12)

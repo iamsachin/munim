@@ -68,6 +68,22 @@ const richLinks = (id: number) =>
     icon: `/api/items/${String(id)}/links/${String(n)}/icon`,
   }));
 
+/** A paragraph, a table with a heading row, and a paragraph: units 0, then 1 to 18, then 19. */
+const cell = (value: string) => [text(value)];
+const tabledBlocks = [
+  paragraph('Across four rounds the check got stricter and the runs got shorter.'),
+  {
+    type: 'table',
+    head: true,
+    rows: [
+      ['Round', 'What we changed', 'Time', 'Check runs', 'Checked widths', 'Held-back widths'],
+      ['1', 'First run', '34 min', '63', 'Stuck at 16.7%', '0 of 2 pass'],
+      ['2', 'Fixed the half-pixel tolerance', '9 min', '15', '3 of 3 pass', '0 of 2 pass'],
+    ].map((row) => row.map(cell)),
+  },
+  paragraph('The last round took longest, and passed everything it was checked on.'),
+];
+
 /** An essay long enough to scroll, with a footnote at its end: units 0 to 40, then the note. */
 const footnotedBlocks = [
   {
@@ -551,6 +567,8 @@ export async function fakeServer(page: Page, start: State = 'open') {
   const progress = new Map<number, number>();
   // The item whose text is an essay with a footnote, if a test asked for one.
   let footnoted: number | undefined;
+  // The item whose text has a table in it, if a test asked for one.
+  let tabled: number | undefined;
   const row = (item: Stored) => ({
     id: item.id,
     source: item.source,
@@ -1175,11 +1193,13 @@ export async function fakeServer(page: Page, start: State = 'open') {
                 },
               ]
             : []),
-          ...(item.id === footnoted
-            ? footnotedBlocks
-            : item.title === RICH_TITLE
-              ? richBlocks(item.id)
-              : item.paragraphs.map(paragraph)),
+          ...(item.id === tabled
+            ? tabledBlocks
+            : item.id === footnoted
+              ? footnotedBlocks
+              : item.title === RICH_TITLE
+                ? richBlocks(item.id)
+                : item.paragraphs.map(paragraph)),
         ],
         comments: item.comments.map(({ text: said, ...comment }, n) => ({
           ...comment,
@@ -1238,6 +1258,10 @@ export async function fakeServer(page: Page, start: State = 'open') {
   });
 
   return {
+    /** An item's text has a table of six columns in it, wider than a narrow pane. */
+    hasTable(id: number) {
+      tabled = id;
+    },
     /** An item's text is a long essay with a footnote: its mark and the way back are links
      * within the page, as the server sends them (`to` is the unit each leads to). */
     hasFootnote(id: number) {

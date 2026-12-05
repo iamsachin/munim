@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { marksFor, unitsOf, type Block, type Place } from './units';
+import { marksFor, unitCount, unitsOf, type Block, type Place } from './units';
 
 const span = (text: string, marks: ('bold' | 'italic' | 'code')[] = []) => ({
   text,
@@ -34,6 +34,31 @@ test('each paragraph, list item and quotation is a unit; code and images are non
     'Keep a log',
     'Wrong silently.',
   ]);
+});
+
+test("a table's cells are units, row by row, between what stands round it", () => {
+  const table: Block = {
+    type: 'table',
+    head: true,
+    rows: [
+      [[span('Round')], [span('Time')]],
+      [[span('1')], []],
+    ],
+  };
+  const blocks: Block[] = [
+    { type: 'paragraph', spans: [span('Before')] },
+    table,
+    { type: 'paragraph', spans: [span('After')] },
+  ];
+  expect(unitsOf(blocks).map((spans) => spans.map((s) => s.text).join(''))).toEqual([
+    'Before',
+    'Round',
+    'Time',
+    '1',
+    '',
+    'After',
+  ]);
+  expect(unitCount(table)).toBe(4);
 });
 
 test('a highlight is marked where it was made, even across bold text', () => {

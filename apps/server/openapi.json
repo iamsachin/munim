@@ -1874,6 +1874,7 @@
                   "list": "#/components/schemas/ListBlock",
                   "paragraph": "#/components/schemas/Paragraph",
                   "quote": "#/components/schemas/Quote",
+                  "table": "#/components/schemas/Table",
                   "video": "#/components/schemas/Video"
                 },
                 "propertyName": "type"
@@ -1883,6 +1884,7 @@
                 { "$ref": "#/components/schemas/Heading" },
                 { "$ref": "#/components/schemas/Quote" },
                 { "$ref": "#/components/schemas/ListBlock" },
+                { "$ref": "#/components/schemas/Table" },
                 { "$ref": "#/components/schemas/Code" },
                 { "$ref": "#/components/schemas/Image" },
                 { "$ref": "#/components/schemas/Video" }
@@ -1978,6 +1980,7 @@
                   "list": "#/components/schemas/ListBlock",
                   "paragraph": "#/components/schemas/Paragraph",
                   "quote": "#/components/schemas/Quote",
+                  "table": "#/components/schemas/Table",
                   "video": "#/components/schemas/Video"
                 },
                 "propertyName": "type"
@@ -1987,6 +1990,7 @@
                 { "$ref": "#/components/schemas/Heading" },
                 { "$ref": "#/components/schemas/Quote" },
                 { "$ref": "#/components/schemas/ListBlock" },
+                { "$ref": "#/components/schemas/Table" },
                 { "$ref": "#/components/schemas/Code" },
                 { "$ref": "#/components/schemas/Image" },
                 { "$ref": "#/components/schemas/Video" }
@@ -2111,6 +2115,24 @@
         },
         "required": ["text"],
         "title": "Span",
+        "type": "object"
+      },
+      "Table": {
+        "description": "A table of words and numbers. Each cell is a unit of the text, row by row.",
+        "properties": {
+          "type": { "const": "table", "title": "Type", "type": "string" },
+          "head": { "title": "Head", "type": "boolean" },
+          "rows": {
+            "items": {
+              "items": { "items": { "$ref": "#/components/schemas/Span" }, "type": "array" },
+              "type": "array"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": ["type", "head", "rows"],
+        "title": "Table",
         "type": "object"
       },
       "Video": {

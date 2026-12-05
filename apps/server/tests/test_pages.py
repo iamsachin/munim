@@ -257,3 +257,41 @@ def test_text_that_keeps_its_line_breaks_becomes_paragraphs() -> None:
     # A preview picture the page does not show is a card drawn for sharing: it is not added.
     card = POST.replace(b"media/abc?format=webp", b"cards/abc?format=webp")
     assert [block["type"] for block in cleaned(card)] == ["paragraph", "paragraph", "list"]
+
+
+def test_a_table_in_a_saved_page_stays_a_table_where_it_stood() -> None:
+    # As a page builder writes one: styles between the rows, and each cell wrapped many times.
+    table = (
+        b"<div><table><thead><tr><th>Round</th><th>Time</th></tr></thead><tbody>"
+        b"<tr><style>.c{padding:1px}</style><td><div><div><p>1</p></div></div></td>"
+        b"<td><div><p>34 min</p></div></td></tr>"
+        b"<tr><td><div><p>2</p></div></td><td><div><p>9 min</p></div></td></tr>"
+        b"</tbody></table></div>"
+    )
+    # A table of the site's own, outside the article, is not part of what is kept.
+    aside = (
+        b"<footer><table><tr><td>Terms</td><td>Privacy</td></tr>"
+        b"<tr><td>Jobs</td><td>Press</td></tr></table>"
+    )
+    page = PAGE.replace(b"<h2>What stayed</h2>", table + b"<h2>What stayed</h2>").replace(
+        b"<footer>", aside
+    )
+    found = cast(list[Any], pages.clean(page, "https://example.com/a")["blocks"])
+    kinds = [block["type"] for block in found]
+    assert kinds.count("table") == 1
+    # Between the paragraph before it and the heading after it, as on the page.
+    at = kinds.index("table")
+    assert kinds[at - 1 : at + 2] == ["paragraph", "table", "heading"]
+    assert found[at] == {
+        "type": "table",
+        "head": True,
+        "rows": [
+            [[{"text": "Round"}], [{"text": "Time"}]],
+            [[{"text": "1"}], [{"text": "34 min"}]],
+            [[{"text": "2"}], [{"text": "9 min"}]],
+        ],
+    }
+    words = blocks.text_of(found)
+    # Nothing of the made-up word that held its place is left, nor of the site's own table.
+    assert "munimtable" not in words and "Privacy" not in words
+    assert "Round | Time\n1 | 34 min" in words
