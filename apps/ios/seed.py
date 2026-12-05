@@ -5,7 +5,9 @@ every start). From apps/server:
     MUNIM_DEBUG=1 MUNIM_DB_NAME=munim_e2e uv run python manage.py shell < ../ios/seed.py
 """
 
-from datetime import timedelta
+import os
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from django.contrib.auth.models import User
 from django.contrib.sessions.backends.db import SessionStore
@@ -162,10 +164,13 @@ topic = Watch.objects.create(name="self-hosting", kind=Watch.Kind.TOPIC)
 Match.objects.create(watch=topic, item=article, judged=True)
 Watch.objects.create(name="pgvector", kind=Watch.Kind.KEYWORD, on=False)
 
-# Today's digest, as the worker would have written it, with what each section drew on.
+# Today's digest, as the worker would have written it, with what each section drew on. Today
+# is the day on this Mac's clock, which is the simulator's: the server's own day is UTC's, and
+# for some hours of each day that is another one.
+here = ZoneInfo(os.path.realpath("/etc/localtime").split("zoneinfo/")[-1])
 Digest.objects.create(
     kind=Digest.Kind.DAILY,
-    day=timezone.localdate(),
+    day=datetime.now(here).date(),
     lead="Six new items since yesterday. The longest discussion is about moving every feed into one reader.",
     sections=[
         {"head": "Threads worth opening", "text": "Most replies value one read state over any feature.", "cites": [ask.told(discussion_item)]},

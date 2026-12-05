@@ -69,7 +69,8 @@ struct Composed {
     var composed = Composed()
     let ink = UIColor(quiet ? theme.mute : theme.ink)
     let spacing = NSMutableParagraphStyle()
-    spacing.lineSpacing = size * 0.35
+    // A heading's lines sit closer than a paragraph's: it is larger, and seldom more than two.
+    spacing.lineSpacing = size * (heading ? 0.15 : 0.32)
     var at = 0
 
     func add(_ string: String, _ attributes: [NSAttributedString.Key: Any], source: NSRange, exact: Bool) {

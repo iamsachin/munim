@@ -1,10 +1,11 @@
-from typing import Any
+from typing import Any, cast
 
 import httpx
 from django.db import connection
 from django.test import Client
 from django.utils import timezone
 
+from reader import blocks, pages
 from reader.models import Item
 from tests.conftest import post
 
@@ -176,3 +177,55 @@ def test_a_page_with_no_stated_date_is_dated_when_it_was_saved(
     # Not the first of January 2019, guessed from the copyright line.
     assert saved.json()["published_at"][:10] == timezone.now().date().isoformat()
     assert Item.objects.get().url == "https://lowtech.example/notebook"
+
+
+POST = b"""<html><head><title>Ada Example (@ada) on Chirp</title>
+<meta property="og:image" content="https://chirp.example/media/abc?format=webp&amp;name=large">
+</head><body><main><article>
+<a href="/ada"><div class="x-avatar"><img src="/faces/ada_normal.jpg" alt="@ada"></div></a>
+<div class="text-lead whitespace-pre-wrap" lang="en"><span>I spent two days reading what people keep
+in notebooks, and what they do with it later.
+
+My observations:
+
+1. Most people never read their notes again, however carefully they were written.
+One line under it, kept on its own line.
+
+2. The ones who do read them again keep far fewer, and
+<a href="https://example.com/fewer">write them by hand</a>.</span></div>
+<div class="carousel"><img src="/media/abc?format=jpg&amp;name=large" alt="Image"></div>
+</article></main></body></html>"""
+
+
+def test_text_that_keeps_its_line_breaks_becomes_paragraphs() -> None:
+    def cleaned(page: bytes) -> list[Any]:
+        return cast(list[Any], pages.clean(page, "https://chirp.example/ada/status/1")["blocks"])
+
+    found = cleaned(POST)
+    # The writer's portrait is left out, and the post's own photo, which the page shows and
+    # publishes for previews, leads in its place.
+    assert found[0] == {
+        "type": "image",
+        "src": "https://chirp.example/media/abc?format=webp&name=large",
+        "alt": "",
+    }
+    assert [block["type"] for block in found[1:]] == ["paragraph"] * 4
+    said = [blocks.text_of([block]) for block in found[1:]]
+    assert said[0] == (
+        "I spent two days reading what people keep\nin notebooks, and what they do with it later."
+    )
+    assert said[1] == "My observations:"
+    # A single line break stays one, inside its paragraph.
+    assert said[2].startswith("1. Most people") and "\nOne line under it" in said[2]
+    # A link in the text is still a link.
+    assert any(span.get("href") == "https://example.com/fewer" for span in found[4]["spans"])
+
+    # Written on the element instead of as a class, it is the same.
+    styled = POST.replace(
+        b'class="text-lead whitespace-pre-wrap"', b'style="white-space: pre-wrap"'
+    )
+    assert len(cleaned(styled)) == 5
+
+    # A preview picture the page does not show is a card drawn for sharing: it is not added.
+    card = POST.replace(b"media/abc?format=webp", b"cards/abc?format=webp")
+    assert [block["type"] for block in cleaned(card)] == ["paragraph"] * 4
