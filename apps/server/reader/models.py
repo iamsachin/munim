@@ -126,6 +126,9 @@ class Item(models.Model):
     # How far the owner has read, from 0 to 1 of the way down: where it is opened again, on
     # whichever device. It is kept for anything long enough to be worth coming back to.
     progress = models.FloatField(default=0)
+    # A video's transcript (see `reader/transcripts.py`): empty until it has been looked for,
+    # "wait" if a new video had none yet, then "kept" (it is in `blocks`) or "none".
+    transcript = models.CharField(max_length=4, blank=True, default="")
     # The picture its page publishes for link previews, for an item with no picture of its own
     # (see `reader/previews.py`): null until it has been looked for, empty if the page has none.
     preview = models.URLField(max_length=2000, null=True, blank=True)  # noqa: DJ001  not looked for is not none found

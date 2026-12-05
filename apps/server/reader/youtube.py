@@ -329,6 +329,8 @@ def _store(video: _Video) -> None:
     # Played in YouTube's own player, where it is; nothing of the video itself is fetched.
     item.blocks = [{"type": "video", "src": still, "alt": title, "video": video.id}, *text]
     item.body = text_of(text)
+    # Its text is written afresh, without any transcript it had: that is looked for again.
+    item.transcript = ""
     item.title = title
     item.url = f"https://www.youtube.com/watch?v={video.id}"
     item.origin = video.snippet.channelTitle[:300]

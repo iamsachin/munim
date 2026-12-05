@@ -1,0 +1,176 @@
+from datetime import timedelta
+from typing import Any
+
+import pytest
+from django.utils import timezone
+from youtube_transcript_api import RequestBlocked, TranscriptsDisabled
+
+from reader import blocks, transcripts
+from reader.models import Activity, Connection, Item, Source
+from reader.tasks import read_transcripts
+
+pytestmark = pytest.mark.django_db
+
+
+class Line:
+    def __init__(self, text: str) -> None:
+        self.text = text
+
+
+class Captions:
+    """One set of captions as the library gives it."""
+
+    def __init__(self, lines: list[str], generated: bool) -> None:
+        self.lines, self.is_generated = lines, generated
+
+    def fetch(self) -> list[Line]:
+        return [Line(line) for line in self.lines]
+
+
+class YouTube:
+    """Stands in for the library: what each video has, and what was asked for."""
+
+    def __init__(self) -> None:
+        self.has: dict[str, Any] = {}
+        self.asked: list[str] = []
+
+    def __call__(self) -> "YouTube":
+        return self
+
+    def list(self, video: str) -> list[Captions]:
+        self.asked.append(video)
+        answer = self.has.get(video, [])
+        if isinstance(answer, Exception):
+            raise answer
+        return answer  # type: ignore[no-any-return]
+
+
+@pytest.fixture
+def tube(monkeypatch: pytest.MonkeyPatch) -> YouTube:
+    stand_in = YouTube()
+    monkeypatch.setattr(transcripts, "CLIENT", stand_in)
+    monkeypatch.setattr(transcripts, "PAUSE_SECONDS", 0)
+    Connection.objects.update_or_create(source=Source.YOUTUBE, defaults={"enabled": True})
+    return stand_in
+
+
+def video(guid: str, *, hours: float = 5, **more: Any) -> Item:
+    still = {"type": "video", "src": "https://i.example/still.jpg", "alt": guid, "video": guid}
+    said = {"type": "paragraph", "spans": [{"text": "What the video is about."}]}
+    return Item.objects.create(
+        source=Source.YOUTUBE,
+        guid=guid,
+        title=guid,
+        blocks=[still, said],
+        body="What the video is about.",
+        published_at=timezone.now() - timedelta(hours=hours),
+        **{"sub": "video 18:24", **more},
+    )
+
+
+def test_a_videos_transcript_is_kept_in_its_text_under_a_heading(tube: YouTube) -> None:
+    item = video("talk-0001")
+    spoken = [f"Line {n} of the talk, said at an even pace and without a pause" for n in range(30)]
+    # Captions a person wrote come before YouTube's own.
+    tube.has["talk-0001"] = [
+        Captions([*spoken, "and\nthat is the end."], generated=False),
+        Captions(["never read"], generated=True),
+    ]
+    read_transcripts(timestamp=0)
+
+    item.refresh_from_db()
+    kinds = [block["type"] for block in item.blocks]
+    assert kinds[:3] == ["video", "paragraph", "heading"] and set(kinds[3:]) == {"paragraph"}
+    assert blocks.text_of(item.blocks[2:3]) == "Transcript"
+    # Lines are joined into paragraphs of a readable length, a line break within one a space.
+    assert 1 < len(kinds[3:]) < 6
+    assert blocks.text_of(item.blocks[-1:]).endswith(
+        "said at an even pace and without a pause and that is the end."
+    )
+    # It is found by search and read by Ask, as the item's own text is.
+    assert item.transcript == "kept"
+    assert "Line 29 of the talk" in item.body and item.body.startswith("What the video is about.")
+    assert Item.objects.filter(search="talk even pace").exists()
+    # The activity log says what was fetched, and the video is not asked for again.
+    line = Activity.objects.get(what="Transcripts")
+    assert (line.source, line.found, line.problem) == (Source.YOUTUBE, 1, "")
+    read_transcripts(timestamp=0)
+    assert tube.asked == ["talk-0001"]
+    assert Activity.objects.count() == 1
+
+
+def test_youtubes_own_captions_are_said_to_be_that(tube: YouTube) -> None:
+    item = video("talk-0002")
+    tube.has["talk-0002"] = [Captions(["all right so here we are"], generated=True)]
+    read_transcripts(timestamp=0)
+    item.refresh_from_db()
+    assert blocks.text_of(item.blocks[2:]) == (
+        "Transcript (automatic captions)\n\nall right so here we are"
+    )
+
+
+def test_a_new_video_with_no_captions_yet_is_looked_at_once_more(tube: YouTube) -> None:
+    # Too new to have captions: not asked for at all.
+    video("just-out", hours=1)
+    # Old enough, and none yet: it waits, and is asked for again only when it is two days old.
+    waiting = video("no-captions", hours=5)
+    tube.has["no-captions"] = TranscriptsDisabled("no-captions")
+    read_transcripts(timestamp=0)
+    read_transcripts(timestamp=0)
+    waiting.refresh_from_db()
+    assert tube.asked == ["no-captions"] and waiting.transcript == "wait"
+
+    Item.objects.filter(pk=waiting.pk).update(published_at=timezone.now() - timedelta(days=3))
+    read_transcripts(timestamp=0)
+    read_transcripts(timestamp=0)
+    waiting.refresh_from_db()
+    assert tube.asked == ["no-captions"] * 2 and waiting.transcript == "none"
+    assert [block["type"] for block in waiting.blocks] == ["video", "paragraph"]
+    # Nothing was kept and nothing went wrong, so the log has no line.
+    assert not Activity.objects.exists()
+
+
+def test_only_videos_worth_it_are_asked_for_and_a_few_at_a_time(tube: YouTube) -> None:
+    video("old-unkept", hours=24 * 30)
+    video("old-saved", hours=24 * 30, saved_at=timezone.now())
+    video("on-air", sub="live now")
+    article = timezone.now() - timedelta(hours=5)
+    Item.objects.create(
+        source=Source.RSS, guid="an-article", title="An article", published_at=article
+    )
+    for n in range(12):
+        video(f"recent-{n:02}", hours=3 + n)
+    read_transcripts(timestamp=0)
+    # The ten newest that are due; an old one only because the owner saved it.
+    assert tube.asked == [f"recent-{n:02}" for n in range(10)]
+    read_transcripts(timestamp=0)
+    assert tube.asked[10:] == ["recent-10", "recent-11", "old-saved"]
+
+
+def test_a_refusal_stops_the_run_says_so_and_is_not_repeated_for_a_day(tube: YouTube) -> None:
+    first, second = video("first", hours=3), video("second", hours=4)
+    tube.has["first"] = RequestBlocked("first")
+    read_transcripts(timestamp=0)
+    # The rest are not asked for, and nothing is marked: each is looked at again.
+    assert tube.asked == ["first"]
+    first.refresh_from_db()
+    second.refresh_from_db()
+    assert (first.transcript, second.transcript) == ("", "")
+    line = Activity.objects.get()
+    assert (line.what, line.found, line.problem) == ("Transcripts", 0, transcripts.REFUSED)
+    # Within the day YouTube is not asked again, and the log gets no second line.
+    read_transcripts(timestamp=0)
+    assert tube.asked == ["first"] and Activity.objects.count() == 1
+    # A day on, it is.
+    Activity.objects.update(at=timezone.now() - timedelta(days=1, minutes=1))
+    tube.has["first"] = [Captions(["Here we are."], generated=False)]
+    read_transcripts(timestamp=0)
+    first.refresh_from_db()
+    assert first.transcript == "kept"
+
+
+def test_nothing_is_asked_while_youtube_is_off(tube: YouTube) -> None:
+    video("talk-0003")
+    Connection.objects.filter(source=Source.YOUTUBE).update(enabled=False)
+    read_transcripts(timestamp=0)
+    assert tube.asked == []

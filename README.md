@@ -5,7 +5,7 @@ YouTube subscriptions, with saving, read-later, highlights and search, and with 
 watches written by a model of your choosing. Calendar, Mail and Budget come later. One owner per
 install.
 
-Only official APIs are used: no scraping. X is read for watches only, since it charges for every post an app reads.
+Sources are read through their official APIs, with two exceptions. A page you save by its address is fetched once and cleaned. A YouTube video's transcript is read from the captions YouTube's own player shows, because the official API gives none for other people's videos: this is undocumented, may stop working, is not what YouTube's terms allow of a program, and YouTube refuses most servers in data centres (Munim then says so under Activity and asks again a day later). X is read for watches only, since it charges for every post an app reads.
 
 Munim is early. Expect changes between versions.
 
