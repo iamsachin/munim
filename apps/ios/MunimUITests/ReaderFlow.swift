@@ -234,7 +234,17 @@ import XCTest
         XCTAssert(app.buttons["Fold reply by tin_orchard"].exists)
         shot("09a-cited")
         app.navigationBars.buttons.firstMatch.tap()
-        app.navigationBars.buttons.firstMatch.tap()
+        // The conversation is removed after being asked: backing out leaves it, saying yes takes
+        // it away with all its questions.
+        app.buttons["Remove conversation"].tap()
+        XCTAssert(app.buttons["Remove it"].waitForExistence(timeout: 5))
+        shot("09a-remove")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).tap()
+        XCTAssert(app.staticTexts["Summarize this thread"].waitForExistence(timeout: 5))
+        app.buttons["Remove conversation"].tap()
+        app.buttons["Remove it"].tap()
+        XCTAssert(app.tabBars.buttons["Ask"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Summarize this thread"].exists)
 
         // Search finds a word that only a reply has, and nothing that lacks it.
         app.tabBars.buttons["Stream"].tap()

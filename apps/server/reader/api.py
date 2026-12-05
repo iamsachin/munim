@@ -996,6 +996,15 @@ def list_asks(request: HttpRequest) -> list[AskOut]:
     return _asks(latest[::-1])
 
 
+@router.delete("/asks/{ask_id}", response={204: None})
+def remove_conversation(request: HttpRequest, ask_id: int) -> Status[None]:
+    """Removes the conversation a question is in: every question and answer of it, and the
+    highlights made in those answers. What its calls to a model cost stays on the record of AI
+    use. Asked twice, the second time removes nothing and is no error."""
+    ask.remove(ask_id)
+    return Status(204, None)
+
+
 @router.post("/asks", response={201: AskOut})
 def ask_question(request: HttpRequest, body: AskIn) -> Status[AskOut]:
     """Takes a question. The worker puts it to the model, so the answer comes later; what

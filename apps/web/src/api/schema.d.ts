@@ -656,6 +656,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/asks/{ask_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Remove Conversation
+     * @description Removes the conversation a question is in: every question and answer of it, and the
+     *     highlights made in those answers. What its calls to a model cost stays on the record of AI
+     *     use. Asked twice, the second time removes nothing and is no error.
+     */
+    delete: operations['reader_api_remove_conversation'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/digests': {
     parameters: {
       query?: never;
@@ -3137,6 +3159,26 @@ export interface operations {
         content: {
           'application/json': components['schemas']['AskOut'];
         };
+      };
+    };
+  };
+  reader_api_remove_conversation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        ask_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
     };
   };

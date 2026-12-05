@@ -2800,3 +2800,31 @@ test('progress: a long article opens where it was left, says how much is left, a
   await expect(pane).toContainText('443 words · 2 min');
   await expect(bar).toHaveCount(0);
 });
+
+test('ask: a conversation is removed after being asked, with all its questions', async ({
+  page,
+}) => {
+  await open(page, '/ask');
+  const list = page.getByRole('table', { name: 'Conversations' });
+  const rows = list.getByRole('button');
+  const before = await rows.count();
+  const opened = await rows.first().innerText();
+  const pane = page.getByRole('region', { name: 'Conversation' });
+  await pane.getByRole('button', { name: 'Remove', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Remove conversation' });
+  await expect(dialog).toContainText('Remove this conversation?');
+  await expect(dialog).toContainText('the highlights in them, are deleted from Munim');
+  await expect(page).toHaveScreenshot('ask-remove-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  // Backing out leaves it where it was.
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(rows).toHaveCount(before);
+
+  // Removed, it is gone from the list, and the next conversation is the one open.
+  await pane.getByRole('button', { name: 'Remove', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Remove conversation' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(rows).toHaveCount(before - 1);
+  await expect(list).not.toContainText(opened.split('\n')[0] ?? opened);
+});
