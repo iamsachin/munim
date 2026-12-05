@@ -2,6 +2,7 @@ from typing import Any
 
 import pytest
 
+from reader import blocks
 from reader.blocks import MAX_BLOCKS, from_html, from_text, text_of
 
 
@@ -241,3 +242,50 @@ def test_an_address_that_cannot_be_read_is_dropped_not_fatal() -> None:
 def test_a_list_cannot_grow_without_limit() -> None:
     [block] = from_html("<ul>" + "<li>x</li>" * 5000 + "</ul>", "")
     assert len(block["items"]) == 500
+
+
+def test_a_link_within_the_page_leads_to_the_unit_it_points_at() -> None:
+    page = "https://example.com/essay?from=feed"
+    found = blocks.from_html(
+        "<h2>Contents</h2>"
+        '<ul><li><a href="#what-broke">What broke</a></li>'
+        '<li><a href="#nowhere">Nowhere</a></li></ul>'
+        '<p>It held up<a href="#fn1">1</a>, mostly<a href="#fn2">2</a>. '
+        'See <a href="https://example.com/other#fn1">another page</a>.</p>'
+        '<h2>What broke</h2><p>Two feeds<a href="#fn1">1</a>.</p>'
+        '<ol><li>A year of it. <a href="#fnref1">back</a> <a href="#fnref1:1">again</a></li>'
+        '<li>Not the search. <a href="#fnref2">back</a></li></ol>',
+        page,
+    )
+    shown = blocks.within(found, page)
+
+    def links(spans: list[dict[str, object]]) -> list[tuple[object, object, object]]:
+        return [
+            (span["text"], span.get("to"), span.get("href"))
+            for span in spans
+            if "to" in span or "href" in span
+        ]
+
+    # The units: the heading 0, the contents 1 and 2, the paragraph 3, the heading 4, its
+    # paragraph 5, the footnotes 6 and 7.
+    # A line of the contents leads to the heading with its words. One that names no place the
+    # text has is plain words: it would lead nowhere.
+    assert links(shown[1]["items"][0]) == [("What broke", 4, None)]
+    assert links(shown[1]["items"][1]) == []
+    assert shown[1]["items"][1][0]["text"] == "Nowhere"
+    # A footnote's mark leads to the footnote, and a link to another page is left as it was.
+    assert links(shown[2]["spans"]) == [
+        ("1", 6, None),
+        ("2", 7, None),
+        ("another page", None, "https://example.com/other#fn1"),
+    ]
+    # The way back leads to where the mark is; of two ways back, the second to the second mark.
+    assert links(shown[5]["items"][0]) == [("back", 3, None), ("again", 5, None)]
+    assert links(shown[5]["items"][1]) == [("back", 3, None)]
+    assert links(shown[4]["spans"]) == [("1", 6, None)]
+    # The words are what they were, so a highlight keeps its place; and what is stored is untouched.
+    assert blocks.text_of(shown) == blocks.text_of(found)
+    assert found[2]["spans"][1]["href"] == page + "#fn1"
+    # Text with no such link is given back as it is.
+    plain = blocks.from_html('<p>See <a href="https://example.com/other">it</a>.</p>', page)
+    assert blocks.within(plain, page) is plain

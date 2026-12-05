@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 from django.utils import timezone
 
-from reader import feeds
+from reader import blocks, feeds
 from reader.models import Item, Link
 
 # A page larger than this is not read at all, and its link keeps its address for a name.
@@ -31,15 +31,18 @@ def key_of(href: str) -> str:
 
 def hrefs_of(item: Item) -> list[str]:
     """The addresses an item links to, in its text and in its replies, each once, in the order
-    they appear. Only web addresses: nothing else can be fetched or has a site."""
+    they appear. Only web addresses: nothing else can be fetched or has a site. A link to
+    another place in the item's own page is not one: it leads nowhere else."""
     found: dict[str, None] = {}
     parts = [item.blocks, *(reply["blocks"] for reply in item.comments)]
-    for blocks in parts:
-        for block in blocks:
+    for part in parts:
+        for block in part:
             runs = block["items"] if block["type"] == "list" else [block.get("spans", [])]
             for spans in runs:
                 for span in spans:
                     href = span.get("href") or ""
+                    if blocks.same_page(href, item.url):
+                        continue
                     if urlsplit(href).scheme in ("http", "https") and urlsplit(href).hostname:
                         found[href] = None
     return list(found)

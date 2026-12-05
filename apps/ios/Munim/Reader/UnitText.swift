@@ -115,7 +115,8 @@ struct Composed {
                 .foregroundColor: ink,
             ]
             if marked.contains(.code) { attributes[.backgroundColor] = UIColor(theme.card) }
-            if let link {
+            // A link to another page, or to another place in this text (a footnote, the way back).
+            if let link = link ?? span.to.flatMap(Within.address) {
                 attributes[.link] = link
                 attributes[.foregroundColor] = UIColor(theme.accent)
                 // Underlined as well as coloured, so a link does not depend on colour alone.
@@ -146,6 +147,18 @@ struct TextActions {
     /// characters within it, and their words.
     var highlight: (_ reply: Int?, _ unit: Int, _ start: Int, _ end: Int, _ quote: String) -> Void
     var open: (_ highlight: Int) -> Void
+    /// A link to another place in the same text was pressed: the unit it leads to.
+    var jump: (_ unit: Int) -> Void = { _ in }
+}
+
+/// How a link to another place in the same text is carried through the text view: as an
+/// address of a kind of its own, with the unit's number. The server says which unit (`to`).
+enum Within {
+    static let scheme = "munim-unit"
+    static func address(_ unit: Int) -> URL? { URL(string: "\(scheme):\(unit)") }
+    static func unit(_ url: URL) -> Int? {
+        url.scheme == scheme ? Int(url.absoluteString.dropFirst(scheme.count + 1)) : nil
+    }
 }
 
 /// One unit of an item's text. It is a text view of the system's, so that words in it can be
@@ -251,6 +264,11 @@ private struct Drawn: UIViewRepresentable {
             }
             // A link is opened the app's way, which asks first, not straight by the system.
             if case .link(let url) = item.content {
+                // To another place in this text: the screen moves there, and nothing is asked.
+                if let unit = Within.unit(url) {
+                    let jump = parent.actions?.jump
+                    return UIAction { _ in jump?(unit) }
+                }
                 let open = parent.openURL
                 return UIAction { _ in open(url) }
             }

@@ -1421,6 +1421,8 @@ export interface components {
       marks: ('bold' | 'italic' | 'code')[];
       /** Href */
       href?: string | null;
+      /** To */
+      to?: number | null;
     };
     /**
      * Video

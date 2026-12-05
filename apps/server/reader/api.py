@@ -23,6 +23,7 @@ from ai.models import Feature, Usage
 from reader import (
     activity,
     ask,
+    blocks,
     feeds,
     icons,
     images,
@@ -120,6 +121,9 @@ class Span(Schema):
     marks: list[Literal["bold", "italic", "code"]] = []
     # Where it links to, if it is a link.
     href: str | None = None
+    # The unit of the item's own text it leads to, if it is a link to another place in the
+    # same page (`blocks.within`). It then has no `href`.
+    to: int | None = None
 
 
 class Paragraph(Schema):
@@ -580,13 +584,13 @@ def _comments(item: Item) -> list[dict[str, Any]]:
 def _shown(item: Item) -> list[dict[str, Any]]:
     """The item's blocks as the browser gets them: each picture's address is Munim's own, so the
     browser asks this server for it and never the publisher."""
-    blocks, images = [], 0
-    for block in item.blocks:
+    shown, images = [], 0
+    for block in blocks.within(item.blocks, item.url):
         if block["type"] in ("image", "video"):
             block = {**block, "src": f"/api/items/{item.pk}/images/{images}"}
             images += 1
-        blocks.append(block)
-    return blocks
+        shown.append(block)
+    return shown
 
 
 @router.get("/items/{item_id}/images/{index}", include_in_schema=False)

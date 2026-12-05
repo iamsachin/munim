@@ -89,6 +89,11 @@ private struct ReadingLine: View {
     }
 }
 
+/// The way to move an item's screen to a place in its text, set once the screen can scroll.
+@MainActor final class Jumper {
+    var to: ((UnitPlace) -> Void)?
+}
+
 /// The line under an item's title: what kind it is, how long, how much is left of one that was
 /// begun, and how old it is.
 private struct ItemFacts: View {
@@ -123,6 +128,9 @@ struct ItemView: View {
     /// How far down the owner is, and where the item is as the scroll view places it.
     @State private var reading = ReadingPlace()
     @State private var position = ScrollPosition()
+    /// Moves the screen to a unit of the text, for a link within it. Held outside the screen's
+    /// own state, so that pressing such a link draws nothing again.
+    @State private var jumper = Jumper()
 
     private var id: Int { opened.id }
 
@@ -173,7 +181,8 @@ struct ItemView: View {
             highlight: { reply, unit, start, end, quote in
                 Task { await reader.highlight(item: id, reply: reply, unit: unit, start: start, end: end, quote: quote) }
             },
-            open: { editing = Editing(id: $0) }
+            open: { editing = Editing(id: $0) },
+            jump: { [jumper] unit in jumper.to?(UnitPlace(reply: nil, unit: unit)) }
         )
         // A reply that a search matched in, a citation points at, or the highlight opened at is
         // in, is never hidden by a fold.
@@ -252,6 +261,9 @@ struct ItemView: View {
             }
             .overlay(alignment: .top) {
                 if kept { ReadingLine(place: reading) }
+            }
+            .onAppear {
+                jumper.to = { place in withAnimation { scroll.scrollTo(place, anchor: .center) } }
             }
             .task(id: item.id) {
                 // Once: brought to the highlight it was opened at, or to what the search found.

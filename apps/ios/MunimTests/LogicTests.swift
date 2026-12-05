@@ -132,6 +132,16 @@ import Testing
         #expect((drawn.text.attribute(.link, at: 4, effectiveRange: nil) as? URL)?.absoluteString == "https://a.example")
     }
 
+    /// A link to another place in the same text carries the unit it leads to, and is drawn as
+    /// its own words: no site's icon stands before it.
+    @MainActor @Test func aLinkWithinTheTextCarriesItsUnit() {
+        let drawn = compose([span("See "), Api.Span(text: "1", to: 12)], size: 17, theme: Theme())
+        #expect(drawn.text.string == "See 1")
+        #expect(drawn.text.attribute(.link, at: 0, effectiveRange: nil) == nil)
+        #expect((drawn.text.attribute(.link, at: 4, effectiveRange: nil) as? URL).flatMap(Within.unit) == 12)
+        #expect(Within.unit(URL(string: "https://a.example/12")!) == nil)
+    }
+
     /// What is drawn is not the unit's own text where a title stands for an address, and a
     /// highlight is kept by the unit's own characters: places are carried both ways.
     @MainActor @Test func placesAreCarriedBetweenTheDrawingAndTheText() {

@@ -92,7 +92,9 @@ item(
     "<blockquote>A reader you run yourself fails quietly, which is the only kind of failure I can live with.</blockquote>"
     "<h3>The whole of my upkeep</h3>"
     "<pre>docker compose pull\ndocker compose up -d</pre>"
-    "<p>That is run on the first Sunday of the month, with <code>cron</code> reminding me.</p>",
+    "<p>That is run on the first Sunday of the month, with <code>cron</code> reminding me.</p>"
+    # A link to another place in the same page: it leads to the heading with its words.
+    "<p>Back to <a href=\"https://lowtech.example/a-year#what-broke\">the breakages</a>.</p>",
     4,
     url="https://lowtech.example/a-year",
     origin="Low Tech Notes",

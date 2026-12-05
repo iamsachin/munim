@@ -2106,7 +2106,8 @@
             "title": "Marks",
             "type": "array"
           },
-          "href": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Href" }
+          "href": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Href" },
+          "to": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "To" }
         },
         "required": ["text"],
         "title": "Span",

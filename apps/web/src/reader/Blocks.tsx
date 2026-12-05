@@ -193,6 +193,26 @@ function Run({
       {text}
     </span>
   );
+  if (typeof span.to === 'number') {
+    const to = span.to;
+    return (
+      // A link to another place in the same text (a footnote, the way back from it): it moves
+      // the reader there, within Munim, and opens nothing.
+      <a
+        href={`#unit-${String(to)}`}
+        className="underline underline-offset-2"
+        onClick={(event) => {
+          event.preventDefault();
+          event.currentTarget
+            .closest('[data-highlight-item]')
+            ?.querySelector(`[data-unit="${String(to)}"]`)
+            ?.scrollIntoView({ block: 'center' });
+        }}
+      >
+        {marks.length ? styled : text}
+      </a>
+    );
+  }
   if (!span.href) return marks.length ? styled : text;
   if (isBare(span.text, span.href)) {
     const name = link?.title || nameOf(span.href);

@@ -2828,3 +2828,28 @@ test('ask: a conversation is removed after being asked, with all its questions',
   await expect(rows).toHaveCount(before - 1);
   await expect(list).not.toContainText(opened.split('\n')[0] ?? opened);
 });
+
+test('links: a link to another place in the same text moves there and offers nothing', async ({
+  page,
+}) => {
+  const server = await open(page, '/stream');
+  server.hasFootnote(1);
+  await page.goto('/stream?item=1');
+  const pane = page.getByRole('complementary', { name: 'Thread' });
+  const mark = pane.getByRole('link', { name: '1', exact: true });
+  const note = pane.getByText('Apart from one week in March.');
+  await expect(mark).toBeVisible();
+  await expect(note).not.toBeInViewport();
+
+  // The footnote's mark leads to the footnote, in place, and nothing asks what to do with it.
+  await mark.click();
+  await expect(note).toBeInViewport();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/stream\?item=1$/);
+
+  // The way back leads to where the mark is, by the keyboard as well.
+  await expect(mark).not.toBeInViewport();
+  await pane.getByRole('link', { name: 'Back', exact: true }).press('Enter');
+  await expect(mark).toBeInViewport();
+  expect(await axeFailures(page)).toEqual([]);
+});
