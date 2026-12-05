@@ -224,7 +224,12 @@ def test_adding_a_feed_fetches_it_and_lists_its_articles(owner_client: Client, w
     assert {a["origin"] for a in articles} == {"Low Tech Notes"}
     opened = owner_client.get(f"/api/items/{articles[0]['id']}").json()
     assert [b["type"] for b in opened["blocks"]] == ["paragraph", "paragraph"]
-    assert opened["blocks"][0]["spans"][1] == {"text": "130 feeds", "marks": ["bold"], "href": None}
+    assert opened["blocks"][0]["spans"][1] == {
+        "text": "130 feeds",
+        "marks": ["bold"],
+        "href": None,
+        "to": None,
+    }
     assert opened["url"] == "https://lowtech.example/year"
     assert opened["minutes"] == 1
 

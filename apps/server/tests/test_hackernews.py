@@ -125,6 +125,7 @@ def test_the_front_page_arrives_with_points_text_and_discussion(
                     "text": "https://archive.example/launch",
                     "marks": [],
                     "href": "https://archive.example/launch",
+                    "to": None,
                 }
             ],
         }

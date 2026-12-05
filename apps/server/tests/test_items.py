@@ -79,8 +79,14 @@ def test_the_stream_lists_items_newest_first(stream: Client) -> None:
 def test_an_opened_item_has_its_text_and_address(stream: Client) -> None:
     opened = stream.get(f"/api/items/{the(stream, 'Sync')['id']}").json()
     assert opened["blocks"] == [
-        {"type": "paragraph", "spans": [{"text": "First paragraph.", "marks": [], "href": None}]},
-        {"type": "paragraph", "spans": [{"text": "Second paragraph.", "marks": [], "href": None}]},
+        {
+            "type": "paragraph",
+            "spans": [{"text": "First paragraph.", "marks": [], "href": None, "to": None}],
+        },
+        {
+            "type": "paragraph",
+            "spans": [{"text": "Second paragraph.", "marks": [], "href": None, "to": None}],
+        },
     ]
     assert opened["url"] == "https://example.com/sync"
     assert opened["comments"] == []
