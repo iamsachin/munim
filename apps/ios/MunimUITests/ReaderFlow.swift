@@ -141,12 +141,15 @@ import XCTest
 
         app.tabBars.buttons["Library"].tap()
         XCTAssert(app.staticTexts["Library"].waitForExistence(timeout: 5))
+        // The Library opens on a list (the one last looked at; Read later at first), with the
+        // others one touch away.
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Later")).firstMatch.tap()
+        XCTAssert(row("How to do great work").waitForExistence(timeout: 10))
         shot("07-library")
         app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Saved")).firstMatch.tap()
         XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
         XCTAssert(row("Show HN").exists)
         shot("08-saved")
-        app.navigationBars.buttons.firstMatch.tap()
 
         // Highlights: the one the seed made, its note changed, and the item opened at it.
         app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Highlights")).firstMatch.tap()
@@ -178,10 +181,9 @@ import XCTest
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssert(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "A year of running")).element(boundBy: 1).waitForExistence(timeout: 10), "the new highlight is listed with the first")
         shot("08f-two-highlights")
-        app.navigationBars.buttons.firstMatch.tap()
 
         // RSS feeds: one that fetches and one that cannot; a feed's articles; a feed removed.
-        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "RSS feeds")).firstMatch.tap()
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Feeds")).firstMatch.tap()
         let feed = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Low Tech Notes")).firstMatch
         XCTAssert(feed.waitForExistence(timeout: 10))
         let broken = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "The Slow Server")).firstMatch
@@ -195,7 +197,6 @@ import XCTest
         XCTAssert(app.staticTexts["It has no articles."].waitForExistence(timeout: 5))
         app.buttons["Remove feed"].tap()
         XCTAssert(broken.waitForNonExistence(timeout: 10))
-        app.navigationBars.buttons.firstMatch.tap()
 
         // Watches: what is watched, what matched, and one added.
         app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Watches")).firstMatch.tap()
@@ -206,16 +207,18 @@ import XCTest
         app.buttons["Add watch"].tap()
         XCTAssert(app.staticTexts["sqlite"].waitForExistence(timeout: 10))
         shot("08h-watches")
-        app.navigationBars.buttons.firstMatch.tap()
 
-        // The digest: its sections, and what each drew on.
-        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Digest")).firstMatch.tap()
+        // The digest: its sections, and what each drew on. Its chip is off the edge: the row moves.
+        let digest = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Digest")).firstMatch
+        if !digest.isHittable { app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Watches")).firstMatch.swipeLeft() }
+        digest.tap()
         XCTAssert(app.staticTexts["THREADS WORTH OPENING"].waitForExistence(timeout: 10))
         shot("08i-digest")
-        app.navigationBars.buttons.firstMatch.tap()
 
         // Read later, and a saved page removed from it after a confirmation.
-        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Read later")).firstMatch.tap()
+        let later = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Later")).firstMatch
+        if !later.isHittable { app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Highlights")).firstMatch.swipeRight() }
+        later.tap()
         XCTAssert(row("How to do great work").waitForExistence(timeout: 10))
         shot("09-later")
         // It is long and half read: its row says how much is left, and it opens where it was left.
@@ -230,7 +233,6 @@ import XCTest
         XCTAssert(app.staticTexts["Remove this page from Munim?"].waitForExistence(timeout: 5))
         app.buttons["Remove it"].tap()
         XCTAssert(app.staticTexts["Nothing to read later."].waitForExistence(timeout: 10))
-        app.navigationBars.buttons.firstMatch.tap()
 
         // Ask: what was asked, as conversations; an answer with the words it rests on; a follow-up sent.
         app.tabBars.buttons["Ask"].tap()

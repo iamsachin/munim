@@ -2,37 +2,46 @@ import SwiftUI
 
 /// What the owner has kept and what they follow: the second tab.
 struct LibraryView: View {
+    /// The Library's lists. Each is one touch from the tab, and one from any other (owner's
+    /// request, 2026-12-06: as a menu of rows, everything was two or three touches away).
+    enum Shelf: String, CaseIterable {
+        case later = "Later", saved = "Saved", highlights = "Highlights", watches = "Watches", feeds = "Feeds", digest = "Digest"
+    }
+
     @Environment(Reader.self) private var reader
     @Environment(\.theme) private var theme
     @State private var path = NavigationPath()
+    /// The list last looked at, on this iPhone: the Library opens on it again.
+    @AppStorage("munim.library") private var shown = Shelf.later
 
     var body: some View {
+        let open: (Opened) -> Void = { path.append($0) }
         NavigationStack(path: $path) {
-            List {
-                Section {
-                    row("Read later", .later, reader.counts?.later)
-                    row("Saved", .saved, reader.counts?.saved)
-                    row("Highlights", .highlights, reader.counts?.highlights)
-                } header: {
-                    SectionLabel("Yours")
+            Group {
+                switch shown {
+                case .later: ShelfView(later: true) { open(Opened(id: $0.id)) }
+                case .saved: ShelfView(later: false) { open(Opened(id: $0.id)) }
+                case .highlights: HighlightsView(open: open) { path.append($0) }
+                case .watches: WatchesView(open: open)
+                case .feeds: FeedsView()
+                case .digest: DigestView(open: open)
                 }
-                .listRowBackground(theme.panel)
-                .listRowSeparatorTint(theme.line)
-
-                Section {
-                    row("RSS feeds", .feeds, reader.feeds?.count)
-                    row("Watches", .watches, reader.counts?.watches)
-                    row("Digest", .digest, nil)
-                } header: {
-                    SectionLabel("Following")
-                }
-                .listRowBackground(theme.panel)
-                .listRowSeparatorTint(theme.line)
             }
-            .scrollContentBackground(.hidden)
-            .background(theme.bg)
-            .navigationTitle("Library")
-            .screenHeader("Library")
+            // Each list begins afresh: Read later and Saved are the same screen otherwise.
+            .id(shown)
+            .screenHeader("Library") {
+                EmptyView()
+            } below: {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(Shelf.allCases, id: \.self) { shelf in
+                            Chip(title: [shelf.rawValue, count(shelf).map(String.init)].compactMap { $0 }.joined(separator: " "), on: shown == shelf) { shown = shelf }
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+                .scrollIndicators(.hidden)
+            }
             .task {
                 async let counts: Void = reader.loadCounts()
                 async let feeds: Void = reader.loadFeeds()
@@ -42,14 +51,15 @@ struct LibraryView: View {
         }
     }
 
-    private func row(_ name: String, _ place: Place, _ count: Int?) -> some View {
-        NavigationLink(value: place) {
-            HStack {
-                Text(name).font(.sans(16))
-                Spacer()
-                Text(count.map(String.init) ?? "").font(.mono(12.5)).foregroundStyle(theme.mute)
-            }
-            .frame(minHeight: 30)
+    /// How many a list holds, said on its chip. The digest is one thing, and has no count.
+    private func count(_ shelf: Shelf) -> Int? {
+        switch shelf {
+        case .later: reader.counts?.later
+        case .saved: reader.counts?.saved
+        case .highlights: reader.counts?.highlights
+        case .watches: reader.counts?.watches
+        case .feeds: reader.feeds?.count
+        case .digest: nil
         }
     }
 }
