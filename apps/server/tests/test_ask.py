@@ -335,6 +335,36 @@ def test_a_scope_limits_what_an_answer_may_draw_on(
     )
 
 
+def test_a_post_of_x_is_sent_only_when_the_owner_asks_about_that_post(
+    owner_client: Client, library: dict[str, Item], model: Any
+) -> None:
+    """X's posts are kept from everything automatic and from questions across many items. Asked
+    about one post, by the owner, that post is what the model is given."""
+    ready()
+    model.said = "It is about sync protocols [1]."
+    asked = put(owner_client, "What is this about?", "item", library["x"].pk).json()
+    assert asked["status"] == "pending"
+    answer_ask(ask_id=asked["id"])
+    sent = model.seen[-1][2]["input"]
+    assert "[1] Sync protocols, a post from elsewhere" in sent
+    assert "A post from elsewhere about sync protocols." in sent
+    told = owner_client.get("/api/asks").json()[-1]
+    assert (told["status"], told["answer"]) == ("answered", "It is about sync protocols [1].")
+    assert [cite["source"] for cite in told["cites"]] == ["X"]
+
+    # A follow-up in that conversation is about the same post.
+    model.said = "By someone elsewhere [1]."
+    more = put(owner_client, "Who wrote it?", "item", library["x"].pk).json()
+    answer_ask(ask_id=more["id"])
+    assert "A post from elsewhere about sync protocols." in model.seen[-1][2]["input"]
+
+    # Asked across everything, the same words bring the post in nowhere.
+    model.said = "Two items are about sync [1]."
+    wide = put(owner_client, "What is new about sync protocols?").json()
+    answer_ask(ask_id=wide["id"])
+    assert "elsewhere" not in model.seen[-1][2]["input"]
+
+
 def test_what_cannot_be_asked_is_said_at_once_and_costs_nothing(
     owner_client: Client, library: dict[str, Item], model: Any
 ) -> None:
@@ -347,9 +377,13 @@ def test_what_cannot_be_asked_is_said_at_once_and_costs_nothing(
     assert put(owner_client, "Summarize this", "item").json()["problem"] == ask.NO_ITEM
     assert put(owner_client, "Summarize this", "item", 99999).json()["problem"] == ask.NO_ITEM
 
-    # An item from X is never sent, so there is nothing to answer from.
-    kept = put(owner_client, "Summarize this thread", "item", library["x"].pk).json()
+    # The item was removed before the worker got to the question: there is nothing to send.
+    page = Item.objects.create(
+        source="WEB", guid="https://a.example/p", title="A page", published_at=timezone.now()
+    )
+    kept = put(owner_client, "Summarize this", "item", page.pk).json()
     assert kept["status"] == "pending"
+    page.delete()
     answer_ask(ask_id=kept["id"])
     assert owner_client.get("/api/asks").json()[-1]["problem"] == ask.NOTHING
 

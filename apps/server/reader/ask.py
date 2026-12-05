@@ -74,10 +74,13 @@ def refusal(ask: Ask) -> str:
 def chosen(ask: Ask) -> list[Item]:
     """The items an answer may draw on: the open one, or the few in scope that best match the
     question's words, or failing any match the newest."""
-    # X's content is never sent to an AI provider (CLAUDE.md, Sources).
-    items: QuerySet[Item] = Item.objects.exclude(source__in=KEPT_FROM_AI).select_related("feed")
     if ask.scope == Ask.Scope.ITEM:
-        return list(items.filter(asks=ask))
+        # The one item the owner asked about, whatever its source. A post of X is sent then,
+        # and only then: by the owner's own asking, one post at a time (owner's decision,
+        # 2026-12-05, once X's developer terms had been read).
+        return list(Item.objects.select_related("feed").filter(asks=ask))
+    # Otherwise X's content is never sent to an AI provider (CLAUDE.md, Sources).
+    items: QuerySet[Item] = Item.objects.exclude(source__in=KEPT_FROM_AI).select_related("feed")
     earlier = ask.follows
     if earlier is not None and earlier.given:
         # A follow-up is about what was already being talked of: the same items, numbered the
