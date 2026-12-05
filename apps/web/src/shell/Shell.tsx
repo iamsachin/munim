@@ -126,7 +126,10 @@ export function Shell() {
             setOverlay('palette');
           }}
         />
-        <div className="flex min-h-0 min-w-0 flex-col">
+        {/* Positioned, so that a label hidden from sight inside a screen (it is taken out of
+            the flow) is placed and cut off here. Left to the page, each one far down a long
+            screen made the page itself taller, and the whole app could be scrolled off. */}
+        <div className="relative flex min-h-0 min-w-0 flex-col">
           <AskBar />
           <Outlet context={context} />
         </div>
