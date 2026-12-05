@@ -132,6 +132,16 @@ import Testing
         #expect((drawn.text.attribute(.link, at: 4, effectiveRange: nil) as? URL)?.absoluteString == "https://a.example")
     }
 
+    /// A table's cells are units, row by row, and its columns are as wide as their longest
+    /// cell, within limits.
+    @Test func aTablesCellsAreUnits() {
+        let rows = [["Round", "What we changed"], ["1", "Fixed the half-pixel tolerance, twice over"]].map { $0.map { [Api.Span(text: $0)] } }
+        let blocks: [Block] = [.paragraph([Api.Span(text: "Before")]), .table(head: true, rows: rows), .paragraph([Api.Span(text: "After")])]
+        #expect(unitsOf(blocks).map { $0.map(\.text).joined() } == ["Before", "Round", "What we changed", "1", "Fixed the half-pixel tolerance, twice over", "After"])
+        #expect(columnWidths(rows, size: 10) == [35, 110])
+        #expect(columnWidths([], size: 10).isEmpty)
+    }
+
     /// A link to another place in the same text carries the unit it leads to, and is drawn as
     /// its own words: no site's icon stands before it.
     @MainActor @Test func aLinkWithinTheTextCarriesItsUnit() {

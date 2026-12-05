@@ -1245,6 +1245,7 @@ export interface components {
         | components['schemas']['Heading']
         | components['schemas']['Quote']
         | components['schemas']['ListBlock']
+        | components['schemas']['Table']
         | components['schemas']['Code']
         | components['schemas']['Image']
         | components['schemas']['Video']
@@ -1348,6 +1349,7 @@ export interface components {
         | components['schemas']['Heading']
         | components['schemas']['Quote']
         | components['schemas']['ListBlock']
+        | components['schemas']['Table']
         | components['schemas']['Code']
         | components['schemas']['Image']
         | components['schemas']['Video']
@@ -1423,6 +1425,21 @@ export interface components {
       href?: string | null;
       /** To */
       to?: number | null;
+    };
+    /**
+     * Table
+     * @description A table of words and numbers. Each cell is a unit of the text, row by row.
+     */
+    Table: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: 'table';
+      /** Head */
+      head: boolean;
+      /** Rows */
+      rows: components['schemas']['Span'][][][];
     };
     /**
      * Video

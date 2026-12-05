@@ -162,11 +162,95 @@ def test_tracking_pixels_and_images_without_a_web_address_are_dropped(tag: str) 
     assert from_html(f"<p>Text</p>{tag}") == [p("Text")]
 
 
-def test_a_table_is_read_one_row_at_a_time() -> None:
+def test_a_table_of_words_is_kept_as_a_table() -> None:
     html = (
-        "<table><tr><th>Name</th><th>Size</th></tr><tr><td>index</td><td>400 MB</td></tr></table>"
+        "<p>Before.</p><table><caption>Sizes</caption><thead><tr><th>Name</th><th>Size</th>"
+        "<th>Note</th></tr></thead><tbody>"
+        '<tr><td><div><p>index</p></div></td><td><b>400</b> MB</td><td><a href="/why">why</a></td>'
+        "</tr><tr><td>cache<style>.x{}</style></td><td><p>1 GB</p><p>at most</p></td></tr>"
+        "</tbody></table><p>After.</p>"
     )
-    assert [text_of([b]) for b in from_html(html)] == ["Name | Size", "index | 400 MB"]
+    before, caption, table, after = from_html(html, "https://example.com/a")
+    assert (before, caption, after) == (p("Before."), p("Sizes"), p("After."))
+    assert table == {
+        "type": "table",
+        # Its first row is headings.
+        "head": True,
+        "rows": [
+            [[{"text": "Name"}], [{"text": "Size"}], [{"text": "Note"}]],
+            [
+                [{"text": "index"}],
+                [{"text": "400", "marks": ["bold"]}, {"text": " MB"}],
+                [{"text": "why", "href": "https://example.com/why"}],
+            ],
+            # Two paragraphs in a cell are two lines of it; a short row is filled out.
+            [[{"text": "cache"}], [{"text": "1 GB\nat most"}], []],
+        ],
+    }
+    # As plain text a row is a line, its cells separated; and every cell is a unit.
+    assert text_of([table]) == "Name | Size | Note\nindex | 400 MB | why\ncache | 1 GB\nat most | "
+    assert len(blocks.runs_of(table)) == 9
+    # With no heading cells, it has no heading row. A table left open at the end still counts.
+    plain = from_html("<table><tr><td>a</td><td>b</td></tr><tr><td>c</td><td>d")
+    assert plain == [
+        {
+            "type": "table",
+            "head": False,
+            "rows": [[[{"text": "a"}], [{"text": "b"}]], [[{"text": "c"}], [{"text": "d"}]]],
+        }
+    ]
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        # A table inside a table, as an email is laid out.
+        "<table><tr><td><table><tr><td>Name</td><td>Size</td></tr></table></td><td>x</td></tr>"
+        "<tr><td>index</td><td>400 MB</td></tr></table>",
+        # Said to be for layout.
+        '<table role="presentation"><tr><td>Name</td><td>Size</td></tr>'
+        "<tr><td>index</td><td>400 MB</td></tr></table>",
+        # One column, or one row.
+        "<table><tr><td>Name</td></tr><tr><td>index</td></tr></table>",
+        "<table><tr><td>Name</td><td>Size</td></tr></table>",
+        # More columns than can be drawn.
+        "<table>" + ("<tr>" + "<td>n</td>" * 13 + "</tr>") * 2 + "</table>",
+    ],
+)
+def test_a_table_that_lays_a_page_out_is_read_as_its_words(html: str) -> None:
+    found = from_html(html)
+    assert found and all(block["type"] == "paragraph" for block in found)
+
+
+def test_a_layout_table_keeps_the_blocks_in_its_cells() -> None:
+    html = (
+        '<table><tr><td><img src="https://example.com/a.png" alt="A"></td>'
+        "<td><h2>News</h2><p>Words.</p><ul><li>One</li></ul></td></tr>"
+        "<tr><td>Name</td><td>Size</td></tr></table>"
+    )
+    assert [block["type"] for block in from_html(html)] == [
+        "image",
+        "heading",
+        "paragraph",
+        "list",
+        "paragraph",
+    ]
+    assert text_of(from_html(html)[-1:]) == "Name | Size"
+
+
+def test_a_link_within_the_page_is_found_in_a_table_too() -> None:
+    page = "https://example.com/essay"
+    found = from_html(
+        '<table><tr><td>Costs<a href="#fn1">1</a></td><td>Low</td></tr>'
+        "<tr><td>Speed</td><td>High</td></tr></table>"
+        '<ol><li>In the first year. <a href="#fnref1">back</a></li><li>Other.</li></ol>',
+        page,
+    )
+    shown = blocks.within(found, page)
+    # The table's cells are units 0 to 3, the notes 4 and 5.
+    assert shown[0]["rows"][0][0][1] == {"text": "1", "to": 4}
+    assert shown[1]["items"][0][1] == {"text": "back", "to": 0}
+    assert shown[0]["rows"][1] == found[0]["rows"][1]
 
 
 def test_unknown_elements_are_read_through_to_their_words() -> None:

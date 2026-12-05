@@ -148,6 +148,16 @@ class ListBlock(Schema):
     items: list[list[Span]]
 
 
+class Table(Schema):
+    """A table of words and numbers. Each cell is a unit of the text, row by row."""
+
+    type: Literal["table"]
+    # Whether its first row is the columns' headings.
+    head: bool
+    # Every row has as many cells as the first. A cell may be empty.
+    rows: list[list[list[Span]]]
+
+
 class Code(Schema):
     type: Literal["code"]
     text: str
@@ -172,7 +182,8 @@ class Video(Schema):
 
 
 Block = Annotated[
-    Paragraph | Heading | Quote | ListBlock | Code | Image | Video, Field(discriminator="type")
+    Paragraph | Heading | Quote | ListBlock | Table | Code | Image | Video,
+    Field(discriminator="type"),
 ]
 
 

@@ -2,11 +2,12 @@
 
 Feeds send HTML, other sources Markdown or plain text. None of it is trusted, and none of it is
 ever sent to the browser as markup. It is read here into a short list of blocks (paragraph,
-heading, list, quote, code, image), each holding text with a few marks (bold, italic, code) and
-links. The app draws each block itself, so nothing a source sends can run or restyle the page.
+heading, list, quote, code, image, table), each holding text with a few marks (bold, italic,
+code) and links. The app draws each block itself, so nothing a source sends can run or restyle
+the page.
 
-Anything not understood keeps its text: a table becomes one paragraph per row, an unknown element
-is read through to the words inside it.
+Anything not understood keeps its text: a table used to lay a page out becomes one paragraph per
+row, an unknown element is read through to the words inside it.
 """
 
 import re
@@ -50,6 +51,36 @@ _SKIPPED = frozenset(
     "select textarea head title".split()
 )
 _SPACE = re.compile(r"\s+")
+# What a table of words and numbers never holds. A table with any of these, or with a table
+# inside it, is there to lay a page out, as most of an email is: it is read as it always was.
+_NOT_TABULAR = frozenset(
+    "table img picture figure ul ol dl pre blockquote hr h1 h2 h3 h4 h5 h6 iframe video".split()
+)
+# A table past these is not drawn as one: nobody reads a thousand cells on a phone.
+MAX_CELLS = 600
+MAX_COLUMNS = 12
+
+
+class _Held:
+    """What was met inside a table, kept until the table ends: only then is it known whether it
+    is a table of words (rows of cells, nothing else) or one that lays a page out."""
+
+    def __init__(self) -> None:
+        self.events: list[tuple[str, str, list[tuple[str, str | None]]]] = []
+        self.depth = 0
+        self.rows = 0
+        self.cells = 0
+        self.widest = 0
+        self.across = 0
+        self.plain = False
+
+    def tabular(self) -> bool:
+        return (
+            not self.plain
+            and self.rows > 1
+            and 1 < self.widest <= MAX_COLUMNS
+            and self.cells <= MAX_CELLS
+        )
 
 
 def _address(base: str, value: str | None, schemes: tuple[str, ...]) -> str:
@@ -90,6 +121,13 @@ class _Reader(HTMLParser):
         self.skipping = 0
         self.code: list[str] | None = None
         self.after_break = True
+        # The table being met, and how it is being read back once it has ended: "table" as
+        # rows of cells, "plain" as before.
+        self.held: _Held | None = None
+        self.mode: str | None = None
+        self.rows: list[list[list[Span]]] = []
+        self.in_cell = False
+        self.head = False
 
     def _room(self) -> bool:
         """Whether one more picture may be kept."""
@@ -120,13 +158,23 @@ class _Reader(HTMLParser):
         else:
             self.spans.append(span)
 
-    def _flush(self) -> None:
-        """Ends the run of text being read and files it as the block it belongs to."""
+    def _taken(self) -> list[Span]:
+        """The run of text being read, ended and trimmed."""
         spans, self.spans, self.after_break = self.spans, [], True
         if spans:
             spans[0]["text"] = spans[0]["text"].lstrip()
             spans[-1]["text"] = spans[-1]["text"].rstrip()
-        spans = [s for s in spans if s["text"]]
+        return [s for s in spans if s["text"]]
+
+    def _flush(self) -> None:
+        """Ends the run of text being read and files it as the block it belongs to."""
+        if self.in_cell:
+            # A paragraph inside a cell ends its line, not the cell.
+            if self.spans:
+                self.spans[-1]["text"] = self.spans[-1]["text"].rstrip(" \n") + "\n"
+                self.after_break = True
+            return
+        spans = self._taken()
         if not spans or len(self.blocks) >= MAX_BLOCKS:
             return
         if self.lists and self.lists[-1]["items"]:
@@ -143,9 +191,100 @@ class _Reader(HTMLParser):
         else:
             self.blocks.append({"type": "paragraph", "spans": spans})
 
+    # --- tables
+
+    def _hold(self, kind: str, tag: str, attrs: list[tuple[str, str | None]]) -> bool:
+        """Keeps what is met inside a table until the table ends. True if it was kept."""
+        if self.mode is not None:
+            return False
+        held = self.held
+        if held is None:
+            if kind != "start" or tag != "table":
+                return False
+            held = self.held = _Held()
+        held.events.append((kind, tag, attrs))
+        if kind == "start":
+            if tag == "table":
+                held.depth += 1
+                held.plain = (
+                    held.plain or held.depth > 1 or dict(attrs).get("role") == "presentation"
+                )
+            elif tag in _NOT_TABULAR:
+                held.plain = True
+            elif tag == "tr":
+                held.rows += 1
+                held.across = 0
+            elif tag in ("td", "th"):
+                held.cells += 1
+                held.across += 1
+                held.widest = max(held.widest, held.across)
+        elif kind == "end" and tag == "table":
+            held.depth -= 1
+            if held.depth == 0:
+                self._read_held()
+        return True
+
+    def _read_held(self) -> None:
+        """Reads back the table that was kept: as rows of cells if that is what it is, and
+        otherwise as it always was, a paragraph for each row or whatever its cells hold."""
+        held, self.held = self.held, None
+        if held is None:
+            return
+        self._flush()
+        self.mode = "table" if held.tabular() else "plain"
+        self.rows, self.head = [], False
+        for kind, tag, attrs in held.events:
+            if kind == "start":
+                self.handle_starttag(tag, attrs)
+            elif kind == "end":
+                self.handle_endtag(tag)
+            else:
+                self.handle_data(tag)
+        self._end_cell()
+        self._flush()
+        rows = [row for row in self.rows if any(row)]
+        if self.mode == "table" and len(rows) > 1 and len(self.blocks) < MAX_BLOCKS:
+            width = max(len(row) for row in rows)
+            # Every row as wide as the widest, so that the table is a rectangle.
+            rows = [row + [[] for _ in range(width - len(row))] for row in rows]
+            self.blocks.append({"type": "table", "head": self.head, "rows": rows})
+        elif self.mode == "table":
+            # One row of words is a line, not a table.
+            for row in rows:
+                spans = [span for cell in row for span in [*cell, {"text": " | "}]][:-1]
+                self.blocks.append({"type": "paragraph", "spans": spans})
+        self.mode, self.rows = None, []
+
+    def _end_cell(self) -> None:
+        if self.in_cell:
+            self.in_cell = False
+            cell = self._taken()
+            if cell:
+                cell[-1]["text"] = cell[-1]["text"].rstrip("\n")
+            if self.rows:
+                self.rows[-1].append(cell)
+
+    def _table_tag(self, tag: str, start: bool) -> bool:
+        """A table's own tags, while it is read as rows of cells. True if the tag was one."""
+        if tag not in ("table", "thead", "tbody", "tfoot", "tr", "td", "th", "caption"):
+            return False
+        self._end_cell()
+        # Words outside any cell, such as a caption, are a paragraph before the table.
+        self._flush()
+        if start and tag == "tr":
+            self.rows.append([])
+        elif start and tag in ("td", "th"):
+            if not self.rows:
+                self.rows.append([])
+            self.head = self.head or (tag == "th" and len(self.rows) == 1)
+            self.in_cell = True
+        return True
+
     # --- elements
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if self._hold("start", tag, attrs):
+            return
         if tag in _SKIPPED:
             self.skipping += 1
         if self.skipping:
@@ -155,6 +294,8 @@ class _Reader(HTMLParser):
                 self.code.append("\n")
             return
         given = dict(attrs)
+        if self.mode == "table" and self._table_tag(tag, True):
+            return
         if tag == "br":
             if self.spans:
                 self.spans[-1]["text"] = self.spans[-1]["text"].rstrip(" ") + "\n"
@@ -193,6 +334,8 @@ class _Reader(HTMLParser):
             self._flush()
 
     def handle_endtag(self, tag: str) -> None:
+        if self._hold("end", tag, []):
+            return
         if tag in _SKIPPED:
             self.skipping = max(0, self.skipping - 1)
             return
@@ -204,6 +347,8 @@ class _Reader(HTMLParser):
             if text.strip() and len(self.blocks) < MAX_BLOCKS:
                 self.blocks.append({"type": "code", "text": text})
         elif self.code is not None:
+            return
+        elif self.mode == "table" and self._table_tag(tag, False):
             return
         elif tag in _MARKS:
             self.marks[_MARKS[tag]] = max(0, self.marks[_MARKS[tag]] - 1)
@@ -231,6 +376,8 @@ class _Reader(HTMLParser):
             self._flush()
 
     def handle_data(self, data: str) -> None:
+        if self._hold("data", data, []):
+            return
         if self.skipping:
             return
         if self.code is not None:
@@ -246,6 +393,7 @@ def from_html(html: str, base: str = "") -> list[Block]:
     reader.feed(html.replace("\x00", ""))
     reader.close()
     # Whatever was left open at the end still counts.
+    reader._read_held()
     while reader.lists:
         reader.handle_endtag("ol" if reader.lists[-1]["ordered"] else "ul")
     reader._flush()
@@ -295,6 +443,9 @@ def text_of(blocks: list[Block]) -> str:
         kind = block["type"]
         if kind == "list":
             parts.append("\n".join(_words(item) for item in block["items"]))
+        elif kind == "table":
+            # A row is one line, its cells separated.
+            parts.append("\n".join(" | ".join(_words(c) for c in row) for row in block["rows"]))
         elif kind == "code":
             parts.append(block["text"])
         elif kind in ("image", "video"):
@@ -302,6 +453,27 @@ def text_of(blocks: list[Block]) -> str:
         else:
             parts.append(_words(block["spans"]))
     return "\n\n".join(part for part in parts if part)
+
+
+def runs_of(block: Block) -> list[list[Span]]:
+    """A block's units, as the apps count them (`reader/units.ts`): each item of a list and
+    each cell of a table, row by row, is one; a paragraph, heading or quotation is one; code
+    and pictures are none."""
+    if block["type"] == "list":
+        return list(block["items"])
+    if block["type"] == "table":
+        return [cell for row in block["rows"] for cell in row]
+    return [block["spans"]] if "spans" in block else []
+
+
+def _with_runs(block: Block, runs: list[list[Span]]) -> Block:
+    """The block with its units replaced, in the same order."""
+    if block["type"] == "list":
+        return {**block, "items": runs}
+    if block["type"] == "table":
+        width = len(block["rows"][0])
+        return {**block, "rows": [runs[n : n + width] for n in range(0, len(runs), width)]}
+    return {**block, "spans": runs[0]} if "spans" in block else block
 
 
 def same_page(href: str, url: str) -> str:
@@ -344,13 +516,9 @@ def within(blocks: list[Block], url: str) -> list[Block]:
     units = 0
     for block in blocks:
         counted.append((block, units))
-        units += len(block["items"]) if block["type"] == "list" else int("spans" in block)
+        units += len(runs_of(block))
     runs = [
-        (first + n, spans)
-        for block, first in counted
-        for n, spans in enumerate(
-            block["items"] if block["type"] == "list" else [block.get("spans", [])]
-        )
+        (first + n, spans) for block, first in counted for n, spans in enumerate(runs_of(block))
     ]
     links = [
         (unit, place)
@@ -392,14 +560,10 @@ def within(blocks: list[Block], url: str) -> list[Block]:
                 to = links[others[min(turn, len(others) - 1)]][0]
         return rest if to is None else {**rest, "to": to}
 
-    shown: list[Block] = []
-    for block, first in counted:
-        if block["type"] == "list":
-            items = [
-                [led(span, first + n) for span in item] for n, item in enumerate(block["items"])
-            ]
-            block = {**block, "items": items}
-        elif "spans" in block:
-            block = {**block, "spans": [led(span, first) for span in block["spans"]]}
-        shown.append(block)
-    return shown
+    return [
+        _with_runs(
+            block,
+            [[led(span, first + n) for span in spans] for n, spans in enumerate(runs_of(block))],
+        )
+        for block, first in counted
+    ]

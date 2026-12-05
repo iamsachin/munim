@@ -94,7 +94,11 @@ item(
     "<pre>docker compose pull\ndocker compose up -d</pre>"
     "<p>That is run on the first Sunday of the month, with <code>cron</code> reminding me.</p>"
     # A link to another place in the same page: it leads to the heading with its words.
-    "<p>Back to <a href=\"https://lowtech.example/a-year#what-broke\">the breakages</a>.</p>",
+    "<p>Back to <a href=\"https://lowtech.example/a-year#what-broke\">the breakages</a>.</p>"
+    # A table of words, wider than a phone.
+    "<table><thead><tr><th>Month</th><th>What broke</th><th>Time lost</th><th>Fixed by</th></tr></thead>"
+    "<tbody><tr><td>March</td><td>Two feeds moved without a redirect</td><td>34 min</td><td>New addresses</td></tr>"
+    "<tr><td>July</td><td>A publisher sent summaries only</td><td>9 min</td><td>Nothing: left as it is</td></tr></tbody></table>",
     4,
     url="https://lowtech.example/a-year",
     origin="Low Tech Notes",

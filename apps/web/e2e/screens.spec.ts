@@ -2853,3 +2853,49 @@ test('links: a link to another place in the same text moves there and offers not
   await expect(mark).toBeInViewport();
   expect(await axeFailures(page)).toEqual([]);
 });
+
+test('table: a table in an item is drawn as one, scrolls sideways, and its cells can be searched', async ({
+  page,
+}) => {
+  const server = await open(page, '/stream');
+  server.hasTable(1);
+  await page.goto('/stream?item=1');
+  const pane = page.getByRole('complementary', { name: 'Thread' });
+  const table = pane.getByRole('table');
+  await expect(table.getByRole('columnheader')).toHaveText([
+    'Round',
+    'What we changed',
+    'Time',
+    'Check runs',
+    'Checked widths',
+    'Held-back widths',
+  ]);
+  await expect(table.getByRole('row')).toHaveCount(3);
+  await expect(table.getByRole('cell', { name: 'Fixed the half-pixel tolerance' })).toBeVisible();
+  await expect(page).toHaveScreenshot('table-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  // Wider than the pane: its last column is reached by scrolling it sideways, by the keyboard.
+  // Found on the page, not in the pane: expanded, the pane is the page's main part.
+  const last = page.getByRole('cell', { name: '0 of 2 pass' }).first();
+  await expect(last).not.toBeInViewport();
+  await table.locator('xpath=..').focus();
+  for (let n = 0; n < 12; n++) await page.keyboard.press('ArrowRight');
+  await expect(last).toBeInViewport();
+
+  // Expanded, the whole of it is in view.
+  await pane.getByRole('button', { name: 'Expand' }).click();
+  await expect(last).toBeInViewport();
+  await expect(page).toHaveScreenshot('table-wide-dark.png');
+});
+
+test('table: in the light theme', async ({ page }) => {
+  const server = await open(page, '/stream', 'Light');
+  server.hasTable(1);
+  await page.goto('/stream?item=1');
+  await expect(
+    page.getByRole('complementary', { name: 'Thread' }).getByRole('table'),
+  ).toBeVisible();
+  await expect(page).toHaveScreenshot('table-light.png');
+  expect(await axeFailures(page)).toEqual([]);
+});

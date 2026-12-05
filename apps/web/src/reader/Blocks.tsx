@@ -130,6 +130,51 @@ export function Blocks({
               </List>
             );
           }
+          case 'table': {
+            const width = block.rows[0]?.length ?? 0;
+            const row = (cells: (typeof block.rows)[number], r: number, heading: boolean) => (
+              <tr key={r} className="border-b border-line last:border-b-0">
+                {cells.map((spans, c) => {
+                  // Every cell is a unit, row by row, so words in it can be highlighted.
+                  const at = unit + r * width + c;
+                  const Cell = heading ? 'th' : 'td';
+                  return (
+                    <Cell
+                      key={c}
+                      data-unit={at}
+                      scope={heading ? 'col' : undefined}
+                      className={cx(
+                        'min-w-96 px-10 py-6 text-left align-top whitespace-pre-line',
+                        heading ? 'bg-card font-semibold' : 'font-normal',
+                      )}
+                    >
+                      {run(at, spans)}
+                    </Cell>
+                  );
+                })}
+              </tr>
+            );
+            const headed = block.head ? 1 : 0;
+            return (
+              <div
+                key={i}
+                // A wide table scrolls sideways rather than squeezing its columns, so the
+                // keyboard must be able to reach it.
+                // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+                tabIndex={0}
+                className="overflow-x-auto rounded-5 border border-line"
+              >
+                <table
+                  className={cx(compact ? '' : 'text-read leading-read', 'w-full border-collapse')}
+                >
+                  {block.head && <thead>{row(block.rows[0] ?? [], 0, true)}</thead>}
+                  <tbody>
+                    {block.rows.slice(headed).map((cells, n) => row(cells, n + headed, false))}
+                  </tbody>
+                </table>
+              </div>
+            );
+          }
           case 'code':
             return (
               <pre

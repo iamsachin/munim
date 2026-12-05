@@ -19,18 +19,26 @@ export interface Marks {
   found: Range[];
 }
 
-/** How many units a block is: a list is one per item; code, images and videos are none. */
-export const unitCount = (block: Block) =>
-  block.type === 'list' ? block.items.length : 'spans' in block ? 1 : 0;
+/** How many units a block is: a list is one per item and a table one per cell; code, images
+ * and videos are none. */
+export const unitCount = (block: Block) => runsOf(block).length;
+
+/** A block's units: a list's items, a table's cells row by row, or its one run of text. */
+const runsOf = (block: Block): (readonly Span[])[] =>
+  block.type === 'list'
+    ? block.items
+    : block.type === 'table'
+      ? block.rows.flat()
+      : 'spans' in block
+        ? [block.spans]
+        : [];
 
 /**
- * The units of some blocks, in reading order: each paragraph, heading, paragraph of a quotation
- * and list item is one. A highlight is stored as a unit's number and the characters within it.
+ * The units of some blocks, in reading order: each paragraph, heading, paragraph of a quotation,
+ * list item and table cell is one. A highlight is stored as a unit's number and the characters
+ * within it.
  */
-export const unitsOf = (blocks: readonly Block[]): (readonly Span[])[] =>
-  blocks.flatMap((block) =>
-    block.type === 'list' ? block.items : 'spans' in block ? [block.spans] : [],
-  );
+export const unitsOf = (blocks: readonly Block[]): (readonly Span[])[] => blocks.flatMap(runsOf);
 
 /**
  * What to mark, for every unit of every part of an item. The parts are its own text, then each

@@ -21,6 +21,7 @@ func unitsOf(_ blocks: [Block]) -> [[Api.Span]] {
         switch block {
         case .paragraph(let spans), .heading(_, let spans), .quote(let spans): [spans]
         case .list(_, let items): items
+        case .table(_, let rows): rows.flatMap { $0 }
         case .code, .image, .video: []
         }
     }
