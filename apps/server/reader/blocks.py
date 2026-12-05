@@ -12,8 +12,9 @@ is read through to the words inside it.
 import re
 from collections import Counter
 from html.parser import HTMLParser
+from itertools import count
 from typing import Any
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urldefrag, urljoin, urlsplit
 
 Span = dict[str, Any]
 Block = dict[str, Any]
@@ -301,3 +302,104 @@ def text_of(blocks: list[Block]) -> str:
         else:
             parts.append(_words(block["spans"]))
     return "\n\n".join(part for part in parts if part)
+
+
+def same_page(href: str, url: str) -> str:
+    """The place in an item's own page that a link leads to (what follows its "#"), or "" if it
+    leads anywhere else."""
+    page, place = urldefrag(href)
+    return place if place and (not page or page == urldefrag(url).url) else ""
+
+
+def _slug(words: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", words.lower())
+
+
+def _pair(one: str, other: str) -> bool:
+    """Whether two places are a footnote and its mark, by their names: the same number, after
+    names that begin alike ("fn1" and "fnref1", "footnote-1" and "footnote-anchor-1")."""
+    numbers = [re.search(r"\d+", name) for name in (one, other)]
+    letters = [re.sub(r"[^a-z]", "", name.lower()) for name in (one, other)]
+    return (
+        numbers[0] is not None
+        and numbers[1] is not None
+        and numbers[0][0] == numbers[1][0]
+        and len(letters[0]) > 1
+        and letters[0][:2] == letters[1][:2]
+    )
+
+
+def within(blocks: list[Block], url: str) -> list[Block]:
+    """The blocks as they are shown. A link to another place in the same page (a footnote, the
+    way back from it, a line of the contents) says which unit of the text it leads to (`to`)
+    and has no address: pressed, it moves the reader there, where an address would offer to
+    open the very page being read (owner's request, 2026-12-06).
+
+    A cleaned page keeps no names for its places, so a place is told two ways. A heading is
+    found by its words. A footnote and its mark link to each other, so each leads to where the
+    other is: the other link in the text whose place has the same number and a name that
+    begins alike. A link whose place cannot be told is drawn as plain words, since it would
+    lead nowhere. Units are counted as the apps count them (`reader/units.ts`)."""
+    counted: list[tuple[Block, int]] = []
+    units = 0
+    for block in blocks:
+        counted.append((block, units))
+        units += len(block["items"]) if block["type"] == "list" else int("spans" in block)
+    runs = [
+        (first + n, spans)
+        for block, first in counted
+        for n, spans in enumerate(
+            block["items"] if block["type"] == "list" else [block.get("spans", [])]
+        )
+    ]
+    links = [
+        (unit, place)
+        for unit, spans in runs
+        for span in spans
+        if (place := same_page(span.get("href") or "", url))
+    ]
+    if not links:
+        return blocks
+    headings: dict[str, int] = {}
+    for block, first in counted:
+        if block["type"] == "heading" and (slug := _slug(_words(block["spans"]))):
+            headings.setdefault(slug, first)
+
+    # The same-page links are met again below in the order they were listed in.
+    met = count()
+
+    def led(span: Span, unit: int) -> Span:
+        place = same_page(span.get("href") or "", url)
+        if not place:
+            return span
+        me = next(met)
+        rest = {name: value for name, value in span.items() if name != "href"}
+        to = headings.get(_slug(place))
+        if to is None:
+            others = [
+                n
+                for n, (at, name) in enumerate(links)
+                if at != unit and name != place and _pair(name, place)
+            ]
+            if others:
+                # A footnote cited twice has two ways back ("fnref1", "fnref1:1"): the first
+                # leads to its first mark and the second to its second.
+                theirs = links[others[0]][1]
+                mine = [
+                    n for n, (_, name) in enumerate(links) if name != theirs and _pair(name, theirs)
+                ]
+                turn = mine.index(me) if me in mine else 0
+                to = links[others[min(turn, len(others) - 1)]][0]
+        return rest if to is None else {**rest, "to": to}
+
+    shown: list[Block] = []
+    for block, first in counted:
+        if block["type"] == "list":
+            items = [
+                [led(span, first + n) for span in item] for n, item in enumerate(block["items"])
+            ]
+            block = {**block, "items": items}
+        elif "spans" in block:
+            block = {**block, "spans": [led(span, first) for span in block["spans"]]}
+        shown.append(block)
+    return shown

@@ -68,6 +68,20 @@ const richLinks = (id: number) =>
     icon: `/api/items/${String(id)}/links/${String(n)}/icon`,
   }));
 
+/** An essay long enough to scroll, with a footnote at its end: units 0 to 40, then the note. */
+const footnotedBlocks = [
+  {
+    type: 'paragraph',
+    spans: [text('It held up for a year'), text('1', { to: 41 }), text(', mostly.')],
+  },
+  ...Array.from({ length: 40 }, (_, n) => paragraph(`Paragraph ${String(n + 1)} of the essay.`)),
+  {
+    type: 'list',
+    ordered: true,
+    items: [[text('Apart from one week in March. '), text('Back', { to: 0 })]],
+  },
+];
+
 /** The one article that shows every kind of block, so the screenshots cover them all. */
 const RICH_TITLE = 'Designing a calendar that does less';
 const richBlocks = (id: number) => [
@@ -535,6 +549,8 @@ export async function fakeServer(page: Page, start: State = 'open') {
   type Stored = (typeof items)[number];
   // How far down each begun item the owner has read. None is begun until a test says so.
   const progress = new Map<number, number>();
+  // The item whose text is an essay with a footnote, if a test asked for one.
+  let footnoted: number | undefined;
   const row = (item: Stored) => ({
     id: item.id,
     source: item.source,
@@ -1159,7 +1175,11 @@ export async function fakeServer(page: Page, start: State = 'open') {
                 },
               ]
             : []),
-          ...(item.title === RICH_TITLE ? richBlocks(item.id) : item.paragraphs.map(paragraph)),
+          ...(item.id === footnoted
+            ? footnotedBlocks
+            : item.title === RICH_TITLE
+              ? richBlocks(item.id)
+              : item.paragraphs.map(paragraph)),
         ],
         comments: item.comments.map(({ text: said, ...comment }, n) => ({
           ...comment,
@@ -1218,6 +1238,11 @@ export async function fakeServer(page: Page, start: State = 'open') {
   });
 
   return {
+    /** An item's text is a long essay with a footnote: its mark and the way back are links
+     * within the page, as the server sends them (`to` is the unit each leads to). */
+    hasFootnote(id: number) {
+      footnoted = id;
+    },
     /** The owner has read this far down an item, from 0 to 1. */
     readSoFar(id: number, at: number) {
       progress.set(id, at);

@@ -102,6 +102,14 @@ import XCTest
         XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "could not be reached")).firstMatch.waitForExistence(timeout: 30))
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
         XCTAssertFalse(app.buttons["Open"].waitForExistence(timeout: 2))
+        // A link to another place in the same text asks nothing: the screen moves there.
+        app.swipeUp()
+        let within = app.links["the breakages"].firstMatch
+        XCTAssert(within.waitForExistence(timeout: 5))
+        within.tap()
+        XCTAssertFalse(app.buttons["Open"].waitForExistence(timeout: 2))
+        XCTAssert(words("What broke").isHittable)
+        shot("06a-within")
         app.navigationBars.buttons.firstMatch.tap()
 
         row("Building a home server").tap()
