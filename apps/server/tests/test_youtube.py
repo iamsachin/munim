@@ -307,6 +307,7 @@ def test_new_videos_arrive_from_subscribed_channels(connected: Client, google: G
         "text": "https://slides.example/talk",
         "marks": [],
         "href": "https://slides.example/talk",
+        "to": None,
     }
     assert chapters["spans"][0]["text"] == "0:00 Intro\n2:03 The pyramid"
     assert state(connected)["synced_at"] is not None
