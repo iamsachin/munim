@@ -581,6 +581,10 @@ export async function fakeServer(page: Page, start: State = 'open') {
   const progress = new Map<number, number>();
   // The item whose text is an essay with a footnote, if a test asked for one.
   let footnoted: number | undefined;
+  // Where a video's transcript stands, if a test said or the owner asked for it.
+  const transcripts = new Map<number, string>();
+  // The videos whose transcript came because it was asked for.
+  const fetched = new Set<number>();
   // The video whose description is long and whose transcript follows it, if a test asked.
   let described: number | undefined;
   // The item whose text has a table in it, if a test asked for one.
@@ -1178,10 +1182,16 @@ export async function fakeServer(page: Page, start: State = 'open') {
       return route.fulfill({ status: 200, contentType: 'image/png', body: SAMPLE_PNG });
     }
     if (/^GET items\/\d+\/images\/\d+$/.test(call)) return refuse(404, 'Not Found');
-    const oneItem = /^(GET|PATCH) items\/(\d+)$/.exec(call);
-    if (oneItem) {
+    const oneItem = /^(GET|PATCH|POST) items\/(\d+)(\/transcript)?$/.exec(call);
+    if (oneItem && (oneItem[1] === 'POST') === !!oneItem[3]) {
       const item = items.find((candidate) => candidate.id === Number(oneItem[2]));
       if (!item) return refuse(404, 'Not Found');
+      // A transcript asked for is on its way in this answer, and has come by the next.
+      if (oneItem[1] === 'POST') transcripts.set(item.id, 'asked');
+      else if (oneItem[1] === 'GET' && transcripts.get(item.id) === 'asked') {
+        transcripts.set(item.id, 'kept');
+        fetched.add(item.id);
+      }
       if (oneItem[1] === 'PATCH') {
         if (typeof body.read === 'boolean') item.unread = !body.read;
         if (typeof body.progress === 'number') progress.set(item.id, body.progress);
@@ -1218,6 +1228,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
                 : item.title === RICH_TITLE
                   ? richBlocks(item.id)
                   : item.paragraphs.map(paragraph)),
+          ...(fetched.has(item.id) ? describedBlocks.slice(2) : []),
         ],
         comments: item.comments.map(({ text: said, ...comment }, n) => ({
           ...comment,
@@ -1228,6 +1239,9 @@ export async function fakeServer(page: Page, start: State = 'open') {
         links: item.title === RICH_TITLE ? richLinks(item.id) : [],
         links_pending: false,
         described: item.id === described ? 2 : 0,
+        // A video's transcript: as a test said or as asking for it left it. Otherwise it is
+        // taken to be there already, so that every other video's screen is as it was.
+        transcript: item.source === 'YT' ? (transcripts.get(item.id) ?? 'kept') : null,
         // The real server knows other forms of a word; here each word stands for itself.
         found: (
           (new URL(request.url()).searchParams.get('q') ?? '')
@@ -1277,6 +1291,10 @@ export async function fakeServer(page: Page, start: State = 'open') {
   });
 
   return {
+    /** Where a video's transcript stands when it is opened. */
+    transcriptIs(id: number, state: 'kept' | 'missing' | 'asked' | 'empty' | 'failed') {
+      transcripts.set(id, state);
+    },
     /** A video has a long description (two blocks of it) and a transcript after it. */
     hasLongDescription(id: number) {
       described = id;

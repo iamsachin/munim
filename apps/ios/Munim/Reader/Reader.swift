@@ -61,6 +61,18 @@ import Observation
         }
     }
 
+    /// Asks for a video's transcript. The server's worker fetches it, so the item is asked for
+    /// again every few seconds until it has come or cannot.
+    func askForTranscript(_ id: Int) async throws {
+        if let asked = try await attempt({ try await $0.readerApiAskForTranscript(path: .init(itemId: id)).ok.body.json }) {
+            items[id] = asked
+        }
+        while items[id]?.transcript == .asked, !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(3))
+            try await open(id)
+        }
+    }
+
     func loadCounts() async {
         await call { self.counts = try await $0.readerApiCounts().ok.body.json }
     }

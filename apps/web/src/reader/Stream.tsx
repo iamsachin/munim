@@ -28,6 +28,7 @@ import { RemovePage } from './RemovePage';
 import { Left, LeftNow, lengthOf, ProgressLine, started, useProgress } from './progress';
 import { marksFor, unitsOf, type Cited } from './units';
 import { Described } from './Described';
+import { GetTranscript } from './GetTranscript';
 import { MediaPreview } from './MediaPreview';
 import { age, TEXTS, useAiTools, useChangeItem, useFoldReply, useItem, useItems } from './queries';
 
@@ -689,6 +690,9 @@ function Thread({
                   links={it.links}
                 />
               </div>
+            )}
+            {it.transcript && it.transcript !== 'kept' && (
+              <GetTranscript id={it.id} state={it.transcript} />
             )}
             {it.comments.map((c, n) => {
               const drawn = folds[n];

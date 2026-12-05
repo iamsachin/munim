@@ -127,7 +127,8 @@ class Item(models.Model):
     # whichever device. It is kept for anything long enough to be worth coming back to.
     progress = models.FloatField(default=0)
     # A video's transcript (see `reader/transcripts.py`): empty until it has been looked for,
-    # "wait" if a new video had none yet, then "kept" (it is in `blocks`) or "none".
+    # "wait" if a new video had none yet, then "kept" (it is in `blocks`) or "none". "ask" while
+    # one the owner asked for is being fetched, and "fail" if that could not be done.
     transcript = models.CharField(max_length=4, blank=True, default="")
     # The picture its page publishes for link previews, for an item with no picture of its own
     # (see `reader/previews.py`): null until it has been looked for, empty if the page has none.

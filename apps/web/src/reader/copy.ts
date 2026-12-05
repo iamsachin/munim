@@ -33,6 +33,18 @@ export const CONVERSATION_REMOVAL =
  */
 export const X_REPLIES = 'Replies on X are not fetched: X charges for each one.';
 
+/** What a video says of a transcript it does not have, and what its button is called. A long
+ * video's is fetched only when asked for; `asked` has no button, since it is on its way. */
+export const TRANSCRIPT = {
+  missing: { says: '', button: 'Get transcript' },
+  asked: { says: 'Getting the transcript…', button: '' },
+  empty: { says: 'YouTube has no captions for this video.', button: 'Try again' },
+  failed: {
+    says: 'The transcript could not be fetched. Activity says why.',
+    button: 'Try again',
+  },
+} as const;
+
 /** Digest calls a model without being asked each time, so it says what switching it on does. */
 export const DIGEST_OFF =
   'Digest is off. Switched on, one is written each day at 7:00 and each Sunday, by the model chosen for Digest under AI.';

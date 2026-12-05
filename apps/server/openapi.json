@@ -747,6 +747,37 @@
         "security": [{ "Open": [] }]
       }
     },
+    "/api/items/{item_id}/transcript": {
+      "post": {
+        "operationId": "reader_api_ask_for_transcript",
+        "summary": "Ask For Transcript",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "schema": { "title": "Item Id", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ItemDetail" } }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Asks for a video's transcript, which the worker then fetches: the item is answered\nas it now stands, `asked`, and says `kept`, `empty` or `failed` when asked for again a\nlittle later. A video that has its transcript is left as it is.",
+        "tags": ["reader"],
+        "security": [{ "Open": [] }]
+      }
+    },
     "/api/highlights": {
       "get": {
         "operationId": "reader_api_list_highlights",
@@ -2020,7 +2051,14 @@
             "type": "array"
           },
           "links_pending": { "title": "Links Pending", "type": "boolean" },
-          "described": { "title": "Described", "type": "integer" }
+          "described": { "title": "Described", "type": "integer" },
+          "transcript": {
+            "anyOf": [
+              { "enum": ["kept", "missing", "asked", "empty", "failed"], "type": "string" },
+              { "type": "null" }
+            ],
+            "title": "Transcript"
+          }
         },
         "required": [
           "id",
@@ -2046,7 +2084,8 @@
           "found",
           "links",
           "links_pending",
-          "described"
+          "described",
+          "transcript"
         ],
         "title": "ItemDetail",
         "type": "object"

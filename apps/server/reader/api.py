@@ -267,6 +267,11 @@ class ItemDetail(ItemOut):
     # description. The apps show four lines of it until asked for the rest, so that what was
     # said in the video (its transcript, which follows) is not pages below. Otherwise 0.
     described: int
+    # For a video, where its transcript stands: `kept` (it is in the blocks), `missing` (never
+    # fetched: a long video's is fetched only when asked for), `asked` (being fetched now, so
+    # ask for the item again), `empty` (YouTube has none) or `failed` (it could not be
+    # fetched; the activity log says why). Null for anything that is not a video.
+    transcript: Literal["kept", "missing", "asked", "empty", "failed"] | None
 
 
 class ItemPatch(Schema):
@@ -564,6 +569,7 @@ def get_item(request: HttpRequest, item_id: int, q: str = "") -> ItemDetail:
             "url": item.url,
             "blocks": _shown(item),
             "described": _described(item),
+            "transcript": _transcript(item),
             "comments": _comments(item),
             "highlights": list(item.highlights.all()),
             "found": search.found_words(item, q.strip()) if q.strip() else [],
@@ -595,6 +601,36 @@ def _comments(item: Item) -> list[dict[str, Any]]:
         }
         for comment in item.comments
     ]
+
+
+def _video(item: Item) -> bool:
+    return item.source == Source.YOUTUBE and bool(item.blocks) and item.blocks[0]["type"] == "video"
+
+
+def _transcript(item: Item) -> str | None:
+    """Where a video's transcript stands, in the words the apps are given."""
+    said = {"kept": "kept", "ask": "asked", "none": "empty", "fail": "failed"}
+    return said.get(item.transcript, "missing") if _video(item) else None
+
+
+@router.post("/items/{item_id}/transcript", response={200: ItemDetail, 404: Error})
+def ask_for_transcript(request: HttpRequest, item_id: int) -> ItemDetail | Status[Error]:
+    """Asks for a video's transcript, which the worker then fetches: the item is answered
+    as it now stands, `asked`, and says `kept`, `empty` or `failed` when asked for again a
+    little later. A video that has its transcript is left as it is."""
+    item = get_object_or_404(Item, pk=item_id)
+    if not _video(item):
+        return Status(404, Error(detail="Only a video has a transcript."))
+    if item.transcript != "kept":
+        Item.objects.filter(pk=item.pk).update(transcript="ask")
+        try:
+            with transaction.atomic():
+                tasks.read_transcript.configure(queueing_lock=f"transcript-{item.pk}").defer(
+                    item_id=item.pk
+                )
+        except AlreadyEnqueued:
+            pass
+    return get_item(request, item_id)
 
 
 # A description of more than this is shown folded: lines as its writer broke them, or letters.

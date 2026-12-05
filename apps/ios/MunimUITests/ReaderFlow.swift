@@ -129,7 +129,8 @@ import XCTest
         XCTAssert(app.buttons["Show less"].waitForExistence(timeout: 5))
         XCTAssert(words("Chapters, sponsors and the music").isHittable)
         shot("06b-described")
-        app.buttons["Show less"].tap()
+        // The line may lie under the bar of buttons now: its left end is clear of it.
+        app.buttons["Show less"].coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.5)).tap()
         XCTAssert(app.buttons["Show more"].waitForExistence(timeout: 5))
         // Play puts the source's own player where the still was; nothing is loaded from it before.
         XCTAssertFalse(app.webViews.firstMatch.exists)
