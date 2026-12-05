@@ -102,6 +102,27 @@ func digestTitle(kind: Api.DigestOut.KindPayload, day: String, calendar: Calenda
 }
 
 /// What each list says when it is empty: the web app's own words (reader/copy.ts).
+/// What a video says of a transcript it does not have, and what its button is called: the web
+/// app's words (`TRANSCRIPT` in reader/copy.ts). One that is on its way has no button.
+enum TranscriptWords {
+    static func says(_ stands: Api.ItemDetail.TranscriptPayload) -> String {
+        switch stands {
+        case .asked: "Getting the transcript\u{2026}"
+        case .empty: "YouTube has no captions for this video."
+        case .failed: "The transcript could not be fetched. Activity says why."
+        case .missing, .kept: ""
+        }
+    }
+
+    static func button(_ stands: Api.ItemDetail.TranscriptPayload) -> String? {
+        switch stands {
+        case .missing: "Get transcript"
+        case .empty, .failed: "Try again"
+        case .asked, .kept: nil
+        }
+    }
+}
+
 enum Empty {
     static let newItems = "Nothing new since yesterday."
     static let later = "The queue is empty."

@@ -43,11 +43,26 @@ export const useItem = (id: number | undefined, q = '') =>
     // The worker looks up the titles of the pages it links to, a few at a time: while some are
     // still to come, the item is asked for again.
     // Less and less often, since each asking brings the whole item again.
+    // A transcript the owner asked for is fetched by the worker too, and comes in seconds.
     refetchInterval: (query) =>
-      query.state.data?.links_pending
-        ? Math.min(30_000, 4000 * 2 ** Math.min(query.state.dataUpdateCount - 1, 3))
-        : false,
+      query.state.data?.transcript === 'asked'
+        ? 3000
+        : query.state.data?.links_pending
+          ? Math.min(30_000, 4000 * 2 ** Math.min(query.state.dataUpdateCount - 1, 3))
+          : false,
   });
+
+/** Asks for a video's transcript. The item as the server now has it, `asked`, goes into the
+ * open item, which is then asked for again until the transcript has come or cannot. */
+export function useAskForTranscript() {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: api.askForTranscript,
+    onSuccess: (item) => {
+      queries.setQueriesData({ queryKey: ['item', item.id] }, item);
+    },
+  });
+}
 
 /** The numbers beside the sidebar's rows. */
 export const useCounts = () =>

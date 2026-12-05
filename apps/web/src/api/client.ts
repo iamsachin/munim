@@ -125,6 +125,7 @@ export const api = {
       folded,
     } satisfies Schemas['ReplyPatch']),
   removePage: (id: number) => call<undefined>('DELETE', `items/${String(id)}`),
+  askForTranscript: (id: number) => call<ItemDetail>('POST', `items/${String(id)}/transcript`),
   removeFeed: (id: number) => call<undefined>('DELETE', `feeds/${String(id)}`),
   items: (query: ItemQuery = {}) => {
     const wanted = Object.entries(query).filter(([, value]) => value !== undefined && value !== '');

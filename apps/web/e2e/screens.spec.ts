@@ -2951,3 +2951,49 @@ test('video: a highlight after the description is made where its words are', asy
     '2',
   );
 });
+
+test('video: a transcript that was not fetched is asked for with a button, and comes', async ({
+  page,
+}) => {
+  const video = FAKE_ITEMS.find(
+    (item) => item.title === 'Building a home server rack from scratch',
+  );
+  const server = await open(page, '/stream');
+  server.transcriptIs(video?.id ?? 0, 'missing');
+  await page.goto(`/stream?item=${String(video?.id ?? 0)}`);
+  const pane = page.getByRole('complementary', { name: 'Thread' });
+  const get = pane.getByRole('button', { name: 'Get transcript' });
+  await expect(get).toBeVisible();
+  await expect(pane.getByRole('heading', { name: /^Transcript/ })).toHaveCount(0);
+  await expect(page).toHaveScreenshot('video-no-transcript-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  // Asked for by the keyboard: it says it is on its way, and then it is there.
+  await get.press('Enter');
+  await expect(pane.getByRole('status')).toHaveText('Getting the transcript…');
+  await expect(pane.getByRole('heading', { name: 'Transcript (automatic captions)' })).toBeVisible({
+    timeout: 10_000,
+  });
+  await expect(pane.getByText('measure the doorway before you build it')).toBeVisible();
+  await expect(pane.getByRole('button', { name: 'Get transcript' })).toHaveCount(0);
+});
+
+test('video: one with no captions, or whose transcript could not be fetched, says so', async ({
+  page,
+}) => {
+  const video = FAKE_ITEMS.find(
+    (item) => item.title === 'Building a home server rack from scratch',
+  );
+  const server = await open(page, '/stream');
+  server.transcriptIs(video?.id ?? 0, 'empty');
+  await page.goto(`/stream?item=${String(video?.id ?? 0)}`);
+  const pane = page.getByRole('complementary', { name: 'Thread' });
+  await expect(pane.getByRole('status')).toHaveText('YouTube has no captions for this video.');
+  await expect(pane.getByRole('button', { name: 'Try again' })).toBeVisible();
+  server.transcriptIs(video?.id ?? 0, 'failed');
+  await page.reload();
+  await expect(pane.getByRole('status')).toHaveText(
+    'The transcript could not be fetched. Activity says why.',
+  );
+  await expect(pane.getByRole('button', { name: 'Try again' })).toBeVisible();
+});

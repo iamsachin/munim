@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from 'react';
-import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 
 /**
@@ -17,7 +16,7 @@ export function Described({
 }) {
   const [open, setOpen] = useState(opened);
   return (
-    <div className="flex flex-col items-start gap-6">
+    <div className="flex flex-col gap-4">
       {/* Cut by lines of the reading size, and faded out rather than cut through a line. */}
       <div
         className={cx(
@@ -27,14 +26,27 @@ export function Described({
       >
         {children}
       </div>
-      <Button
+      {/* A line across with a caret in its middle, not a button with words (owner's request,
+          2026-12-06): it folds and unfolds, and says which to a screen reader. */}
+      <button
+        type="button"
         aria-expanded={open}
+        aria-label={open ? 'Show less' : 'Show more'}
+        className="flex h-24 w-full cursor-pointer items-center gap-10 text-mute hover:text-ink"
         onClick={() => {
           setOpen(!open);
         }}
       >
-        {open ? 'Show less' : 'Show more'}
-      </Button>
+        <span className="h-px flex-1 bg-line" />
+        <svg
+          viewBox="0 0 16 16"
+          aria-hidden="true"
+          className={cx('size-14 fill-none stroke-current stroke-2', open && 'rotate-180')}
+        >
+          <path d="M3 6l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        <span className="h-px flex-1 bg-line" />
+      </button>
     </div>
   );
 }

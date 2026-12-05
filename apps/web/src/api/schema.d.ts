@@ -486,6 +486,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/items/{item_id}/transcript': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Ask For Transcript
+     * @description Asks for a video's transcript, which the worker then fetches: the item is answered
+     *     as it now stands, `asked`, and says `kept`, `empty` or `failed` when asked for again a
+     *     little later. A video that has its transcript is left as it is.
+     */
+    post: operations['reader_api_ask_for_transcript'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/highlights': {
     parameters: {
       query?: never;
@@ -1366,6 +1388,8 @@ export interface components {
       links_pending: boolean;
       /** Described */
       described: number;
+      /** Transcript */
+      transcript: ('kept' | 'missing' | 'asked' | 'empty' | 'failed') | null;
     };
     /**
      * LinkOut
@@ -2891,6 +2915,37 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ItemOut'][];
+        };
+      };
+    };
+  };
+  reader_api_ask_for_transcript: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        item_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ItemDetail'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
         };
       };
     };

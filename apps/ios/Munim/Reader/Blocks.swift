@@ -248,7 +248,7 @@ struct Described<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 4) {
             if open {
                 content
             } else {
@@ -259,13 +259,23 @@ struct Described<Content: View>: View {
                     .clipped()
                     .mask(LinearGradient(stops: [.init(color: .black, location: 0.45), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
             }
-            Button(open ? "Show less" : "Show more") { open.toggle() }
-                .font(.sans(15, .semibold))
-                .foregroundStyle(theme.ink)
-                .padding(.horizontal, 12)
+            // A line across with a caret in its middle, not a button with words (owner's
+            // request, 2026-12-06): it folds and unfolds, and says which to VoiceOver.
+            Button {
+                open.toggle()
+            } label: {
+                HStack(spacing: 12) {
+                    Rectangle().fill(theme.line).frame(height: 1)
+                    Image(systemName: open ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(theme.mute)
+                    Rectangle().fill(theme.line).frame(height: 1)
+                }
                 .frame(minHeight: 36)
-                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(theme.line))
-                .buttonStyle(.plain)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(open ? "Show less" : "Show more")
         }
     }
 }

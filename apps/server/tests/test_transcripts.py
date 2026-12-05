@@ -2,13 +2,14 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
+from django.test import Client
 from django.utils import timezone
 from requests.exceptions import ProxyError
 from youtube_transcript_api import RequestBlocked, TranscriptsDisabled
 
 from reader import blocks, transcripts
 from reader.models import Activity, Connection, Item, Source
-from reader.tasks import read_transcripts
+from reader.tasks import read_transcript, read_transcripts
 
 pytestmark = pytest.mark.django_db
 
@@ -256,3 +257,72 @@ def test_an_opened_video_says_how_much_of_it_is_a_long_description(
         published_at=timezone.now(),
     )
     assert described(article) == 0
+
+
+def test_a_long_video_is_left_until_the_owner_asks(owner_client: Any, tube: YouTube) -> None:
+    assert [
+        transcripts.minutes(video(f"m{n}", sub=sub))
+        for n, sub in enumerate(["video 18:24", "video 1:02:03", "video 0:59", "video", "live now"])
+    ] == [18.4, 62.05, 59 / 60, 0, 0]
+    Item.objects.all().delete()
+
+    long = video("a-long-talk", sub="video 1:12:40")
+    short = video("a-short-one", sub="video 19:59")
+    for guid in ("a-long-talk", "a-short-one"):
+        tube.has[guid] = [Captions(["Here we are."], generated=False)]
+    read_transcripts(timestamp=0)
+    # Only the short one is fetched of Munim's own accord, however often it runs.
+    read_transcripts(timestamp=0)
+    assert tube.asked == ["a-short-one"]
+
+    def stands(item: Item) -> Any:
+        return owner_client.get(f"/api/items/{item.pk}").json()["transcript"]
+
+    assert (stands(short), stands(long)) == ("kept", "missing")
+    # The owner asks for the long one: the worker fetches it, and it is kept like any other.
+    asked = owner_client.post(f"/api/items/{long.pk}/transcript")
+    assert asked.status_code == 200 and asked.json()["transcript"] == "asked"
+    assert tube.asked == ["a-short-one"], "nothing is fetched inside the request"
+    read_transcript(item_id=long.pk)
+    opened = owner_client.get(f"/api/items/{long.pk}").json()
+    assert opened["transcript"] == "kept"
+    assert [block["type"] for block in opened["blocks"]][-2:] == ["heading", "paragraph"]
+    assert Activity.objects.order_by("-id").values_list("what", "found").first() == (
+        "Transcripts",
+        1,
+    )
+    # Run again, or asked for again, it is left as it is.
+    read_transcript(item_id=long.pk)
+    owner_client.post(f"/api/items/{long.pk}/transcript")
+    assert tube.asked == ["a-short-one", "a-long-talk"]
+    assert stands(long) == "kept"
+
+
+def test_a_transcript_asked_for_says_when_there_is_none_or_it_could_not_be_had(
+    owner_client: Any, tube: YouTube
+) -> None:
+    def ask(item: Item) -> Any:
+        assert owner_client.post(f"/api/items/{item.pk}/transcript").status_code == 200
+        read_transcript(item_id=item.pk)
+        return owner_client.get(f"/api/items/{item.pk}").json()["transcript"]
+
+    # An old video Munim never looked at, which YouTube has no captions for.
+    old = video("an-old-one", hours=24 * 60)
+    tube.has["an-old-one"] = TranscriptsDisabled("an-old-one")
+    assert ask(old) == "empty"
+    # Asked again when YouTube refuses: it says so on the video, and why in the log. Even
+    # within a day of that, the owner's own asking is tried.
+    tube.has["an-old-one"] = RequestBlocked("an-old-one")
+    assert ask(old) == "failed"
+    assert Activity.objects.order_by("-id").values_list("problem", flat=True).first() == (
+        transcripts.REFUSED
+    )
+    tube.has["an-old-one"] = [Captions(["Here we are."], generated=True)]
+    assert ask(old) == "kept"
+    # Only a video has one.
+    article = Item.objects.create(
+        source=Source.RSS, guid="an-article", title="An article", published_at=timezone.now()
+    )
+    assert owner_client.get(f"/api/items/{article.pk}").json()["transcript"] is None
+    assert owner_client.post(f"/api/items/{article.pk}/transcript").status_code == 404
+    assert Client().post(f"/api/items/{old.pk}/transcript").status_code == 401

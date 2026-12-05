@@ -89,6 +89,36 @@ private struct ReadingLine: View {
     }
 }
 
+/// Under a video that has no transcript (owner's request, 2026-12-06).
+private struct GetTranscript: View {
+    @Environment(Reader.self) private var reader
+    let id: Int
+    let stands: Api.ItemDetail.TranscriptPayload
+    @State private var busy = false
+    @State private var refused: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            let says = TranscriptWords.says(stands)
+            if !says.isEmpty { Quiet(says) }
+            if let button = TranscriptWords.button(stands) {
+                Button(button) {
+                    busy = true
+                    refused = nil
+                    Task {
+                        do { try await reader.askForTranscript(id) } catch { refused = reason(error) }
+                        busy = false
+                    }
+                }
+                .buttonStyle(MunimButton(quiet: true))
+                .disabled(busy)
+            }
+            if let refused { StatusLine(text: refused, bad: true) }
+        }
+        .padding(.top, 8)
+    }
+}
+
 /// The way to move an item's screen to a place in its text, set once the screen can scroll.
 @MainActor final class Jumper {
     var to: ((UnitPlace) -> Void)?
@@ -222,6 +252,12 @@ struct ItemView: View {
                             Blocks(blocks: Array(text.dropFirst(1 + item.described)), firstUnit: units, links: links, marks: marks[0], actions: actions)
                         }
                         .padding(.top, 4)
+                    }
+
+                    // A video with no transcript: what is known of it, and the button that asks
+                    // for it. A long video's is fetched only when asked for.
+                    if let stands = item.transcript, stands != .kept {
+                        GetTranscript(id: id, stands: stands)
                     }
 
                     if item.source == .x, item.comments.isEmpty {

@@ -132,6 +132,17 @@ import Testing
         #expect((drawn.text.attribute(.link, at: 4, effectiveRange: nil) as? URL)?.absoluteString == "https://a.example")
     }
 
+    /// The web app's words for a video without its transcript, and when there is a button.
+    @Test func aVideoWithoutItsTranscriptSaysWhy() {
+        #expect(TranscriptWords.button(.missing) == "Get transcript")
+        #expect(TranscriptWords.says(.missing).isEmpty)
+        #expect(TranscriptWords.button(.asked) == nil)
+        #expect(TranscriptWords.says(.asked) == "Getting the transcript\u{2026}")
+        #expect(TranscriptWords.says(.empty) == "YouTube has no captions for this video.")
+        #expect(TranscriptWords.button(.failed) == "Try again")
+        #expect(TranscriptWords.button(.kept) == nil)
+    }
+
     /// A table's cells are units, row by row, and its columns are as wide as their longest
     /// cell, within limits.
     @Test func aTablesCellsAreUnits() {

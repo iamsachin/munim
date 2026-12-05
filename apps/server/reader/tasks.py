@@ -102,6 +102,13 @@ def read_transcripts(timestamp: int) -> None:
 
 
 @app.task
+def read_transcript(item_id: int) -> None:
+    """When the owner asks for a video's transcript: look for it. Run again, it does nothing
+    for a video already looked at."""
+    transcripts.fetch(item_id)
+
+
+@app.task
 def keep_pictures(item_id: int) -> None:
     """When the owner saves an item: fetch its pictures, so that what was saved is whole. Run
     again, it fetches only what is still missing."""

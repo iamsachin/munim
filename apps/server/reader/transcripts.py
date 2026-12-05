@@ -9,6 +9,10 @@ servers in data centres and anyone who asks often, so it is asked little: each v
 new one that has none yet, once more two days on), a few an hour, and not again for a day
 once it has refused. Only captions are read. Video is never downloaded.
 
+A video of more than twenty minutes is not asked for of Munim's own accord (owner's decision,
+2026-12-06): its transcript is long, and most are never read. The owner asks for it, with a
+button on the video, as for any video that has none.
+
 An install YouTube refuses can ask through a rotating residential proxy at Webshare, which the
 library was made to work with (owner's decision, 2026-12-06, for their own server; set by
 `MUNIM_WEBSHARE_USERNAME` and `MUNIM_WEBSHARE_PASSWORD`). Then YouTube sees a home address in
@@ -19,6 +23,7 @@ owner's. The activity log says when transcripts came by proxy.
 import time
 from collections.abc import Callable
 from datetime import timedelta
+from itertools import islice
 from typing import Any
 
 from django.conf import settings
@@ -81,6 +86,8 @@ PAUSE_SECONDS = 2.0
 # once it is this old, and if it has none yet, once more when it is this old.
 FIRST_LOOK = timedelta(hours=2)
 LAST_LOOK = timedelta(days=2)
+# A video longer than this is left until the owner asks for its transcript.
+AUTO_MINUTES = 20
 # Videos older than this are looked at only if the owner saved or queued them.
 RECENT = timedelta(days=14)
 # After a refusal nothing is asked for this long: asking again at once only confirms it.
@@ -148,7 +155,48 @@ def due() -> list[Item]:
     videos = Item.objects.filter(wanted, ready, source=Source.YOUTUBE, feed=None)
     # A broadcast that is on now, or yet to come, has nothing to transcribe.
     videos = videos.exclude(sub__in=("live now", "upcoming")).filter(blocks__0__type="video")
-    return list(videos.order_by("-published_at")[:MOST])
+    # shortcut: the length is read from the words that say it, a few hundred videos at most;
+    # give it a column of its own if that is ever too many to look through.
+    short = (
+        video for video in videos.order_by("-published_at")[:500] if minutes(video) <= AUTO_MINUTES
+    )
+    return list(islice(short, MOST))
+
+
+def minutes(video: Item) -> float:
+    """How long a video is, from what it says of itself ("video 1:02:03"). 0 if it does not say."""
+    parts = video.sub.removeprefix("video").strip().split(":")
+    if not all(part.isdigit() for part in parts):
+        return 0
+    return sum(int(part) * 60.0**n for n, part in enumerate(reversed(parts))) / 60
+
+
+def _keep(item: Item, found: list[Block] | None) -> None:
+    """Writes a video's transcript into its text, or that it has none."""
+    if found is None:
+        item.transcript = "none"
+    else:
+        item.blocks = [*item.blocks, *found]
+        item.body = text_of(item.blocks[1:])
+        item.transcript = "kept"
+    item.save()
+
+
+def fetch(item_id: int) -> None:
+    """Looks for the transcript the owner asked for with the video's button, whatever its
+    length or age, and even within a day of a refusal: it is one request, and theirs. Safe to
+    run again: a video is only looked at while it is marked as asked for."""
+    item = Item.objects.filter(pk=item_id, transcript="ask").first()
+    if item is None:
+        return
+    try:
+        _keep(item, read(item.blocks[0]["video"]))
+    except Exception as stopped:  # said on the video and in the log, in Munim's own words
+        Item.objects.filter(pk=item.pk).update(transcript="fail")
+        problem = PROXY if isinstance(stopped, ProxyError) else REFUSED
+        activity.note(Source.YOUTUBE, what(), problem=problem)
+        return
+    activity.note(Source.YOUTUBE, what(), found=int(item.transcript == "kept"))
 
 
 def fill() -> None:
@@ -172,14 +220,13 @@ def fill() -> None:
             # Refused, or not answering: nothing is marked, so each is looked at again.
             problem = PROXY if isinstance(stopped, ProxyError) else REFUSED
             break
-        if found is None:
-            old = item.published_at <= timezone.now() - LAST_LOOK
-            item.transcript = "none" if old or item.transcript == "wait" else "wait"
-        else:
-            item.blocks = [*item.blocks, *found]
-            item.body = text_of(item.blocks[1:])
-            item.transcript = "kept"
-            kept += 1
-        item.save()
+        old = item.published_at <= timezone.now() - LAST_LOOK
+        if found is None and not old and item.transcript != "wait":
+            # Too new to have captions yet, perhaps: it is looked at once more.
+            item.transcript = "wait"
+            item.save()
+            continue
+        _keep(item, found)
+        kept += found is not None
     if kept or problem:
         activity.note(Source.YOUTUBE, what(), found=kept, problem=problem)
