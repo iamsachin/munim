@@ -4,11 +4,13 @@ kept as an item. Only ever the page the owner pasted: nothing here follows a lin
 import re
 import warnings
 from datetime import UTC, datetime
-from urllib.parse import urldefrag, urlsplit
+from html import escape
+from typing import Any
+from urllib.parse import urldefrag, urljoin, urlsplit
 
 from django.utils import timezone
 
-from . import blocks, feeds
+from . import blocks, feeds, previews
 from .models import Item, Source
 
 with warnings.catch_warnings():
@@ -16,6 +18,9 @@ with warnings.catch_warnings():
     warnings.simplefilter("ignore")
     # "as": reader/newsletters.py uses it from here, so it is not imported twice.
     import trafilatura as trafilatura
+
+# The parser trafilatura itself is built on, and hands its trees over in. It ships no types.
+from lxml.html import fragment_fromstring, tostring  # type: ignore[import-untyped]  # noqa: E402
 
 NOT_A_PAGE = "That address is not a web page."
 NO_TEXT = (
@@ -39,6 +44,52 @@ PIXEL = (
 )
 
 
+# A writer's small portrait beside their name is the page's furniture, not the article's picture:
+# kept, it is drawn across the whole column. Told by the word the web uses for it, on the
+# picture or just round it.
+AVATAR = "//img[ancestor-or-self::*[position() <= 3][contains(@class, 'avatar')]]"
+
+# Text a page draws with its own line breaks (CSS `white-space: pre-wrap`, by its Tailwind
+# class or written on the element: a post of X, a plain-text site). The extractor reads such
+# text as one run, so its blank lines are made paragraphs before it sees it.
+_KEEPS = " or ".join(
+    [
+        f"contains(concat(' ', normalize-space(@class), ' '), ' whitespace-{how} ')"
+        for how in ("pre-wrap", "pre-line")
+    ]
+    + [
+        f"contains(translate(@style, ' ', ''), 'white-space:{how}')"
+        for how in ("pre-wrap", "pre-line")
+    ]
+)
+KEEPS_LINES = f"//*[not(self::pre or self::code or self::textarea)][{_KEEPS}]"
+# A line break in the text, not one inside a tag.
+LINE = re.compile(r"\n(?![^<]*>)")
+BLANK_LINE = re.compile(r"\n(?:[ \t]*\n)+(?![^<]*>)")
+
+
+def _place(picture: str) -> tuple[str | None, str]:
+    """Where a picture is, without the query that says which size or format of it."""
+    parts = urlsplit(picture)
+    return parts.hostname, parts.path
+
+
+def _paragraphs(kept: Any) -> None:
+    """Rewrites an element whose line breaks are kept as paragraphs, a blank line between each."""
+    inner = escape(kept.text or "", quote=False) + "".join(
+        tostring(child, encoding="unicode") for child in kept
+    )
+    if "\n" not in inner.strip():
+        return
+    parts = [part.strip() for part in BLANK_LINE.split(inner) if part.strip()]
+    made = fragment_fromstring(
+        "".join(f"<p>{LINE.sub('<br>', part)}</p>" for part in parts), create_parent="div"
+    )
+    kept.clear(keep_tail=True)
+    kept.tag = "div"
+    kept.extend(made)
+
+
 def clean(html: bytes, url: str) -> dict[str, object]:
     """The page's article as an item's fields, without the site's navigation around it."""
     tree = trafilatura.load_html(html)
@@ -47,6 +98,12 @@ def clean(html: bytes, url: str) -> dict[str, object]:
     # What a page says to a browser without JavaScript is not its article either.
     for unseen in tree.xpath(PIXEL) + tree.xpath("//noscript"):
         unseen.drop_tree()
+    for portrait in tree.xpath(AVATAR):
+        portrait.drop_tree()
+    for kept in tree.xpath(KEEPS_LINES):
+        _paragraphs(kept)
+    # Where each picture the page itself shows is, whatever size of it is asked for.
+    shown = {_place(urljoin(url, src)) for src in tree.xpath("//img/@src | //img/@data-src") if src}
     # Before the article is taken out: that may change the tree.
     about = trafilatura.extract_metadata(tree, default_url=url, date_config=DATES)
     article = trafilatura.extract(
@@ -65,6 +122,12 @@ def clean(html: bytes, url: str) -> dict[str, object]:
         found = found[1:]
     if len(blocks.text_of(found)) < FEWEST:
         raise feeds.FeedProblem(NO_TEXT)
+    # An article left with no picture leads with the one its page publishes for link previews,
+    # if the page itself shows that picture: then it is the article's own, which the extractor
+    # passed over (a post's photo), and not a card drawn for sharing or the site's sign.
+    lead = previews.picture_in(html, url)
+    if lead and _place(lead) in shown and not any(b["type"] in ("image", "video") for b in found):
+        found.insert(0, {"type": "image", "src": lead, "alt": ""})
     try:
         published = datetime.fromisoformat(about.date or "").replace(tzinfo=UTC)
     except ValueError:

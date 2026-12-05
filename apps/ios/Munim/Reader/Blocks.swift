@@ -102,7 +102,9 @@ struct Blocks: View {
     var body: some View {
         // The number of each block's first unit: a highlight is stored by its unit's number.
         let first = blocks.reduce(into: [0]) { at, block in at.append((at.last ?? 0) + unitsOf([block]).count) }
-        VStack(alignment: .leading, spacing: size * 0.7) {
+        // A whole line's height between paragraphs, so that each stands apart from the next
+        // (owner's request, 2026-12-06: the text read as one crowded block).
+        VStack(alignment: .leading, spacing: size * 1.05) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { n, block in
                 view(of: block, unit: first[n])
             }
@@ -116,18 +118,22 @@ struct Blocks: View {
         case .paragraph(let spans):
             text(spans, unit)
         case .heading(let level, let spans):
-            text(spans, unit, size: level == 2 ? size + 3 : size + 1, heading: true)
-                .padding(.top, 4)
+            // Clearly larger than the text, and nearer to what it heads than to what came before.
+            text(spans, unit, size: level <= 2 ? size * 1.35 : size * 1.15, heading: true)
+                .padding(.top, size * 0.5)
+                .padding(.bottom, -size * 0.35)
                 .accessibilityAddTraits(.isHeader)
         case .quote(let spans):
             text(spans, unit, quiet: true)
                 .padding(.leading, 14)
                 .overlay(alignment: .leading) { Rectangle().fill(theme.line).frame(width: 2) }
         case .list(let ordered, let items):
-            VStack(alignment: .leading, spacing: size * 0.35) {
+            VStack(alignment: .leading, spacing: size * 0.6) {
                 ForEach(Array(items.enumerated()), id: \.offset) { at, spans in
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(ordered ? "\(at + 1)." : "•").font(.mono(size * 0.8)).foregroundStyle(theme.mute)
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        // In a column of its own, so that every item's text begins on one line.
+                        Text(ordered ? "\(at + 1)." : "•").font(.sans(size)).foregroundStyle(theme.mute)
+                            .frame(minWidth: size * 1.4, alignment: .trailing)
                         text(spans, unit + at)
                     }
                 }
