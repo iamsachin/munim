@@ -18,6 +18,7 @@ from reader import (
     links,
     newsletters,
     previews,
+    transcripts,
     watches,
     x,
     youtube,
@@ -90,6 +91,14 @@ def poll_youtube(timestamp: int) -> None:
     """Every hour, and when it is connected: fetch new videos from subscribed channels."""
     if _on(Source.YOUTUBE) and youtube.secrets_of(youtube.connection()).get("refresh_token"):
         activity.noted(Source.YOUTUBE, "Subscriptions", youtube.refresh, _said(Source.YOUTUBE))
+
+
+@app.periodic(cron="37 * * * *")
+@app.task(queueing_lock="read_transcripts", lock="read_transcripts")
+def read_transcripts(timestamp: int) -> None:
+    """Every hour, while YouTube is connected: the transcripts of new videos, a few at a time."""
+    if _on(Source.YOUTUBE):
+        transcripts.fill()
 
 
 @app.task
