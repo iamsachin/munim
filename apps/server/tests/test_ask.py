@@ -352,6 +352,16 @@ def test_a_post_of_x_is_sent_only_when_the_owner_asks_about_that_post(
     assert (told["status"], told["answer"]) == ("answered", "It is about sync protocols [1].")
     assert [cite["source"] for cite in told["cites"]] == ["X"]
 
+    # What the post does not say is answered from what the model knows, said to be so and
+    # with no citation: nothing is passed off as coming from the owner's items.
+    assert f'begins with the words "{ask.GENERAL}"' in model.seen[-1][2]["instructions"]
+    model.said = f"The post does not say [1].\n\n{ask.GENERAL} it is a way to keep copies alike."
+    general = put(owner_client, "What is a sync protocol?", "item", library["x"].pk).json()
+    answer_ask(ask_id=general["id"])
+    told = owner_client.get("/api/asks").json()[-1]
+    assert told["answer"].endswith(f"{ask.GENERAL} it is a way to keep copies alike.")
+    assert len(told["cites"]) == 1
+
     # A follow-up in that conversation is about the same post.
     model.said = "By someone elsewhere [1]."
     more = put(owner_client, "Who wrote it?", "item", library["x"].pk).json()
