@@ -255,17 +255,19 @@ def test_when_x_gives_nothing_the_connection_says_why_and_the_watch_is_tried_aga
     assert len(calls) == 2
 
 
-def test_posts_from_x_are_never_sent_to_a_model(
+def test_a_post_from_x_goes_to_a_model_only_when_the_owner_asks_about_it(
     owner_client: Client, asked: list[httpx.Request]
 ) -> None:
     save_token(owner_client)
     watch(owner_client, "sync protocols")
     x.look_all()
+    # A question across everything is answered without X's posts, whatever its words.
     question = Ask.objects.create(question="What about sync protocols?", scope="everything")
     assert ask.chosen(question) == []
+    # Asked about one post, that post is what is sent, and nothing else.
     post = Item.objects.filter(source="X").first()
     about = Ask.objects.create(question="Summarize", scope="item", item=post)
-    assert ask.chosen(about) == []
+    assert ask.chosen(about) == [post]
 
 
 def test_x_needs_an_open_session(client: Client, db: None) -> None:

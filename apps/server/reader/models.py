@@ -48,9 +48,13 @@ class Source(models.TextChoices):
     NEWSLETTER = "NL", "Newsletters"
 
 
-# Sources whose content is never sent to an AI provider: X, until its developer terms have
-# been read to allow it (they forbid training a model on its content, and say nothing found
-# so far of answering from it).
+# Sources whose content is never sent to an AI provider by anything Munim does of its own
+# accord (Digest, the judging of topic watches) or across many items (Ask about everything):
+# X. Its developer terms (read 2026-12-05; the Agreement last updated 2026-04-27) forbid
+# training or fine-tuning a model on its content, say nothing of asking a model a question,
+# and restrict passing its content to third parties except in a limited way "via non-automated
+# means". So the one exception is the owner asking about one post (`ask.chosen`): that post is
+# sent, at their asking.
 KEPT_FROM_AI = (Source.X,)
 
 
