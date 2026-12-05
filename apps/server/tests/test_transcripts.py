@@ -3,6 +3,7 @@ from typing import Any
 
 import pytest
 from django.utils import timezone
+from requests.exceptions import ProxyError
 from youtube_transcript_api import RequestBlocked, TranscriptsDisabled
 
 from reader import blocks, transcripts
@@ -174,3 +175,46 @@ def test_nothing_is_asked_while_youtube_is_off(tube: YouTube) -> None:
     Connection.objects.filter(source=Source.YOUTUBE).update(enabled=False)
     read_transcripts(timestamp=0)
     assert tube.asked == []
+
+
+def test_an_install_with_a_proxy_asks_through_it_and_says_so(
+    tube: YouTube, settings: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Refused when asked directly, earlier today.
+    first = video("first", hours=3)
+    tube.has["first"] = RequestBlocked("first")
+    read_transcripts(timestamp=0)
+    assert Activity.objects.get().what == "Transcripts"
+
+    # Given a proxy, it asks again at once: that refusal was of the server's own address.
+    settings.WEBSHARE_USERNAME, settings.WEBSHARE_PASSWORD = "made-up-user", "made-up-" + "p" * 8
+    tube.has["first"] = [Captions(["Here we are."], generated=False)]
+    read_transcripts(timestamp=0)
+    first.refresh_from_db()
+    assert first.transcript == "kept"
+    line = Activity.objects.order_by("-id").first()
+    assert line is not None and (line.what, line.found) == ("Transcripts (by proxy)", 1)
+
+    # The library is given the proxy for its requests, with each request on a new connection.
+    api = transcripts._api()
+    client = api._fetcher._http_client
+    assert client.proxies["https"].startswith("http://made-up-user-rotate:")
+    assert client.proxies["https"].endswith("@p.webshare.io:80/")
+    assert client.headers["Connection"] == "close"
+
+    # A proxy that cannot be used is said to be that, without a word of the error itself,
+    # which names the proxy with its password.
+    video("second", hours=4)
+    tube.has["second"] = ProxyError(f"Cannot connect to proxy {client.proxies['https']}")
+    read_transcripts(timestamp=0)
+    last = Activity.objects.order_by("-id").first()
+    assert last is not None and last.problem == transcripts.PROXY
+    assert "made-up" not in last.problem and "webshare" not in last.problem.lower()
+    # And that holds it back for a day, as a refusal does.
+    asked = len(tube.asked)
+    read_transcripts(timestamp=0)
+    assert len(tube.asked) == asked
+
+
+def test_without_a_proxy_the_library_asks_directly(tube: YouTube) -> None:
+    assert transcripts._api()._fetcher._http_client.proxies == {}

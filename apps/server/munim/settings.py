@@ -195,6 +195,15 @@ if bool(RESEND_KEY) != bool(NEWSLETTER_ADDRESS):
     raise ImproperlyConfigured(
         "Newsletters need both MUNIM_RESEND_KEY and MUNIM_NEWSLETTER_ADDRESS; only one is set."
     )
+# A rotating residential proxy at Webshare, for the transcripts of videos only (see
+# reader/transcripts.py): YouTube refuses most servers in data centres. Both or neither.
+WEBSHARE_USERNAME = env("WEBSHARE_USERNAME", "").strip()
+WEBSHARE_PASSWORD = env("WEBSHARE_PASSWORD", "").strip()
+if bool(WEBSHARE_USERNAME) != bool(WEBSHARE_PASSWORD):
+    raise ImproperlyConfigured(
+        "The proxy for transcripts needs both MUNIM_WEBSHARE_USERNAME and "
+        "MUNIM_WEBSHARE_PASSWORD; only one is set."
+    )
 # With somewhere for a code to go (the owner's address, or the log), the owner signs in with a
 # code and the passphrase is not used. Otherwise the passphrase is the way in.
 CODE_SIGN_IN = CODES_TO_LOG or all(_MAIL.values())

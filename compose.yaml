@@ -36,6 +36,8 @@ services:
       # Both set: newsletters sent to that address are collected from Resend.
       MUNIM_RESEND_KEY: ${MUNIM_RESEND_KEY:-}
       MUNIM_NEWSLETTER_ADDRESS: ${MUNIM_NEWSLETTER_ADDRESS:-}
+      MUNIM_WEBSHARE_USERNAME: ${MUNIM_WEBSHARE_USERNAME:-}
+      MUNIM_WEBSHARE_PASSWORD: ${MUNIM_WEBSHARE_PASSWORD:-}
       # Left empty, both are made on first start and kept in the data volume.
       MUNIM_SECRET_KEY: ${MUNIM_SECRET_KEY:-}
       MUNIM_MASTER_KEY: ${MUNIM_MASTER_KEY:-}
