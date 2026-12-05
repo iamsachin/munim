@@ -92,6 +92,10 @@ AUTO_MINUTES = 20
 RECENT = timedelta(days=14)
 # After a refusal nothing is asked for this long: asking again at once only confirms it.
 BACK_OFF = timedelta(days=1)
+# The languages a transcript is kept in (owner's decision, 2026-12-06: English and Hindi are
+# what they read). A video with captions in no other is treated as having none; a translation
+# YouTube could make of them is never asked for. Any regional kind counts ("en-GB").
+LANGUAGES = ("en", "hi")
 # About how long a paragraph of a transcript is. Captions come a line at a time.
 PARAGRAPH = 700
 # These say the video has no transcript to give, and never will. Anything else may pass.
@@ -125,11 +129,16 @@ def paragraphs(lines: list[str]) -> list[Block]:
 
 def read(video: str) -> list[Block] | None:
     """A video's transcript as blocks under a heading that says what it is, or None if the
-    video has none. Captions a person wrote are taken before YouTube's own, in the language
-    the video is in. Raises whatever else went wrong: YouTube refusing, or not answering."""
+    video has none in a language that is kept. Captions a person wrote are taken before
+    YouTube's own. Raises whatever else went wrong: YouTube refusing, or not answering."""
     try:
         # Listed with the ones people wrote first.
-        chosen = next(iter(CLIENT().list(video)), None)
+        kept = (
+            captions
+            for captions in CLIENT().list(video)
+            if captions.language_code.lower().split("-")[0] in LANGUAGES
+        )
+        chosen = next(kept, None)
         if chosen is None:
             return None
         lines = [snippet.text for snippet in chosen.fetch()]

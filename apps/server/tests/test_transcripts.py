@@ -22,8 +22,8 @@ class Line:
 class Captions:
     """One set of captions as the library gives it."""
 
-    def __init__(self, lines: list[str], generated: bool) -> None:
-        self.lines, self.is_generated = lines, generated
+    def __init__(self, lines: list[str], generated: bool, language: str = "en") -> None:
+        self.lines, self.is_generated, self.language_code = lines, generated, language
 
     def fetch(self) -> list[Line]:
         return [Line(line) for line in self.lines]
@@ -326,3 +326,31 @@ def test_a_transcript_asked_for_says_when_there_is_none_or_it_could_not_be_had(
     assert owner_client.get(f"/api/items/{article.pk}").json()["transcript"] is None
     assert owner_client.post(f"/api/items/{article.pk}/transcript").status_code == 404
     assert Client().post(f"/api/items/{old.pk}/transcript").status_code == 401
+
+
+def test_only_english_and_hindi_captions_are_kept(tube: YouTube) -> None:
+    def kept(guid: str, *captions: Captions) -> str:
+        item = video(guid, hours=24 * 5)
+        tube.has[guid] = list(captions)
+        read_transcripts(timestamp=0)
+        item.refresh_from_db()
+        return blocks.text_of(item.blocks[2:]) if item.transcript == "kept" else item.transcript
+
+    # Captions in another language only: the video is treated as having none.
+    assert kept("in-spanish", Captions(["Hola."], generated=False, language="es")) == "none"
+    # Hindi is kept, and English of any region.
+    assert kept("in-hindi", Captions(["Namaste."], generated=False, language="hi")) == (
+        "Transcript\n\nNamaste."
+    )
+    assert kept("in-british", Captions(["Hello."], generated=True, language="en-GB")) == (
+        "Transcript (automatic captions)\n\nHello."
+    )
+    # A person's captions in another language do not stand in the way of YouTube's own in English.
+    assert (
+        kept(
+            "in-both",
+            Captions(["Bonjour."], generated=False, language="fr"),
+            Captions(["hello there"], generated=True, language="en"),
+        )
+        == "Transcript (automatic captions)\n\nhello there"
+    )

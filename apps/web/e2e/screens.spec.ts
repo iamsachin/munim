@@ -2988,7 +2988,7 @@ test('video: one with no captions, or whose transcript could not be fetched, say
   server.transcriptIs(video?.id ?? 0, 'empty');
   await page.goto(`/stream?item=${String(video?.id ?? 0)}`);
   const pane = page.getByRole('complementary', { name: 'Thread' });
-  await expect(pane.getByRole('status')).toHaveText('YouTube has no captions for this video.');
+  await expect(pane.getByRole('status')).toHaveText('This video has no English or Hindi captions.');
   await expect(pane.getByRole('button', { name: 'Try again' })).toBeVisible();
   server.transcriptIs(video?.id ?? 0, 'failed');
   await page.reload();
