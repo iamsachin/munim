@@ -2997,3 +2997,20 @@ test('video: one with no captions, or whose transcript could not be fetched, say
   );
   await expect(pane.getByRole('button', { name: 'Try again' })).toBeVisible();
 });
+
+for (const path of ['/digest', '/today', '/highlights', '/ai']) {
+  test(`scrolling: ${path} scrolls within its own screen, and the page itself never moves`, async ({
+    page,
+  }) => {
+    // Short enough that the screen does not fit.
+    await page.setViewportSize({ width: 1280, height: 420 });
+    await open(page, path);
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+    const sizes = await page.evaluate(() => {
+      const root = document.scrollingElement ?? document.documentElement;
+      root.scrollTop = 9999;
+      return { page: root.scrollHeight - window.innerHeight, moved: root.scrollTop };
+    });
+    expect(sizes).toEqual({ page: 0, moved: 0 });
+  });
+}
