@@ -120,7 +120,7 @@ struct Blocks: View {
         case .heading(let level, let spans):
             // Clearly larger than the text, and nearer to what it heads than to what came before.
             text(spans, unit, size: level <= 2 ? size * 1.35 : size * 1.15, heading: true)
-                .padding(.top, size * 0.5)
+                .padding(.top, size * 1.1)
                 .padding(.bottom, -size * 0.35)
                 .accessibilityAddTraits(.isHeader)
         case .quote(let spans):
@@ -128,16 +128,20 @@ struct Blocks: View {
                 .padding(.leading, 14)
                 .overlay(alignment: .leading) { Rectangle().fill(theme.line).frame(width: 2) }
         case .list(let ordered, let items):
-            VStack(alignment: .leading, spacing: size * 0.6) {
+            VStack(alignment: .leading, spacing: size * 0.8) {
                 ForEach(Array(items.enumerated()), id: \.offset) { at, spans in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        // In a column of its own, so that every item's text begins on one line.
+                        // In a column of its own, wide enough for the list's last number, so
+                        // that every item's text begins on one line.
                         Text(ordered ? "\(at + 1)." : "•").font(.sans(size)).foregroundStyle(theme.mute)
-                            .frame(minWidth: size * 1.4, alignment: .trailing)
+                            .monospacedDigit()
+                            .frame(minWidth: size * (ordered && items.count > 9 ? 1.9 : 1.3), alignment: .trailing)
                         text(spans, unit + at)
                     }
                 }
             }
+            // Set in from the text round it.
+            .padding(.leading, size * 0.35)
         case .code(let code):
             ScrollView(.horizontal) {
                 Text(code).font(.mono(size * 0.8)).textSelection(.enabled).padding(12)
