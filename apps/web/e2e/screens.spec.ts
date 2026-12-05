@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { FAKE_ITEMS } from './fake-items';
 import { fakeServer, GOOD, NOW, type State, GOOD_CODE } from './fake-server';
 
 const SCREENS = [
@@ -2898,4 +2899,55 @@ test('table: in the light theme', async ({ page }) => {
   ).toBeVisible();
   await expect(page).toHaveScreenshot('table-light.png');
   expect(await axeFailures(page)).toEqual([]);
+});
+
+test('video: a long description is four lines until asked for, and the transcript is always shown', async ({
+  page,
+}) => {
+  const video = FAKE_ITEMS.find(
+    (item) => item.title === 'Building a home server rack from scratch',
+  );
+  const server = await open(page, '/stream');
+  server.hasLongDescription(video?.id ?? 0);
+  await page.goto(`/stream?item=${String(video?.id ?? 0)}`);
+  const pane = page.getByRole('complementary', { name: 'Thread' });
+  const more = pane.getByRole('button', { name: 'Show more' });
+  const end = pane.getByText('Chapters, sponsors and the music are listed');
+  // Folded: its end is out of sight, and what was said in the video is right under it.
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  await expect(end).not.toBeInViewport();
+  await expect(
+    pane.getByRole('heading', { name: 'Transcript (automatic captions)' }),
+  ).toBeVisible();
+  await expect(pane.getByText('measure the doorway before you build it')).toBeVisible();
+  await expect(page).toHaveScreenshot('video-described-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  // Asked for, the whole of it is there, and it folds again.
+  await more.click();
+  await expect(end).toBeInViewport();
+  const less = pane.getByRole('button', { name: 'Show less' });
+  await expect(less).toHaveAttribute('aria-expanded', 'true');
+  await expect(page).toHaveScreenshot('video-described-open-dark.png');
+  await less.press('Enter');
+  await expect(end).not.toBeInViewport();
+});
+
+test('video: a highlight after the description is made where its words are', async ({ page }) => {
+  const video = FAKE_ITEMS.find(
+    (item) => item.title === 'Building a home server rack from scratch',
+  );
+  const server = await open(page, '/stream');
+  server.hasLongDescription(video?.id ?? 0);
+  await page.goto(`/stream?item=${String(video?.id ?? 0)}`);
+  const pane = page.getByRole('complementary', { name: 'Thread' });
+  // The transcript's second paragraph is the item's unit 4: two of description, the heading, one before it.
+  await expect(pane.getByText('measure the doorway before you build it')).toHaveAttribute(
+    'data-unit',
+    '4',
+  );
+  await expect(pane.getByRole('heading', { name: /^Transcript/ })).toHaveAttribute(
+    'data-unit',
+    '2',
+  );
 });

@@ -1364,6 +1364,8 @@ export interface components {
       links: components['schemas']['LinkOut'][];
       /** Links Pending */
       links_pending: boolean;
+      /** Described */
+      described: number;
     };
     /**
      * LinkOut

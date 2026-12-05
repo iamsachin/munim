@@ -107,7 +107,10 @@ item(
     Source.YOUTUBE,
     "yt-1",
     "Building a home server rack from scratch",
-    "<p>Twelve units, two shelves and far too many cable ties. This is the full build, from the bare frame to the first boot.</p>",
+    "<p>Twelve units, two shelves and far too many cable ties. This is the full build, from the bare frame to the first boot.</p>"
+    # Long enough to be folded to its first lines.
+    "<p>Every mistake is left in. The parts list, the wiring diagram and the spreadsheet of what it all cost are linked below, with the three things I would do differently if I built it again this year.</p>"
+    "<p>Chapters, sponsors and the music are listed at the end.</p>",
     5,
     url="https://www.youtube.com/watch?v=example",
     origin="Studio Kiln",
@@ -117,7 +120,13 @@ item(
 # As YouTube's items are kept: the video first, by its still, then the words. A real, old video,
 # so that pressing Play has a player to load.
 video = Item.objects.get(guid="yt-1")
-video.blocks = [{"type": "video", "src": "https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg", "alt": video.title, "video": "jNQXAC9IVRw"}, *video.blocks]
+video.blocks = [
+    {"type": "video", "src": "https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg", "alt": video.title, "video": "jNQXAC9IVRw"},
+    *video.blocks,
+    # Its transcript, as the worker keeps one: under its heading, after the description.
+    *blocks.from_html("<h2>Transcript (automatic captions)</h2><p>all right so here we are in front of the rack and the first thing to say is that it is heavier than it looks</p><p>the second thing is that you should measure the doorway before you build it</p>"),
+]
+video.transcript = "kept"
 video.save()
 item(
     Source.NEWSLETTER,
