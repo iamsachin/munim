@@ -82,6 +82,7 @@ export function Today() {
   const items = useItems();
   const counts = useCounts();
   const later = useItems({ show: 'later' });
+  const begun = useItems({ show: 'started', limit: 4 });
   const [now] = useState(() => Date.now());
   // The owner's own date, as a digest's day is written: 2026-11-15.
   const today = new Date(now).toLocaleDateString('en-CA');
@@ -130,6 +131,29 @@ export function Today() {
           </Link>
         )}
       </ScreenHeader>
+      {/* What is begun and not finished comes first, the nearest to its end on the left
+          (owner's request, 2026-12-06): it is what is most likely to be wanted next. */}
+      {begun.data && begun.data.length > 0 && (
+        <section
+          aria-label="Continue reading"
+          className="flex max-w-1600 flex-col gap-8 px-16 pt-16"
+        >
+          <SectionLabel>Continue reading</SectionLabel>
+          <div className="grid grid-cols-4 gap-12">
+            {begun.data.map((item) => (
+              <Link
+                key={item.id}
+                to={`/stream?item=${String(item.id)}`}
+                className="flex min-w-0 flex-col gap-6 rounded-6 border border-line bg-panel p-12 text-ink hover:bg-card"
+              >
+                <span className="line-clamp-2 font-semibold text-pretty">{item.title}</span>
+                <Left item={item} />
+                <span className="truncate font-mono text-meta text-mute">{item.origin}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
       {/* Two even columns across the width there is (owner's request, after the right side
           stood empty): the digest and the videos, then what is new and what the owner keeps. */}
       <div className="grid max-w-1600 grid-cols-2 items-start gap-12 p-16">

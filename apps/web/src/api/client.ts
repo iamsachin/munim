@@ -36,10 +36,12 @@ export type ActivityShow = 'all' | 'problems' | 'x' | 'ai';
 
 /** Which items to list. Everything left out means "do not narrow by this". */
 export interface ItemQuery {
-  show?: 'all' | 'unread' | 'saved' | 'later';
+  show?: 'all' | 'unread' | 'saved' | 'later' | 'started';
   source?: Item['source'];
   feed?: number;
   q?: string;
+  /** How many at most. A list exactly this long may have more. */
+  limit?: number;
 }
 
 /** The server answered, and the answer was no. `waitSeconds` is set when it said to try later. */

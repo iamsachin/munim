@@ -85,6 +85,17 @@ class FeedOut(Schema):
 SourceCode = Literal["X", "HN", "YT", "RSS", "WEB", "NL"]
 
 
+class Found(Schema):
+    """Where a search matched: some words of the text, and which of them are the match."""
+
+    text: str
+    # The match within `text`, counted as JavaScript counts characters.
+    start: int
+    end: int
+    # Whether the words are a reply's, not the item's own.
+    reply: bool
+
+
 class ItemOut(Schema):
     """An item as a row in a list."""
 
@@ -103,6 +114,9 @@ class ItemOut(Schema):
     minutes: int
     # How far the owner has read, from 0 to 1 of the way down.
     progress: float
+    # In a search: the words round where it matched in the item's text or in a reply, when
+    # the title does not show the match. Null otherwise.
+    match: Found | None = None
     unread: bool
     # When it was saved or queued for later; null if it is not.
     saved_at: datetime | None
@@ -502,17 +516,24 @@ def remove_page(request: HttpRequest, item_id: int) -> Status[None]:
 
 # shortcut: a list is capped rather than paged, add paging when a stream outgrows the cap.
 MAX_ITEMS = 200
+# The most a list ever holds, however much is asked for.
+MOST_ITEMS = 2000
+# What counts as begun and as finished, of the way down an item (`Item.progress`).
+STARTED, FINISHED = 0.02, 0.98
 
 
 @router.get("/items", response=list[ItemOut])
 def list_items(
     request: HttpRequest,
-    show: Literal["all", "unread", "saved", "later"] = "all",
+    show: Literal["all", "unread", "saved", "later", "started"] = "all",
     source: SourceCode | None = None,
     feed: int | None = None,
     q: str = "",
+    limit: int = MAX_ITEMS,
 ) -> list[ItemOut]:
-    """Items, newest first. Saved and queued lists are ordered by when that was done."""
+    """Items, newest first. Saved and queued lists are ordered by when that was done, and the
+    started (begun and not finished) with the nearest to its end first. At most `limit` come
+    back: a list that is exactly that long may have more, which a larger `limit` asks for."""
     # A row shows none of an item's replies; left in, they are most of what is read from
     # the database (a discussion's is hundreds of kilobytes).
     items = Item.objects.select_related("feed").defer("comments", "search", "folded")
@@ -522,6 +543,8 @@ def list_items(
         items = items.filter(saved_at__isnull=False).order_by("-saved_at", "-id")
     elif show == "later":
         items = items.filter(later_at__isnull=False).order_by("-later_at", "-id")
+    elif show == "started":
+        items = items.filter(progress__gt=STARTED, progress__lt=FINISHED).order_by("-progress")
     if source is not None:
         items = items.filter(source=source)
     if feed is not None:
@@ -532,7 +555,11 @@ def list_items(
         if anywhere is not None and not found.exists():
             found = items.filter(anywhere)
         items = found
-    return [ItemOut(**_row(item)) for item in items[:MAX_ITEMS]]
+    rows = items[: max(1, min(limit, MOST_ITEMS))]
+    # A search says where it matched, for a row whose title does not show it.
+    return [
+        ItemOut.model_validate({**_row(item), "match": search.snippet(item, q)}) for item in rows
+    ]
 
 
 @router.get("/items/{item_id}", response=ItemDetail)

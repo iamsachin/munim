@@ -581,6 +581,8 @@ export async function fakeServer(page: Page, start: State = 'open') {
   const progress = new Map<number, number>();
   // The item whose text is an essay with a footnote, if a test asked for one.
   let footnoted: number | undefined;
+  // Whether a search looks in text and replies too, and how many items a list gives at most.
+  let deep = false;
   // Where a video's transcript stands, if a test said or the owner asked for it.
   const transcripts = new Map<number, string>();
   // The videos whose transcript came because it was asked for.
@@ -1133,20 +1135,45 @@ export async function fakeServer(page: Page, start: State = 'open') {
       const query = new URL(request.url()).searchParams;
       const show = query.get('show') ?? 'all';
       const q = (query.get('q') ?? '').trim().toLowerCase();
+      // Where a search matched in an item's text or replies, as the server says it. Only a
+      // test that asks for it has the search look there: the others search titles.
+      const inText = (item: Stored) => {
+        if (!q || !deep || item.title.toLowerCase().includes(q)) return null;
+        const places = [
+          ...item.paragraphs.map((said) => ({ said, reply: false })),
+          ...item.comments.map((comment) => ({ said: comment.text, reply: true })),
+        ];
+        const place = places.find(({ said }) => said.toLowerCase().includes(q));
+        if (!place) return null;
+        const start = place.said.toLowerCase().indexOf(q);
+        return { text: place.said, start, end: start + q.length, reply: place.reply };
+      };
+      const began = (item: Stored) => {
+        const at = progress.get(item.id) ?? 0;
+        return at > 0.02 && at < 0.98;
+      };
       const wanted = items
         .filter(
           (item) =>
             (show !== 'unread' || item.unread) &&
             (show !== 'saved' || item.savedAt) &&
             (show !== 'later' || item.laterAt) &&
+            (show !== 'started' || began(item)) &&
             (!query.get('source') || item.source === query.get('source')) &&
             (!query.get('feed') || item.feed === Number(query.get('feed'))) &&
-            (!q || (item.title + item.origin).toLowerCase().includes(q)),
+            (!q || (item.title + item.origin).toLowerCase().includes(q) || inText(item)),
         )
         .sort((a, b) => a.hoursAgo - b.hoursAgo);
       if (show === 'saved') wanted.sort(newest('savedAt'));
       if (show === 'later') wanted.sort(newest('laterAt'));
-      return reply(200, wanted.map(row));
+      if (show === 'started') {
+        wanted.sort((a, b) => (progress.get(b.id) ?? 0) - (progress.get(a.id) ?? 0));
+      }
+      const most = Number(query.get('limit') ?? 200);
+      return reply(
+        200,
+        wanted.slice(0, most).map((item) => ({ ...row(item), match: inText(item) })),
+      );
     }
     if (call === 'GET counts') {
       const sources = Object.fromEntries(
@@ -1291,6 +1318,29 @@ export async function fakeServer(page: Page, start: State = 'open') {
   });
 
   return {
+    /** A search looks inside text and replies, and says where it matched. */
+    searchesText() {
+      deep = true;
+    },
+    /** The stream holds this many older items besides its own, to be longer than a page. */
+    hasOlder(count: number) {
+      const last = items.at(-1);
+      if (!last) return;
+      for (let n = 0; n < count; n++) {
+        items.push({
+          ...last,
+          id: 5000 + n,
+          title: `An older item, number ${String(n + 1)}`,
+          hoursAgo: 100 + n,
+          unread: false,
+        });
+      }
+    },
+    /** A new item arrives at the top of the stream, as one does when a source is checked. */
+    arrives(title: string) {
+      const first = items[0];
+      if (first) items.unshift({ ...first, id: 9000 + items.length, title, hoursAgo: 0 });
+    },
     /** Where a video's transcript stands when it is opened. */
     transcriptIs(id: number, state: 'kept' | 'missing' | 'asked' | 'empty' | 'failed') {
       transcripts.set(id, state);

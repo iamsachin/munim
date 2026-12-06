@@ -65,6 +65,14 @@ struct WatchesView: View {
                 ForEach(watching.watches) { watch in
                     row(watch)
                 }
+                // Said once, not under every watch.
+                if reader.x?.connected != true, watching.watches.contains(where: { $0.kind != .topic }) {
+                    Text("To look for a keyword or a person on X too, set up X under Connections.")
+                        .font(.sans(13.5, relativeTo: .footnote))
+                        .foregroundStyle(theme.mute)
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(theme.bg)
+                }
                 Section {
                     if watching.matches.isEmpty {
                         Quiet(Empty.matches).listRowSeparator(.hidden).listRowBackground(theme.bg)
@@ -144,14 +152,12 @@ struct WatchesView: View {
             .accessibilityLabel("Watch \(watch.name)")
             // A topic is not looked for on X: only words and accounts can be asked of it.
             if watch.kind != .topic {
-                Toggle(isOn: Binding { watch.onX } set: { onX in change(watch, onX: onX) }) {
-                    Text(reader.x?.connected == true ? "Also look on X, once a day" : "Also look on X: set up X under Connections first")
-                        .font(.sans(13.5, relativeTo: .footnote))
-                        .foregroundStyle(theme.mute)
+                // One switch is the watch. Looking on X is a lesser choice beside it, and looks
+                // different: a chip, filled when it is on (owner's request, 2026-12-06).
+                if reader.x?.connected == true {
+                    Chip(title: "Also on X, once a day", on: watch.onX) { change(watch, onX: !watch.onX) }
+                        .accessibilityLabel("Look on X for \(watch.name)")
                 }
-                .tint(theme.accent)
-                .disabled(reader.x?.connected != true)
-                .accessibilityLabel("Look on X for \(watch.name)")
             }
             if !watch.problem.isEmpty {
                 Text(watch.problem).font(.sans(13, relativeTo: .footnote)).foregroundStyle(theme.a3)

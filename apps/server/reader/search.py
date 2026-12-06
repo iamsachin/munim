@@ -86,3 +86,46 @@ def found_words(item: Item, typed: str) -> list[list[str]]:
         sorted(word for word in words if matches(word, term, started=n == last and not written))
         for n, term in enumerate(terms)
     ]
+
+
+# How much of the text is shown on each side of a match.
+AROUND = 70
+
+
+def snippet(item: Item, typed: str) -> dict[str, object] | None:
+    """The words round the first place a search matches in an item's text, or failing that in
+    its replies: for a list of results, where the title alone does not say why a row is there.
+    None if nothing was searched for, or the match is in the title, which is already shown.
+
+    Words are compared by how they begin, which is near enough to Postgres's stems to find the
+    place; the search itself is Postgres's."""
+    terms = [word.lower() for minus, word in _TERM.findall(typed) if not minus]
+    terms = [term for term in terms if term != "or" and len(term) > 1]
+    if not terms:
+        return None
+    begun = "|".join(re.escape(term[: max(3, len(term) - 2)]) for term in terms)
+    looked = re.compile(rf"(?<![^\W_])(?:{begun})[^\W_]*", re.IGNORECASE)
+    if looked.search(item.title):
+        return None
+    for text, reply in ((item.body, False), (item.said, True)):
+        text = text[:SEARCHED_CHARACTERS]
+        match = looked.search(text)
+        if match is None:
+            continue
+        first, last = max(0, match.start() - AROUND), min(len(text), match.end() + AROUND)
+        before = re.sub(r"\s+", " ", text[first : match.start()]).lstrip()
+        after = re.sub(r"\s+", " ", text[match.end() : last]).rstrip()
+        # Cut at whole words, and say where something was left out.
+        if first > 0:
+            before = "\u2026" + (before.split(" ", 1)[1] if " " in before else "")
+        if last < len(text):
+            after = (after.rsplit(" ", 1)[0] if " " in after else "") + "\u2026"
+        start = len(before.encode("utf-16-le")) // 2
+        hit = match.group(0)
+        return {
+            "text": before + hit + after,
+            "start": start,
+            "end": start + len(hit.encode("utf-16-le")) // 2,
+            "reply": reply,
+        }
+    return None

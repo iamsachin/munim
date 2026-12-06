@@ -7,6 +7,7 @@ from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
+from reader import blocks
 from reader.blocks import from_text
 from reader.models import Feed, Item
 
@@ -66,6 +67,7 @@ def test_the_stream_lists_items_newest_first(stream: Client) -> None:
         "words": first["words"],
         "minutes": 1,
         "progress": 0.0,
+        "match": None,
         "unread": True,
         "saved_at": None,
         "later_at": None,
@@ -222,6 +224,65 @@ def test_an_enormous_article_is_stored_and_its_start_is_searchable(stream: Clien
     )
     assert titles(stream, "?q=needle") == ["Enormous"]
     assert titles(stream, "?q=haystackend") == []
+
+
+def test_a_search_says_where_it_matched_when_the_title_does_not(stream: Client) -> None:
+    long = (
+        "Filler words come before it. " * 6
+        + "The archive keeps its index on disk. "
+        + "And more after. " * 8
+    )
+    Item.objects.create(
+        guid="in-text", title="A plain title", body=long, published_at=timezone.now()
+    )
+    said = Item.objects.create(guid="in-reply", title="Another title", published_at=timezone.now())
+    said.comments = [
+        {
+            "who": "ana",
+            "meta": "1h",
+            "depth": 0,
+            "blocks": blocks.from_html("<p>Only the indexes matter.</p>"),
+        }
+    ]
+    said.save()
+    Item.objects.create(guid="in-title", title="An index of things", published_at=timezone.now())
+
+    found = {row["title"]: row["match"] for row in stream.get("/api/items?q=index").json()}
+    # In the text: some words each side, cut at whole words, with the match's place in them.
+    match = found["A plain title"]
+    assert match["reply"] is False and match["text"].startswith("…") and match["text"].endswith("…")
+    assert match["text"][match["start"] : match["end"]] == "index"
+    assert "keeps its index on disk" in match["text"] and len(match["text"]) < 180
+    # In a reply, and a word of another form is still the match.
+    match = found["Another title"]
+    assert match["reply"] is True
+    assert match["text"][match["start"] : match["end"]] == "indexes"
+    # A match in the title is already in view; and with no search there is nothing to say.
+    assert found["An index of things"] is None
+    assert all(row["match"] is None for row in stream.get("/api/items").json())
+
+
+def test_a_list_says_no_more_than_was_asked_for_and_the_started_come_nearest_done_first(
+    stream: Client,
+) -> None:
+    for n in range(5):
+        Item.objects.create(guid=f"more-{n}", title=f"More {n}", published_at=timezone.now())
+    everything = stream.get("/api/items").json()
+    assert len(stream.get("/api/items?limit=3").json()) == 3
+    assert [row["id"] for row in stream.get("/api/items?limit=3").json()] == [
+        row["id"] for row in everything[:3]
+    ]
+    # Never fewer than one, nor more than the most a list holds.
+    assert len(stream.get("/api/items?limit=0").json()) == 1
+    assert len(stream.get("/api/items?limit=99999").json()) == len(everything)
+
+    # Begun and not finished, the nearest to its end first; what is untouched or done is left out.
+    for guid, progress in (("more-0", 0.4), ("more-1", 0.9), ("more-2", 0.0), ("more-3", 1.0)):
+        Item.objects.filter(guid=guid).update(progress=progress)
+    assert [row["title"] for row in stream.get("/api/items?show=started").json()] == [
+        "More 1",
+        "More 0",
+    ]
 
 
 def test_items_narrow_by_source_feed_and_search(stream: Client) -> None:

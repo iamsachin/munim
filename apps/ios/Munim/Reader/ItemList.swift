@@ -12,6 +12,9 @@ struct ItemList<Header: View>: View {
     let empty: String
     let open: (Api.ItemOut) -> Void
     @ViewBuilder var header: Header
+    /// How many have been asked for, and the list as it was before more were.
+    @State private var limit = Reader.page
+    @State private var before: Reader.Query?
 
     var body: some View {
         List {
@@ -19,16 +22,36 @@ struct ItemList<Header: View>: View {
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
                 .listRowBackground(theme.bg)
-            if let rows = reader.lists[query]?.filter(keep) {
+            // While older ones are on their way, the list it had stays on screen.
+            if let all = reader.lists[asked] ?? before.flatMap({ reader.lists[$0] }) {
+                let rows = all.filter(keep)
                 if rows.isEmpty {
                     quiet(Text(empty))
                 } else {
                     ForEach(rows) { item in
                         row(item)
                     }
+                    // The server gave as many as were asked for, so there may be older ones:
+                    // the list says where it stops, and one touch brings them.
+                    if all.count >= asked.limit {
+                        HStack {
+                            Text("Showing the newest \(asked.limit)").font(.mono(12)).foregroundStyle(theme.mute)
+                            Spacer()
+                            Button("Show older") {
+                                before = asked
+                                limit += Reader.page
+                            }
+                            .font(.sans(15, .semibold))
+                            .foregroundStyle(theme.accent)
+                            .frame(minHeight: 44)
+                            .buttonStyle(.plain)
+                        }
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(theme.bg)
+                    }
                 }
-            } else if let problem = reader.problems[query] {
-                Problem(reason: problem) { await reader.load(query) }.listRowSeparator(.hidden).listRowBackground(theme.bg)
+            } else if let problem = reader.problems[asked] {
+                Problem(reason: problem) { await reader.load(asked) }.listRowSeparator(.hidden).listRowBackground(theme.bg)
             } else {
                 quiet(ProgressView())
             }
@@ -36,15 +59,23 @@ struct ItemList<Header: View>: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(theme.bg)
-        .refreshable { await reader.load(query) }
-        .task(id: query) {
-            await reader.load(query)
+        .refreshable { await reader.load(asked) }
+        .task(id: asked) {
+            await reader.load(asked)
             // Asked again once a minute while this list is on screen, as the web app does.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
-                if !Task.isCancelled { await reader.load(query) }
+                if !Task.isCancelled { await reader.load(asked) }
             }
         }
+        .onChange(of: query) { limit = query.limit }
+    }
+
+    /// The list as it is asked for now: the one given, with as many as have been asked for.
+    private var asked: Reader.Query {
+        var asked = query
+        asked.limit = max(limit, query.limit)
+        return asked
     }
 
     private func quiet(_ view: some View) -> some View {
@@ -95,11 +126,24 @@ struct ItemRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             SourceTag(source: item.source.rawValue, icon: item.icon).frame(width: 24, alignment: .leading).alignmentGuide(.firstTextBaseline) { $0[.top] + 15 }
             VStack(alignment: .leading, spacing: 4) {
+                // What is read steps back, and what is not has a dot in the margin (owner's
+                // request, 2026-12-06: weight alone took reading each row to tell apart).
                 Text(item.title)
                     .font(.sans(16, item.unread ? .semibold : .regular))
-                    .foregroundStyle(theme.ink)
+                    .foregroundStyle(item.unread ? theme.ink : theme.mute)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
+                if let match = item.match {
+                    // In a search: the words round the match, when the title has none.
+                    let text = match.text as NSString
+                    let start = min(match.start, text.length), end = min(max(match.end, start), text.length)
+                    let hit = Text(text.substring(with: NSRange(location: start, length: end - start))).foregroundStyle(theme.ink).fontWeight(.semibold)
+                    Text("\(match.reply ? "In a reply: " : "")\(text.substring(to: start))\(hit)\(text.substring(from: end))")
+                        .font(.sans(13.5, relativeTo: .footnote))
+                        .foregroundStyle(theme.mute)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                }
                 HStack(spacing: 6) {
                     if begun {
                         // A long item that was begun: how much of it is read, as a short bar.
@@ -128,6 +172,9 @@ struct ItemRow: View {
             if item.savedAt != nil {
                 Image(systemName: "bookmark.fill").font(.system(size: 11)).foregroundStyle(theme.accent).accessibilityLabel("Saved")
             }
+        }
+        .overlay(alignment: .topLeading) {
+            if item.unread { Circle().fill(theme.accent).frame(width: 7, height: 7).offset(x: -11, y: 8).accessibilityHidden(true) }
         }
         .contentShape(.rect)
         .accessibilityElement(children: .combine)

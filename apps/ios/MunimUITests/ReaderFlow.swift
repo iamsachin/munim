@@ -52,6 +52,8 @@ import XCTest
         XCTAssert(app.staticTexts["This morning's digest"].waitForExistence(timeout: 10))
         XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Six new items since yesterday")).firstMatch.exists)
         XCTAssert(app.staticTexts["read state"].waitForExistence(timeout: 10))
+        // What is begun and not finished leads the day.
+        XCTAssert(app.buttons.containing(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "How to do great work", "min left")).firstMatch.exists)
         shot("02b-today")
 
         // The Stream, newest first.
@@ -116,6 +118,11 @@ import XCTest
         XCTAssert(words("34 min").waitForExistence(timeout: 5))
         XCTAssert(words("Time lost").exists)
         shot("06a-table")
+        // The article ends with that it is finished and what is next in Read later.
+        app.swipeUp()
+        XCTAssert(app.staticTexts["Finished"].waitForExistence(timeout: 5))
+        XCTAssert(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "How to do great work")).firstMatch.exists)
+        shot("06a-ending")
         app.navigationBars.buttons.firstMatch.tap()
 
         row("Building a home server").tap()
@@ -281,6 +288,9 @@ import XCTest
         app.searchFields.firstMatch.typeText("optional")
         XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
         XCTAssertFalse(row("A year on paper").exists)
+        // The row says where the word is, since its title does not have it.
+        XCTAssert(row("What finally got you").label.contains("In a reply:"))
+        XCTAssert(row("What finally got you").label.contains("optional"))
         shot("09b-search")
         app.navigationBars.buttons.firstMatch.tap()
 

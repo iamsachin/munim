@@ -3014,3 +3014,76 @@ for (const path of ['/digest', '/today', '/highlights', '/ai']) {
     expect(sizes).toEqual({ page: 0, moved: 0 });
   });
 }
+
+test('reading flow: the list holds still, says where it stops, and brings older ones', async ({
+  page,
+}) => {
+  const server = await open(page, '/stream');
+  const list = page.getByRole('table', { name: 'Stream' });
+  const rows = list.getByRole('row').filter({ has: page.getByRole('button') });
+  // A list shorter than a page says nothing of more.
+  await expect(list.getByText('Showing the newest')).toHaveCount(0);
+
+  // A new item arrives while the list is on screen: it waits, counted, and the rows stay put.
+  const first = await rows.first().innerText();
+  server.arrives('Something published a moment ago');
+  await page.clock.runFor(61_000);
+  const arrived = list.getByRole('button', { name: '1 new item · show' });
+  await expect(arrived).toBeVisible();
+  expect(await rows.first().innerText()).toBe(first);
+  await expect(page).toHaveScreenshot('stream-new-items-dark.png');
+  await arrived.press('Enter');
+  await expect(list.getByText('Something published a moment ago')).toBeVisible();
+  await expect(arrived).toHaveCount(0);
+  expect(await axeFailures(page)).toEqual([]);
+
+  // Longer than a page: its end says so, and one press brings the older ones.
+  server.hasOlder(230);
+  await page.reload();
+  const older = list.getByRole('button', { name: 'Show older' });
+  await older.scrollIntoViewIfNeeded();
+  await expect(list.getByText('Showing the newest 200')).toBeVisible();
+  await expect(list.getByText('An older item, number 230')).toHaveCount(0);
+  await expect(page).toHaveScreenshot('stream-show-older-dark.png');
+  await older.click();
+  await expect(list.getByText('An older item, number 230')).toBeAttached();
+  // All of them are here now, so nothing more is offered.
+  await expect(older).toHaveCount(0);
+});
+
+test('reading flow: a search says where it matched, in the text or in a reply', async ({
+  page,
+}) => {
+  const server = await open(page, '/stream');
+  server.searchesText();
+  await page.getByPlaceholder('Search the stream').fill('airflow');
+  const list = page.getByRole('table', { name: 'Stream' });
+  await expect(list.getByText('In a reply:')).toBeVisible();
+  await expect(list.locator('mark', { hasText: 'airflow' })).toBeVisible();
+  await expect(page).toHaveScreenshot('stream-search-snippet-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+});
+
+test('reading flow: what is begun leads Today, and an article ends with what is next', async ({
+  page,
+}) => {
+  const server = await open(page, '/today');
+  const pieces = FAKE_ITEMS.filter((item) => item.later).slice(0, 2);
+  server.readSoFar(pieces[0]?.id ?? 0, 0.8);
+  server.readSoFar(pieces[1]?.id ?? 0, 0.3);
+  await page.goto('/today');
+  const strip = page.getByRole('region', { name: 'Continue reading' });
+  // The nearest to its end first.
+  await expect(strip.getByRole('link')).toHaveCount(2);
+  await expect(strip.getByRole('link').first()).toContainText(pieces[0]?.title ?? '');
+  await expect(page).toHaveScreenshot('today-continue-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  // At the end of an article: that it is finished, and the next piece waiting.
+  await page.goto('/rss');
+  const end = page.getByRole('region', { name: 'End of this piece' });
+  await end.scrollIntoViewIfNeeded();
+  await expect(end).toContainText('Finished');
+  await expect(end.getByRole('link')).toBeVisible();
+  await expect(page).toHaveScreenshot('rss-ending-dark.png');
+});
