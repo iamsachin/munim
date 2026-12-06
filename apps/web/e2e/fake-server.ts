@@ -590,6 +590,13 @@ export async function fakeServer(page: Page, start: State = 'open') {
   // The video whose description is long and whose transcript follows it, if a test asked.
   let described: number | undefined;
   let paged: number | undefined;
+  // The owner's tags, by the number of the item or the highlight that has them.
+  const itemTags = new Map<number, string[]>();
+  const highlightTags = new Map<number, string[]>();
+  /** Tags as the server keeps them: lower case, each once. */
+  const tidy = (names: unknown) => [
+    ...new Set((names as string[]).map((name) => name.trim().toLowerCase()).filter(Boolean)),
+  ];
   // The item whose text has a table in it, if a test asked for one.
   let tabled: number | undefined;
   const row = (item: Stored) => ({
@@ -611,10 +618,12 @@ export async function fakeServer(page: Page, start: State = 'open') {
     // A YouTube video has its still; the other samples have none, as before.
     thumb: item.source === 'YT' ? `/api/items/${String(item.id)}/images/0` : null,
     icon: iconOf(item.source, item.feed),
+    tags: [...(itemTags.get(item.id) ?? [])].sort(),
   });
   /** A highlight as the server tells it: with the icon of what it was taken from. */
-  const told = <T extends { source: string | null; origin: string }>(highlight: T) => ({
+  const told = <T extends { id: number; source: string | null; origin: string }>(highlight: T) => ({
     ...highlight,
+    tags: [...(highlightTags.get(highlight.id) ?? [])].sort(),
     icon:
       highlight.source &&
       iconOf(highlight.source, feeds.find((feed) => feed.title === highlight.origin)?.id),
@@ -637,7 +646,10 @@ export async function fakeServer(page: Page, start: State = 'open') {
   }));
   /** Saved, queued or highlighted: such an item stays when its feed is removed. */
   const isKept = (item: (typeof items)[number]) =>
-    !!item.savedAt || !!item.laterAt || highlights.some((h) => h.item_id === item.id);
+    !!item.savedAt ||
+    !!item.laterAt ||
+    !!itemTags.get(item.id)?.length ||
+    highlights.some((h) => h.item_id === item.id);
   const listed = () =>
     [...feeds]
       .sort((a, b) => a.title.localeCompare(b.title))
@@ -1162,6 +1174,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
             (show !== 'started' || began(item)) &&
             (!query.get('source') || item.source === query.get('source')) &&
             (!query.get('feed') || item.feed === Number(query.get('feed'))) &&
+            (!query.get('tag') || itemTags.get(item.id)?.includes(query.get('tag') ?? '')) &&
             (!q || (item.title + item.origin).toLowerCase().includes(q) || inText(item)),
         )
         .sort((a, b) => a.hoursAgo - b.hoursAgo);
@@ -1175,6 +1188,33 @@ export async function fakeServer(page: Page, start: State = 'open') {
         200,
         wanted.slice(0, most).map((item) => ({ ...row(item), match: inText(item) })),
       );
+    }
+    if (call === 'GET tags') {
+      const names = [...new Set([...itemTags.values(), ...highlightTags.values()].flat())].sort();
+      const having = (tags: Map<number, string[]>, name: string) =>
+        [...tags.values()].filter((own) => own.includes(name)).length;
+      return reply(
+        200,
+        names.map((name) => ({
+          name,
+          items: having(itemTags, name),
+          highlights: having(highlightTags, name),
+        })),
+      );
+    }
+    const tagging = /^PUT (items|highlights)\/(\d+)\/tags$/.exec(call);
+    if (tagging) {
+      const id = Number(tagging[2]);
+      if (tagging[1] === 'items') {
+        const item = items.find((one) => one.id === id);
+        if (!item) return refuse(404, 'Not found');
+        itemTags.set(id, tidy(body.tags));
+        return reply(200, row(item));
+      }
+      const highlight = highlights.find((one) => one.id === id);
+      if (!highlight) return refuse(404, 'Not found');
+      highlightTags.set(id, tidy(body.tags));
+      return reply(200, told(highlight));
     }
     if (call === 'GET counts') {
       const sources = Object.fromEntries(
@@ -1373,6 +1413,12 @@ export async function fakeServer(page: Page, start: State = 'open') {
     },
     hasLongDescription(id: number) {
       described = id;
+    },
+    /** The owner has tagged an item, and the highlight a quotation begins, already. */
+    hasTags(item: number, tags: string[], quote = '') {
+      itemTags.set(item, tags);
+      const marked = highlights.find((one) => quote && one.quote.startsWith(quote));
+      if (marked) highlightTags.set(marked.id, tags);
     },
     /** An item's text has a table of six columns in it, wider than a narrow pane. */
     hasTable(id: number) {

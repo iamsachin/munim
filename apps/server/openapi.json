@@ -723,6 +723,12 @@
           },
           {
             "in": "query",
+            "name": "tag",
+            "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Tag" },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "q",
             "schema": { "default": "", "title": "Q", "type": "string" },
             "required": false
@@ -805,6 +811,92 @@
         },
         "description": "Every highlight, newest first.",
         "tags": ["reader"],
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/tags": {
+      "get": {
+        "operationId": "reader_api_list_tags",
+        "summary": "List Tags",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": { "$ref": "#/components/schemas/TagOut" },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Every tag in use, by name, with how many items and highlights have it.",
+        "tags": ["reader"],
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/items/{item_id}/tags": {
+      "put": {
+        "operationId": "reader_api_tag_item",
+        "summary": "Tag Item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "schema": { "title": "Item Id", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ItemOut" } }
+            }
+          }
+        },
+        "description": "Sets an item's tags. A tag is made when it is first used, in lower case, and removed\nwhen nothing has it any more.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/TagsIn" } }
+          },
+          "required": true
+        },
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/highlights/{highlight_id}/tags": {
+      "put": {
+        "operationId": "reader_api_tag_highlight",
+        "summary": "Tag Highlight",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "highlight_id",
+            "schema": { "title": "Highlight Id", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/HighlightOut" } }
+            }
+          }
+        },
+        "description": "Sets a highlight's own tags, which are apart from its item's.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/TagsIn" } }
+          },
+          "required": true
+        },
         "security": [{ "Open": [] }]
       }
     },
@@ -1834,6 +1926,7 @@
         "description": "An item as a row in a list.",
         "properties": {
           "id": { "title": "Id", "type": "integer" },
+          "tags": { "items": { "type": "string" }, "title": "Tags", "type": "array" },
           "source": {
             "enum": ["X", "HN", "YT", "RSS", "WEB", "NL"],
             "title": "Source",
@@ -1866,6 +1959,7 @@
         },
         "required": [
           "id",
+          "tags",
           "source",
           "title",
           "origin",
@@ -1991,6 +2085,7 @@
         "description": "An item opened: its own page's address, its text as blocks, and its replies.",
         "properties": {
           "id": { "title": "Id", "type": "integer" },
+          "tags": { "items": { "type": "string" }, "title": "Tags", "type": "array" },
           "source": {
             "enum": ["X", "HN", "YT", "RSS", "WEB", "NL"],
             "title": "Source",
@@ -2087,6 +2182,7 @@
         },
         "required": [
           "id",
+          "tags",
           "source",
           "title",
           "origin",
@@ -2279,6 +2375,7 @@
           "quote": { "title": "Quote", "type": "string" },
           "note": { "title": "Note", "type": "string" },
           "created_at": { "format": "date-time", "title": "Created At", "type": "string" },
+          "tags": { "items": { "type": "string" }, "title": "Tags", "type": "array" },
           "item_id": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Item Id" },
           "ask_id": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Ask Id" },
           "source": {
@@ -2301,6 +2398,7 @@
           "quote",
           "note",
           "created_at",
+          "tags",
           "item_id",
           "ask_id",
           "source",
@@ -2309,6 +2407,31 @@
           "icon"
         ],
         "title": "HighlightOut",
+        "type": "object"
+      },
+      "TagOut": {
+        "description": "A tag, and how much is filed under it.",
+        "properties": {
+          "name": { "title": "Name", "type": "string" },
+          "items": { "title": "Items", "type": "integer" },
+          "highlights": { "title": "Highlights", "type": "integer" }
+        },
+        "required": ["name", "items", "highlights"],
+        "title": "TagOut",
+        "type": "object"
+      },
+      "TagsIn": {
+        "description": "The tags a thing is to have: all of them, so that leaving one out removes it.",
+        "properties": {
+          "tags": {
+            "items": { "maxLength": 40, "type": "string" },
+            "maxItems": 20,
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "required": ["tags"],
+        "title": "TagsIn",
         "type": "object"
       },
       "HighlightIn": {

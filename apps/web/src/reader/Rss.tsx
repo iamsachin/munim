@@ -13,10 +13,11 @@ import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { AiToolsButton, AskCard } from './AskCard';
 import { TextSettings, TextSettingsButton } from './TextSettings';
 import { Blocks } from './Blocks';
+import { Tags } from './Tags';
 import { Ending } from './Ending';
 import { EMPTY, removalOf } from './copy';
 import { Left, LeftNow, lengthOf, ProgressLine, started, useProgress } from './progress';
-import { age, useAiTools, useChangeItem, useFeeds, useItem, useItems } from './queries';
+import { age, useAiTools, useChangeItem, useFeeds, useItem, useItems, useTagItem } from './queries';
 import { marksFor } from './units';
 
 export function Rss() {
@@ -27,6 +28,7 @@ export function Rss() {
   const [chosenFeed, setChosenFeed] = useState<number | undefined>(undefined);
   const [pane, paneGrid] = usePane('rss', 460);
   const ai = useAiTools();
+  const tag = useTagItem();
   // The card that sets the text, closed until asked for.
   const [setting, setSetting] = useState(false);
   const [chosen, setChosen] = useState<number | undefined>(undefined);
@@ -298,6 +300,12 @@ export function Rss() {
               <h2 className="text-headline leading-headline font-semibold text-pretty">
                 {current.title}
               </h2>
+              <Tags
+                tags={current.tags}
+                onChange={(tags) => {
+                  tag.mutate({ id: current.id, tags });
+                }}
+              />
               {ai.shown && <AskCard what="article" item={current.id} />}
               {setting && <TextSettings />}
               {article.isPending && <LoadingRows what="the article" rows={4} />}

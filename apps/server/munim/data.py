@@ -25,6 +25,7 @@ from reader.models import (
     Item,
     Link,
     Sender,
+    Tag,
     Watch,
 )
 
@@ -36,8 +37,9 @@ ABOUT = """\
 Everything Munim held when this archive was made.
 
 feeds.json        the feeds you follow
-items.json        every item: where it came from, what you did with it, its text and replies
-highlights.json   your highlights and notes, each with the id of its item, or the question
+items.json        every item: where it came from, what you did with it (your tags
+                  included), its text and replies
+highlights.json   your highlights, notes and tags, each with the id of its item, or the question
                   whose answer it is from
 asks.json         what you asked, what was answered, and the items each answer cited
 digests.json      the digests written for you, and the items each names
@@ -80,6 +82,7 @@ def _item(item: Item) -> dict[str, Any]:
         "blocks": item.blocks,
         "comments": item.comments,
         "folded": item.folded,
+        "tags": sorted(tag.name for tag in item.tags.all()),
     }
 
 
@@ -93,7 +96,7 @@ def export() -> IO[bytes]:
             "feeds.json",
             ({"title": f.title, "url": f.url, "added_at": f.added_at} for f in Feed.objects.all()),
         )
-        items = Item.objects.select_related("feed")
+        items = Item.objects.select_related("feed").prefetch_related("tags")
         _rows(archive, "items.json", (_item(item) for item in items.iterator(chunk_size=ROWS)))
         _rows(
             archive,
@@ -104,9 +107,10 @@ def export() -> IO[bytes]:
                     "asked": h.ask.question if h.ask else None,
                     "quote": h.quote,
                     "note": h.note,
+                    "tags": sorted(tag.name for tag in h.tags.all()),
                     "created_at": h.created_at,
                 }
-                for h in Highlight.objects.select_related("ask").iterator()
+                for h in Highlight.objects.select_related("ask").prefetch_related("tags")
             ),
         )
         on = set(Connection.objects.filter(enabled=True).values_list("source", flat=True))
@@ -234,6 +238,7 @@ def delete_all() -> None:
         # Not the owner's own, but it says what they read: the titles of pages they met.
         Link.objects.all().delete()
         Item.objects.all().delete()
+        Tag.objects.all().delete()
         Feed.objects.all().delete()
         Connection.objects.all().delete()
         Channel.objects.all().delete()
