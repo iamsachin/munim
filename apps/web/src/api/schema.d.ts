@@ -475,7 +475,9 @@ export interface paths {
     };
     /**
      * List Items
-     * @description Items, newest first. Saved and queued lists are ordered by when that was done.
+     * @description Items, newest first. Saved and queued lists are ordered by when that was done, and the
+     *     started (begun and not finished) with the nearest to its end first. At most `limit` come
+     *     back: a list that is exactly that long may have more, which a larger `limit` asks for.
      */
     get: operations['reader_api_list_items'];
     put?: never;
@@ -1184,6 +1186,20 @@ export interface components {
       url: string;
     };
     /**
+     * Found
+     * @description Where a search matched: some words of the text, and which of them are the match.
+     */
+    Found: {
+      /** Text */
+      text: string;
+      /** Start */
+      start: number;
+      /** End */
+      end: number;
+      /** Reply */
+      reply: boolean;
+    };
+    /**
      * ItemOut
      * @description An item as a row in a list.
      */
@@ -1214,6 +1230,7 @@ export interface components {
       minutes: number;
       /** Progress */
       progress: number;
+      match?: components['schemas']['Found'] | null;
       /** Unread */
       unread: boolean;
       /** Saved At */
@@ -1351,6 +1368,7 @@ export interface components {
       minutes: number;
       /** Progress */
       progress: number;
+      match?: components['schemas']['Found'] | null;
       /** Unread */
       unread: boolean;
       /** Saved At */
@@ -2897,10 +2915,11 @@ export interface operations {
   reader_api_list_items: {
     parameters: {
       query?: {
-        show?: 'all' | 'unread' | 'saved' | 'later';
+        show?: 'all' | 'unread' | 'saved' | 'later' | 'started';
         source?: ('X' | 'HN' | 'YT' | 'RSS' | 'WEB' | 'NL') | null;
         feed?: number | null;
         q?: string;
+        limit?: number;
       };
       header?: never;
       path?: never;

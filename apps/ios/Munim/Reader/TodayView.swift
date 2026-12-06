@@ -15,6 +15,7 @@ struct TodayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     checked
+                    begun
                     digest
                     fresh
                     videos
@@ -41,12 +42,53 @@ struct TodayView: View {
     private func load() async {
         async let items: Void = reader.load(Reader.Query())
         async let queue: Void = reader.load(Reader.Query(show: .later))
+        async let begun: Void = reader.load(TodayView.unfinished)
         async let digests: Void = reader.loadDigests()
         async let watches: Void = reader.loadWatches()
         async let highlights: Void = reader.loadHighlights()
         async let counts: Void = reader.loadCounts()
         async let checked: Void = reader.loadChecked()
-        _ = await (items, queue, digests, watches, highlights, counts, checked)
+        _ = await (items, queue, digests, watches, highlights, counts, checked, begun)
+    }
+
+    private static let unfinished = Reader.Query(show: .started, limit: 4)
+
+    /// What is begun and not finished, the nearest to its end first (owner's request,
+    /// 2026-12-06): it is what is most likely to be wanted next. Nothing begun, nothing shown.
+    @ViewBuilder private var begun: some View {
+        if let begun = reader.lists[TodayView.unfinished], !begun.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                SectionLabel("Continue reading")
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: 10) {
+                        ForEach(begun) { item in
+                            NavigationLink(value: Opened(id: item.id)) {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Text(item.title).font(.sans(15, .semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                                    Spacer(minLength: 0)
+                                    Capsule().fill(theme.line).frame(height: 3)
+                                        .overlay(alignment: .leading) {
+                                            GeometryReader { bar in Capsule().fill(theme.accent).frame(width: bar.size.width * item.progress) }
+                                        }
+                                        .accessibilityHidden(true)
+                                    Text("\(minutesLeft(minutes: item.minutes, progress: item.progress)) min left · \(item.origin)")
+                                        .font(.mono(12))
+                                        .foregroundStyle(theme.mute)
+                                        .lineLimit(1)
+                                }
+                                .padding(12)
+                                .frame(width: 220, height: 112, alignment: .topLeading)
+                                .background(theme.panel, in: .rect(cornerRadius: 8))
+                                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.line))
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+            }
+        }
     }
 
     /// What was published in the last day.

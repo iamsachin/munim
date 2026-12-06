@@ -1092,7 +1092,7 @@
             "name": "show",
             "schema": {
               "default": "all",
-              "enum": ["all", "unread", "saved", "later"],
+              "enum": ["all", "unread", "saved", "later", "started"],
               "title": "Show",
               "type": "string"
             },
@@ -1126,6 +1126,16 @@
               "type": "string"
             },
             "required": false
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 200,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "required": false
           }
         ],
         "responses": {
@@ -1144,7 +1154,7 @@
             }
           }
         },
-        "description": "Items, newest first. Saved and queued lists are ordered by when that was done.",
+        "description": "Items, newest first. Saved and queued lists are ordered by when that was done, and the\nstarted (begun and not finished) with the nearest to its end first. At most `limit` come\nback: a list that is exactly that long may have more, which a larger `limit` asks for.",
         "tags": ["reader"],
         "security": [
           {
@@ -2753,6 +2763,30 @@
         "title": "FeedIn",
         "type": "object"
       },
+      "Found": {
+        "description": "Where a search matched: some words of the text, and which of them are the match.",
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "start": {
+            "title": "Start",
+            "type": "integer"
+          },
+          "end": {
+            "title": "End",
+            "type": "integer"
+          },
+          "reply": {
+            "title": "Reply",
+            "type": "boolean"
+          }
+        },
+        "required": ["text", "start", "end", "reply"],
+        "title": "Found",
+        "type": "object"
+      },
       "ItemOut": {
         "description": "An item as a row in a list.",
         "properties": {
@@ -2797,6 +2831,9 @@
           "progress": {
             "title": "Progress",
             "type": "number"
+          },
+          "match": {
+            "$ref": "#/components/schemas/Found"
           },
           "unread": {
             "title": "Unread",
@@ -3075,6 +3112,9 @@
           "progress": {
             "title": "Progress",
             "type": "number"
+          },
+          "match": {
+            "$ref": "#/components/schemas/Found"
           },
           "unread": {
             "title": "Unread",

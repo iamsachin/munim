@@ -89,6 +89,57 @@ private struct ReadingLine: View {
     }
 }
 
+/// What stands at the end of something read (owner's request, 2026-12-06): that it is finished,
+/// the way to take it off Read later if it is there, and the next thing waiting, so that
+/// reading goes on without a trip back to a list. The web app's `Ending`, word for word.
+private struct Ending: View {
+    @Environment(Reader.self) private var reader
+    @Environment(\.theme) private var theme
+    let item: Api.ItemDetail
+
+    private static let queue = Reader.Query(show: .later)
+
+    var body: some View {
+        let next = reader.lists[Ending.queue]?.first { $0.id != item.id }
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("Finished").font(.sans(16, .semibold))
+                Text(lengthOf(words: item.words, minutes: item.minutes)).font(.mono(12)).foregroundStyle(theme.mute)
+            }
+            if item.laterAt != nil {
+                Button("Done, take it off Read later") {
+                    Task { await reader.change(item.id, later: false) }
+                }
+                .buttonStyle(MunimButton(quiet: true))
+            }
+            if let next {
+                VStack(alignment: .leading, spacing: 2) {
+                    SectionLabel("Next in Read later")
+                    NavigationLink(value: Opened(id: next.id)) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(next.title).font(.sans(16, .semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                            Spacer(minLength: 0)
+                            Text("\(next.minutes) min").font(.mono(12)).foregroundStyle(theme.mute)
+                            Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.mute)
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(theme.card, in: .rect(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.line))
+        .padding(.top, 10)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("End of this piece")
+        .task { await reader.load(Ending.queue) }
+    }
+}
+
 /// Under a video that has no transcript (owner's request, 2026-12-06).
 private struct GetTranscript: View {
     @Environment(Reader.self) private var reader
@@ -258,6 +309,11 @@ struct ItemView: View {
                     // for it. A long video's is fetched only when asked for.
                     if let stands = item.transcript, stands != .kept {
                         GetTranscript(id: id, stands: stands)
+                    }
+
+                    // Something read, with no discussion under it, ends with what is next.
+                    if [.rss, .web, .nl].contains(item.source), item.comments.isEmpty, !item.blocks.isEmpty {
+                        Ending(item: item)
                     }
 
                     if item.source == .x, item.comments.isEmpty {

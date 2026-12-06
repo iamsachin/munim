@@ -11,6 +11,7 @@ import { PaneEdge, PaneFill, usePane } from '../ui/pane';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { AiToolsButton, AskCard } from './AskCard';
 import { Blocks } from './Blocks';
+import { Ending } from './Ending';
 import { EMPTY, removalOf } from './copy';
 import { Left, LeftNow, lengthOf, ProgressLine, started, useProgress } from './progress';
 import { age, useAiTools, useChangeItem, useFeeds, useItem, useItems } from './queries';
@@ -297,6 +298,7 @@ export function Rss() {
                   className="max-w-[62ch]"
                 />
               )}
+              {article.data && article.data.blocks.length > 0 && <Ending item={article.data} />}
             </>
           ) : (
             feeds.data?.length === 0 && (

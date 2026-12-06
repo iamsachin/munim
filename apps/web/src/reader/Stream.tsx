@@ -12,7 +12,7 @@ import type { Item } from '../api/client';
 import { useTheme } from '../settings';
 import { focusId, useKeys } from '../shell/keys';
 import { ScreenHeader } from '../shell/ScreenHeader';
-import { MediaThumb, SaveDot, SourceTag, SOURCES, type Source } from '../ui/atoms';
+import { Found, MediaThumb, SaveDot, SourceTag, SOURCES, type Source } from '../ui/atoms';
 import { Button, buttonClass } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { cx } from '../ui/cx';
@@ -28,11 +28,14 @@ import { RemovePage } from './RemovePage';
 import { Left, LeftNow, lengthOf, ProgressLine, started, useProgress } from './progress';
 import { marksFor, unitsOf, type Cited } from './units';
 import { Described } from './Described';
+import { Ending } from './Ending';
 import { GetTranscript } from './GetTranscript';
 import { MediaPreview } from './MediaPreview';
 import { age, TEXTS, useAiTools, useChangeItem, useFoldReply, useItem, useItems } from './queries';
 
 const COLS = 'grid-cols-[34px_minmax(0,1fr)_40px_30px_16px]';
+// How many items a list asks for at a time, as the server gives them.
+const PAGE = 200;
 const FILTERS = ['All', 'Unread', 'Saved', 'Video'] as const;
 type Filter = (typeof FILTERS)[number];
 
@@ -80,13 +83,66 @@ export function Stream() {
 
   // What is asked of the server is what was typed once the typing has paused.
   const asked = useSettled(query.trim(), 250);
-  const items = useItems({ source, show: filter === 'Saved' ? 'saved' : 'all', q: asked });
+  // How many are asked for: a page, and another each time the owner asks for older ones. It
+  // starts again with each list.
+  const list = `${source ?? ''}|${filter === 'Saved' ? 'saved' : 'all'}|${asked}`;
+  const [more, setMore] = useState({ list, limit: PAGE });
+  const limit = more.list === list ? more.limit : PAGE;
+  const items = useItems({
+    source,
+    show: filter === 'Saved' ? 'saved' : 'all',
+    q: asked,
+    limit: limit === PAGE ? undefined : limit,
+  });
   const change = useChangeItem();
+  // The list holds still (owner's request, 2026-12-06): what arrives while it is on screen
+  // waits, counted, until asked for, so that no row moves from under the pointer.
+  const shown = `${list}|${String(limit)}`;
+  const [held, setHeld] = useState<{ shown: string; ids: ReadonlySet<number> }>();
+  const all = items.data ?? [];
+  // Taken once the list is fresh: arriving at the screen shows the newest there is.
+  if (items.isSuccess && !items.isFetching && !items.isPlaceholderData && held?.shown !== shown) {
+    setHeld({ shown, ids: new Set(all.map((item) => item.id)) });
+  }
+  const steady = held?.shown === shown ? held.ids : undefined;
+  const waiting = steady ? all.filter((item) => !steady.has(item.id)).length : 0;
   // Video (which the server has no notion of yet) and Unread are narrowed here.
-  const rows = (items.data ?? []).filter(
+  const rows = all.filter(
     (item) =>
+      (!steady || steady.has(item.id)) &&
       (filter !== 'Video' || item.media === 'Video') &&
       (filter !== 'Unread' || item.unread || keptOpen.has(item.id)),
+  );
+  // The server gave as many as were asked for, so there may be older ones.
+  const older = items.isSuccess && all.length >= limit;
+  const tail = (
+    <>
+      {older && (
+        <div className="flex items-center justify-between gap-10 px-16 py-10">
+          <span className="font-mono text-meta text-mute">Showing the newest {limit}</span>
+          <Button
+            disabled={items.isFetching}
+            onClick={() => {
+              setMore({ list, limit: limit + PAGE });
+            }}
+          >
+            Show older
+          </Button>
+        </div>
+      )}
+    </>
+  );
+  const arrived = waiting > 0 && (
+    <div className="flex justify-center border-b border-line py-6">
+      <Button
+        variant="primary"
+        onClick={() => {
+          setHeld({ shown, ids: new Set(all.map((item) => item.id)) });
+        }}
+      >
+        {waiting} new {waiting === 1 ? 'item' : 'items'} · show
+      </Button>
+    </div>
   );
   // The open item is the one chosen, if it is in the list on screen; otherwise the first row.
   // An item linked to is open even if it is not listed: it may be too old to be.
@@ -243,6 +299,7 @@ export function Stream() {
               </Th>
             </TableHeader>
             <TableBody className="min-h-0 flex-1 overflow-y-auto">
+              {arrived}
               {rows.map((item) => (
                 <TableRow
                   key={item.id}
@@ -262,17 +319,30 @@ export function Stream() {
                         }}
                       />
                     )}
-                    <RowButton
-                      onClick={() => {
-                        open(item.id);
-                      }}
-                      className={cx('min-w-0 flex-1 truncate', item.unread && 'font-semibold')}
+                    <span
+                      className={cx('flex min-w-0 flex-1 flex-col', item.match && 'gap-2 py-4')}
                     >
-                      {item.title}{' '}
-                      <span className="pl-6 font-mono text-meta font-normal text-mute">
-                        {[item.origin, item.sub].filter(Boolean).join(' · ')}
-                      </span>
-                    </RowButton>
+                      <RowButton
+                        onClick={() => {
+                          open(item.id);
+                        }}
+                        className={cx('min-w-0 truncate', item.unread && 'font-semibold')}
+                      >
+                        {item.title}{' '}
+                        <span className="pl-6 font-mono text-meta font-normal text-mute">
+                          {[item.origin, item.sub].filter(Boolean).join(' · ')}
+                        </span>
+                      </RowButton>
+                      {/* In a search: the words round the match, when the title has none. */}
+                      {item.match && (
+                        <span className="truncate text-note text-mute">
+                          {item.match.reply && 'In a reply: '}
+                          {item.match.text.slice(0, item.match.start)}
+                          <Found>{item.match.text.slice(item.match.start, item.match.end)}</Found>
+                          {item.match.text.slice(item.match.end)}
+                        </span>
+                      )}
+                    </span>
                     {/* A long item that was begun says how much of it is left. */}
                     {started(item) && <Left item={item} />}
                   </Cell>
@@ -306,6 +376,7 @@ export function Stream() {
                   </Cell>
                 </div>
               )}
+              {tail}
               {items.isSuccess && rows.length === 0 && (
                 <div role="row">
                   <Cell className="px-16 py-24 text-mute">{nothing}</Cell>
@@ -694,6 +765,7 @@ function Thread({
             {it.transcript && it.transcript !== 'kept' && (
               <GetTranscript id={it.id} state={it.transcript} />
             )}
+            {isArticle && it.blocks.length > 0 && it.comments.length === 0 && <Ending item={it} />}
             {it.comments.map((c, n) => {
               const drawn = folds[n];
               if (!drawn || drawn.hidden) return null;

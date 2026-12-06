@@ -14,7 +14,12 @@ import Observation
         /// One feed's articles, by the feed's number.
         var feed: Int?
         var search = ""
+        /// How many at most. A list exactly this long may have more.
+        var limit = Reader.page
     }
+
+    /// How many items a list asks for at a time, as the server gives them.
+    nonisolated static let page = 200
 
     private(set) var lists: [Query: [Api.ItemOut]] = [:]
     /// Why a list could not be read, if the last try failed.
@@ -43,7 +48,7 @@ import Observation
     func load(_ query: Query) async {
         await call(or: { self.problems[query] = $0 }) { api in
             let source = query.source.flatMap(Operations.ReaderApiListItems.Input.Query.SourcePayload.init(rawValue:))
-            let asked = Operations.ReaderApiListItems.Input.Query(show: query.show, source: source, feed: query.feed, q: query.search)
+            let asked = Operations.ReaderApiListItems.Input.Query(show: query.show, source: source, feed: query.feed, q: query.search, limit: query.limit)
             self.lists[query] = try await api.readerApiListItems(query: asked).ok.body.json
             self.problems[query] = nil
         }
