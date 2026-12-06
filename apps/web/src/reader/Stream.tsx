@@ -21,6 +21,7 @@ import { PaneEdge, PaneFill, usePane, type Pane } from '../ui/pane';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { Cell, RowButton, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
 import { AiToolsButton, AskCard } from './AskCard';
+import { TextSettings, TextSettingsButton } from './TextSettings';
 import { Blocks } from './Blocks';
 import { EMPTY, X_REPLIES } from './copy';
 import { foldsOf, linesOf } from './folds';
@@ -647,6 +648,8 @@ function Thread({
   const change = useChangeItem();
   const fold = useFoldReply();
   const ai = useAiTools();
+  // The card that sets the text, closed until asked for.
+  const [setting, setSetting] = useState(false);
   // How each reply is drawn. One a search matched in, or a citation points at, is never hidden.
   const folds = useMemo(() => {
     const replies = item.data?.comments ?? [];
@@ -722,12 +725,19 @@ function Thread({
             <Kbd aria-hidden="true">L</Kbd>
           </Button>
           <AiToolsButton ai={ai} />
+          <TextSettingsButton
+            shown={setting}
+            toggle={() => {
+              setSetting((shown) => !shown);
+            }}
+          />
           <PaneFill pane={pane} />
         </div>
       </div>
       <h2 className="text-title leading-title font-semibold text-pretty">{it.title}</h2>
 
       {ai.shown && <AskCard what={isArticle ? 'article' : 'thread'} item={it.id} />}
+      {setting && <TextSettings />}
 
       {matches.count > 0 && (
         <div className="flex items-center gap-8 text-meta text-mute">

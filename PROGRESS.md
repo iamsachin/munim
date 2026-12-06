@@ -129,7 +129,9 @@ What Munim takes from Readwise Reader (owner's decisions, 2026-12-03). Each piec
 - [x] Saved pages: paste an address on Read later or in the palette; the page is fetched while the owner waits, cleaned to its article and lands in Read later, as the source "Web pages"; a page with no text is refused with the reason; a saved page can be removed (approved by the owner, 2026-12-03)
 - [x] Newsletters: an install with a Resend key and an address collects the mail sent to it every fifteen minutes, as the source "Newsletters"; an email is cleaned of its hidden preview line, tracking pixels, header line and footer; its pictures are fetched as it arrives; senders are listed on Connections, where one can be blocked, or unsubscribed from where it offers the one-click unsubscribe; an email can be removed (approved by the owner, 2026-12-03; not yet run against the real Resend or a real newsletter)
 - [ ] Uploads: PDF and EPUB, read as cleaned text
-- [ ] Reading settings: font, size, line spacing, width; reading progress; a table of contents
+- [x] Reading settings on the web: the Text button on an open item sets its font (Sans, Serif, System), size, line spacing and width, for the item's text and its replies, kept in the browser (approved by the owner, 2026-12-06). Reading progress was done on 2026-12-04
+- [ ] Reading settings on the iPhone
+- [ ] A table of contents
 - [ ] Tags and filtered views
 - [ ] An API token and a browser extension that sends the page as the browser shows it
 

@@ -78,6 +78,7 @@ Density: `--dn` is 1 (Compact), 1.7 (Comfortable, default) or 2.4 (Roomy). Row p
 - Spacing unit is 1px, so prototype pixels map directly: `padding: 14px` is `p-14`, `gap: 6px` is `gap-6`, `width: 200px` is `w-200`.
 - Type sizes are named, not numbered: micro 9, dot 10, label 10.5, code 11, meta 11.5, sm 12, note 12.5, btn 13, base 13.5, input 14, prose 14.5, read 15, brand 15.5, title 17, headline 22. Use `text-meta`, never `text-[11.5px]`.
 - Line heights: body is 1.45 and inherits. `leading-ui` (normal) is for controls the prototype styles with the `font:` shorthand; `leading-prose` 1.6, `leading-read` 1.65, `leading-title` 1.3, `leading-headline` 1.25.
+- An open item's own text is set by the owner (font, size, line spacing, width; `reader/TextSettings.tsx`, approved 2026-12-06), so it is drawn with `font-item`, `text-item` (an article), `text-item-reply`, `text-item-head`, `leading-item`, `leading-item-reply` and `max-w-(--read-width)`, never `text-read` or `text-base`: they are the designed sizes times the owner's choice. Everything that is not an item's text keeps the named sizes above.
 - Density padding: `py-dn-5` is `calc(5px * var(--dn))`.
 - Derived colours are tokens too: `rule` (row borders), `ai-fill`, `ai-line`, `ask-fill`, `ask-ring`, `mark`.
 - `accent` is the only accent token. The owner's choice is stored raw in `--accent`; the light theme derives a darker `accent` from it. Text on an accent fill is `text-bg`.

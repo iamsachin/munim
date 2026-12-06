@@ -20,7 +20,7 @@ export function Described({
       {/* Cut by lines of the reading size, and faded out rather than cut through a line. */}
       <div
         className={cx(
-          'w-full text-read leading-read',
+          'w-full text-item leading-item',
           !open && 'max-h-[4lh] overflow-hidden mask-b-from-40%',
         )}
       >

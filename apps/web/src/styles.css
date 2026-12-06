@@ -31,6 +31,8 @@
 
   --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', monospace;
+  /* An open item's own text, in the face the owner reads in (`applyTheme` sets --read-*). */
+  --font-item: var(--read-face, var(--font-sans));
 
   /* The fractional sizes are the design's; never round them. */
   --text-*: initial;
@@ -49,6 +51,11 @@
   --text-brand: 15.5px;
   --text-title: 17px;
   --text-headline: 22px;
+  /* An open item's text, its replies and its headings: `read`, `base` and `title` at the
+     size the owner reads at. Nothing else follows that choice. */
+  --text-item: calc(15px * var(--read-scale, 1));
+  --text-item-reply: calc(13.5px * var(--read-scale, 1));
+  --text-item-head: calc(17px * var(--read-scale, 1));
 
   --leading-*: initial;
   --leading-ui: normal;
@@ -56,6 +63,9 @@
   --leading-title: 1.3;
   --leading-prose: 1.6;
   --leading-read: 1.65;
+  /* `read`, and the body's own 1.45 for a reply, moved by the owner's line spacing. */
+  --leading-item: calc(1.65 + var(--read-lead, 0));
+  --leading-item-reply: calc(1.45 + var(--read-lead, 0));
 
   --radius-*: initial;
   --radius-2: 2px;

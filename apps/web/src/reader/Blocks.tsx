@@ -13,7 +13,8 @@ const starts = (lengths: readonly number[]) =>
 const firstUnits = (blocks: readonly Block[]) => starts(blocks.map(unitCount));
 const startsOf = (spans: readonly Span[]) => starts(spans.map((span) => span.text.length));
 
-const READ = 'max-w-[60ch] text-read leading-read text-pretty';
+// An article's line: the owner's size, line spacing and width (`theme.ts`), the design's by default.
+const READ = 'max-w-(--read-width) text-item leading-item text-pretty';
 
 /**
  * An item's text, drawn from the blocks the server made of it. Every source's text arrives in
@@ -72,7 +73,11 @@ export function Blocks({
     <div
       data-highlight-item={where.item}
       data-highlight-reply={where.reply ?? ''}
-      className={cx('flex flex-col wrap-anywhere', compact ? 'gap-8' : 'gap-16', className)}
+      className={cx(
+        'flex flex-col font-item wrap-anywhere',
+        compact ? 'gap-8 text-item-reply leading-item-reply' : 'gap-16',
+        className,
+      )}
     >
       {blocks.map((block, i) => {
         const unit = first[i] ?? 0;
@@ -86,11 +91,15 @@ export function Blocks({
             );
           case 'heading':
             return block.level === 2 ? (
-              <h3 key={i} data-unit={unit} className="pt-8 text-title leading-title font-semibold">
+              <h3
+                key={i}
+                data-unit={unit}
+                className="pt-8 text-item-head leading-title font-semibold"
+              >
                 {run(unit, block.spans)}
               </h3>
             ) : (
-              <h4 key={i} data-unit={unit} className="text-read font-semibold">
+              <h4 key={i} data-unit={unit} className="text-item font-semibold">
                 {run(unit, block.spans)}
               </h4>
             );
@@ -169,7 +178,7 @@ export function Blocks({
                 className="overflow-x-auto rounded-5 border border-line"
               >
                 <table
-                  className={cx(compact ? '' : 'text-read leading-read', 'w-full border-collapse')}
+                  className={cx(compact ? '' : 'text-item leading-item', 'w-full border-collapse')}
                 >
                   {block.head && <thead>{row(block.rows[0] ?? [], 0, true)}</thead>}
                   <tbody>
