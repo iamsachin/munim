@@ -133,7 +133,7 @@ What Munim takes from Readwise Reader (owner's decisions, 2026-12-03). Each piec
 - [x] Reading settings on the iPhone: Aa on an open item opens a sheet with the same four choices, kept on the phone (approved by the owner, 2026-12-06)
 - [ ] A table of contents
 - [x] Tags on the web: an item and a highlight are tagged where they are read, the sidebar lists the tags, and each tag has a screen of what is under it (approved by the owner, 2026-12-07)
-- [ ] Tags on the iPhone
+- [x] Tags on the iPhone: on an open item, on a highlight, and as a list in the Library (approved by the owner, 2026-12-07)
 - [ ] An API token and a browser extension that sends the page as the browser shows it
 
 Left out: automatic summaries, an original-email view, text-to-speech, public links, send to Kindle, podcasts, OPML and feed folders.

@@ -24,7 +24,7 @@ You need a Mac with the current Xcode and [XcodeGen](https://github.com/yonaskol
   MUNIM_SIMULATOR="platform=iOS Simulator,name=iPhone 18 Pro" apps/ios/build.sh test
   ```
 
-  To try one screen, name its part, or several: `apps/ios/build.sh test Stream Article`. A part alone takes about two minutes; all of them about nine.
+  To try one screen, name its part, or several: `apps/ios/build.sh test Stream Article`. `Unit` names the unit tests. A part alone takes about two minutes; all of them about nine.
 
   Set `TEST_RUNNER_MUNIM_SHOTS` to a folder to keep a picture of each screen.
 
