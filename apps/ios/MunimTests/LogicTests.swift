@@ -498,7 +498,9 @@ import UIKit
                     {"type": "list", "ordered": false, "items": [[{"text": "one"}]]},
                     {"type": "heading", "level": 2, "spans": []}, {"type": "code", "text": "x"}],
          "comments": [{"who": "ben", "meta": "1h", "depth": 0, "blocks": [], "folded": false}],
-         "highlights": [], "found": [], "links": [], "links_pending": false, "described": 0}
+         "highlights": [], "found": [], "links": [], "links_pending": false, "described": 0,
+         "pages": [{"href": "https://a.example/p", "title": "A page", "site": "a.example",
+                    "blocks": [{"type": "paragraph", "spans": [{"text": "Its article"}]}]}]}
         """
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom { try Dates().decode($0.singleValueContainer().decode(String.self)) }
@@ -506,6 +508,9 @@ import UIKit
         #expect(item.savedAt == nil && item.laterAt != nil && item.media == nil)
         #expect(item.blocks.map(\.block).count == 4)
         #expect(item.blocks[0].block == .paragraph([Api.Span(text: "Hello", marks: [.bold])]))
+        // A page the item links to comes with its article, as blocks like the item's own.
+        #expect(item.pages.map(\.site) == ["a.example"])
+        #expect(item.pages[0].blocks.map(\.block) == [.paragraph([Api.Span(text: "Its article")])])
 
         // An answer that was on its way when the owner changed the item does not undo the change.
         var held = item

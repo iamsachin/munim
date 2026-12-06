@@ -16,9 +16,9 @@ from django.utils import timezone
 
 from account.auth import OWNER
 from account.models import Device
-from reader import ask, blocks
+from reader import ask, blocks, links
 from ai.models import Usage
-from reader.models import Activity, Ask, Digest, Feed, Highlight, Item, Match, Source, Watch
+from reader.models import Activity, Ask, Digest, Feed, Highlight, Item, Link, Match, Source, Watch
 
 PASSPHRASE = "four unrelated words"
 
@@ -36,6 +36,7 @@ Activity.objects.all().delete()
 Usage.objects.all().delete()
 Session.objects.all().delete()
 Device.objects.all().delete()
+Link.objects.all().delete()
 for browser in (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
     "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0",
@@ -218,3 +219,21 @@ for minutes, source, what, found, problem in [
 Usage.objects.create(feature="ask", provider="openai", model="made-up-large", tokens_in=18400, tokens_out=620, cost="0.0582", at=now - timedelta(minutes=2))
 Usage.objects.create(feature="watch", provider="openai", model="made-up-small", tokens_in=2100, tokens_out=40, at=now - timedelta(minutes=60))
 print(Item.objects.count(), "items")
+
+
+# The page the first post links to, as the worker would have kept it once the post was opened
+# (the test stack runs no worker): its article, to be read folded under the post.
+Link.objects.create(
+    key=links.key_of("https://lowtech.example/a-year"),
+    url="https://lowtech.example/a-year",
+    title="Why feeds outlast their readers",
+    read_at=timezone.now(),
+    blocks=blocks.from_html(
+        "<p>Feeds outlast the apps that read them, because a feed asks nothing of its reader.</p>"
+        "<p>An app is a promise that someone will keep paying for a server.</p>"
+        "<p>A feed is a file. It is there for as long as the site is.</p>"
+        "<p>That is why the oldest things I read are the ones I still can.</p>"
+        "<p>The linked page ends here, well below its fold.</p>",
+        "https://lowtech.example/a-year",
+    ),
+)

@@ -3031,6 +3031,48 @@ test('table: in the light theme', async ({ page }) => {
   expect(await axeFailures(page)).toEqual([]);
 });
 
+test('linked pages: a Hacker News post shows the page it links to, folded, under its own text', async ({
+  page,
+}) => {
+  const post = FAKE_ITEMS.find((item) => item.source === 'HN');
+  const server = await open(page, '/stream');
+  server.hasLinkedPage(post?.id ?? 0);
+  await page.goto(`/stream?item=${String(post?.id ?? 0)}`);
+  const pane = page.getByRole('complementary', { name: 'Thread' });
+  const linked = pane.getByRole('region', {
+    name: 'Linked page: A year of running my own feed reader',
+  });
+  // The page's name leads to it, and says which site it is on.
+  await expect(
+    linked.getByRole('link', { name: 'A year of running my own feed reader' }),
+  ).toHaveAttribute('href', 'https://lowtech.example/a-year');
+  await expect(linked.getByText('lowtech.example', { exact: true })).toBeVisible();
+  // Folded: its first words are there and its end is not, until asked for.
+  const more = linked.getByRole('button', { name: 'Show more' });
+  const end = linked.getByText('A reader you run yourself fails quietly');
+  await expect(linked.getByText('Twelve months ago I moved every feed')).toBeVisible();
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  expect(await end.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThan(
+    await more.evaluate((el) => el.getBoundingClientRect().top),
+  );
+  await expect(page).toHaveScreenshot('stream-linked-page-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  await more.click();
+  await expect(linked.getByRole('button', { name: 'Show less' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  expect(await end.evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThan(
+    await linked
+      .getByRole('button', { name: 'Show less' })
+      .evaluate((el) => el.getBoundingClientRect().top + 1),
+  );
+  // Its words are the page's, not the post's: they have no place a highlight could be kept at.
+  expect(await linked.locator('[data-unit]').count()).toBe(0);
+  await expect(page).toHaveScreenshot('stream-linked-page-open-dark.png');
+});
+
 test('video: a long description is four lines until asked for, and the transcript is always shown', async ({
   page,
 }) => {

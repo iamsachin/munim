@@ -589,6 +589,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
   const fetched = new Set<number>();
   // The video whose description is long and whose transcript follows it, if a test asked.
   let described: number | undefined;
+  let paged: number | undefined;
   // The item whose text has a table in it, if a test asked for one.
   let tabled: number | undefined;
   const row = (item: Stored) => ({
@@ -1265,6 +1266,26 @@ export async function fakeServer(page: Page, start: State = 'open') {
         highlights: highlights.filter((highlight) => highlight.item_id === item.id),
         links: item.title === RICH_TITLE ? richLinks(item.id) : [],
         links_pending: false,
+        pages:
+          item.id === paged
+            ? [
+                {
+                  href: 'https://lowtech.example/a-year',
+                  title: 'A year of running my own feed reader',
+                  site: 'lowtech.example',
+                  blocks: [
+                    paragraph(
+                      'Twelve months ago I moved every feed I follow onto one small server.',
+                    ),
+                    paragraph('I expected to spend my weekends repairing it, and did not.'),
+                    paragraph('Two feeds changed their address without a redirect.'),
+                    paragraph('One publisher began sending only the first paragraph.'),
+                    paragraph('The whole of my upkeep is two commands on the first Sunday.'),
+                    paragraph('A reader you run yourself fails quietly, which I can live with.'),
+                  ],
+                },
+              ]
+            : [],
         described: item.id === described ? 2 : 0,
         // A video's transcript: as a test said or as asking for it left it. Otherwise it is
         // taken to be there already, so that every other video's screen is as it was.
@@ -1346,6 +1367,10 @@ export async function fakeServer(page: Page, start: State = 'open') {
       transcripts.set(id, state);
     },
     /** A video has a long description (two blocks of it) and a transcript after it. */
+    /** Gives a post a page it links to, with its article. */
+    hasLinkedPage(id: number) {
+      paged = id;
+    },
     hasLongDescription(id: number) {
       described = id;
     },

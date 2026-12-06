@@ -44,6 +44,21 @@ extension Api.Comment.BlocksPayloadPayload {
     }
 }
 
+extension Api.PageOut.BlocksPayloadPayload {
+    var block: Block {
+        switch self {
+        case .paragraph(let it): .paragraph(it.spans)
+        case .heading(let it): .heading(level: it.level.rawValue, it.spans)
+        case .quote(let it): .quote(it.spans)
+        case .list(let it): .list(ordered: it.ordered, it.items)
+        case .table(let it): .table(head: it.head, rows: it.rows)
+        case .code(let it): .code(it.text)
+        case .image(let it): .image(src: it.src, alt: it.alt)
+        case .video(let it): .video(src: it.src, alt: it.alt, video: it.video)
+        }
+    }
+}
+
 /// How wide each column of a table is drawn, from its longest cell: no narrower than a short
 /// word and no wider than a comfortable line, at about half the text's size for each letter.
 func columnWidths(_ rows: [[[Api.Span]]], size: CGFloat) -> [CGFloat] {

@@ -2071,6 +2071,11 @@
             "type": "array"
           },
           "links_pending": { "title": "Links Pending", "type": "boolean" },
+          "pages": {
+            "items": { "$ref": "#/components/schemas/PageOut" },
+            "title": "Pages",
+            "type": "array"
+          },
           "described": { "title": "Described", "type": "integer" },
           "transcript": {
             "anyOf": [
@@ -2104,6 +2109,7 @@
           "found",
           "links",
           "links_pending",
+          "pages",
           "described",
           "transcript"
         ],
@@ -2133,6 +2139,46 @@
         },
         "required": ["type", "ordered", "items"],
         "title": "ListBlock",
+        "type": "object"
+      },
+      "PageOut": {
+        "description": "A page a Hacker News post links to, with its article to read under the post.",
+        "properties": {
+          "href": { "title": "Href", "type": "string" },
+          "title": { "title": "Title", "type": "string" },
+          "site": { "title": "Site", "type": "string" },
+          "blocks": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "code": "#/components/schemas/Code",
+                  "heading": "#/components/schemas/Heading",
+                  "image": "#/components/schemas/Image",
+                  "list": "#/components/schemas/ListBlock",
+                  "paragraph": "#/components/schemas/Paragraph",
+                  "quote": "#/components/schemas/Quote",
+                  "table": "#/components/schemas/Table",
+                  "video": "#/components/schemas/Video"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                { "$ref": "#/components/schemas/Paragraph" },
+                { "$ref": "#/components/schemas/Heading" },
+                { "$ref": "#/components/schemas/Quote" },
+                { "$ref": "#/components/schemas/ListBlock" },
+                { "$ref": "#/components/schemas/Table" },
+                { "$ref": "#/components/schemas/Code" },
+                { "$ref": "#/components/schemas/Image" },
+                { "$ref": "#/components/schemas/Video" }
+              ]
+            },
+            "title": "Blocks",
+            "type": "array"
+          }
+        },
+        "required": ["href", "title", "site", "blocks"],
+        "title": "PageOut",
         "type": "object"
       },
       "Paragraph": {

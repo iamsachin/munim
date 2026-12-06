@@ -345,7 +345,8 @@ class Match(models.Model):
 
 class Link(models.Model):
     """A page some item links to, and what it is called. Kept so that a link can be shown by
-    its title without the page being fetched again; nothing of the page itself is kept."""
+    its title without the page being fetched again. Of the page itself nothing is kept, but
+    for the first few pages a Hacker News post links to: their article, to be read under it."""
 
     # The address's hash: an address can be longer than an index allows.
     key = models.CharField(max_length=64, unique=True)
@@ -353,6 +354,9 @@ class Link(models.Model):
     # Empty if the page could not be read or has no title.
     title = models.CharField(max_length=200, blank=True)
     read_at = models.DateTimeField()
+    # The page's article as blocks, without its pictures (see `reader/links.py`). Null until
+    # it has been looked for; empty if the page has none that could be kept.
+    blocks = models.JSONField(null=True, blank=True)
 
     def __str__(self) -> str:
         return self.title or self.url

@@ -21,6 +21,7 @@ import { PaneEdge, PaneFill, usePane, type Pane } from '../ui/pane';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { Cell, RowButton, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
 import { AiToolsButton, AskCard } from './AskCard';
+import { LinkedPages } from './LinkedPages';
 import { TextSettings, TextSettingsButton } from './TextSettings';
 import { Blocks } from './Blocks';
 import { EMPTY, X_REPLIES } from './copy';
@@ -811,6 +812,7 @@ function Thread({
             {it.transcript && it.transcript !== 'kept' && (
               <GetTranscript id={it.id} state={it.transcript} />
             )}
+            <LinkedPages pages={it.pages} />
             {isArticle && it.blocks.length > 0 && it.comments.length === 0 && <Ending item={it} />}
             {it.comments.map((c, n) => {
               const drawn = folds[n];
