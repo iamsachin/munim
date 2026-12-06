@@ -295,7 +295,7 @@ struct ItemView: View {
                     TagRow(tags: item.tags) { names in Task { await reader.tag(item: id, names) } }
                     let text = item.blocks.map(\.block)
                     if item.described == 0 {
-                        Blocks(blocks: text, links: links, watch: URL(string: item.url), marks: marks[0], actions: actions)
+                        Blocks(blocks: text, links: links, watch: URL(string: item.url), without: Set(item.pages.map(\.href)), marks: marks[0], actions: actions)
                             .padding(.top, 4)
                     } else {
                         // A video with a long description: the player, the description folded to a
@@ -322,7 +322,7 @@ struct ItemView: View {
                     }
 
                     // A Hacker News post: the pages it links to, each folded under it.
-                    LinkedPages(pages: item.pages)
+                    LinkedPages(pages: item.pages, pending: item.pagesPending)
 
                     // Something read, with no discussion under it, ends with what is next.
                     if [.rss, .web, .nl].contains(item.source), item.comments.isEmpty, !item.blocks.isEmpty {

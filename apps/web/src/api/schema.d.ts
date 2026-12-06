@@ -1471,6 +1471,8 @@ export interface components {
       links_pending: boolean;
       /** Pages */
       pages: components['schemas']['PageOut'][];
+      /** Pages Pending */
+      pages_pending: number;
       /** Described */
       described: number;
       /** Transcript */

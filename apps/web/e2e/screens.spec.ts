@@ -3121,9 +3121,18 @@ test('linked pages: a Hacker News post shows the page it links to, folded, under
 }) => {
   const post = FAKE_ITEMS.find((item) => item.source === 'HN');
   const server = await open(page, '/stream');
-  server.hasLinkedPage(post?.id ?? 0);
+  // While the page is being fetched, its place says so, under the post's link to it.
+  server.isFetchingLinkedPage(post?.id ?? 0);
   await page.goto(`/stream?item=${String(post?.id ?? 0)}`);
   const pane = page.getByRole('complementary', { name: 'Thread' });
+  await expect(pane.getByRole('status', { name: 'Fetching the linked page' })).toBeVisible();
+  await expect(pane.locator('a[href="https://lowtech.example/a-year"]')).toHaveCount(1);
+  await expect(page).toHaveScreenshot('stream-linked-page-fetching-dark.png');
+  // It has come.
+  server.isFetchingLinkedPage(undefined);
+  server.hasLinkedPage(post?.id ?? 0);
+  await page.reload();
+  await expect(pane.getByRole('status', { name: 'Fetching the linked page' })).toHaveCount(0);
   const linked = pane.getByRole('region', {
     name: 'Linked page: A year of running my own feed reader',
   });
@@ -3132,6 +3141,8 @@ test('linked pages: a Hacker News post shows the page it links to, folded, under
     linked.getByRole('link', { name: 'A year of running my own feed reader' }),
   ).toHaveAttribute('href', 'https://lowtech.example/a-year');
   await expect(linked.getByText('lowtech.example', { exact: true })).toBeVisible();
+  // The post's own line that is only that link is not drawn above the card: the card says it.
+  await expect(pane.locator('a[href="https://lowtech.example/a-year"]')).toHaveCount(1);
   // Folded: its first words are there and its end is not, until asked for.
   const more = linked.getByRole('button', { name: 'Show more' });
   const end = linked.getByText('A reader you run yourself fails quietly');

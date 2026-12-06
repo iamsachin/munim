@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { cx } from '../ui/cx';
 import type { ItemDetail } from '../api/client';
 import { within, type Range } from './found';
-import { isBare, nameOf } from './links';
+import { isBare, nameOf, onlyLinksTo } from './links';
 import { Marked } from './Marked';
 import { Player } from './Player';
 import { unitCount, type Block, type Marks, type Span } from './units';
@@ -28,6 +28,7 @@ export function Blocks({
   links,
   compact = false,
   from = 0,
+  without,
   className,
 }: {
   blocks: readonly Block[];
@@ -43,6 +44,9 @@ export function Blocks({
   /** The number of these blocks' first unit, when they are drawn apart from the ones before
    * them in the same text. */
   from?: number;
+  /** The addresses of pages shown under this text: a line that is only a link to one of
+   * them is not drawn, since the page's own card says it. Its unit is still counted. */
+  without?: readonly string[];
   /** For a reply: the size of the text around it, and less space between blocks. */
   compact?: boolean;
   className?: string;
@@ -84,6 +88,7 @@ export function Blocks({
         const unit = first[i] ?? 0;
         switch (block.type) {
           case 'paragraph':
+            if (without && onlyLinksTo(block.spans, without)) return null;
             // pre-line keeps the line breaks an author put inside a paragraph, as in verse.
             return (
               <p key={i} data-unit={where && unit} className={cx(read, 'whitespace-pre-line')}>

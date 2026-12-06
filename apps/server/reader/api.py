@@ -300,6 +300,10 @@ class ItemDetail(ItemOut):
     # which the apps show folded under the post. They come as the links' titles do: while
     # `links_pending`, some may still be on their way. Empty for anything else.
     pages: list[PageOut]
+    # How many of those pages have not been looked at yet: the apps show that many places
+    # being filled, so that the owner knows something is coming (owner's request, 2026-12-07).
+    # A page that was looked at and has no article is not counted: nothing will come of it.
+    pages_pending: int
     # For a video with a long description: how many of the blocks after its player are that
     # description. The apps show four lines of it until asked for the rest, so that what was
     # said in the video (its transcript, which follows) is not pages below. Otherwise 0.
@@ -630,6 +634,7 @@ def get_item(request: HttpRequest, item_id: int, q: str = "") -> ItemDetail:
             ],
             "links_pending": pending,
             "pages": links.kept_of(pages),
+            "pages_pending": len(set(links.unread(hrefs, pages)) & set(pages)),
             **_row(item),
             "url": item.url,
             "blocks": _shown(item),

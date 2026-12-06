@@ -95,6 +95,18 @@ import UIKit
     }
 
     /// The cases of the web app's own test (apps/web/src/reader/links.test.ts).
+    /// The web's cases (`links.test.ts`): a change to one is a change to both.
+    @Test func aLineThatIsOnlyALinkToAPageShownUnderTheTextIsToldFromOneThatSaysMore() {
+        let page = "https://a.example/post"
+        let link = Api.Span(text: page, href: page)
+        #expect(onlyLinks([link], to: [page]))
+        #expect(onlyLinks([Api.Span(text: " "), Api.Span(text: "the post", href: page)], to: [page]))
+        #expect(!onlyLinks([Api.Span(text: "See "), link], to: [page]))
+        #expect(!onlyLinks([link], to: ["https://b.example/other"]))
+        #expect(!onlyLinks([Api.Span(text: "No link at all")], to: [page]))
+        #expect(!onlyLinks([], to: [page]))
+    }
+
     @Test func aLinkIsBareWhenItsWordsAreItsAddress() {
         let href = "https://www.example.com/posts/a-year-of-feeds"
         for text in [href, " https://www.example.com/posts/a-yea... ", "example.com/posts/a-year…", "www.example.com"] {
@@ -499,6 +511,7 @@ import UIKit
                     {"type": "heading", "level": 2, "spans": []}, {"type": "code", "text": "x"}],
          "comments": [{"who": "ben", "meta": "1h", "depth": 0, "blocks": [], "folded": false}],
          "highlights": [], "found": [], "links": [], "links_pending": false, "described": 0,
+         "pages_pending": 1,
          "pages": [{"href": "https://a.example/p", "title": "A page", "site": "a.example",
                     "blocks": [{"type": "paragraph", "spans": [{"text": "Its article"}]}]}]}
         """

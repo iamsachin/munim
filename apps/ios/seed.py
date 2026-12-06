@@ -155,7 +155,9 @@ item(
     Source.HACKER_NEWS,
     "hn-2",
     "Show HN: A local-first archive for everything you read",
-    "<p>I built this over two years. It keeps the page, the discussion and your notes in one place.</p>",
+    "<p>I built this over two years. It keeps the page, the discussion and your notes in one place.</p>"
+    # A page nothing has looked at yet (the test stack runs no worker): its place says it is coming.
+    '<p><a href="https://archive.example/about">https://archive.example/about</a></p>',
     8,
     url="https://news.ycombinator.com/item?id=2",
     origin="sorrel_w",
