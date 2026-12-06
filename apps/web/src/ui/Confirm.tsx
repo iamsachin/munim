@@ -37,7 +37,7 @@ export function Confirm({
   return (
     <Modal label={label} onClose={onClose}>
       <div className="flex w-full max-w-420 flex-col gap-16 rounded-8 border border-line bg-panel p-16">
-        <h2 className="text-lead font-semibold text-pretty">{title}</h2>
+        <h2 className="text-title font-semibold text-pretty">{title}</h2>
         <p className="text-mute">{children}</p>
         <Wrong>{error}</Wrong>
         <div className="flex gap-8">

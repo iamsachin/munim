@@ -21,7 +21,7 @@ export function Ending({ item }: { item: ItemDetail }) {
     >
       <div className="flex flex-wrap items-center gap-8">
         <span className="font-semibold">Finished</span>
-        <span className="text-fine text-mute">{lengthOf(item)}</span>
+        <span className="text-meta text-mute">{lengthOf(item)}</span>
         {item.later_at !== null && (
           <Button
             className="ml-auto"
@@ -42,7 +42,7 @@ export function Ending({ item }: { item: ItemDetail }) {
             className="flex items-baseline gap-8 text-ink hover:underline"
           >
             <span className="min-w-0 truncate font-semibold">{next.title}</span>
-            <span className="shrink-0 text-fine text-mute">{lengthOf(next)}</span>
+            <span className="shrink-0 text-meta text-mute">{lengthOf(next)}</span>
           </Link>
         </div>
       )}

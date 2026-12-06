@@ -69,8 +69,8 @@ function Video({ item }: { item: Item }) {
           />
         )}
       </span>
-      <span className="line-clamp-2 text-ui text-pretty">{item.title}</span>
-      <span className="truncate text-fine text-mute">{item.origin}</span>
+      <span className="line-clamp-2 text-note text-pretty">{item.title}</span>
+      <span className="truncate text-code text-mute">{item.origin}</span>
     </Link>
   );
 }
@@ -118,11 +118,11 @@ export function Today() {
   return (
     <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <ScreenHeader title="Today">
-        <span className="text-fine text-mute">{DATE.format(now)}</span>
+        <span className="text-meta text-mute">{DATE.format(now)}</span>
         {checked && (
           <Link
             to="/activity"
-            className="ml-auto flex items-center gap-8 text-fine text-mute hover:text-ink"
+            className="ml-auto flex items-center gap-8 text-meta text-mute hover:text-ink"
           >
             <StatusDot tone={checked.problems ? 'a3' : 'ok'} />
             Last checked {age(checked.at, now)} ago
@@ -148,7 +148,7 @@ export function Today() {
               >
                 <span className="line-clamp-2 font-semibold text-pretty">{item.title}</span>
                 <Left item={item} />
-                <span className="truncate text-fine text-mute">{item.origin}</span>
+                <span className="truncate text-meta text-mute">{item.origin}</span>
               </Link>
             ))}
           </div>
@@ -174,7 +174,7 @@ export function Today() {
               <ErrorState what="the digest" onRetry={() => void digests.refetch()} />
             )}
             {digests.data && (
-              <div className="text-read leading-prose text-pretty">
+              <div className="text-prose leading-prose text-pretty">
                 {daily
                   ? daily.lead || daily.problem
                   : digests.data.on
@@ -229,7 +229,7 @@ export function Today() {
             )}
             {bySource.length > 0 && (
               // How much is new from each source, each a way into that source's stream.
-              <div className="flex flex-wrap gap-x-16 gap-y-2 px-8 pb-4 text-fine">
+              <div className="flex flex-wrap gap-x-16 gap-y-2 px-8 pb-4 text-meta">
                 {bySource.map(({ source, rows }) => (
                   <Link
                     key={source}
@@ -249,11 +249,11 @@ export function Today() {
               >
                 <SourceTag src={item.source} icon={item.icon} />
                 <span className="truncate">{item.title}</span>
-                <span className="text-fine text-mute">
+                <span className="text-meta text-mute">
                   {item.replies > 0 &&
                     `${item.replies.toLocaleString('en-US')} ${item.replies === 1 ? 'reply' : 'replies'}`}
                 </span>
-                <span className="text-right text-fine text-mute">
+                <span className="text-right text-meta text-mute">
                   {age(item.published_at, now)}
                 </span>
               </Link>
@@ -272,8 +272,8 @@ export function Today() {
               <div key={w.name} className="flex flex-col">
                 <div className="flex items-baseline gap-8 px-8 py-dn-3">
                   <span>{w.name}</span>
-                  <span className="text-fine font-semibold">{w.week} new</span>
-                  <span className="ml-auto text-fine text-mute">
+                  <span className="text-meta text-accent">{w.week} new</span>
+                  <span className="ml-auto text-meta text-mute">
                     {w.last && `${age(w.last, now)} ago`}
                   </span>
                 </div>
@@ -311,7 +311,7 @@ export function Today() {
                 {started(item) ? (
                   <Left item={item} />
                 ) : (
-                  <span className="text-fine text-mute">{item.minutes} min</span>
+                  <span className="text-meta text-mute">{item.minutes} min</span>
                 )}
               </Link>
             ))}
@@ -327,7 +327,7 @@ export function Today() {
               const said = (
                 <>
                   <Highlight>{h.quote}</Highlight>
-                  <div className="flex items-center gap-8 pt-4 text-fine text-mute">
+                  <div className="flex items-center gap-8 pt-4 text-code text-mute">
                     {!h.source && <AiBadge />}
                     {h.title} · {h.origin}
                   </div>

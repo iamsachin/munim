@@ -131,7 +131,7 @@ export function Palette({ onClose, onHelp }: { onClose: () => void; onHelp: () =
               run(command);
             }
           }}
-          className="border-b border-line bg-transparent px-16 py-8 text-lead outline-none placeholder:text-mute"
+          className="border-b border-line bg-transparent px-16 py-8 text-input outline-none placeholder:text-mute"
         />
         <ul
           id="palette-list"
@@ -159,7 +159,7 @@ export function Palette({ onClose, onHelp }: { onClose: () => void; onHelp: () =
               )}
             >
               <span className="truncate">{command.label}</span>
-              {command.hint && <span className="text-fine text-mute">{command.hint}</span>}
+              {command.hint && <span className="text-meta text-mute">{command.hint}</span>}
             </li>
           ))}
         </ul>

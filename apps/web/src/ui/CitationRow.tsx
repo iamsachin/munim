@@ -38,13 +38,13 @@ export function CitationRow({
   );
   const cells = (
     <>
-      {index !== undefined && <span className="text-fine text-accent">{index}</span>}
+      {index !== undefined && <span className="text-code text-accent">{index}</span>}
       <SourceTag src={src} icon={icon} />
       <span className="flex min-w-0 flex-col gap-2">
         {title && <span className="truncate">{title}</span>}
         {quote && <span className={cx('text-pretty', title && 'text-mute')}>“{quote}”</span>}
       </span>
-      {index !== undefined && <span className="text-fine text-mute">{from}</span>}
+      {index !== undefined && <span className="text-meta text-mute">{from}</span>}
     </>
   );
   return to ? (

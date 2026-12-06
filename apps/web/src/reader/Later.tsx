@@ -15,7 +15,7 @@ import { EMPTY } from './copy';
 import { age, readingTotal, useChangeItem, useItems, useSavePage } from './queries';
 
 const COLS = 'grid-cols-[52px_minmax(0,1fr)_160px_70px_90px_130px]';
-const META = 'text-fine text-mute';
+const META = 'text-meta text-mute';
 
 export function Later() {
   const items = useItems({ show: 'later' });

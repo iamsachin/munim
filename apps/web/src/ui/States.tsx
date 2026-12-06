@@ -54,7 +54,7 @@ export function ErrorState({
         <StatusDot tone="a3" />
         Could not load {what}.
       </div>
-      {detail && <div className="text-fine text-mute">{detail}</div>}
+      {detail && <div className="text-meta text-mute">{detail}</div>}
       <Button size="md" onClick={onRetry}>
         Try again
       </Button>

@@ -23,7 +23,7 @@ export function NavRow({
         {dot ? <StatusDot tone={dot} /> : <span className="size-6" />}
         {name}
       </span>
-      <span className="text-fine text-mute">{count}</span>
+      <span className="text-meta text-mute">{count}</span>
     </>
   );
   if (to === undefined) {

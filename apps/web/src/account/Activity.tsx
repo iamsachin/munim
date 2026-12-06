@@ -53,7 +53,7 @@ export function Activity() {
             </Chip>
           ))}
         </div>
-        <span className="text-ui text-mute">
+        <span className="text-note text-mute">
           What Munim fetched in the last 30 days: one line for each run.
         </span>
       </div>
@@ -82,24 +82,26 @@ export function Activity() {
             className={`${COLS} items-baseline`}
           >
             <Cell>{line.source === 'AI' ? <AiBadge /> : <SourceTag src={line.source} />}</Cell>
-            <Cell className="text-fine whitespace-nowrap text-mute">
+            <Cell className="text-meta whitespace-nowrap text-mute">
               <time dateTime={line.at}>{WHEN.format(new Date(line.at))}</time>
             </Cell>
             <Cell className="min-w-0 truncate" title={line.what}>
               {line.what}
             </Cell>
             <Cell className="flex min-w-0 flex-col gap-2">
-              <span className="flex items-center gap-8 text-ui">
+              <span className="flex items-center gap-8 text-note">
                 <StatusDot tone={line.problem ? 'a3' : 'ok'} />
                 {outcomeOf(line)}
               </span>
               {/* Why it gave nothing, or what went wrong on the way: each failing feed by name. */}
-              {line.problem && <span className="text-ui text-pretty text-a3">{line.problem}</span>}
+              {line.problem && (
+                <span className="text-note text-pretty text-a3">{line.problem}</span>
+              )}
             </Cell>
           </TableRow>
         ))}
       </Table>
-      <p className="px-16 py-8 text-ui text-mute">
+      <p className="px-16 py-8 text-note text-mute">
         A search of X says how many posts X returned, which is what it charges for. Pictures and
         link titles are not listed.
       </p>

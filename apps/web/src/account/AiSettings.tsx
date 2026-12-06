@@ -30,7 +30,7 @@ const KEY_COLS = 'grid-cols-[130px_minmax(0,1fr)_120px_200px]';
 const MODEL_COLS = 'grid-cols-[minmax(0,1fr)_240px_90px]';
 const PRICE_COLS = 'grid-cols-[minmax(0,1fr)_190px_190px_100px]';
 const USAGE_COLS = 'grid-cols-[minmax(0,1fr)_170px_80px_100px_100px_80px]';
-const META = 'text-fine text-mute';
+const META = 'text-code text-mute';
 const HEADING = 'px-16 pt-16 pb-8';
 
 export function AiSettings() {
@@ -122,7 +122,7 @@ export function AiSettings() {
       <SectionLabel as="h2" className={HEADING}>
         Providers
       </SectionLabel>
-      <p className="px-16 pb-8 text-ui text-mute">
+      <p className="px-16 pb-8 text-note text-mute">
         A key is sealed before it is stored. Only its last four characters come back to this screen.
       </p>
       <Table label="Providers" className="max-w-1200">
@@ -182,12 +182,12 @@ export function AiSettings() {
                     </Field>
                   </form>
                 ) : (
-                  <span className="text-ui text-mute">
+                  <span className="text-sm text-mute">
                     {key ? `Ends in ${key.tail}` : 'No key'}
                   </span>
                 )}
               </Cell>
-              <Cell className="flex items-center gap-8 text-ui">
+              <Cell className="flex items-center gap-8 text-note">
                 <StatusDot tone={!key ? 'line' : key.ok ? 'ok' : 'a3'} />
                 {!key ? 'No key' : key.ok ? 'Connected' : 'Key rejected'}
               </Cell>
@@ -284,11 +284,11 @@ export function AiSettings() {
               <TableRow key={f} pad={6} hover={false} className={`${MODEL_COLS} items-center`}>
                 <Cell>
                   <div className="font-semibold">{name}</div>
-                  <div className="text-ui text-mute">{note}</div>
+                  <div className="text-note text-mute">{note}</div>
                   {model === null && (
-                    <div className="text-ui text-a3">No model chosen, so this is off.</div>
+                    <div className="text-note text-a3">No model chosen, so this is off.</div>
                   )}
-                  <div role="alert" className="text-ui text-a3 empty:hidden">
+                  <div role="alert" className="text-note text-a3 empty:hidden">
                     {failed && !sessionOver(choose.error) ? reason(choose.error) : null}
                   </div>
                 </Cell>
@@ -331,7 +331,7 @@ export function AiSettings() {
       <SectionLabel as="h2" className={HEADING}>
         Prices
       </SectionLabel>
-      <p className="max-w-720 px-16 pb-8 text-ui text-pretty text-mute">
+      <p className="max-w-720 px-16 pb-8 text-note text-pretty text-mute">
         Providers do not say what a model costs anywhere Munim can read it. Enter the price of a
         million tokens for each model in use, from its provider&apos;s pricing page. A model without
         a price still runs, but its cost is not counted and the limit cannot stop it.
@@ -405,12 +405,12 @@ export function AiSettings() {
               }}
             />
           </div>
-          <span className="text-ui text-mute">
+          <span className="text-note text-mute">
             {limit === null
               ? 'No limit. AI keeps running whatever it costs.'
               : "AI pauses when this month's cost reaches the limit."}
           </span>
-          <span role="alert" className="text-ui text-a3 empty:hidden">
+          <span role="alert" className="text-note text-a3 empty:hidden">
             {setLimit.isError && !sessionOver(setLimit.error) ? reason(setLimit.error) : null}
           </span>
         </div>
@@ -472,11 +472,11 @@ export function AiSettings() {
             <Cell />
             <Cell />
             <Cell />
-            <Cell className="text-right text-fine">{usd(usage.data.cost)}</Cell>
+            <Cell className="text-right text-meta">{usd(usage.data.cost)}</Cell>
           </TableRow>
         )}
       </Table>
-      <p className="px-16 py-8 text-ui text-mute">
+      <p className="px-16 py-8 text-note text-mute">
         A call costs its tokens at the price entered for its model when the call was made.
       </p>
     </main>
@@ -540,9 +540,9 @@ function PriceRow({
             }
           }}
         />
-        <div className="truncate text-ui">{model}</div>
-        <div className="text-ui text-mute">{PROVIDERS[provider].name}</div>
-        {!saved && <div className="text-ui text-a3">No price, so its cost is not counted.</div>}
+        <div className="truncate text-sm">{model}</div>
+        <div className="text-note text-mute">{PROVIDERS[provider].name}</div>
+        {!saved && <div className="text-note text-a3">No price, so its cost is not counted.</div>}
         <Wrong>
           {tried && !(isAmount(input) && isAmount(output))
             ? 'Type both prices, as numbers of 0 or more'

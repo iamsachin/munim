@@ -47,12 +47,20 @@ const COLORS = [
 ] as const;
 
 const SIZES = [
-  ['headline 28', 'text-headline leading-headline font-semibold'],
-  ['title 22', 'text-title font-semibold'],
-  ['read 18', 'text-read leading-read'],
-  ['lead 16', 'text-lead font-semibold'],
-  ['ui 14', 'text-ui'],
-  ['fine 12', 'text-fine'],
+  ['headline 22', 'text-headline leading-headline font-semibold'],
+  ['title 17', 'text-title font-semibold'],
+  ['brand 15.5', 'text-brand font-semibold'],
+  ['read 15', 'text-read leading-read'],
+  ['prose 14.5', 'text-prose leading-prose'],
+  ['input 14', 'text-input'],
+  ['base 13.5', 'text-base'],
+  ['btn 13', 'text-btn font-semibold'],
+  ['note 12.5', 'text-note'],
+  ['sm 12', 'text-sm'],
+  ['meta 11.5', 'text-meta'],
+  ['code 11', 'text-code'],
+  ['label 10.5', 'text-label'],
+  ['micro 9', 'text-micro'],
 ] as const;
 
 const STREAM_COLS = 'grid-cols-[52px_minmax(0,1fr)_56px_36px_16px]';
@@ -212,7 +220,7 @@ export function Gallery() {
             {COLORS.map(([name, bg]) => (
               <div key={name} className="flex flex-col gap-4">
                 <div className={cx('h-36 rounded-5 border border-line', bg)} />
-                <span className="text-fine text-mute">{name}</span>
+                <span className="text-code text-mute">{name}</span>
               </div>
             ))}
           </div>
@@ -221,7 +229,7 @@ export function Gallery() {
         <Section title="Type" className="row-span-3">
           {SIZES.map(([name, cls]) => (
             <div key={name} className="grid grid-cols-[96px_minmax(0,1fr)] items-baseline gap-x-8">
-              <span className="text-fine text-mute">{name}</span>
+              <span className="text-code text-mute">{name}</span>
               <span className={cx('truncate', cls)}>Chunking by reply tree beats length 0123</span>
             </div>
           ))}
@@ -268,14 +276,14 @@ export function Gallery() {
           <div className="flex items-center gap-16">
             <div className="flex-1">
               <div>Lock when idle</div>
-              <div className="text-ui text-mute">After 5 minutes</div>
+              <div className="text-note text-mute">After 5 minutes</div>
             </div>
             <Toggle on={lock} label="Lock when idle" onChange={setLock} />
           </div>
           <div className="flex items-center gap-16">
             <div className="flex-1">
               <div>Hide previews in notifications</div>
-              <div className="text-ui text-mute">Show only the source name</div>
+              <div className="text-note text-mute">Show only the source name</div>
             </div>
             <Toggle on={previews} label="Hide previews in notifications" onChange={setPreviews} />
           </div>
@@ -307,15 +315,15 @@ export function Gallery() {
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-16">
-            <span className="flex items-center gap-8 text-ui">
+            <span className="flex items-center gap-8 text-note">
               <StatusDot tone="ok" />
               Connected
             </span>
-            <span className="flex items-center gap-8 text-ui">
+            <span className="flex items-center gap-8 text-note">
               <StatusDot tone="a3" />
               Disconnected
             </span>
-            <span className="flex items-center gap-8 text-ui">
+            <span className="flex items-center gap-8 text-note">
               <StatusDot tone="line" />
               Not available yet
             </span>
@@ -330,7 +338,7 @@ export function Gallery() {
             <Highlight>
               Recovery is where most schemes quietly give the server a copy of the key.
             </Highlight>
-            <div className="pt-4 text-fine text-mute">
+            <div className="pt-4 text-code text-mute">
               Notes on end-to-end encryption for small apps · Plain Crypto
             </div>
           </div>
@@ -342,7 +350,7 @@ export function Gallery() {
             <h2 className="font-semibold">This morning&apos;s digest</h2>
             <Button className="ml-auto">Open digest</Button>
           </div>
-          <div className="text-read leading-prose text-pretty">
+          <div className="text-prose leading-prose text-pretty">
             Eighteen new items since yesterday evening. Two threads you replied to have new answers.
             The busiest discussion is the Hacker News thread on a local-first reading archive, and
             three of your watches matched.
@@ -369,8 +377,8 @@ export function Gallery() {
           {WATCHES.map(([name, n, last]) => (
             <div key={name} className="flex items-baseline gap-8 px-8 py-dn-3">
               <span>{name}</span>
-              <span className="text-fine text-accent">{n} new</span>
-              <span className="ml-auto text-fine text-mute">{last}</span>
+              <span className="text-meta text-accent">{n} new</span>
+              <span className="ml-auto text-meta text-mute">{last}</span>
             </div>
           ))}
           <CitationRow
@@ -425,11 +433,11 @@ export function Gallery() {
                     }}
                     className={cx('min-w-0 flex-1 truncate', r.unread && 'font-semibold')}
                   >
-                    {r.title} <span className="pl-8 text-fine font-normal text-mute">{r.sub}</span>
+                    {r.title} <span className="pl-8 text-meta font-normal text-mute">{r.sub}</span>
                   </RowButton>
                 </Cell>
-                <Cell className="text-right text-fine text-mute">{r.replies}</Cell>
-                <Cell className="text-right text-fine text-mute">{r.age}</Cell>
+                <Cell className="text-right text-meta text-mute">{r.replies}</Cell>
+                <Cell className="text-right text-meta text-mute">{r.age}</Cell>
                 <Cell>
                   <SaveDot
                     saved={saved.has(i)}
@@ -465,7 +473,7 @@ export function Gallery() {
       <Section title="Empty wording">
         {keys(EMPTY).map((k) => (
           <div key={k} className="grid grid-cols-[96px_minmax(0,1fr)] items-baseline gap-x-8">
-            <span className="text-fine text-mute">{k}</span>
+            <span className="text-code text-mute">{k}</span>
             <span className="text-mute">{EMPTY[k]}</span>
           </div>
         ))}

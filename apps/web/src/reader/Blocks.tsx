@@ -46,8 +46,7 @@ export function Blocks({
   className?: string;
 }) {
   // A reply wraps as the design draws it; only reading text is balanced.
-  // A reply is read as an article is: the same size, with less room between its parts.
-  const read = READ;
+  const read = compact ? '' : READ;
   // The number of each block's first unit. A highlight is stored by its unit's number.
   const first = useMemo(() => firstUnits(blocks).map((unit) => unit + from), [blocks, from]);
   const known = useMemo(() => new Map(links?.map((link) => [link.href, link])), [links]);
@@ -169,7 +168,9 @@ export function Blocks({
                 tabIndex={0}
                 className="overflow-x-auto rounded-5 border border-line"
               >
-                <table className="w-full border-collapse text-read leading-read">
+                <table
+                  className={cx(compact ? '' : 'text-read leading-read', 'w-full border-collapse')}
+                >
                   {block.head && <thead>{row(block.rows[0] ?? [], 0, true)}</thead>}
                   <tbody>
                     {block.rows.slice(headed).map((cells, n) => row(cells, n + headed, false))}
@@ -185,7 +186,7 @@ export function Blocks({
                 // Code scrolls sideways rather than wrapping, so the keyboard must be able to reach it.
                 // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
                 tabIndex={0}
-                className="overflow-x-auto rounded-5 border border-line bg-card p-8 font-mono text-ui leading-read"
+                className="overflow-x-auto rounded-5 border border-line bg-card p-8 font-mono text-sm leading-read"
               >
                 {block.text}
               </pre>
@@ -306,7 +307,7 @@ function Picture({ src, alt }: { src: string; alt: string }) {
   const [failed, setFailed] = useState(false);
   if (failed) {
     return (
-      <p className="rounded-5 border border-line px-8 py-8 text-ui text-mute">
+      <p className="rounded-5 border border-line px-8 py-8 text-note text-mute">
         {alt ? `An image could not be loaded: ${alt}` : 'An image could not be loaded.'}
       </p>
     );

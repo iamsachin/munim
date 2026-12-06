@@ -76,7 +76,7 @@ function Answer({
   return (
     <div
       data-highlight-ask={asked.status === 'answered' ? asked.id : undefined}
-      className="flex max-w-[60ch] flex-col gap-8 text-read leading-prose text-pretty"
+      className="flex max-w-[60ch] flex-col gap-8 text-prose leading-prose text-pretty"
     >
       {lines.map((line, unit) => (
         <p key={unit} data-unit={unit}>
@@ -106,15 +106,15 @@ function Exchange({
 }) {
   return (
     <>
-      <div className="max-w-4/5 self-end rounded-8 bg-card px-16 py-8 text-read">
+      <div className="max-w-4/5 self-end rounded-8 bg-card px-16 py-8 text-prose">
         {asked.question}
       </div>
       <Card tone="ai" className="gap-8">
         <div className="flex items-center gap-8">
           <AiBadge />
-          {!plain && <span className="text-fine text-mute">{FROM[asked.scope]}</span>}
+          {!plain && <span className="text-code text-mute">{FROM[asked.scope]}</span>}
           {asked.status === 'pending' && asked.answer && (
-            <span role="status" className="text-fine text-mute">
+            <span role="status" className="text-code text-mute">
               · writing
             </span>
           )}
@@ -122,9 +122,9 @@ function Exchange({
         {asked.answer ? (
           <Answer asked={asked} highlights={highlights} plain={plain} />
         ) : asked.problem ? (
-          <div className="text-read leading-prose text-pretty">{asked.problem}</div>
+          <div className="text-prose leading-prose text-pretty">{asked.problem}</div>
         ) : (
-          <div role="status" className="text-read text-mute">
+          <div role="status" className="text-prose text-mute">
             Waiting for the answer.
           </div>
         )}
@@ -227,7 +227,7 @@ export function Ask() {
   return (
     <main className="flex min-h-0 flex-1 flex-col">
       <ScreenHeader title="Ask" before={<AiBadge />}>
-        <span className="mr-4 text-ui text-mute">Ask about</span>
+        <span className="mr-4 text-sm text-mute">Ask about</span>
         {SCOPES.map((s) => (
           <Chip
             key={s}
@@ -284,13 +284,13 @@ export function Ask() {
                         className="min-w-0 flex-1 truncate"
                       >
                         {about?.title ?? group[0]?.question}{' '}
-                        <span className="pl-8 text-fine text-mute">
+                        <span className="pl-8 text-meta text-mute">
                           {about?.origin ?? (group[0] && FROM[group[0].scope])}
                         </span>
                       </RowButton>
                     </Cell>
-                    <Cell className="text-right text-fine text-mute">{messages}</Cell>
-                    <Cell className="text-right text-fine text-mute">
+                    <Cell className="text-right text-meta text-mute">{messages}</Cell>
+                    <Cell className="text-right text-meta text-mute">
                       {age(group.at(-1)?.asked_at ?? '', now)}
                     </Cell>
                   </TableRow>
@@ -321,7 +321,7 @@ export function Ask() {
           </Table>
           <div className="flex flex-col gap-8 border-t border-line px-16 py-8">
             {unsent.map((question, n) => (
-              <div key={n} role="alert" className="text-ui text-a3">
+              <div key={n} role="alert" className="text-note text-a3">
                 “{question}” could not be sent. Ask it again.
               </div>
             ))}
@@ -353,7 +353,7 @@ export function Ask() {
           {first && last && (
             <>
               {/* What it is about, if it is about an item, and the way to remove it. */}
-              <div className="flex items-center gap-8 text-fine text-mute">
+              <div className="flex items-center gap-8 text-meta text-mute">
                 {first.about && (
                   <>
                     <SourceTag src={first.about.source} icon={first.about.icon} inheritSize />

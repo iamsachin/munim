@@ -3,12 +3,12 @@ import { cx } from './cx';
 
 /** Ghost sizes, named by the prototype's padding. `stretch` fills the height of the input beside it. */
 const GHOST = {
-  sm: 'px-8 py-4 text-ui font-semibold',
-  md: 'px-8 py-4 text-ui font-semibold',
-  lg: 'px-8 py-4 text-ui font-semibold',
-  mdw: 'px-16 py-4 text-ui font-semibold',
-  lgw: 'px-16 py-4 text-ui font-semibold',
-  stretch: 'px-8 text-ui font-semibold',
+  sm: 'px-8 py-4 text-sm font-semibold',
+  md: 'px-8 py-4 text-sm font-semibold',
+  lg: 'px-8 py-4 text-sm font-semibold',
+  mdw: 'px-16 py-4 text-sm font-semibold',
+  lgw: 'px-16 py-4 text-sm font-semibold',
+  stretch: 'px-8 text-note font-semibold',
 };
 
 interface Style {
@@ -44,10 +44,10 @@ export function buttonClass({
     variant === 'primary' &&
       cx(
         'bg-accent font-semibold text-bg not-disabled:hover:brightness-108',
-        compact ? 'px-16 py-4 text-ui' : 'px-16 py-8 text-ui',
+        compact ? 'px-16 py-4 text-sm' : 'px-16 py-8 text-btn',
       ),
     variant === 'accent' &&
-      'border border-accent px-16 text-ui font-semibold text-accent not-disabled:hover:bg-accent/14',
+      'border border-accent px-16 text-note font-semibold text-accent not-disabled:hover:bg-accent/14',
   );
 }
 

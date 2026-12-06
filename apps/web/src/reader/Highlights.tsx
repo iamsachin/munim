@@ -22,7 +22,7 @@ export function Highlights() {
   return (
     <main className="flex min-h-0 flex-1 flex-col">
       <ScreenHeader title="Highlights">
-        <span className="text-ui text-mute">
+        <span className="text-note text-mute">
           Select text in any article, comment or answer to highlight it.
         </span>
       </ScreenHeader>
@@ -76,7 +76,7 @@ export function Highlights() {
               ) : (
                 h.note && <div className="break-words text-mute">Note: {h.note}</div>
               )}
-              <div className="flex items-baseline gap-8 text-fine text-mute">
+              <div className="flex items-baseline gap-8 text-meta text-mute">
                 {/* A passage of an answer is the model's words, and is marked as such. */}
                 {h.source ? <SourceTag src={h.source} icon={h.icon} /> : <AiBadge />}
                 <span className="min-w-0 truncate">

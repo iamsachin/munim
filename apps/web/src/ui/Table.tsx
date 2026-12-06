@@ -16,7 +16,7 @@ export function TableHeader({ className, ...rest }: ComponentProps<'div'>) {
     <div
       role="row"
       className={cx(
-        'grid items-end gap-x-16 border-b border-line px-16 py-8 font-semibold text-mute',
+        'grid items-end gap-x-16 border-b border-line px-16 py-8 text-sm font-semibold text-mute',
         className,
       )}
       {...rest}
