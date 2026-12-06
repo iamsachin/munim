@@ -90,6 +90,11 @@ struct Theme {
     let aiFill, aiLine, mark, found: Color
     let rowPadding: CGFloat
 
+    /// The line between a list's rows. iOS keeps a separator's colour when the theme is changed
+    /// (found 2026-12-06: the dark theme's lines in the light one), so this one follows the
+    /// system's light or dark itself, which the app sets from the owner's choice.
+    static let rule = Color(uiColor: UIColor { $0.userInterfaceStyle == .light ? UIColor(Theme(light: true).line) : UIColor(Theme().line) })
+
     init(light: Bool = false, accent: Accent = .amber, density: Density = .comfortable) {
         func gray(_ dark: Double, _ lit: Double) -> Oklch { Oklch(light ? lit : dark, 0.008, 255) }
         func tone(_ dark: Double, _ chroma: Double, _ hue: Double) -> Oklch { Oklch(light ? 0.45 : dark, chroma, hue) }

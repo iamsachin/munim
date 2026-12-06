@@ -26,7 +26,7 @@ struct SettingsView: View {
                     SectionLabel("Your Munim")
                 }
                 .listRowBackground(theme.panel)
-                .listRowSeparatorTint(theme.line)
+                .listRowSeparatorTint(Theme.rule)
 
                 Section {
                     NavigationLink("Connections") { ConnectionsView() }
@@ -37,7 +37,7 @@ struct SettingsView: View {
                     SectionLabel("Sources, AI and security")
                 }
                 .listRowBackground(theme.panel)
-                .listRowSeparatorTint(theme.line)
+                .listRowSeparatorTint(Theme.rule)
 
                 Section {
                     Picker("Theme", selection: $look.light) {
@@ -72,7 +72,7 @@ struct SettingsView: View {
                     Text("Kept on this iPhone only. Text follows the size you set in iOS.")
                 }
                 .listRowBackground(theme.panel)
-                .listRowSeparatorTint(theme.line)
+                .listRowSeparatorTint(Theme.rule)
 
                 Section {
                     ForEach(devices ?? [], id: \.id) { device in
@@ -119,14 +119,14 @@ struct SettingsView: View {
                     SectionLabel("Signed in on")
                 }
                 .listRowBackground(theme.panel)
-                .listRowSeparatorTint(theme.line)
+                .listRowSeparatorTint(Theme.rule)
 
                 Section {
                     Button("Sign out") { Task { await session.signOut() } }
                     Button("Use another server", action: session.forget).tint(theme.a3)
                 }
                 .listRowBackground(theme.panel)
-                .listRowSeparatorTint(theme.line)
+                .listRowSeparatorTint(Theme.rule)
             }
             .font(.sans(16))
             .scrollContentBackground(.hidden)

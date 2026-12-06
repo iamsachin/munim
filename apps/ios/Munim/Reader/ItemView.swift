@@ -439,6 +439,9 @@ struct ItemView: View {
             .foregroundStyle(theme.accent)
             .padding(.horizontal, 8)
             .frame(minHeight: 56)
+            // The glass alone let the text behind it through, tangled with the words (found on
+            // the simulator, 2026-12-06), so it has the panel's colour under it.
+            .background(theme.panel.opacity(0.9), in: .capsule)
             .glassEffect(.regular, in: .capsule)
             .padding(.horizontal, 36)
             .padding(.bottom, 2)

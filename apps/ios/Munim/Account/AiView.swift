@@ -136,7 +136,7 @@ struct AiView: View {
             }
         }
         .listRowBackground(theme.panel)
-        .listRowSeparatorTint(theme.line)
+        .listRowSeparatorTint(Theme.rule)
     }
 
     /// Which models can be chosen are the ones each provider listed for the owner's key.
@@ -171,7 +171,7 @@ struct AiView: View {
             Text("A feature without a model is off. Nothing is summarised automatically: Ask runs only when you send a question.")
         }
         .listRowBackground(theme.panel)
-        .listRowSeparatorTint(theme.line)
+        .listRowSeparatorTint(Theme.rule)
     }
 
     /// The models in use, each with the price of a million tokens in and out, as the owner enters it.
@@ -220,7 +220,7 @@ struct AiView: View {
             Text("Providers do not say what a model costs anywhere Munim can read it. Enter the price of a million tokens for each model in use, from its provider's pricing page. A model without a price still runs, but its cost is not counted and the limit cannot stop it.")
         }
         .listRowBackground(theme.panel)
-        .listRowSeparatorTint(theme.line)
+        .listRowSeparatorTint(Theme.rule)
     }
 
     private var spending: some View {
@@ -250,7 +250,7 @@ struct AiView: View {
             Text(limit?.limit == nil ? "No limit. AI keeps running whatever it costs." : "AI pauses when this month's cost reaches the limit.")
         }
         .listRowBackground(theme.panel)
-        .listRowSeparatorTint(theme.line)
+        .listRowSeparatorTint(Theme.rule)
     }
 
     private var used: some View {
@@ -284,6 +284,6 @@ struct AiView: View {
             Text("A call costs its tokens at the price entered for its model when the call was made.")
         }
         .listRowBackground(theme.panel)
-        .listRowSeparatorTint(theme.line)
+        .listRowSeparatorTint(Theme.rule)
     }
 }

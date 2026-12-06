@@ -82,7 +82,7 @@ struct SecurityView: View {
             SectionLabel("Encryption")
         }
         .listRowBackground(theme.panel)
-        .listRowSeparatorTint(theme.line)
+        .listRowSeparatorTint(Theme.rule)
     }
 
     @ViewBuilder private var signIn: some View {
@@ -120,7 +120,7 @@ struct SecurityView: View {
             if !byCode { Text(lock?.minutes == nil ? "Munim stays open until you sign out." : "Time without activity, on every device.") }
         }
         .listRowBackground(theme.panel)
-        .listRowSeparatorTint(theme.line)
+        .listRowSeparatorTint(Theme.rule)
     }
 
     private var data: some View {
@@ -138,7 +138,7 @@ struct SecurityView: View {
             Text("Export downloads everything Munim holds as an archive of JSON and text files, except the API keys you gave it. Deleting removes every feed, item, highlight, connection and API key, after you confirm with \(byCode ? "a code made for it" : "your passphrase"). Your \(byCode ? "devices stay" : "passphrase and devices stay").")
         }
         .listRowBackground(theme.panel)
-        .listRowSeparatorTint(theme.line)
+        .listRowSeparatorTint(Theme.rule)
     }
 
     /// Asks the server for the archive, which arrives as a file, and offers it to the share sheet.

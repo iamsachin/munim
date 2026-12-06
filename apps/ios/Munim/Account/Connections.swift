@@ -46,7 +46,7 @@ struct ConnectionsView: View {
                 }
             }
             .listRowBackground(theme.panel)
-            .listRowSeparatorTint(theme.line)
+            .listRowSeparatorTint(Theme.rule)
 
             // Modules that are planned and not designed yet: said, and nothing to press.
             Section {
@@ -57,7 +57,7 @@ struct ConnectionsView: View {
                 SectionLabel("Later modules")
             }
             .listRowBackground(theme.panel)
-            .listRowSeparatorTint(theme.line)
+            .listRowSeparatorTint(Theme.rule)
         }
         .font(.sans(16))
         .scrollContentBackground(.hidden)
@@ -226,7 +226,7 @@ struct NewslettersView: View {
                     SectionLabel("Your newsletter address")
                 }
                 .listRowBackground(theme.panel)
-                .listRowSeparatorTint(theme.line)
+                .listRowSeparatorTint(Theme.rule)
 
                 if state.setUp {
                     Section {
@@ -238,7 +238,7 @@ struct NewslettersView: View {
                         SectionLabel("Senders")
                     }
                     .listRowBackground(theme.panel)
-                    .listRowSeparatorTint(theme.line)
+                    .listRowSeparatorTint(Theme.rule)
                 }
             } else {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 80).listRowBackground(theme.bg)
