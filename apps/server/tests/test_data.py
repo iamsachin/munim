@@ -106,6 +106,7 @@ def test_the_export_holds_everything_the_owner_put_in_and_no_secrets(filled: Cli
             "asked": None,
             "quote": "Incremental",
             "note": "Check this.",
+            "tags": [],
             "created_at": read("highlights.json")[0]["created_at"],
         }
     ]

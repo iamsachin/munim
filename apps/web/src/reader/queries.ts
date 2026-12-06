@@ -141,6 +141,41 @@ function useHighlightChange<In, Out>(mutationFn: (input: In) => Promise<Out>) {
   });
 }
 export const useAddHighlight = () => useHighlightChange(api.addHighlight);
+/** A highlight's own tags. The list of tags follows, since one may be new or gone. */
+export function useTagHighlight() {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: api.tagHighlight,
+    onSuccess: () =>
+      Promise.all(
+        ['highlights', 'tags'].map((key) => queries.invalidateQueries({ queryKey: [key] })),
+      ),
+  });
+}
+
+/** Every tag in use, with how much is under each: the sidebar's rows and what a field offers. */
+export const useTags = () => useQuery({ queryKey: ['tags'], queryFn: api.tags });
+
+/**
+ * Sets an item's tags. The item as the server now has it goes into the lists and the open
+ * item that hold it; the tags, each tag's own list, and the feeds (a tagged article outlives
+ * its feed) are asked for again.
+ */
+export function useTagItem() {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: api.tagItem,
+    onSuccess: (item) => {
+      queries.setQueriesData<ItemDetail>(
+        { queryKey: ['item', item.id] },
+        (open) => open && { ...open, ...item },
+      );
+      return Promise.all(
+        ['tags', 'items', 'feeds'].map((key) => queries.invalidateQueries({ queryKey: [key] })),
+      );
+    },
+  });
+}
 export const useNoteHighlight = () => useHighlightChange(api.noteHighlight);
 export const useRemoveHighlight = () => useHighlightChange(api.removeHighlight);
 

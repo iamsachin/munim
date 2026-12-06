@@ -530,6 +530,67 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/tags': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Tags
+     * @description Every tag in use, by name, with how many items and highlights have it.
+     */
+    get: operations['reader_api_list_tags'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/items/{item_id}/tags': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Tag Item
+     * @description Sets an item's tags. A tag is made when it is first used, in lower case, and removed
+     *     when nothing has it any more.
+     */
+    put: operations['reader_api_tag_item'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/highlights/{highlight_id}/tags': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Tag Highlight
+     * @description Sets a highlight's own tags, which are apart from its item's.
+     */
+    put: operations['reader_api_tag_highlight'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/items/{item_id}/highlights': {
     parameters: {
       query?: never;
@@ -1206,6 +1267,8 @@ export interface components {
     ItemOut: {
       /** Id */
       id: number;
+      /** Tags */
+      tags: string[];
       /**
        * Source
        * @enum {string}
@@ -1344,6 +1407,8 @@ export interface components {
     ItemDetail: {
       /** Id */
       id: number;
+      /** Tags */
+      tags: string[];
       /**
        * Source
        * @enum {string}
@@ -1566,6 +1631,8 @@ export interface components {
        * Format: date-time
        */
       created_at: string;
+      /** Tags */
+      tags: string[];
       /** Item Id */
       item_id: number | null;
       /** Ask Id */
@@ -1578,6 +1645,26 @@ export interface components {
       origin: string;
       /** Icon */
       icon: string | null;
+    };
+    /**
+     * TagOut
+     * @description A tag, and how much is filed under it.
+     */
+    TagOut: {
+      /** Name */
+      name: string;
+      /** Items */
+      items: number;
+      /** Highlights */
+      highlights: number;
+    };
+    /**
+     * TagsIn
+     * @description The tags a thing is to have: all of them, so that leaving one out removes it.
+     */
+    TagsIn: {
+      /** Tags */
+      tags: string[];
     };
     /** HighlightIn */
     HighlightIn: {
@@ -2943,6 +3030,7 @@ export interface operations {
         show?: 'all' | 'unread' | 'saved' | 'later' | 'started';
         source?: ('X' | 'HN' | 'YT' | 'RSS' | 'WEB' | 'NL') | null;
         feed?: number | null;
+        tag?: string | null;
         q?: string;
         limit?: number;
       };
@@ -3010,6 +3098,78 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HighlightOut'][];
+        };
+      };
+    };
+  };
+  reader_api_list_tags: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TagOut'][];
+        };
+      };
+    };
+  };
+  reader_api_tag_item: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        item_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TagsIn'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ItemOut'];
+        };
+      };
+    };
+  };
+  reader_api_tag_highlight: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        highlight_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TagsIn'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HighlightOut'];
         };
       };
     };

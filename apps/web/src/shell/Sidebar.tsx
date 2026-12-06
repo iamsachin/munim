@@ -1,4 +1,5 @@
-import { useCounts, useFeeds } from '../reader/queries';
+import { useCounts, useFeeds, useTags } from '../reader/queries';
+import { tagPlace } from '../reader/Tags';
 import { SOURCES, type Source } from '../ui/atoms';
 import { NavRow } from '../ui/NavRow';
 import { Brand } from './Brand';
@@ -79,6 +80,7 @@ function Fold({
 
 export function Sidebar({ onCommands }: { onCommands: () => void }) {
   const feeds = useFeeds();
+  const tags = useTags();
   // Undefined until the server answers: a row then shows no number rather than a wrong one.
   const counts = useCounts().data;
   return (
@@ -117,6 +119,19 @@ export function Sidebar({ onCommands }: { onCommands: () => void }) {
               to="/rss"
             />
           </Fold>
+          {/* Each tag is a view of what is under it. There is no row until there is a tag. */}
+          {tags.data && tags.data.length > 0 && (
+            <Fold name="tags" label="Tags" inside={['/tags/']}>
+              {tags.data.map((tag) => (
+                <NavRow
+                  key={tag.name}
+                  name={tag.name}
+                  count={tag.items + tag.highlights}
+                  to={tagPlace(tag.name)}
+                />
+              ))}
+            </Fold>
+          )}
           <Fold name="settings" label="Settings" inside={SETTINGS}>
             <NavRow name="Connections" to="/connections" />
             <NavRow name="AI" to="/ai" />

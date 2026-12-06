@@ -1280,14 +1280,14 @@ test('rss: adding a feed opens it; an address that is not a feed says so', async
   await open(page, '/rss');
   const field = page.getByLabel('Feed URL');
   await field.fill('https://example.com/a-page');
-  await page.getByRole('button', { name: 'Add' }).click();
+  await page.getByRole('button', { name: 'Add feed' }).click();
   await expect(page.getByRole('alert')).toHaveText('That address is not an RSS or Atom feed.');
   await expect(page).toHaveScreenshot('rss-add-problem-dark.png');
   expect(await axeFailures(page)).toEqual([]);
 
   await field.fill('https://example.com/feed.xml');
   await expect(page.getByRole('alert')).toBeHidden();
-  await page.getByRole('button', { name: 'Add' }).click();
+  await page.getByRole('button', { name: 'Add feed' }).click();
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('The first example');
   await expect(page.getByRole('button', { name: /^Example Feed/ })).toHaveAttribute(
     'aria-current',
@@ -1297,7 +1297,7 @@ test('rss: adding a feed opens it; an address that is not a feed says so', async
   await expect(page.getByRole('link', { name: /^RSS/ })).toHaveText(/8$/);
 
   await field.fill('https://example.com/feed.xml');
-  await page.getByRole('button', { name: 'Add' }).click();
+  await page.getByRole('button', { name: 'Add feed' }).click();
   await expect(page.getByRole('alert')).toHaveText('That feed is already here.');
   // The complaint goes away when another feed is chosen.
   await page.getByRole('button', { name: /^Wire Notes/ }).click();
@@ -3028,6 +3028,83 @@ test('table: in the light theme', async ({ page }) => {
     page.getByRole('complementary', { name: 'Thread' }).getByRole('table'),
   ).toBeVisible();
   await expect(page).toHaveScreenshot('table-light.png');
+  expect(await axeFailures(page)).toEqual([]);
+});
+
+test('tags: an item is tagged where it is read, and each tag is a view of what is under it', async ({
+  page,
+}) => {
+  await open(page, '/stream');
+  const thread = page.getByRole('complementary', { name: 'Thread' });
+  // The sidebar's group of tags, which is there only when there is a tag.
+  const sidebar = page.locator('details').filter({ hasText: 'Tags' });
+  // No tag yet: the sidebar has no Tags, and the item offers to add one.
+  await expect(sidebar).toHaveCount(0);
+  await thread.getByRole('button', { name: 'Add tag', exact: true }).click();
+  const field = thread.getByRole('combobox', { name: /^Tag/ });
+  await expect(field).toBeFocused();
+
+  // The button is live with nothing typed, and says what is missing.
+  await thread.getByRole('button', { name: 'Add tag', exact: true }).click();
+  await expect(thread.getByRole('alert')).toHaveText('Type a tag first.');
+  // A tag is kept in lower case; a second is added without the field going away.
+  await field.fill('Reading Later');
+  await field.press('Enter');
+  await expect(thread.getByRole('link', { name: 'reading later' })).toBeVisible();
+  await field.fill('sync');
+  await field.press('Enter');
+  await expect(thread.getByRole('link', { name: 'sync', exact: true })).toBeVisible();
+  await expect(page).toHaveScreenshot('stream-tags-adding-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+  await thread.getByRole('button', { name: 'Done' }).click();
+  await expect(field).toHaveCount(0);
+
+  // The sidebar now lists them, each with how much is under it; one is taken off again.
+  await sidebar.locator('summary').click();
+  await expect(sidebar.getByRole('link', { name: /^sync/ })).toBeVisible();
+  await thread.getByRole('button', { name: 'Remove tag sync' }).click();
+  await expect(sidebar.getByRole('link', { name: /^sync/ })).toHaveCount(0);
+
+  // A tag leads to its own screen: the items that have it.
+  await thread.getByRole('link', { name: 'reading later' }).click();
+  await expect(page).toHaveURL(/\/tags\/reading%20later$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'reading later' })).toBeVisible();
+  const tagged = page.getByRole('table', { name: 'Items tagged reading later' });
+  await expect(tagged.getByRole('row')).toHaveCount(2);
+  await expect(tagged.getByRole('link')).toHaveText(FAKE_ITEMS[0]?.title ?? '');
+});
+
+test('tags: a highlight has tags of its own, and a tag shows its items and its highlights', async ({
+  page,
+}) => {
+  const server = await open(page, '/highlights');
+  // A highlight is tagged where highlights are listed.
+  const card = page.locator('section').filter({ hasText: 'Chunking by reply tree' });
+  await card.getByRole('button', { name: /^Add tag to/ }).click();
+  await card.getByRole('combobox', { name: /^Tag for/ }).fill('threads');
+  await card.getByRole('button', { name: 'Add tag', exact: true }).click();
+  await expect(card.getByRole('link', { name: 'threads' })).toBeVisible();
+
+  // A tag with an item and a highlight under it shows both.
+  server.hasTags(FAKE_ITEMS[2]?.id ?? 0, ['threads'], 'Chunking by reply tree');
+  await page.goto('/tags/threads');
+  await expect(page.getByRole('table').getByRole('link')).toHaveText(FAKE_ITEMS[2]?.title ?? '');
+  await expect(page.getByRole('heading', { level: 2, name: 'Highlights' })).toBeVisible();
+  await expect(page.getByText('Chunking by reply tree beats chunking by length.')).toBeVisible();
+  await expect(page).toHaveScreenshot('tag-screen-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  // A tag nothing has says so.
+  await page.goto('/tags/nothing');
+  await expect(page.getByText('Nothing has this tag.')).toBeVisible();
+});
+
+test('tags: the tag screen in the light theme', async ({ page }) => {
+  const server = await open(page, '/stream', 'Light');
+  server.hasTags(FAKE_ITEMS[2]?.id ?? 0, ['threads'], 'Chunking by reply tree');
+  await page.goto('/tags/threads');
+  await expect(page.getByText('Chunking by reply tree beats chunking by length.')).toBeVisible();
+  await expect(page).toHaveScreenshot('tag-screen-light.png');
   expect(await axeFailures(page)).toEqual([]);
 });
 

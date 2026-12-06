@@ -7,6 +7,7 @@ export type LockMinutes = Schemas['LockSettings']['minutes'];
 export type Feed = Schemas['FeedOut'];
 export type Item = Schemas['ItemOut'];
 export type ItemDetail = Schemas['ItemDetail'];
+export type Tag = Schemas['TagOut'];
 export type ItemPatch = Schemas['ItemPatch'];
 export type Counts = Schemas['Counts'];
 export type Connection = Schemas['ConnectionOut'];
@@ -39,6 +40,8 @@ export interface ItemQuery {
   show?: 'all' | 'unread' | 'saved' | 'later' | 'started';
   source?: Item['source'];
   feed?: number;
+  /** Only what has this tag. */
+  tag?: string;
   q?: string;
   /** How many at most. A list exactly this long may have more. */
   limit?: number;
@@ -139,6 +142,12 @@ export const api = {
     call<ItemDetail>('GET', `items/${String(id)}${q && `?q=${encodeURIComponent(q)}`}`),
   changeItem: (id: number, patch: ItemPatch) => call<Item>('PATCH', `items/${String(id)}`, patch),
   counts: () => call<Counts>('GET', 'counts'),
+  tags: () => call<Tag[]>('GET', 'tags'),
+  /** Sets all of an item's tags: one left out is removed. */
+  tagItem: ({ id, tags }: { id: number; tags: string[] }) =>
+    call<Item>('PUT', `items/${String(id)}/tags`, { tags } satisfies Schemas['TagsIn']),
+  tagHighlight: ({ id, tags }: { id: number; tags: string[] }) =>
+    call<Highlight>('PUT', `highlights/${String(id)}/tags`, { tags } satisfies Schemas['TagsIn']),
   highlights: () => call<Highlight[]>('GET', 'highlights'),
   /** `of` is what the passage is in: an item ("items/3") or an answer ("asks/5"). */
   addHighlight: ({ of, ...place }: Schemas['HighlightIn'] & { of: string }) =>

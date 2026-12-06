@@ -2,7 +2,8 @@
 
 Until then nothing fetched was ever removed. An item goes once Munim has held it a year, counted
 from when it arrived and not from when it was published, and only if the owner never did
-anything with it. Kept for ever: what they saved or put on Read later, what they highlighted,
+anything with it. Kept for ever: what they saved or put on Read later, what they highlighted
+or tagged,
 what they began and did not finish, what they asked about, what an answer or a digest was given
 or names, and what a watch matched. A page they saved and an email are never removed here: the
 owner put the one in, and the other cannot be fetched again.
@@ -48,6 +49,7 @@ def remove() -> int:
             saved_at=None,
             later_at=None,
             highlights=None,
+            tags=None,
             asks=None,
             matches=None,
         )

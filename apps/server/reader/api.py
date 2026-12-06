@@ -32,6 +32,7 @@ from reader import (
     pages,
     previews,
     search,
+    tags,
     tasks,
     watches,
     x,
@@ -102,6 +103,8 @@ class ItemOut(Schema):
     """An item as a row in a list."""
 
     id: int
+    # The owner's tags for it, by name.
+    tags: list[str]
     source: SourceCode
     title: str
     # Where it came from: the feed, subreddit, channel or account.
@@ -240,6 +243,8 @@ class HighlightOut(HighlightPlace):
 
     note: str
     created_at: datetime
+    # The owner's tags for the highlight itself, by name.
+    tags: list[str]
     # One of these two: the item it is in, or the question whose answer it is in.
     item_id: int | None
     ask_id: int | None
@@ -400,11 +405,18 @@ def _row(item: Item) -> dict[str, Any]:
         "later_at": item.later_at,
         "media": item.media or None,
         "thumb": _thumb(item),
+        # From what was fetched with the row, where a list asked for them all at once.
+        "tags": sorted(tag.name for tag in item.tags.all()),
     }
 
 
 # An article the owner has done something with. These outlive their feed.
-_KEPT = Q(saved_at__isnull=False) | Q(later_at__isnull=False) | Q(highlights__isnull=False)
+_KEPT = (
+    Q(saved_at__isnull=False)
+    | Q(later_at__isnull=False)
+    | Q(highlights__isnull=False)
+    | Q(tags__isnull=False)
+)
 
 
 # The same, counted from a feed: how many articles it has, and how many of them are kept.
@@ -415,7 +427,8 @@ _COUNTED = Feed.objects.annotate(
         distinct=True,
         filter=Q(items__saved_at__isnull=False)
         | Q(items__later_at__isnull=False)
-        | Q(items__highlights__isnull=False),
+        | Q(items__highlights__isnull=False)
+        | Q(items__tags__isnull=False),
     ),
 )
 
@@ -544,6 +557,7 @@ def list_items(
     show: Literal["all", "unread", "saved", "later", "started"] = "all",
     source: SourceCode | None = None,
     feed: int | None = None,
+    tag: str | None = None,
     q: str = "",
     limit: int = MAX_ITEMS,
 ) -> list[ItemOut]:
@@ -552,7 +566,13 @@ def list_items(
     back: a list that is exactly that long may have more, which a larger `limit` asks for."""
     # A row shows none of an item's replies; left in, they are most of what is read from
     # the database (a discussion's is hundreds of kilobytes).
-    items = Item.objects.select_related("feed").defer("comments", "search", "folded")
+    items = (
+        Item.objects.select_related("feed")
+        .prefetch_related("tags")
+        .defer("comments", "search", "folded")
+    )
+    if tag is not None:
+        items = items.filter(tags__name=tag)
     if show == "unread":
         items = items.filter(read_at__isnull=True)
     elif show == "saved":
@@ -828,6 +848,7 @@ def _highlight(highlight: Highlight) -> HighlightOut:
         quote=highlight.quote,
         note=highlight.note,
         created_at=highlight.created_at,
+        tags=sorted(tag.name for tag in highlight.tags.all()),
         item_id=highlight.item_id,
         ask_id=highlight.ask_id,
         source=item.source if item else None,  # type: ignore[arg-type]
@@ -846,7 +867,48 @@ _HIGHLIGHTS = Highlight.objects.select_related("item__feed", "ask").defer(
 @router.get("/highlights", response=list[HighlightOut])
 def list_highlights(request: HttpRequest) -> list[HighlightOut]:
     """Every highlight, newest first."""
-    return [_highlight(h) for h in _HIGHLIGHTS.all()]
+    return [_highlight(h) for h in _HIGHLIGHTS.prefetch_related("tags")]
+
+
+class TagOut(Schema):
+    """A tag, and how much is filed under it."""
+
+    name: str
+    items: int
+    highlights: int
+
+
+# Named here: inside the class below, `tags` is the field and not the module.
+_TagName = Annotated[str, Field(max_length=tags.LONGEST)]
+
+
+class TagsIn(Schema):
+    """The tags a thing is to have: all of them, so that leaving one out removes it."""
+
+    tags: list[_TagName] = Field(max_length=tags.MOST)
+
+
+@router.get("/tags", response=list[TagOut])
+def list_tags(request: HttpRequest) -> list[dict[str, object]]:
+    """Every tag in use, by name, with how many items and highlights have it."""
+    return tags.counted()
+
+
+@router.put("/items/{item_id}/tags", response=ItemOut)
+def tag_item(request: HttpRequest, item_id: int, body: TagsIn) -> ItemOut:
+    """Sets an item's tags. A tag is made when it is first used, in lower case, and removed
+    when nothing has it any more."""
+    item = get_object_or_404(Item.objects.select_related("feed"), pk=item_id)
+    tags.put(item, body.tags)
+    return ItemOut(**_row(item))
+
+
+@router.put("/highlights/{highlight_id}/tags", response=HighlightOut)
+def tag_highlight(request: HttpRequest, highlight_id: int, body: TagsIn) -> HighlightOut:
+    """Sets a highlight's own tags, which are apart from its item's."""
+    highlight = get_object_or_404(_HIGHLIGHTS, pk=highlight_id)
+    tags.put(highlight, body.tags)
+    return _highlight(highlight)
 
 
 def _mark(

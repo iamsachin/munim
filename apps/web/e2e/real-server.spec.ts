@@ -189,11 +189,11 @@ test('a fresh install, from set-up to the admin, against the real server', async
       const field = page.getByLabel('Feed URL');
 
       await field.fill(`${site.url}/a-page`);
-      await page.getByRole('button', { name: 'Add' }).click();
+      await page.getByRole('button', { name: 'Add feed' }).click();
       await expect(page.getByRole('alert')).toHaveText('That address is not an RSS or Atom feed.');
 
       await field.fill(`${site.url}/feed.xml`);
-      await page.getByRole('button', { name: 'Add' }).click();
+      await page.getByRole('button', { name: 'Add feed' }).click();
       await expect(page.getByRole('button', { name: /^Low Tech Notes/ })).toBeVisible();
       await expect(heading(page, 'A year of running my own feed reader')).toBeVisible();
       await expect(page.getByRole('link', { name: /^RSS/ })).toHaveText(/2$/);

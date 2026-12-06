@@ -15,6 +15,7 @@ import { Later } from './reader/Later';
 import { Rss } from './reader/Rss';
 import { Saved } from './reader/Saved';
 import { Stream } from './reader/Stream';
+import { TagScreen } from './reader/TagScreen';
 import { Today } from './reader/Today';
 import { Watches } from './reader/Watches';
 import { Shell } from './shell/Shell';
@@ -61,6 +62,7 @@ export function App() {
         <Route path="digest" element={<DigestScreen />} />
         <Route path="watches" element={<Watches />} />
         <Route path="ask" element={<Ask />} />
+        <Route path="tags/:name" element={<TagScreen />} />
         <Route path="connections" element={<Connections />} />
         <Route path="ai" element={<AiSettings />} />
         <Route path="activity" element={<Activity />} />

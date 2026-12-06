@@ -98,6 +98,17 @@ def reply_key(reply: dict[str, Any]) -> str:
     return f"{reply['who']} {reply['at']}"
 
 
+class Tag(models.Model):
+    """A word the owner files items and highlights under (owner's request, 2026-12-07; see
+    `reader/tags.py`). Kept in lower case, so that one tag is not two by its capitals. One
+    with nothing left under it is removed."""
+
+    name = models.CharField(max_length=40, unique=True)
+
+    def __str__(self) -> str:
+        return self.name
+
+
 # What counts as begun and as finished, of the way down an item (`Item.progress`).
 STARTED, FINISHED = 0.02, 0.98
 
@@ -163,6 +174,8 @@ class Item(models.Model):
     # The replies the owner folded, each named by who wrote it and when (see `reply_key`), so
     # a fold holds when the discussion is fetched again and its replies have moved.
     folded = models.JSONField(default=list, blank=True)
+    # The owner's tags for it. A tagged item is theirs to keep, as a saved one is.
+    tags = models.ManyToManyField(Tag, blank=True, related_name="items")
 
     class Meta:
         ordering = ["-published_at", "-id"]
@@ -214,6 +227,8 @@ class Highlight(models.Model):
     quote = models.TextField()
     note = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    # The owner's tags for the highlight itself, apart from its item's.
+    tags = models.ManyToManyField(Tag, blank=True, related_name="highlights")
 
     class Meta:
         ordering = ["-created_at", "-id"]

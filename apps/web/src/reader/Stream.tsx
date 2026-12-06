@@ -22,6 +22,7 @@ import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { Cell, RowButton, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
 import { AiToolsButton, AskCard } from './AskCard';
 import { LinkedPages } from './LinkedPages';
+import { Tags } from './Tags';
 import { TextSettings, TextSettingsButton } from './TextSettings';
 import { Blocks } from './Blocks';
 import { EMPTY, X_REPLIES } from './copy';
@@ -33,7 +34,16 @@ import { Described } from './Described';
 import { Ending } from './Ending';
 import { GetTranscript } from './GetTranscript';
 import { MediaPreview } from './MediaPreview';
-import { age, TEXTS, useAiTools, useChangeItem, useFoldReply, useItem, useItems } from './queries';
+import {
+  age,
+  TEXTS,
+  useAiTools,
+  useChangeItem,
+  useFoldReply,
+  useItem,
+  useItems,
+  useTagItem,
+} from './queries';
 
 // The first column is the source's icon, with room before it for the dot of an unread row.
 const COLS = 'grid-cols-[32px_minmax(0,1fr)_56px_36px_16px]';
@@ -648,6 +658,7 @@ function Thread({
   }, [item.data, cited?.quote, cited?.reply]);
   const change = useChangeItem();
   const fold = useFoldReply();
+  const tag = useTagItem();
   const ai = useAiTools();
   // The card that sets the text, closed until asked for.
   const [setting, setSetting] = useState(false);
@@ -736,6 +747,12 @@ function Thread({
         </div>
       </div>
       <h2 className="text-title leading-title font-semibold text-pretty">{it.title}</h2>
+      <Tags
+        tags={it.tags}
+        onChange={(tags) => {
+          tag.mutate({ id: it.id, tags });
+        }}
+      />
 
       {ai.shown && <AskCard what={isArticle ? 'article' : 'thread'} item={it.id} />}
       {setting && <TextSettings />}

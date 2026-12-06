@@ -296,11 +296,11 @@ def is_short(video: _Video) -> bool:
 
 def remove_shorts(client: httpx.Client, token: str, everything: bool = False) -> int:
     """Removes the Shorts that were fetched before they were left out, and says how many.
-    Those the owner saved, queued or highlighted are spared unless `everything`: an upgrade
+    Those the owner saved, queued, highlighted or tagged are spared unless `everything`: an upgrade
     must not take away what someone chose to keep. Fifty videos cost one call."""
     here = Item.objects.filter(source=Source.YOUTUBE, feed=None)
     if not everything:
-        here = here.filter(saved_at=None, later_at=None, highlights=None)
+        here = here.filter(saved_at=None, later_at=None, highlights=None, tags=None)
     shorts: list[str] = []
     for ids in _chunks(list(here.values_list("guid", flat=True))):
         body = _get(client, token, "videos", id=",".join(ids), **DETAILS)
