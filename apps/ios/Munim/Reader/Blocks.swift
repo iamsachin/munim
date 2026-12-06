@@ -99,8 +99,11 @@ struct Blocks: View {
     @Environment(\.theme) private var theme
     @Environment(Session.self) private var session
     let blocks: [Block]
-    /// The size of body text: larger for an article than for a reply.
+    @Environment(\.textLook) private var look
+    /// The size of body text as designed: larger for an article than for a reply.
     var size: CGFloat = 17
+    /// That size as the owner reads it, which every measure here is counted from.
+    private var em: CGFloat { size * look.size.scale }
     /// The number of these blocks' first unit, when they are drawn apart from the ones before
     /// them in the same text.
     var firstUnit = 0
@@ -120,7 +123,7 @@ struct Blocks: View {
         let first = blocks.reduce(into: [firstUnit]) { at, block in at.append((at.last ?? 0) + unitsOf([block]).count) }
         // A whole line's height between paragraphs, so that each stands apart from the next
         // (owner's request, 2026-12-06: the text read as one crowded block).
-        VStack(alignment: .leading, spacing: size * 1.05) {
+        VStack(alignment: .leading, spacing: em * 1.05) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { n, block in
                 view(of: block, unit: first[n])
             }
@@ -135,33 +138,33 @@ struct Blocks: View {
             text(spans, unit)
         case .heading(let level, let spans):
             // Clearly larger than the text, and nearer to what it heads than to what came before.
-            text(spans, unit, size: level <= 2 ? size * 1.35 : size * 1.15, heading: true)
-                .padding(.top, size * 1.1)
-                .padding(.bottom, -size * 0.35)
+            text(spans, unit, size: level <= 2 ? em * 1.35 : em * 1.15, heading: true)
+                .padding(.top, em * 1.1)
+                .padding(.bottom, -em * 0.35)
                 .accessibilityAddTraits(.isHeader)
         case .quote(let spans):
             text(spans, unit, quiet: true)
                 .padding(.leading, 14)
                 .overlay(alignment: .leading) { Rectangle().fill(theme.line).frame(width: 2) }
         case .list(let ordered, let items):
-            VStack(alignment: .leading, spacing: size * 0.8) {
+            VStack(alignment: .leading, spacing: em * 0.8) {
                 ForEach(Array(items.enumerated()), id: \.offset) { at, spans in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         // In a column of its own, wide enough for the list's last number, so
                         // that every item's text begins on one line.
-                        Text(ordered ? "\(at + 1)." : "•").font(.sans(size)).foregroundStyle(theme.mute)
+                        Text(ordered ? "\(at + 1)." : "•").font(.sans(em)).foregroundStyle(theme.mute)
                             .monospacedDigit()
-                            .frame(minWidth: size * (ordered && items.count > 9 ? 1.9 : 1.3), alignment: .trailing)
+                            .frame(minWidth: em * (ordered && items.count > 9 ? 1.9 : 1.3), alignment: .trailing)
                         text(spans, unit + at)
                     }
                 }
             }
             // Set in from the text round it.
-            .padding(.leading, size * 0.35)
+            .padding(.leading, em * 0.35)
         case .table(let head, let rows):
             // Each column is as wide as its words need, within limits, and a table wider than
             // the screen moves sideways: squeezed to fit, six columns are a word a line.
-            let small = size * 0.9
+            let small = em * 0.9
             let widths = columnWidths(rows, size: small)
             let whole = widths.reduce(0, +) + CGFloat(widths.count) * 20
             ScrollView(.horizontal) {
@@ -186,7 +189,7 @@ struct Blocks: View {
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(theme.line))
         case .code(let code):
             ScrollView(.horizontal) {
-                Text(code).font(.meta(size * 0.8)).textSelection(.enabled).padding(12)
+                Text(code).font(.meta(em * 0.8)).textSelection(.enabled).padding(12)
             }
             .background(theme.card, in: .rect(cornerRadius: 6))
         case .image(let src, let alt):
@@ -207,7 +210,7 @@ struct Blocks: View {
     private func text(_ spans: [Api.Span], _ unit: Int, size: CGFloat? = nil, quiet: Bool = false, heading: Bool = false) -> some View {
         UnitText(
             spans: spans,
-            size: size ?? self.size,
+            size: size ?? em,
             quiet: quiet,
             heading: heading,
             links: links,
@@ -244,6 +247,7 @@ struct Blocks: View {
 struct Described<Content: View>: View {
     @Environment(\.theme) private var theme
     @State var open = false
+    @Environment(\.textLook) private var look
     var size: CGFloat = 17
     @ViewBuilder var content: Content
 
@@ -255,7 +259,7 @@ struct Described<Content: View>: View {
                 // Laid out whole and cut at four lines, the last fading out rather than cut through.
                 content
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(height: size * 6.4, alignment: .top)
+                    .frame(height: size * look.size.scale * 6.4, alignment: .top)
                     .clipped()
                     .mask(LinearGradient(stops: [.init(color: .black, location: 0.45), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
             }

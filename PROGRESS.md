@@ -130,7 +130,7 @@ What Munim takes from Readwise Reader (owner's decisions, 2026-12-03). Each piec
 - [x] Newsletters: an install with a Resend key and an address collects the mail sent to it every fifteen minutes, as the source "Newsletters"; an email is cleaned of its hidden preview line, tracking pixels, header line and footer; its pictures are fetched as it arrives; senders are listed on Connections, where one can be blocked, or unsubscribed from where it offers the one-click unsubscribe; an email can be removed (approved by the owner, 2026-12-03; not yet run against the real Resend or a real newsletter)
 - [ ] Uploads: PDF and EPUB, read as cleaned text
 - [x] Reading settings on the web: the Text button on an open item sets its font (Sans, Serif, System), size, line spacing and width, for the item's text and its replies, kept in the browser (approved by the owner, 2026-12-06). Reading progress was done on 2026-12-04
-- [ ] Reading settings on the iPhone
+- [x] Reading settings on the iPhone: Aa on an open item opens a sheet with the same four choices, kept on the phone (approved by the owner, 2026-12-06)
 - [ ] A table of contents
 - [ ] Tags and filtered views
 - [ ] An API token and a browser extension that sends the page as the browser shows it

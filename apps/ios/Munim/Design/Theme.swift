@@ -126,6 +126,49 @@ struct Theme {
 
 extension EnvironmentValues {
     @Entry var theme = Theme()
+    /// How an open item's text is set. As designed everywhere but in an open item, which is
+    /// given the owner's choices.
+    @Entry var textLook = TextLook()
+}
+
+/// How an open item's text is set, which is the owner's to choose (2026-12-06, as on the web):
+/// its font, its size, its line spacing and its width. It reaches an item's own text and its
+/// replies and nothing else. `sans` and `normal` are the design's own.
+struct TextLook: Equatable {
+    enum Face: String, CaseIterable, Identifiable {
+        case sans, serif, system
+        var id: Self { self }
+        var name: String { rawValue.capitalized }
+    }
+
+    /// Times the designed sizes, on top of the text size set in iOS.
+    enum Size: String, CaseIterable, Identifiable {
+        case small, normal, large, larger, largest
+        var id: Self { self }
+        var name: String { rawValue.capitalized }
+        var scale: CGFloat { [.small: 0.9, .normal: 1, .large: 1.1, .larger: 1.2, .largest: 4 / 3][self] ?? 1 }
+    }
+
+    /// Added to the room between lines, as a part of the text's size.
+    enum Spacing: String, CaseIterable, Identifiable {
+        case tight, normal, loose
+        var id: Self { self }
+        var name: String { rawValue.capitalized }
+        var lead: CGFloat { [.tight: -0.14, .normal: 0, .loose: 0.2][self] ?? 0 }
+    }
+
+    /// On a phone the width of the text is the margin at either side of it: this is added to it.
+    enum Width: String, CaseIterable, Identifiable {
+        case narrow, normal, wide
+        var id: Self { self }
+        var name: String { rawValue.capitalized }
+        var margin: CGFloat { [.narrow: 16, .normal: 0, .wide: -10][self] ?? 0 }
+    }
+
+    var face = Face.sans
+    var size = Size.normal
+    var spacing = Spacing.normal
+    var width = Width.normal
 }
 
 /// How the owner wants Munim to look. Kept on this iPhone: it depends on the screen in front of them.
@@ -133,11 +176,27 @@ extension EnvironmentValues {
     var light: Bool { didSet { UserDefaults.standard.set(light, forKey: "munim.light") } }
     var accent: Accent { didSet { UserDefaults.standard.set(accent.rawValue, forKey: "munim.accent") } }
     var density: Density { didSet { UserDefaults.standard.set(density.rawValue, forKey: "munim.density") } }
+    var text: TextLook {
+        didSet {
+            let kept = UserDefaults.standard
+            kept.set(text.face.rawValue, forKey: "munim.text.face")
+            kept.set(text.size.rawValue, forKey: "munim.text.size")
+            kept.set(text.spacing.rawValue, forKey: "munim.text.spacing")
+            kept.set(text.width.rawValue, forKey: "munim.text.width")
+        }
+    }
 
     init(_ kept: UserDefaults = .standard) {
         light = kept.bool(forKey: "munim.light")
         accent = Accent(rawValue: kept.string(forKey: "munim.accent") ?? "") ?? .amber
         density = Density(rawValue: kept.string(forKey: "munim.density") ?? "") ?? .comfortable
+        // Anything missing or not a choice is the design's own.
+        text = TextLook(
+            face: .init(rawValue: kept.string(forKey: "munim.text.face") ?? "") ?? .sans,
+            size: .init(rawValue: kept.string(forKey: "munim.text.size") ?? "") ?? .normal,
+            spacing: .init(rawValue: kept.string(forKey: "munim.text.spacing") ?? "") ?? .normal,
+            width: .init(rawValue: kept.string(forKey: "munim.text.width") ?? "") ?? .normal
+        )
     }
 
     var theme: Theme { Theme(light: light, accent: accent, density: density) }
