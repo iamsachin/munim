@@ -92,7 +92,7 @@ struct WatchesView: View {
                             .contentShape(.rect)
                         }
                         .listRowBackground(theme.bg)
-                        .listRowSeparatorTint(theme.line)
+                        .listRowSeparatorTint(Theme.rule)
                     }
                 } header: {
                     SectionLabel("Latest matches")
@@ -161,7 +161,7 @@ struct WatchesView: View {
             }
         }
         .listRowBackground(theme.bg)
-        .listRowSeparatorTint(theme.line)
+        .listRowSeparatorTint(Theme.rule)
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button("Remove", systemImage: "trash") { removing = watch }.tint(theme.a3)
         }

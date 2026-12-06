@@ -83,7 +83,7 @@ struct FeedsView: View {
             .frame(minHeight: 44)
         }
         .listRowBackground(theme.bg)
-        .listRowSeparatorTint(theme.line)
+        .listRowSeparatorTint(Theme.rule)
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button("Remove", systemImage: "trash") { removing = feed }.tint(theme.a3)
         }

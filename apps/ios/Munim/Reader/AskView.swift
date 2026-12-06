@@ -122,7 +122,7 @@ struct AskView: View {
                                 .contentShape(.rect)
                             }
                             .listRowBackground(theme.bg)
-                            .listRowSeparatorTint(theme.line)
+                            .listRowSeparatorTint(Theme.rule)
                         }
                     }
                 } else {
