@@ -66,8 +66,8 @@ struct ConnectionsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
         .task { await load() }
-        .confirmationDialog(asking == .youtube ? "Disconnect YouTube?" : "Forget the X token?", isPresented: Binding { asking != nil } set: { if !$0 { asking = nil } }, titleVisibility: .visible, presenting: asking) { which in
-            Button(which == .youtube ? "Disconnect" : "Forget it", role: .destructive) {
+        .confirmationDialog(asking == .youtube ? "Disconnect YouTube?" : "Disconnect X?", isPresented: Binding { asking != nil } set: { if !$0 { asking = nil } }, titleVisibility: .visible, presenting: asking) { which in
+            Button("Disconnect", role: .destructive) {
                 change {
                     if which == .youtube {
                         youtube = try await $0.readerApiDisconnectYoutube().ok.body.json
@@ -107,8 +107,8 @@ struct ConnectionsView: View {
         HStack(spacing: 12) {
             SourceTag(source: code, icon: ["HN", "YT"].contains(code) ? "/api/sources/\(code)/icon" : nil, size: 20).frame(width: 24)
             VStack(alignment: .leading, spacing: 3) {
-                Text(name).font(.sans(16, .medium)).foregroundStyle(theme.ink)
-                if !facts.isEmpty { Text(facts).font(.mono(12)).foregroundStyle(theme.mute).lineLimit(1) }
+                Text(name).font(.sans(16, .semibold)).foregroundStyle(theme.ink)
+                if !facts.isEmpty { Text(facts).font(.meta(12)).foregroundStyle(theme.mute).lineLimit(1) }
                 if let status {
                     HStack(spacing: 6) {
                         Circle().fill(bad ? theme.a3 : theme.ok).frame(width: 7, height: 7)
@@ -147,10 +147,10 @@ struct ConnectionsView: View {
                 bad: youtube.map { !$0.connected || !$0.problem.isEmpty } ?? false
             )
             if youtube?.connected == true {
-                Button("Disconnect") { asking = .youtube }.font(.sans(15, .medium)).tint(theme.a3).buttonStyle(.borderless)
+                Button("Disconnect YouTube") { asking = .youtube }.font(.sans(15, .semibold)).tint(theme.a3).buttonStyle(.borderless)
             } else if let server = session.server {
                 Text("Signing in to Google is done in a browser, at your Munim's address.").font(.sans(13.5, relativeTo: .footnote)).foregroundStyle(theme.mute)
-                Link("Open Connections in a browser", destination: server.appending(path: "connections")).font(.sans(15, .medium))
+                Link("Open Connections in a browser", destination: server.appending(path: "connections")).font(.sans(15, .semibold))
             }
         }
     }
@@ -165,24 +165,30 @@ struct ConnectionsView: View {
                 bad: x?.problem.isEmpty == false
             )
             if x?.connected == true {
-                Button("Forget token") { asking = .x }.font(.sans(15, .medium)).tint(theme.a3).buttonStyle(.borderless)
+                Button("Disconnect X") { asking = .x }.font(.sans(15, .semibold)).tint(theme.a3).buttonStyle(.borderless)
             } else {
                 Text("Munim reads X only for watches. A keyword or a person you switch on for X is searched there once a day, and at most 10 posts come back. X charges your developer account for each post it returns.")
                     .font(.sans(13.5, relativeTo: .footnote))
                     .foregroundStyle(theme.mute)
-                HStack(spacing: 8) {
-                    SecureField("Bearer Token of your X app", text: $token)
+                Field(label: "Bearer Token", hint: "From your app in X's developer console") {
+                  HStack(spacing: 8) {
+                    SecureField("", text: $token)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .modifier(MunimField())
-                    Button("Save") {
+                        .accessibilityLabel("Bearer Token of your X app")
+                    Button("Save token") {
                         let pasted = token.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !pasted.isEmpty else {
+                            refused = "Paste the Bearer Token"
+                            return
+                        }
                         token = ""
                         change { x = try await $0.readerApiSetXToken(body: .json(.init(token: pasted))).ok.body.json }
                     }
                     .buttonStyle(MunimButton())
-                    .frame(width: 84)
-                    .disabled(token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .frame(width: 118)
+                  }
                 }
             }
         }
@@ -210,9 +216,9 @@ struct NewslettersView: View {
                         Text("Subscribe to newsletters with this address. Each email that arrives at it becomes an item under Newsletters. A blocked sender's later mail is not kept.")
                             .foregroundStyle(theme.mute)
                         HStack {
-                            Text(state.address).font(.mono(15)).textSelection(.enabled).lineLimit(1)
+                            Text(state.address).font(.meta(15)).textSelection(.enabled).lineLimit(1)
                             Spacer()
-                            Button("Copy") { UIPasteboard.general.string = state.address }.buttonStyle(.borderless).font(.sans(15, .medium))
+                            Button("Copy") { UIPasteboard.general.string = state.address }.buttonStyle(.borderless).font(.sans(15, .semibold))
                         }
                         if let refused { StatusLine(text: refused, bad: true) }
                     }
@@ -272,9 +278,9 @@ struct NewslettersView: View {
 
     private func row(_ sender: Api.SenderOut) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(sender.name.isEmpty ? sender.address : sender.name).font(.sans(16, .medium)).foregroundStyle(sender.blocked ? theme.mute : theme.ink)
+            Text(sender.name.isEmpty ? sender.address : sender.name).font(.sans(16, .semibold)).foregroundStyle(sender.blocked ? theme.mute : theme.ink)
             Text([sender.address, "\(sender.emails) \(sender.emails == 1 ? "email" : "emails")", sender.lastAt.map { "\(age(of: $0)) ago" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
-                .font(.mono(12))
+                .font(.meta(12))
                 .foregroundStyle(theme.mute)
                 .lineLimit(1)
             HStack(spacing: 18) {
@@ -289,7 +295,7 @@ struct NewslettersView: View {
                     Button("Unsubscribe") { leaving = sender }.tint(theme.ink)
                 }
             }
-            .font(.sans(15, .medium))
+            .font(.sans(15, .semibold))
             .buttonStyle(.borderless)
         }
         .padding(.vertical, 2)

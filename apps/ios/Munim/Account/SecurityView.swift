@@ -178,17 +178,21 @@ private struct ChangePassphrase: View {
         NavigationStack {
             Form {
                 Section {
-                    SecureField("Current passphrase", text: $current).textContentType(.password)
-                    SecureField("New passphrase", text: $new).textContentType(.newPassword)
-                    SecureField("Repeat new passphrase", text: $again).textContentType(.newPassword)
-                } footer: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("At least 12 characters. A few unrelated words work well.")
-                        if let refused {
-                            StatusLine(text: refused.waitSeconds.map { "\(refused.detail) Try again in \($0) seconds." } ?? refused.detail, bad: true)
-                        } else if !again.isEmpty, again != new {
-                            StatusLine(text: "The two do not match.", bad: true)
-                        }
+                    Field(label: "Current passphrase") {
+                        SecureField("", text: $current).textContentType(.password).accessibilityLabel("Current passphrase")
+                    }
+                    Field(label: "New passphrase", hint: "At least 12 characters. A few unrelated words work well") {
+                        SecureField("", text: $new).textContentType(.newPassword).accessibilityLabel("New passphrase")
+                    }
+                    Field(label: "Repeat new passphrase") {
+                        SecureField("", text: $again).textContentType(.newPassword).accessibilityLabel("Repeat new passphrase")
+                    }
+                } header: {
+                    // What went wrong is said above the fields, where the keyboard does not cover it.
+                    if let refused {
+                        StatusLine(text: refused.waitSeconds.map { "\(refused.detail) Try again in \($0) seconds." } ?? refused.detail, bad: true).textCase(nil)
+                    } else if !again.isEmpty, again != new {
+                        StatusLine(text: "The two do not match.", bad: true).textCase(nil)
                     }
                 }
                 .listRowBackground(theme.panel)
@@ -201,6 +205,15 @@ private struct ChangePassphrase: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Change") {
+                        // Always live: pressed with something missing, it says what.
+                        guard !current.isEmpty, !new.isEmpty else {
+                            refused = Refused(status: 0, detail: "Type your current passphrase, and the new one twice")
+                            return
+                        }
+                        guard new == again else {
+                            refused = Refused(status: 0, detail: "The two do not match.")
+                            return
+                        }
                         busy = true
                         Task {
                             do {
@@ -213,7 +226,7 @@ private struct ChangePassphrase: View {
                             busy = false
                         }
                     }
-                    .disabled(busy || current.isEmpty || new.isEmpty || new != again)
+                    .disabled(busy)
                 }
             }
         }
@@ -238,10 +251,12 @@ private struct DeleteAll: View {
         NavigationStack {
             Form {
                 Section {
-                    if byCode {
-                        TextField("Code", text: $secret).keyboardType(.numberPad).textContentType(.oneTimeCode).font(.mono(20, .medium))
-                    } else {
-                        SecureField("Passphrase", text: $secret).textContentType(.password)
+                    Field(label: byCode ? "Code" : "Passphrase") {
+                        if byCode {
+                            TextField("", text: $secret).keyboardType(.numberPad).textContentType(.oneTimeCode).font(.meta(20, .semibold)).accessibilityLabel("Code")
+                        } else {
+                            SecureField("", text: $secret).textContentType(.password).accessibilityLabel("Passphrase")
+                        }
                     }
                     Button("Delete everything", role: .destructive, action: delete).disabled(busy || secret.isEmpty)
                 } header: {

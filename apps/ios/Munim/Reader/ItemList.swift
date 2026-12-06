@@ -35,7 +35,7 @@ struct ItemList<Header: View>: View {
                     // the list says where it stops, and one touch brings them.
                     if all.count >= asked.limit {
                         HStack {
-                            Text("Showing the newest \(asked.limit)").font(.mono(12)).foregroundStyle(theme.mute)
+                            Text("Showing the newest \(asked.limit)").font(.meta(12)).foregroundStyle(theme.mute)
                             Spacer()
                             Button("Show older") {
                                 before = asked
@@ -120,7 +120,7 @@ struct ItemList<Header: View>: View {
     }
 
     private func later(_ item: Api.ItemOut) -> some View {
-        Button(item.laterAt == nil ? "Later" : "Not later", systemImage: "clock") {
+        Button(item.laterAt == nil ? "Read later" : "Remove from Read later", systemImage: "clock") {
             Task { await reader.change(item.id, later: item.laterAt == nil) }
         }
     }
@@ -166,7 +166,7 @@ struct ItemRow: View {
                             .overlay(alignment: .leading) { Capsule().fill(theme.accent).frame(width: 40 * item.progress, height: 3) }
                             .accessibilityHidden(true)
                     }
-                    Text(facts).font(.mono(12)).foregroundStyle(theme.mute).lineLimit(1)
+                    Text(facts).font(.meta(12)).foregroundStyle(theme.mute).lineLimit(1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

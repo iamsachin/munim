@@ -12,8 +12,7 @@ struct FeedsView: View {
 
     var body: some View {
         List {
-            VStack(alignment: .leading, spacing: 8) {
-                SectionLabel("Feed or site address")
+            Field(label: "Feed or site address", hint: "A site's own address works too: Munim adds the feed the site names.", wrong: refused) {
                 HStack(spacing: 8) {
                     TextField("example.com", text: $address)
                         .keyboardType(.URL)
@@ -28,14 +27,7 @@ struct FeedsView: View {
                     Button(busy ? "Adding…" : "Add feed", action: add)
                         .buttonStyle(MunimButton())
                         .frame(width: 112)
-                        .disabled(busy || address.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-                if let refused {
-                    StatusLine(text: refused, bad: true)
-                } else {
-                    Text("A site's own address works too: Munim adds the feed the site names.")
-                        .font(.sans(13.5, relativeTo: .footnote))
-                        .foregroundStyle(theme.mute)
+                        .disabled(busy)
                 }
             }
             .listRowSeparator(.hidden)
@@ -77,10 +69,10 @@ struct FeedsView: View {
             HStack(spacing: 12) {
                 SourceTag(source: "RSS", icon: "/api/feeds/\(feed.id)/icon", size: 20).frame(width: 24)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(feed.title).font(.sans(16, .medium)).foregroundStyle(theme.ink).lineLimit(1)
+                    Text(feed.title).font(.sans(16, .semibold)).foregroundStyle(theme.ink).lineLimit(1)
                     if feed.problem.isEmpty {
                         Text([URL(string: feed.url)?.host() ?? feed.url, "\(feed.articles) \(feed.articles == 1 ? "article" : "articles")", feed.fetchedAt.map { "checked \(age(of: $0)) ago" } ?? "not fetched yet"].joined(separator: " · "))
-                            .font(.mono(12))
+                            .font(.meta(12))
                             .foregroundStyle(theme.mute)
                             .lineLimit(1)
                     } else {
@@ -101,7 +93,12 @@ struct FeedsView: View {
     }
 
     private func add() {
-        guard !busy, !address.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        guard !busy else { return }
+        // The button is always live: pressed with nothing typed, it says what is missing.
+        guard !address.trimmingCharacters(in: .whitespaces).isEmpty else {
+            refused = "Type a feed's or a site's address"
+            return
+        }
         busy = true
         refused = nil
         Task {

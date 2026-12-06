@@ -27,7 +27,7 @@ struct LinkSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(url.absoluteString)
-                .font(.mono(12.5))
+                .font(.meta(12.5))
                 .foregroundStyle(theme.mute)
                 .lineLimit(2)
                 .truncationMode(.middle)

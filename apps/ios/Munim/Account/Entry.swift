@@ -82,7 +82,7 @@ struct ConnectView: View {
             Refusal(refused: refused)
             Button(busy ? "Looking for it…" : "Continue", action: connect)
                 .buttonStyle(MunimButton())
-                .disabled(busy || address.trimmingCharacters(in: .whitespaces).isEmpty)
+                .disabled(busy)
             Note("An address without https:// is tried over https.")
         }
         .onAppear {
@@ -93,6 +93,10 @@ struct ConnectView: View {
 
     private func connect() {
         guard !busy else { return }
+        guard !address.trimmingCharacters(in: .whitespaces).isEmpty else {
+            refused = Refused(status: 0, detail: "Type the address of your Munim")
+            return
+        }
         busy = true
         refused = nil
         Task {
@@ -126,23 +130,26 @@ struct SignInView: View {
                 if byCode {
                     CodeField(code: $secret, focused: $typing)
                 } else {
-                    SecureField("Passphrase", text: $secret)
-                        .textContentType(.password)
-                        .submitLabel(.go)
-                        .focused($typing)
-                        .onSubmit(enter)
-                        .modifier(MunimField(focused: typing))
+                    Field(label: "Passphrase") {
+                        SecureField("", text: $secret)
+                            .textContentType(.password)
+                            .submitLabel(.go)
+                            .focused($typing)
+                            .onSubmit(enter)
+                            .modifier(MunimField(focused: typing))
+                            .accessibilityLabel("Passphrase")
+                    }
                 }
                 Button(busy ? "Signing in…" : "Sign in", action: enter)
                     .buttonStyle(MunimButton())
-                    .disabled(busy || (byCode ? secret.count != CodeField.digits : secret.isEmpty))
+                    .disabled(busy)
                 if byCode {
-                    Button("Send another code", action: send).font(.sans(15, .medium)).tint(theme.accent).disabled(busy)
+                    Button("Send another code", action: send).font(.sans(15, .semibold)).tint(theme.accent).disabled(busy)
                 }
             }
             Refusal(refused: refused)
             Button("Use another server", action: session.forget).frame(minHeight: 44).contentShape(.rect)
-                .font(.sans(15, .medium))
+                .font(.sans(15, .semibold))
                 .tint(theme.mute)
                 .padding(.top, 8)
         }
@@ -177,6 +184,11 @@ struct SignInView: View {
     }
 
     private func enter() {
+        // The button is always live: pressed too soon, it says what is missing.
+        guard byCode ? secret.count == CodeField.digits : !secret.isEmpty else {
+            refused = Refused(status: 0, detail: byCode ? "Type all \(CodeField.digits) digits of the code" : "Type your passphrase")
+            return
+        }
         attempt {
             let session = byCode
                 ? try await $0.accountApiSignInWithCode(body: .json(.init(code: secret))).ok.body.json
@@ -216,7 +228,7 @@ struct CodeField: View {
         HStack(spacing: 6) {
             ForEach(0..<Self.digits, id: \.self) { at in
                 Text(at < typed.count ? String(typed[at]) : " ")
-                    .font(.mono(22, .medium))
+                    .font(.mono(22, .semibold))
                     .frame(maxWidth: 40, minHeight: 52)
                     .background(theme.card, in: .rect(cornerRadius: 8))
                     .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(at == typed.count && focused.wrappedValue ? theme.accent : theme.line))
@@ -252,20 +264,27 @@ struct UnlockView: View {
 
     var body: some View {
         EntryPage(title: "Locked", lead: "Munim locked this session after it was left idle. Enter the passphrase to carry on.") {
-            SecureField("Passphrase", text: $passphrase)
-                .textContentType(.password)
-                .submitLabel(.go)
-                .focused($typing)
-                .onSubmit(unlock)
-                .modifier(MunimField(focused: typing))
-            Button(busy ? "Unlocking…" : "Unlock", action: unlock).buttonStyle(MunimButton()).disabled(busy || passphrase.isEmpty)
+            Field(label: "Passphrase") {
+                SecureField("", text: $passphrase)
+                    .textContentType(.password)
+                    .submitLabel(.go)
+                    .focused($typing)
+                    .onSubmit(unlock)
+                    .modifier(MunimField(focused: typing))
+                    .accessibilityLabel("Passphrase")
+            }
+            Button(busy ? "Unlocking…" : "Unlock", action: unlock).buttonStyle(MunimButton()).disabled(busy)
             Refusal(refused: refused)
-            Button("Sign out") { Task { await session.signOut() } }.font(.sans(15, .medium)).tint(theme.mute)
+            Button("Sign out") { Task { await session.signOut() } }.font(.sans(15, .semibold)).tint(theme.mute)
         }
     }
 
     private func unlock() {
         guard !busy, let api = session.api else { return }
+        guard !passphrase.isEmpty else {
+            refused = Refused(status: 0, detail: "Type your passphrase")
+            return
+        }
         busy = true
         refused = nil
         Task {
@@ -298,20 +317,26 @@ struct SetupNotice: View {
             title: "Set up Munim",
             lead: "The Munim at \(host) has no owner yet. Choose the passphrase that signs you in to it."
         ) {
-            SecureField("Passphrase", text: $passphrase).textContentType(.newPassword).modifier(MunimField())
-            SecureField("Repeat passphrase", text: $again).textContentType(.newPassword).submitLabel(.go).onSubmit(setUp).modifier(MunimField())
-            Note("At least 12 characters. A few unrelated words work well.")
-            if !again.isEmpty, again != passphrase { StatusLine(text: "The two do not match.", bad: true) }
+            Field(label: "Passphrase", hint: "At least 12 characters. A few unrelated words work well") {
+                SecureField("", text: $passphrase).textContentType(.newPassword).modifier(MunimField()).accessibilityLabel("Passphrase")
+            }
+            Field(label: "Repeat passphrase", wrong: !again.isEmpty && again != passphrase ? "The two do not match." : nil) {
+                SecureField("", text: $again).textContentType(.newPassword).submitLabel(.go).onSubmit(setUp).modifier(MunimField()).accessibilityLabel("Repeat passphrase")
+            }
             Refusal(refused: refused)
-            Button(busy ? "Setting up…" : "Set up", action: setUp)
+            Button(busy ? "Setting up…" : "Set up Munim", action: setUp)
                 .buttonStyle(MunimButton())
-                .disabled(busy || passphrase.isEmpty || passphrase != again)
-            Button("Use another server", action: session.forget).frame(minHeight: 44).contentShape(.rect).font(.sans(15, .medium)).tint(theme.mute)
+                .disabled(busy)
+            Button("Use another server", action: session.forget).frame(minHeight: 44).contentShape(.rect).font(.sans(15, .semibold)).tint(theme.mute)
         }
     }
 
     private func setUp() {
-        guard !busy, !passphrase.isEmpty, passphrase == again, let api = session.api else { return }
+        guard !busy, let api = session.api else { return }
+        guard !passphrase.isEmpty, passphrase == again else {
+            refused = Refused(status: 0, detail: passphrase.isEmpty ? "Type a passphrase, twice" : "The two do not match.")
+            return
+        }
         busy = true
         refused = nil
         Task {

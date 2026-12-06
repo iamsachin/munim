@@ -5,7 +5,7 @@ struct LibraryView: View {
     /// The Library's lists. Each is one touch from the tab, and one from any other (owner's
     /// request, 2026-12-06: as a menu of rows, everything was two or three touches away).
     enum Shelf: String, CaseIterable {
-        case later = "Later", saved = "Saved", highlights = "Highlights", watches = "Watches", feeds = "Feeds", digest = "Digest"
+        case later = "Read later", saved = "Saved", highlights = "Highlights", watches = "Watches", feeds = "Feeds", digest = "Digest"
     }
 
     @Environment(Reader.self) private var reader
@@ -83,8 +83,7 @@ struct ShelfView: View {
             open: open
         ) {
             if later {
-                VStack(alignment: .leading, spacing: 8) {
-                    SectionLabel("Page address")
+                Field(label: "Page address", hint: "Munim fetches that one page and keeps its article. It never follows a link from it or goes round a paywall.", wrong: refused) {
                     HStack(spacing: 8) {
                         TextField("example.com/an-article", text: $address)
                             .keyboardType(.URL)
@@ -99,14 +98,7 @@ struct ShelfView: View {
                         Button(busy ? "Saving…" : "Save page", action: save)
                             .buttonStyle(MunimButton())
                             .frame(width: 118)
-                            .disabled(busy || address.trimmingCharacters(in: .whitespaces).isEmpty)
-                    }
-                    if let refused {
-                        StatusLine(text: refused, bad: true)
-                    } else {
-                        Text("Munim fetches that one page and keeps its article. It never follows a link from it or goes round a paywall.")
-                            .font(.sans(13.5, relativeTo: .footnote))
-                            .foregroundStyle(theme.mute)
+                            .disabled(busy)
                     }
                 }
             } else {
@@ -120,7 +112,11 @@ struct ShelfView: View {
     }
 
     private func save() {
-        guard !busy, !address.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        guard !busy else { return }
+        guard !address.trimmingCharacters(in: .whitespaces).isEmpty else {
+            refused = "Type the address of the page to save"
+            return
+        }
         busy = true
         refused = nil
         Task {

@@ -66,7 +66,7 @@ struct HighlightsView: View {
                     } else {
                         AIBadge()
                     }
-                    Text(highlight.title).font(.mono(12)).foregroundStyle(theme.mute).lineLimit(1)
+                    Text(highlight.title).font(.meta(12)).foregroundStyle(theme.mute).lineLimit(1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -105,7 +105,9 @@ struct NoteSheet: View {
                         .padding(.horizontal, 3)
                         .background(theme.mark, in: .rect(cornerRadius: 2))
                     SectionLabel("Note")
-                    TextField("What you want to remember about it", text: $note, axis: .vertical)
+                    Text("What you want to remember about it").font(.sans(13.5, relativeTo: .footnote)).foregroundStyle(theme.mute)
+                    TextField("", text: $note, axis: .vertical)
+                        .accessibilityLabel("Note")
                         .lineLimit(3...8)
                         .focused($typing)
                         .font(.sans(16))
@@ -114,7 +116,7 @@ struct NoteSheet: View {
                         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(typing ? theme.accent : theme.line))
                         .accessibilityLabel("Note")
                     Button("Remove highlight") { removing = true }
-                        .font(.sans(15, .medium))
+                        .font(.sans(15, .semibold))
                         .tint(theme.a3)
                         .frame(minHeight: 44)
                         // Asked first, like anything that cannot be taken back with one tap.

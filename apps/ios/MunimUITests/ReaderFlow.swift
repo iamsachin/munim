@@ -151,7 +151,7 @@ import XCTest
         XCTAssert(app.staticTexts["Library"].waitForExistence(timeout: 5))
         // The Library opens on a list (the one last looked at; Read later at first), with the
         // others one touch away.
-        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Later")).firstMatch.tap()
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Read later")).firstMatch.tap()
         XCTAssert(row("How to do great work").waitForExistence(timeout: 10))
         shot("07-library")
         app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Saved")).firstMatch.tap()
@@ -191,7 +191,10 @@ import XCTest
         shot("08f-two-highlights")
 
         // RSS feeds: one that fetches and one that cannot; a feed's articles; a feed removed.
-        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Feeds")).firstMatch.tap()
+        // The chips run off the edge of the screen: the row is moved along to reach the later ones.
+        let feeds = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Feeds")).firstMatch
+        if feeds.frame.maxX > app.frame.maxX { app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Highlights")).firstMatch.swipeLeft() }
+        feeds.tap()
         let feed = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Low Tech Notes")).firstMatch
         XCTAssert(feed.waitForExistence(timeout: 10))
         let broken = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "The Slow Server")).firstMatch
@@ -207,7 +210,9 @@ import XCTest
         XCTAssert(broken.waitForNonExistence(timeout: 10))
 
         // Watches: what is watched, what matched, and one added.
-        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Watches")).firstMatch.tap()
+        let watches = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Watches")).firstMatch
+        if watches.frame.minX < 0 { app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Feeds")).firstMatch.swipeRight() }
+        watches.tap()
         XCTAssert(app.staticTexts["self-hosting"].waitForExistence(timeout: 10))
         XCTAssert(app.staticTexts["pgvector"].exists)
         app.textFields["Keyword, person or topic"].tap()
@@ -218,14 +223,14 @@ import XCTest
 
         // The digest: its sections, and what each drew on. Its chip is off the edge: the row moves.
         let digest = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Digest")).firstMatch
-        if !digest.isHittable { app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Watches")).firstMatch.swipeLeft() }
+        if digest.frame.maxX > app.frame.maxX { app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Watches")).firstMatch.swipeLeft() }
         digest.tap()
-        XCTAssert(app.staticTexts["THREADS WORTH OPENING"].waitForExistence(timeout: 10))
+        XCTAssert(app.staticTexts["Threads worth opening"].waitForExistence(timeout: 10))
         shot("08i-digest")
 
         // Read later, and a saved page removed from it after a confirmation.
-        let later = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Later")).firstMatch
-        if !later.isHittable { app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Highlights")).firstMatch.swipeRight() }
+        let later = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Read later")).firstMatch
+        if later.frame.minX < 0 { app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Highlights")).firstMatch.swipeRight() }
         later.tap()
         XCTAssert(row("How to do great work").waitForExistence(timeout: 10))
         shot("09-later")
@@ -317,7 +322,7 @@ import XCTest
         XCTAssert(app.staticTexts["Munim app on iPhone"].waitForExistence(timeout: 10))
 
         // Revoking asks first: backing out leaves the device signed in, saying yes signs it out.
-        let revoke = app.buttons.matching(identifier: "Revoke")
+        let revoke = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND NOT label CONTAINS %@", "Sign out ", "other"))
         let asked = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH %@", "Sign out ", "?")).firstMatch
         XCTAssert(app.staticTexts["Chrome on macOS"].exists && app.staticTexts["Firefox on Linux"].exists)
         XCTAssertEqual(revoke.count, 2)
@@ -355,12 +360,12 @@ import XCTest
         token.tap()
         token.typeText("made-up-token-of-an-x-app-9f3a")
         shot("10c-typed")
-        app.buttons["Save"].tap()
+        app.buttons["Save token"].tap()
         shot("10c-saved")
         XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Token ending 9f3a")).firstMatch.waitForExistence(timeout: 10))
         shot("10c-connections")
-        app.buttons["Forget token"].tap()
-        app.buttons["Forget it"].tap()
+        app.buttons["Disconnect X"].tap()
+        app.buttons["Disconnect"].tap()
         XCTAssert(token.waitForExistence(timeout: 10))
         app.swipeDown()
         app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Newsletters")).firstMatch.tap()
@@ -440,14 +445,14 @@ import XCTest
         app.secureTextFields["Passphrase"].typeText("short")
         app.secureTextFields["Repeat passphrase"].tap()
         app.secureTextFields["Repeat passphrase"].typeText("short")
-        app.buttons["Set up"].tap()
+        app.buttons["Set up Munim"].tap()
         // The server says why a passphrase will not do, and nothing is set up.
         XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] %@", "12 characters")).element(boundBy: 1).waitForExistence(timeout: 10))
         for field in ["Passphrase", "Repeat passphrase"] {
             app.secureTextFields[field].tap()
             app.secureTextFields[field].typeText("four unrelated words")
         }
-        app.buttons["Set up"].tap()
+        app.buttons["Set up Munim"].tap()
         XCTAssert(app.staticTexts["Today"].waitForExistence(timeout: 10))
         XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Nothing here yet")).firstMatch.waitForExistence(timeout: 10))
         shot("00-fresh-today")

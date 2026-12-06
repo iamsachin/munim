@@ -104,10 +104,10 @@ private struct Ending: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("Finished").font(.sans(16, .semibold))
-                Text(lengthOf(words: item.words, minutes: item.minutes)).font(.mono(12)).foregroundStyle(theme.mute)
+                Text(lengthOf(words: item.words, minutes: item.minutes)).font(.meta(12)).foregroundStyle(theme.mute)
             }
             if item.laterAt != nil {
-                Button("Done, take it off Read later") {
+                Button("Remove from Read later") {
                     Task { await reader.change(item.id, later: false) }
                 }
                 .buttonStyle(MunimButton(quiet: true))
@@ -119,7 +119,7 @@ private struct Ending: View {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(next.title).font(.sans(16, .semibold)).lineLimit(2).multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
-                            Text("\(next.minutes) min").font(.mono(12)).foregroundStyle(theme.mute)
+                            Text("\(next.minutes) min").font(.meta(12)).foregroundStyle(theme.mute)
                             Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.mute)
                         }
                         .frame(minHeight: 44)
@@ -190,7 +190,7 @@ private struct ItemFacts: View {
     var body: some View {
         let left = place.map { started(minutes: minutes, video: video, progress: $0.read) ? "\(minutesLeft(minutes: minutes, progress: $0.read)) min left" : "" } ?? ""
         Text([sub, video ? "" : lengthOf(words: words, minutes: minutes), left, age(of: published)].filter { !$0.isEmpty }.joined(separator: " · "))
-            .font(.mono(12))
+            .font(.meta(12))
             .foregroundStyle(theme.mute)
     }
 }
@@ -401,6 +401,48 @@ struct ItemView: View {
             }
         }
         .foregroundStyle(theme.ink)
+        // What can be done with the item, under the thumb. No reply control: nothing is written
+        // back. The bar is the app's own, so that each picture has its word under it: the
+        // system's bar draws the pictures alone (owner's decision, 2026-12-06).
+        .safeAreaInset(edge: .bottom) {
+            HStack(spacing: 0) {
+            // Each says what it does in a word under its picture; what is read out is longer.
+            Button {
+                Task { await reader.change(id, saved: item.savedAt == nil) }
+            } label: {
+                Label(item.savedAt == nil ? "Save" : "Saved", systemImage: item.savedAt == nil ? "bookmark" : "bookmark.fill").labelStyle(Stacked()).frame(maxWidth: .infinity, minHeight: 48).contentShape(.rect)
+            }
+            .accessibilityLabel(item.savedAt == nil ? "Save" : "Saved")
+            Button {
+                Task { await reader.change(id, later: item.laterAt == nil) }
+            } label: {
+                Label("Later", systemImage: item.laterAt == nil ? "clock" : "clock.fill").labelStyle(Stacked()).frame(maxWidth: .infinity, minHeight: 48).contentShape(.rect)
+            }
+            .accessibilityLabel(item.laterAt == nil ? "Read later" : "In Read later")
+            // Nothing is summarised automatically: a summary is one question away, and costs
+            // tokens only when asked for.
+            NavigationLink(value: Place.asking(item: id)) { Label("Ask", systemImage: "sparkles").labelStyle(Stacked()).frame(maxWidth: .infinity, minHeight: 48).contentShape(.rect) }
+                .accessibilityLabel("Ask about this")
+            if let url = URL(string: item.url), ["http", "https"].contains(url.scheme) {
+                ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up").labelStyle(Stacked()).frame(maxWidth: .infinity, minHeight: 48).contentShape(.rect) }
+                // Opened at once, not asked about: Save and Read later are in this same bar
+                // (owner's decision, 2026-12-04).
+                Button {
+                    UIApplication.shared.open(url)
+                } label: {
+                    Label("Original", systemImage: "safari").labelStyle(Stacked()).frame(maxWidth: .infinity, minHeight: 48).contentShape(.rect)
+                }
+                .accessibilityLabel("Open the original")
+            }
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(theme.accent)
+            .padding(.horizontal, 8)
+            .frame(minHeight: 56)
+            .glassEffect(.regular, in: .capsule)
+            .padding(.horizontal, 36)
+            .padding(.bottom, 2)
+        }
         .toolbar {
             ToolbarItem(placement: .principal) {
                 HStack(spacing: 8) {
@@ -415,24 +457,6 @@ struct ItemView: View {
                         reader.removeLater(id, email: item.source == .nl)
                         dismiss()
                     }
-                }
-            }
-            // What can be done with the item, under the thumb. No reply control: nothing is written back.
-            ToolbarItemGroup(placement: .bottomBar) {
-                Button(item.savedAt == nil ? "Save" : "Saved", systemImage: item.savedAt == nil ? "bookmark" : "bookmark.fill") {
-                    Task { await reader.change(id, saved: item.savedAt == nil) }
-                }
-                Button(item.laterAt == nil ? "Read later" : "On the Read later list", systemImage: item.laterAt == nil ? "clock" : "clock.fill") {
-                    Task { await reader.change(id, later: item.laterAt == nil) }
-                }
-                // Nothing is summarised automatically: a summary is one question away, and costs
-                // tokens only when asked for.
-                NavigationLink(value: Place.asking(item: id)) { Label("Ask about this", systemImage: "sparkles") }
-                if let url = URL(string: item.url), ["http", "https"].contains(url.scheme) {
-                    ShareLink(item: url)
-                    // Opened at once, not asked about: Save and Read later are in this same bar
-                    // (owner's decision, 2026-12-04).
-                    Button("Open the original", systemImage: "safari") { UIApplication.shared.open(url) }
                 }
             }
         }
@@ -466,10 +490,10 @@ struct ReplyView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Button(action: toggle) {
                     HStack(spacing: 8) {
-                        Text(reply.who).font(.sans(14.5, .medium, relativeTo: .subheadline)).foregroundStyle(theme.a2)
-                        Text(reply.meta).font(.mono(12)).foregroundStyle(theme.mute)
+                        Text(reply.who).font(.sans(14.5, .semibold, relativeTo: .subheadline)).foregroundStyle(theme.a2)
+                        Text(reply.meta).font(.meta(12)).foregroundStyle(theme.mute)
                         if fold.folded {
-                            Text("+ \(fold.hides) hidden").font(.mono(12)).foregroundStyle(theme.accent)
+                            Text("+ \(fold.hides) hidden").font(.meta(12)).foregroundStyle(theme.accent)
                         }
                         Spacer(minLength: 0)
                     }
