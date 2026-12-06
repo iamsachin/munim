@@ -135,7 +135,7 @@ function LinkMenu({ link, onClose }: { link: HTMLAnchorElement; onClose: () => v
         <div
           role={failed ? 'alert' : 'status'}
           aria-label="Link"
-          className="flex gap-8 px-8 py-dn-3 text-ui"
+          className="flex gap-8 px-8 py-dn-3 text-note"
         >
           {!keep.isPending && (
             <span className="pt-4">

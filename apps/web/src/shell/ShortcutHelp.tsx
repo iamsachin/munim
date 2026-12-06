@@ -35,7 +35,7 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
             </section>
           ))}
         </div>
-        <p className="text-ui text-mute">
+        <p className="text-note text-mute">
           {theme.shortcuts === 'On'
             ? 'Single-key shortcuts can be switched off under Security and settings.'
             : `Single-key shortcuts are switched off. Only the Commands shortcut and Esc work.`}

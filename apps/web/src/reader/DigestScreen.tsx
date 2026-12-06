@@ -72,7 +72,7 @@ export function DigestScreen() {
         {digests.isPending && <LoadingRows what="the digest" rows={4} />}
         {digests.isError && <ErrorState what="the digest" onRetry={() => void digests.refetch()} />}
         {set.isError && (
-          <div role="alert" className="text-ui text-a3">
+          <div role="alert" className="text-note text-a3">
             That could not be changed. Try again.
           </div>
         )}
@@ -84,7 +84,7 @@ export function DigestScreen() {
             <div className="flex flex-col gap-8">
               <div className="flex items-center gap-8">
                 <AiBadge />
-                <span className="text-fine text-mute">Written from your stream</span>
+                <span className="text-meta text-mute">Written from your stream</span>
               </div>
               <h2 className="text-headline leading-headline font-semibold">
                 {digestTitle(digest)}
@@ -97,7 +97,7 @@ export function DigestScreen() {
               {digest.sections.map((section, n) => (
                 <section key={n} className="flex min-w-0 flex-col gap-8">
                   <SectionLabel as="h3">{section.head}</SectionLabel>
-                  <div className="max-w-[60ch] text-read leading-prose text-pretty">
+                  <div className="max-w-[60ch] text-prose leading-prose text-pretty">
                     {section.text}
                   </div>
                   {section.cites.map((cite, i) => (

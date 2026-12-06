@@ -33,7 +33,7 @@ export function Row({
     <div className="flex items-center gap-16 border-b border-rule py-8">
       <div className="min-w-0 flex-1">
         <div className="font-semibold">{name}</div>
-        <div className="text-ui text-mute">{note}</div>
+        <div className="text-note text-mute">{note}</div>
       </div>
       {children}
     </div>
@@ -218,7 +218,7 @@ export function SignInCard() {
         </form>
       )}
       {done && (
-        <p role="status" className="py-8 text-ui text-mute">
+        <p role="status" className="py-8 text-note text-mute">
           {done}
         </p>
       )}
@@ -265,7 +265,7 @@ export function DevicesCard() {
           <div key={d.id} className="flex items-center gap-16 border-b border-rule py-8">
             <div className="min-w-0 flex-1">
               <div className="font-semibold">{d.name}</div>
-              <div className="text-fine text-mute">
+              <div className="text-meta text-mute">
                 {d.current ? 'This device · ' : ''}
                 {lastSeen(d.last_seen, now)}
               </div>
@@ -412,7 +412,7 @@ export function DataCard() {
         </form>
       )}
       {done && (
-        <p role="status" className="text-ui text-mute">
+        <p role="status" className="text-note text-mute">
           Everything was deleted.
         </p>
       )}
@@ -448,7 +448,7 @@ export function EncryptionCard() {
         is kept as plain text in the database, so that search and Ask can work. Encrypting the disk
         it sits on is up to whoever runs this server.
       </p>
-      <dl className="grid grid-cols-[120px_minmax(0,1fr)] gap-x-16 gap-y-4 text-ui">
+      <dl className="grid grid-cols-[120px_minmax(0,1fr)] gap-x-16 gap-y-4 text-note">
         <dt className="text-mute">Master key</dt>
         <dd>{facts.data ? MASTER_KEY[facts.data.master_key] : unknown}</dd>
         <dt className="text-mute">Sealed now</dt>

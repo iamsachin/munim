@@ -25,7 +25,7 @@ const KINDS: Record<Kind, { name: string; how: string }> = {
 
 const COLS = 'grid-cols-[minmax(0,1fr)_90px_80px_100px_60px_70px_120px]';
 const MATCH_COLS = 'grid-cols-[150px_34px_minmax(0,1fr)_40px]';
-const META = 'text-fine text-mute';
+const META = 'text-meta text-mute';
 
 /**
  * The owner's watches and the latest items that matched them. A keyword or a person is matched
@@ -103,7 +103,7 @@ export function Watches() {
         </div>
       </form>
       {failed && (
-        <div role="alert" className="px-16 pt-8 text-ui text-a3">
+        <div role="alert" className="px-16 pt-8 text-note text-a3">
           {reason(failed.error)}
         </div>
       )}
@@ -124,9 +124,9 @@ export function Watches() {
             {/* The handoff fades an off row to 55% opacity, which makes its text unreadable. Muting the name keeps the "off" look at full contrast. */}
             <Cell className="min-w-0">
               <div className={w.on ? 'font-semibold' : 'font-semibold text-mute'}>{w.name}</div>
-              {w.problem && <div className="text-ui text-a3">{w.problem}</div>}
+              {w.problem && <div className="text-note text-a3">{w.problem}</div>}
             </Cell>
-            <Cell className="flex items-center gap-8 text-ui text-mute">
+            <Cell className="flex items-center gap-8 text-note text-mute">
               {KINDS[w.kind].name}
               {/* A topic's matches are a model's judgement. */}
               {w.kind === 'topic' && <AiBadge />}
@@ -174,7 +174,7 @@ export function Watches() {
           </TableRow>
         ))}
       </Table>
-      <p className="px-16 pt-8 text-ui text-mute">
+      <p className="px-16 pt-8 text-note text-mute">
         A watch that is on for X is searched there once a day, for at most 10 posts, which X charges
         for.{' '}
         {!x && (
@@ -206,7 +206,7 @@ export function Watches() {
             hover={false}
             className={`${MATCH_COLS} items-center`}
           >
-            <Cell className="flex min-w-0 items-center gap-8 text-ui font-semibold">
+            <Cell className="flex min-w-0 items-center gap-8 text-sm text-accent">
               <span className="truncate">{m.watch}</span>
               {/* Only a model's judgement is AI's: a topic's words can find an item too. */}
               {m.judged && <AiBadge />}

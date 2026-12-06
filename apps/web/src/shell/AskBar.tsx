@@ -66,11 +66,11 @@ export function AskBar() {
               ? 'Ask across your feeds, saved items and threads'
               : 'Search everything you follow and saved'
           }
-          className="min-w-0 flex-1 bg-transparent py-8 text-lead outline-none placeholder:text-mute"
+          className="min-w-0 flex-1 bg-transparent py-8 text-input outline-none placeholder:text-mute"
         />
         {asking ? (
           <>
-            <span className="text-fine whitespace-nowrap text-mute">
+            <span className="text-code whitespace-nowrap text-mute">
               in {state.scope.toLowerCase()}
             </span>
             <Button type="submit" variant="primary">

@@ -27,7 +27,7 @@ export function AskCard({ what, item }: { what: 'thread' | 'article'; item: numb
 
   return (
     <Card tone="ai" compact className="gap-8">
-      <div className="flex items-center gap-8 text-fine text-mute">
+      <div className="flex items-center gap-8 text-label text-accent">
         <AiBadge />
         Ask
       </div>
@@ -75,7 +75,7 @@ export function AiToolsButton({ ai }: { ai: { shown: boolean; toggle: () => void
   return (
     <Button
       // Its key is drawn by CSS, as a key cap: written as text it would not be in the name above.
-      className="after:rounded-4 after:border after:border-line after:bg-card after:px-4 after:font-mono after:text-fine after:content-['A']"
+      className="after:rounded-4 after:border after:border-line after:bg-card after:px-4 after:font-mono after:text-code after:content-['A']"
       aria-label="AI tools"
       title="AI tools"
       aria-pressed={ai.shown}

@@ -84,7 +84,7 @@ export function Connections() {
       <div className="flex items-baseline gap-16 border-b border-line px-16 py-16">
         <title>Connections · Munim</title>
         <h1 className="text-title font-semibold">Connections</h1>
-        <span className="text-ui text-mute">
+        <span className="text-note text-mute">
           Sign-ins to sources are sealed on the server and never sent to the browser.
         </span>
       </div>
@@ -108,11 +108,11 @@ export function Connections() {
             <SourceTag src="HN" icon={sourceIcon('HN')} />
           </Cell>
           <Cell className="font-semibold">Hacker News</Cell>
-          <Cell className="text-ui text-mute">Front page</Cell>
-          <Cell className="text-ui text-mute">Read</Cell>
-          <Cell className="text-fine text-mute">{hn?.enabled ? ago(hn.synced_at) : ''}</Cell>
+          <Cell className="text-sm text-mute">Front page</Cell>
+          <Cell className="text-note text-mute">Read</Cell>
+          <Cell className="text-meta text-mute">{hn?.enabled ? ago(hn.synced_at) : ''}</Cell>
           <Cell
-            className="flex items-center gap-8 text-ui"
+            className="flex items-center gap-8 text-note"
             title={hnTrouble === 'Not syncing' ? hn?.problem : undefined}
           >
             <StatusDot tone={hn?.enabled && !hnTrouble ? 'ok' : 'a3'} />
@@ -139,13 +139,13 @@ export function Connections() {
             <SourceTag src="YT" icon={sourceIcon('YT')} />
           </Cell>
           <Cell className="font-semibold">YouTube</Cell>
-          <Cell className="truncate text-ui text-mute">
+          <Cell className="truncate text-sm text-mute">
             {yt?.connected ? yt.account : yt?.configured ? 'Ready to connect' : 'Not set up'}
           </Cell>
-          <Cell className="text-ui text-mute">Read</Cell>
-          <Cell className="text-fine text-mute">{yt?.connected ? ago(yt.synced_at) : ''}</Cell>
+          <Cell className="text-note text-mute">Read</Cell>
+          <Cell className="text-meta text-mute">{yt?.connected ? ago(yt.synced_at) : ''}</Cell>
           <Cell
-            className="flex items-center gap-8 text-ui"
+            className="flex items-center gap-8 text-note"
             title={ytTrouble === 'Not syncing' ? yt?.problem : undefined}
           >
             <StatusDot tone={yt?.connected && !ytTrouble ? 'ok' : 'a3'} />
@@ -197,13 +197,13 @@ export function Connections() {
             <SourceTag src="RSS" />
           </Cell>
           <Cell className="font-semibold">RSS</Cell>
-          <Cell className="text-ui text-mute">
+          <Cell className="text-sm text-mute">
             {feeds.data ? `${String(count)} ${count === 1 ? 'feed' : 'feeds'}` : ''}
           </Cell>
-          <Cell className="text-ui text-mute">Read</Cell>
-          <Cell className="text-fine text-mute">{ago(fetched)}</Cell>
+          <Cell className="text-note text-mute">Read</Cell>
+          <Cell className="text-meta text-mute">{ago(fetched)}</Cell>
           <Cell
-            className="flex items-center gap-8 text-ui"
+            className="flex items-center gap-8 text-note"
             title={
               failing ? `${String(failing)} of ${String(count)} could not be refreshed` : undefined
             }
@@ -234,15 +234,15 @@ export function Connections() {
             <SourceTag src="NL" />
           </Cell>
           <Cell className="font-semibold">Newsletters</Cell>
-          <Cell className="truncate text-ui text-mute">
+          <Cell className="truncate text-sm text-mute">
             {newsletters.data?.set_up ? newsletters.data.address : 'Not set up'}
           </Cell>
-          <Cell className="text-ui text-mute">Receives mail</Cell>
-          <Cell className="text-fine text-mute">
+          <Cell className="text-note text-mute">Receives mail</Cell>
+          <Cell className="text-meta text-mute">
             {newsletters.data?.set_up ? ago(newsletters.data.synced_at) : ''}
           </Cell>
           <Cell
-            className="flex items-center gap-8 text-ui"
+            className="flex items-center gap-8 text-note"
             title={newsletters.data?.problem || undefined}
           >
             <StatusDot
@@ -285,14 +285,14 @@ export function Connections() {
             <SourceTag src="X" />
           </Cell>
           <Cell className="font-semibold">X</Cell>
-          <Cell className="truncate text-ui text-mute">
+          <Cell className="truncate text-sm text-mute">
             {x.data?.connected ? `Token ending ${x.data.tail}` : 'Not set up'}
           </Cell>
-          <Cell className="text-ui text-mute">Watches only</Cell>
-          <Cell className="text-fine text-mute">
+          <Cell className="text-note text-mute">Watches only</Cell>
+          <Cell className="text-meta text-mute">
             {x.data?.connected ? ago(x.data.synced_at) : ''}
           </Cell>
-          <Cell className="flex items-center gap-8 text-ui" title={x.data?.problem || undefined}>
+          <Cell className="flex items-center gap-8 text-note" title={x.data?.problem || undefined}>
             <StatusDot tone={x.data?.connected && !x.data.problem && !x.isError ? 'ok' : 'a3'} />
             {x.isError
               ? 'Could not load'
@@ -383,7 +383,7 @@ export function Connections() {
         </Confirm>
       )}
       {/* What is not built has no row and no button that cannot be pressed: it is said in words. */}
-      <p className="px-16 py-16 text-ui text-mute">
+      <p className="px-16 py-16 text-note text-mute">
         Calendar, Mail and Budget are planned and not built yet
       </p>
       {/* Shown while setting up, and whenever there is something to say about the sign-in. */}
@@ -542,7 +542,7 @@ function YouTubeSetup({
             API and create an OAuth client of the type &quot;Web application&quot; with this
             redirect address:
           </p>
-          <p className="font-mono text-ui wrap-anywhere">{state.redirect_uri}</p>
+          <p className="font-mono text-note wrap-anywhere">{state.redirect_uri}</p>
           {!state.redirect_ok && (
             <p className="text-a3">
               Google only sends people back to an https address, or to this machine. Open Munim over
@@ -604,7 +604,7 @@ function YouTubeSetup({
           ) : (
             <p className="text-mute">The client ID and secret are saved.</p>
           )}
-          <p className="text-ui text-mute">
+          <p className="text-sm text-mute">
             While the Google project is in testing, Google ends the sign-in after 7 days and you
             connect again.
           </p>

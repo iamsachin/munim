@@ -126,7 +126,7 @@ export function Stream() {
     <>
       {older && (
         <div className="flex items-center justify-between gap-8 px-16 py-8">
-          <span className="text-fine text-mute">Showing the newest {limit}</span>
+          <span className="text-meta text-mute">Showing the newest {limit}</span>
           <Button
             disabled={items.isFetching}
             onClick={() => {
@@ -342,13 +342,13 @@ export function Stream() {
                         className={cx('min-w-0 truncate', item.unread && 'font-semibold')}
                       >
                         {item.title}{' '}
-                        <span className="pl-8 text-fine font-normal text-mute">
+                        <span className="pl-8 text-meta font-normal text-mute">
                           {[item.origin, item.sub].filter(Boolean).join(' · ')}
                         </span>
                       </RowButton>
                       {/* In a search: the words round the match, when the title has none. */}
                       {item.match && (
-                        <span className="truncate text-ui text-mute">
+                        <span className="truncate text-note text-mute">
                           {item.match.reply && 'In a reply: '}
                           {item.match.text.slice(0, item.match.start)}
                           <Found>{item.match.text.slice(item.match.start, item.match.end)}</Found>
@@ -359,8 +359,8 @@ export function Stream() {
                     {/* A long item that was begun says how much of it is left. */}
                     {started(item) && <Left item={item} />}
                   </Cell>
-                  <Cell className="text-right text-fine text-mute">{item.replies || ''}</Cell>
-                  <Cell className="text-right text-fine text-mute">
+                  <Cell className="text-right text-meta text-mute">{item.replies || ''}</Cell>
+                  <Cell className="text-right text-meta text-mute">
                     {age(item.published_at, now)}
                   </Cell>
                   <Cell>
@@ -397,7 +397,7 @@ export function Stream() {
             {/* The keys for moving about, where the eye already is (owner's request, 2026-12-06). */}
             <div
               aria-hidden="true"
-              className="flex flex-none items-center gap-16 border-t border-line px-16 py-4 text-fine text-mute"
+              className="flex flex-none items-center gap-16 border-t border-line px-16 py-4 text-meta text-mute"
             >
               <span>
                 <Kbd>J</Kbd> <Kbd>K</Kbd> move
@@ -523,7 +523,7 @@ function VideoCard({
             />
           )}
           {length && (
-            <span className="absolute right-4 bottom-4 rounded-4 bg-scrim px-4 text-fine text-ink">
+            <span className="absolute right-4 bottom-4 rounded-4 bg-scrim px-4 text-code text-ink">
               {length}
             </span>
           )}
@@ -532,7 +532,7 @@ function VideoCard({
           {item.title}
         </span>
       </button>
-      <div className="flex items-center gap-8 text-fine text-mute">
+      <div className="flex items-center gap-8 text-meta text-mute">
         <span className="min-w-0 flex-1 truncate">
           {item.origin} · {age(item.published_at, now)}
         </span>
@@ -688,7 +688,7 @@ function Thread({
       {/* In a narrow pane the source and age have a line of their own above the buttons;
           with room, they share one. */}
       <div className="@container">
-        <div className="flex flex-wrap items-center gap-8 text-fine text-mute">
+        <div className="flex flex-wrap items-center gap-8 text-meta text-mute">
           <span className="flex min-w-0 basis-full items-center gap-8 @md:flex-1 @md:basis-0">
             <SourceTag src={it.source} icon={it.icon} inheritSize />
             <span className="min-w-0 truncate">
@@ -727,7 +727,7 @@ function Thread({
       {ai.shown && <AskCard what={isArticle ? 'article' : 'thread'} item={it.id} />}
 
       {matches.count > 0 && (
-        <div className="flex items-center gap-8 text-fine text-mute">
+        <div className="flex items-center gap-8 text-meta text-mute">
           <span role="status">
             Match {matches.at + 1} of {matches.count}
           </span>
@@ -830,7 +830,7 @@ function Thread({
                         // Folded, a plus stands where the line was.
                         className={cx(
                           look,
-                          'w-11 text-left text-fine',
+                          'w-11 text-left text-code',
                           drawn.folded && 'before:hidden',
                           lit ? 'text-accent' : 'text-mute',
                         )}
@@ -865,9 +865,9 @@ function Thread({
                   })}
                   <div className="min-w-0 flex-1 border-b border-b-rule py-dn-4">
                     <div className="flex items-baseline gap-8">
-                      <span className="font-semibold">{c.who}</span>
+                      <span className="font-semibold text-a2">{c.who}</span>
                       {/* Folded, a reply is this one line; the replies under it go with it. */}
-                      <span className="text-fine text-mute">
+                      <span className="text-code text-mute">
                         {c.meta}
                         {drawn.folded && ` · ${String(drawn.hides)} hidden`}
                       </span>

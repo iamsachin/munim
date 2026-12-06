@@ -11,7 +11,7 @@ const SOURCE_ROWS: Source[] = ['X', 'HN', 'YT', 'WEB', 'NL'];
 function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
     <nav aria-label={label} className="flex flex-col">
-      <span aria-hidden="true" className="px-8 pb-4 text-fine font-semibold text-mute">
+      <span aria-hidden="true" className="px-8 pb-4 text-meta font-semibold text-mute">
         {label}
       </span>
       {children}
@@ -66,7 +66,7 @@ function Fold({
           <span className="size-6" />
           {label}
         </span>
-        <span aria-hidden="true" className="text-fine group-open:rotate-90">
+        <span aria-hidden="true" className="text-code group-open:rotate-90">
           ›
         </span>
       </summary>
@@ -98,7 +98,7 @@ export function Sidebar({ onCommands }: { onCommands: () => void }) {
         <Group label="Made for you">
           <NavRow name="Digest" to="/digest" />
           <NavRow name="Watches" count={counts?.watches} to="/watches" />
-          <NavRow name="Ask" to="/ask" />
+          <NavRow name="Ask" dot="accent" to="/ask" />
         </Group>
         <div className="flex flex-col border-t border-line pt-8">
           <Fold name="sources" label="Sources" inside={['/stream/', '/rss']}>
@@ -129,7 +129,7 @@ export function Sidebar({ onCommands }: { onCommands: () => void }) {
       <button
         type="button"
         onClick={onCommands}
-        className="mx-8 mt-8 mb-16 flex flex-none cursor-pointer items-center justify-between gap-8 rounded-5 border border-line px-8 py-8 text-left text-fine text-mute hover:border-accent"
+        className="mx-8 mt-8 mb-16 flex flex-none cursor-pointer items-center justify-between gap-8 rounded-5 border border-line px-8 py-8 text-left text-code text-mute hover:border-accent"
       >
         Commands
         <span>

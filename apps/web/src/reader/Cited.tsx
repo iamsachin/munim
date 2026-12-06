@@ -61,7 +61,7 @@ export function Cited({ cite }: { cite: components['schemas']['DigestCite'] }) {
               </span>
             )}
             {cite.site && (
-              <span className="max-w-full truncate text-fine text-mute">{cite.site}</span>
+              <span className="max-w-full truncate text-code text-mute">{cite.site}</span>
             )}
           </>
         )}
@@ -69,9 +69,9 @@ export function Cited({ cite }: { cite: components['schemas']['DigestCite'] }) {
       <span className="flex min-w-0 flex-1 flex-col justify-center gap-2 px-16">
         <span className="truncate font-semibold">{cite.title}</span>
         {cite.opening && (
-          <span className="line-clamp-2 text-ui text-pretty text-mute">{cite.opening}</span>
+          <span className="line-clamp-2 text-note text-pretty text-mute">{cite.opening}</span>
         )}
-        <span className="flex min-w-0 items-center gap-8 text-fine text-mute">
+        <span className="flex min-w-0 items-center gap-8 text-code text-mute">
           <SourceTag src={cite.source} icon={cite.icon} inheritSize />
           <span className="truncate">{from.join(' · ')}</span>
         </span>

@@ -2,8 +2,8 @@ import type { ComponentProps } from 'react';
 import { cx } from './cx';
 
 const SIZE = {
-  sm: 'px-8 py-4 text-ui',
-  md: 'px-8 py-8 text-ui',
+  sm: 'px-8 py-4 text-note',
+  md: 'px-8 py-8 text-note',
   lg: 'px-8 py-8',
 };
 

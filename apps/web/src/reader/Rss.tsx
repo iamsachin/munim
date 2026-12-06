@@ -146,7 +146,7 @@ export function Rss() {
               )}
             >
               <span className="truncate">{f.title}</span>
-              <span className="text-fine text-mute">{f.articles || ''}</span>
+              <span className="text-meta text-mute">{f.articles || ''}</span>
             </button>
           ))}
         </div>
@@ -189,7 +189,7 @@ export function Rss() {
       <div className={cx('min-h-0 overflow-y-auto border-r border-line', pane.filled && 'hidden')}>
         {feed && (
           <div className="flex items-center gap-8 border-b border-rule px-16 py-dn-4">
-            <span className="text-fine text-mute">
+            <span className="text-meta text-mute">
               {feed.articles} {feed.articles === 1 ? 'article' : 'articles'}
             </span>
             <Button
@@ -206,7 +206,7 @@ export function Rss() {
           </div>
         )}
         {feed?.problem && (
-          <p role="status" className="border-b border-rule px-16 py-8 text-ui text-a3">
+          <p role="status" className="border-b border-rule px-16 py-8 text-note text-a3">
             Could not refresh this feed. {feed.problem}
           </p>
         )}
@@ -228,7 +228,7 @@ export function Rss() {
               a.id === current?.id && 'row-bar bg-card',
             )}
           >
-            <span className="flex items-center gap-8 text-fine text-mute">
+            <span className="flex items-center gap-8 text-code text-mute">
               {age(a.published_at, now)} ·{' '}
               {started(a) ? <Left item={a} /> : `${String(a.minutes)} min`}
             </span>
@@ -255,9 +255,9 @@ export function Rss() {
             <>
               {/* In a narrow pane the feed and age have a line of their own above the buttons. */}
               <div className="@container">
-                <div className="flex flex-wrap items-center gap-8 text-fine text-mute">
+                <div className="flex flex-wrap items-center gap-8 text-meta text-mute">
                   <span className="flex min-w-0 basis-full items-center gap-8 @md:flex-1 @md:basis-0">
-                    <span>RSS</span>
+                    <span className="text-a2">RSS</span>
                     <span className="min-w-0 truncate">
                       {feed.title} · {age(current.published_at, now)} · {lengthOf(current)}
                       {read !== null && <LeftNow place={read} item={current} />}

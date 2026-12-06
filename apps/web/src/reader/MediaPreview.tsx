@@ -34,7 +34,7 @@ export function MediaPreview({
           <Player src={video.src} alt={video.alt} video={video.video} start={play} />
         ) : (
           <div className="stripes-lg flex aspect-16/10 max-h-[70vh] items-center justify-center rounded-8 border border-line">
-            <span className="rounded-4 bg-bg px-8 py-4 text-ui text-mute">
+            <span className="rounded-4 bg-bg px-8 py-4 text-sm text-mute">
               {item.media} from {item.origin}
             </span>
           </div>
@@ -42,7 +42,7 @@ export function MediaPreview({
         <div className="flex items-center gap-8">
           <SourceTag src={item.source} icon={item.icon} />
           <span className="min-w-0 flex-1 truncate font-semibold">{item.title}</span>
-          <span className="text-fine text-mute">
+          <span className="text-meta text-mute">
             {item.origin} · {age(item.published_at, now)}
           </span>
           <Button size="mdw" onClick={onOpenThread}>

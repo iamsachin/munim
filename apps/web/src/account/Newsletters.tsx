@@ -8,7 +8,7 @@ import { Confirm } from '../ui/Confirm';
 import { Cell, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
 
 const COLS = 'grid-cols-[minmax(0,1fr)_70px_70px_200px]';
-const META = 'text-fine text-mute';
+const META = 'text-meta text-mute';
 
 /**
  * Under the Connections table: how newsletters arrive, and who they come from. The key and the
@@ -25,8 +25,8 @@ export function NewslettersPanel({ state, now }: { state: Newsletters; now: numb
         <p className="text-mute">
           Munim can read newsletters sent to an address of yours. The mail is received by Resend and
           collected from there every fifteen minutes. It is set up where Munim is installed: set{' '}
-          <code className="text-fine">MUNIM_RESEND_KEY</code> and{' '}
-          <code className="text-fine">MUNIM_NEWSLETTER_ADDRESS</code>, then start Munim again. The
+          <code className="text-meta">MUNIM_RESEND_KEY</code> and{' '}
+          <code className="text-meta">MUNIM_NEWSLETTER_ADDRESS</code>, then start Munim again. The
           README has the steps.
         </p>
       </section>
@@ -44,8 +44,8 @@ export function NewslettersPanel({ state, now }: { state: Newsletters; now: numb
         Subscribe to newsletters with this address. Each email that arrives at it becomes an item
         under Newsletters. A blocked sender&apos;s later mail is not kept.
       </p>
-      <p className="text-ui select-all">{state.address}</p>
-      <div role="alert" className="text-ui text-a3 empty:hidden">
+      <p className="text-sm select-all">{state.address}</p>
+      <div role="alert" className="text-note text-a3 empty:hidden">
         {block.isError && !sessionOver(block.error) ? reason(block.error) : null}
       </div>
       <Table label="Newsletter senders">

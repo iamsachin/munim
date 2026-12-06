@@ -34,15 +34,21 @@
 
   /* The fractional sizes are the design's; never round them. */
   --text-*: initial;
-  /* Six sizes, each a step up from the last (owner's decision, 2026-12-06, in place of the
-     handoff's fifteen between 9 and 22 px): nothing under 12, lists and controls at 14, and
-     what is sat down and read at 18. */
-  --text-fine: 12px;
-  --text-ui: 14px;
-  --text-lead: 16px;
-  --text-read: 18px;
-  --text-title: 22px;
-  --text-headline: 28px;
+  --text-micro: 9px;
+  --text-dot: 10px;
+  --text-label: 10.5px;
+  --text-code: 11px;
+  --text-meta: 11.5px;
+  --text-sm: 12px;
+  --text-note: 12.5px;
+  --text-btn: 13px;
+  --text-base: 13.5px;
+  --text-input: 14px;
+  --text-prose: 14.5px;
+  --text-read: 15px;
+  --text-brand: 15.5px;
+  --text-title: 17px;
+  --text-headline: 22px;
 
   --leading-*: initial;
   --leading-ui: normal;
@@ -95,7 +101,7 @@
   body {
     background: var(--color-bg);
     color: var(--color-ink);
-    font-size: var(--text-ui);
+    font-size: var(--text-base);
     line-height: 1.45;
     /* One typeface for words and figures: figures of one width, so that columns line up. */
     font-variant-numeric: tabular-nums;
