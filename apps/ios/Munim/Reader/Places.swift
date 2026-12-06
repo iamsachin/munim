@@ -2,7 +2,9 @@ import SwiftUI
 
 /// A screen that is reached from more than one tab.
 enum Place: Hashable {
-    case later, saved, highlights, feeds, watches, digest, search, activity
+    case later, saved, highlights, feeds, watches, digest, search, activity, tags
+    /// Everything under one tag.
+    case tagged(String)
     /// One feed's articles.
     case feed(id: Int, title: String)
     /// Everything from one source, by its code.
@@ -29,6 +31,8 @@ extension View {
             case .watches: WatchesView(open: open)
             case .digest: DigestView(open: open)
             case .activity: ActivityView()
+            case .tags: TagsView(go: go)
+            case .tagged(let name): TaggedView(name: name, open: open)
             case .feed(let id, let title):
                 ItemList(query: Reader.Query(feed: id), empty: Empty.articles, open: { open(Opened(id: $0.id)) }) { EmptyView() }
                     .navigationTitle(title)

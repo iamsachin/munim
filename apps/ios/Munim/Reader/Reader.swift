@@ -14,6 +14,8 @@ import UIKit
         var source: String?
         /// One feed's articles, by the feed's number.
         var feed: Int?
+        /// Only what has this tag.
+        var tag: String?
         var search = ""
         /// How many at most. A list exactly this long may have more.
         var limit = Reader.page
@@ -29,6 +31,8 @@ import UIKit
     private(set) var counts: Api.Counts?
     /// Every highlight, newest first. Nil until asked for, or after something made the list stale.
     private(set) var highlights: [Api.HighlightOut]?
+    /// Every tag in use, by name, with how much is under each. Nil until asked for.
+    private(set) var tags: [Api.TagOut]?
     /// What is followed, and what is made of it (Reader/Following.swift reads and changes these).
     var feeds: [Api.FeedOut]?
     var watches: Api.WatchesOut?
@@ -49,7 +53,7 @@ import UIKit
     func load(_ query: Query) async {
         await call(or: { self.problems[query] = $0 }) { api in
             let source = query.source.flatMap(Operations.ReaderApiListItems.Input.Query.SourcePayload.init(rawValue:))
-            let asked = Operations.ReaderApiListItems.Input.Query(show: query.show, source: source, feed: query.feed, q: query.search, limit: query.limit)
+            let asked = Operations.ReaderApiListItems.Input.Query(show: query.show, source: source, feed: query.feed, tag: query.tag, q: query.search, limit: query.limit)
             // What was just removed and can still be brought back stays out, whatever the server says.
             self.lists[query] = try await api.readerApiListItems(query: asked).ok.body.json.filter { !self.hiddenItems.contains($0.id) }
             self.problems[query] = nil
@@ -133,6 +137,32 @@ import UIKit
 
     func loadHighlights() async {
         await call { self.highlights = try await $0.readerApiListHighlights().ok.body.json }
+    }
+
+    func loadTags() async {
+        await call { self.tags = try await $0.readerApiListTags().ok.body.json }
+    }
+
+    /// Sets an item's tags to exactly these. The server keeps each in lower case, so what it
+    /// answers is what is shown. A tag's own list is asked for again when it is next looked at.
+    func tag(item id: Int, _ names: [String]) async {
+        // Shown at once, so that a second tag added before the answer comes is added to the first.
+        changes += 1
+        items[id]?.tags = names
+        await call { api in
+            self.took(try await api.readerApiTagItem(path: .init(itemId: id), body: .json(.init(tags: names))).ok.body.json)
+            self.lists = self.lists.filter { $0.key.tag == nil }
+        }
+        await loadTags()
+    }
+
+    /// Sets a highlight's own tags, which are apart from its item's.
+    func tag(highlight id: Int, _ names: [String]) async {
+        await call { api in
+            let now = try await api.readerApiTagHighlight(path: .init(highlightId: id), body: .json(.init(tags: names))).ok.body.json
+            if let at = self.highlights?.firstIndex(where: { $0.id == id }) { self.highlights?[at] = now }
+        }
+        await loadTags()
     }
 
     /// Keeps some words of an item as a highlight: where they are, and the words themselves.
@@ -251,6 +281,7 @@ import UIKit
         items = [:]
         counts = nil
         highlights = nil
+        tags = nil
         feeds = nil
         watches = nil
         digests = nil
@@ -281,6 +312,7 @@ import UIKit
         items[item.id]?.unread = item.unread
         items[item.id]?.savedAt = item.savedAt
         items[item.id]?.laterAt = item.laterAt
+        items[item.id]?.tags = item.tags
         items[item.id]?.progress = item.progress
     }
 
@@ -289,13 +321,14 @@ import UIKit
     @ObservationIgnored private var changes = 0
 
     /// An item as the server just gave it, with what the owner can change taken from the one
-    /// held: its marks, how far it was read, which replies are folded and its highlights.
+    /// held: its marks, its tags, how far it was read, which replies are folded and its highlights.
     nonisolated static func kept(_ fresh: Api.ItemDetail, from held: Api.ItemDetail) -> Api.ItemDetail {
         var now = fresh
         now.unread = held.unread
         now.savedAt = held.savedAt
         now.laterAt = held.laterAt
         now.progress = held.progress
+        now.tags = held.tags
         now.highlights = held.highlights
         for (index, reply) in held.comments.enumerated() where index < now.comments.count {
             now.comments[index].folded = reply.folded
