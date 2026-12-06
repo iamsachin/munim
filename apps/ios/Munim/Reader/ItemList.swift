@@ -93,7 +93,8 @@ struct ItemList<Header: View>: View {
         } label: {
             ItemRow(item: item)
         }
-        .listRowInsets(EdgeInsets(top: theme.rowPadding, leading: 16, bottom: theme.rowPadding, trailing: 16))
+        // Room at the left for the dot of an unread row, 8 pt clear of the icon.
+        .listRowInsets(EdgeInsets(top: theme.rowPadding, leading: 22, bottom: theme.rowPadding, trailing: 16))
         // The rule under a row is drawn here: the list's own keeps the colour of the theme it was
         // first drawn in when the owner switches between dark and light.
         .listRowSeparator(.hidden)
@@ -138,8 +139,11 @@ struct ItemRow: View {
     let item: Api.ItemOut
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            SourceTag(source: item.source.rawValue, icon: item.icon).frame(width: 24, alignment: .leading).alignmentGuide(.firstTextBaseline) { $0[.top] + 15 }
+        // The source's icon is large and in the middle of the row's height (owner's request,
+        // 2026-12-06); the rest is set on the title's first line.
+        HStack(alignment: .center, spacing: 10) {
+            SourceTag(source: item.source.rawValue, icon: item.icon, size: 28).frame(width: 32, alignment: .leading)
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
                 // What is read steps back, and what is not has a dot in the margin (owner's
                 // request, 2026-12-06: weight alone took reading each row to tell apart).
@@ -187,9 +191,11 @@ struct ItemRow: View {
             if item.savedAt != nil {
                 Image(systemName: "bookmark.fill").font(.system(size: 11)).foregroundStyle(theme.accent).accessibilityLabel("Saved")
             }
+            }
         }
-        .overlay(alignment: .topLeading) {
-            if item.unread { Circle().fill(theme.accent).frame(width: 7, height: 7).offset(x: -11, y: 8).accessibilityHidden(true) }
+        // Beside the icon, so in the middle of the row's height as it is.
+        .overlay(alignment: .leading) {
+            if item.unread { Circle().fill(theme.accent).frame(width: 7, height: 7).offset(x: -15).accessibilityHidden(true) }
         }
         .contentShape(.rect)
         .accessibilityElement(children: .combine)

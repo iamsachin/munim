@@ -33,7 +33,8 @@ import { GetTranscript } from './GetTranscript';
 import { MediaPreview } from './MediaPreview';
 import { age, TEXTS, useAiTools, useChangeItem, useFoldReply, useItem, useItems } from './queries';
 
-const COLS = 'grid-cols-[52px_minmax(0,1fr)_56px_36px_16px]';
+// The first column is the source's icon, with room before it for the dot of an unread row.
+const COLS = 'grid-cols-[28px_minmax(0,1fr)_56px_36px_16px]';
 // How many items a list asks for at a time, as the server gives them.
 const PAGE = 200;
 const FILTERS = ['All', 'Unread', 'Saved', 'Video'] as const;
@@ -297,7 +298,9 @@ export function Stream() {
         ) : (
           <Table label="Stream" className="flex min-h-0 flex-1 flex-col">
             <TableHeader className={COLS}>
-              <Th>Source</Th>
+              <Th>
+                <span className="sr-only">Source</span>
+              </Th>
               <Th>Item</Th>
               <Th className="text-right">Replies</Th>
               <Th className="text-right">Age</Th>
@@ -313,11 +316,11 @@ export function Stream() {
                   selected={item.id === current?.id}
                   className={cx(COLS, 'min-h-44 items-center')}
                 >
-                  <Cell className="relative">
+                  <Cell className="relative pl-8">
                     {item.unread && (
                       <span
                         aria-hidden="true"
-                        className="absolute top-1/2 -left-10 size-5 -translate-y-1/2 rounded-pill bg-accent"
+                        className="absolute top-1/2 -left-5 size-5 -translate-y-1/2 rounded-pill bg-accent"
                       />
                     )}
                     <SourceTag src={item.source} icon={item.icon} />

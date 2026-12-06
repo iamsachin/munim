@@ -197,7 +197,7 @@ struct TodayView: View {
                 ForEach(topOf(recent)) { item in
                     NavigationLink(value: Opened(id: item.id)) {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            SourceTag(source: item.source.rawValue, icon: item.icon, size: 16)
+                            SourceTag(source: item.source.rawValue, icon: item.icon, size: 20)
                                 .frame(width: 22, alignment: .leading)
                                 .alignmentGuide(.firstTextBaseline) { $0[.top] + 13 }
                             VStack(alignment: .leading, spacing: 3) {
@@ -275,7 +275,7 @@ struct TodayView: View {
                     ForEach(Array((reader.watches?.matches ?? []).filter { $0.watch == watch.name }.prefix(2).enumerated()), id: \.offset) { _, match in
                         NavigationLink(value: Opened(id: match.itemId)) {
                             HStack(spacing: 10) {
-                                SourceTag(source: match.source.rawValue, icon: match.icon, size: 16).frame(width: 22, alignment: .leading)
+                                SourceTag(source: match.source.rawValue, icon: match.icon, size: 20).frame(width: 26, alignment: .leading)
                                 Text(match.title).font(.sans(15)).foregroundStyle(theme.mute).lineLimit(1)
                                 Spacer(minLength: 0)
                                 if match.judged { AIBadge() }
@@ -300,7 +300,7 @@ struct TodayView: View {
                 ForEach(queue.prefix(3)) { item in
                     NavigationLink(value: Opened(id: item.id)) {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            SourceTag(source: item.source.rawValue, icon: item.icon, size: 16)
+                            SourceTag(source: item.source.rawValue, icon: item.icon, size: 20)
                                 .frame(width: 22, alignment: .leading)
                                 .alignmentGuide(.firstTextBaseline) { $0[.top] + 13 }
                             Text(item.title).font(.sans(16)).lineLimit(1)

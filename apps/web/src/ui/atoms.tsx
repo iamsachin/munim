@@ -66,9 +66,9 @@ export function SourceTag({
 }) {
   const { name, tone } = SOURCES[src];
   const [failed, setFailed] = useState(false);
-  // 16 px in a list (owner's remark, 2026-12-06: at 14 it looked small in the column that
-  // was widened for the word "Source"); 12 in a line of metadata.
-  const size = inheritSize ? 'size-12' : 'size-16';
+  // 20 px in a list (owner's request, 2026-12-06: smaller, it looked lost), in a column only
+  // as wide as itself, whose heading is read out and not written; 12 in a line of metadata.
+  const size = inheritSize ? 'size-12' : 'size-20';
   const own = Boolean(icon) && !failed;
   return (
     // The name is shown on hover as well as read out: an icon alone can be unfamiliar.

@@ -23,7 +23,8 @@ struct SourceTag: View {
     /// Where the site's own icon is, at the owner's Munim. Without one, or if it cannot be had,
     /// the source's mark is drawn.
     var icon: String?
-    var size: CGFloat = 18
+    // Large enough to be told apart at a glance (owner's request, 2026-12-06: 18 was too small).
+    var size: CGFloat = 22
 
     var body: some View {
         Group {
