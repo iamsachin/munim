@@ -78,6 +78,9 @@ struct HighlightsView: View {
         .swipeActions(edge: .trailing) {
             Button("Note", systemImage: "square.and.pencil") { editing = highlight }.tint(theme.a2)
         }
+        .contextMenu {
+            Button("Note, or remove", systemImage: "square.and.pencil") { editing = highlight }
+        }
     }
 }
 

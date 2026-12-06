@@ -105,7 +105,9 @@ struct Chip: View {
                 .foregroundStyle(on ? theme.onAccent : theme.ink)
                 .background(on ? theme.accent : .clear, in: .capsule)
                 .overlay(Capsule().strokeBorder(on ? theme.accent : theme.line))
-                .contentShape(.capsule)
+                // The chip is as small as it looks; what takes the touch is 44 pt tall.
+                .frame(minHeight: 44)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])

@@ -237,10 +237,17 @@ import XCTest
         sleep(2)
         XCTAssertFalse(app.staticTexts["How to do great work"].isHittable, "its title is above, out of sight")
         shot("09d-progress")
+        // Removed at once, with nothing asked; Undo brings it back, and left alone it is gone for good.
         app.buttons["Remove from Munim"].tap()
-        XCTAssert(app.staticTexts["Remove this page from Munim?"].waitForExistence(timeout: 5))
-        app.buttons["Remove it"].tap()
-        XCTAssert(app.staticTexts["Nothing to read later."].waitForExistence(timeout: 10))
+        XCTAssert(app.staticTexts["Page removed"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["Nothing to read later."].waitForExistence(timeout: 5))
+        shot("09e-undo")
+        app.buttons["Undo"].tap()
+        XCTAssert(row("How to do great work").waitForExistence(timeout: 10))
+        row("How to do great work").tap()
+        app.buttons["Remove from Munim"].tap()
+        XCTAssert(app.staticTexts["Nothing to read later."].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["Page removed"].waitForNonExistence(timeout: 15))
 
         // Ask: what was asked, as conversations; an answer with the words it rests on; a follow-up sent.
         app.tabBars.buttons["Ask"].tap()
@@ -268,17 +275,12 @@ import XCTest
         XCTAssert(app.buttons["Fold reply by tin_orchard"].exists)
         shot("09a-cited")
         app.navigationBars.buttons.firstMatch.tap()
-        // The conversation is removed after being asked: backing out leaves it, saying yes takes
-        // it away with all its questions.
+        // The conversation is removed at once with all its questions, and Undo is offered.
         app.buttons["Remove conversation"].tap()
-        XCTAssert(app.buttons["Remove it"].waitForExistence(timeout: 5))
-        shot("09a-remove")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).tap()
-        XCTAssert(app.staticTexts["Summarize this thread"].waitForExistence(timeout: 5))
-        app.buttons["Remove conversation"].tap()
-        app.buttons["Remove it"].tap()
+        XCTAssert(app.staticTexts["Conversation removed"].waitForExistence(timeout: 5))
         XCTAssert(app.tabBars.buttons["Ask"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["Summarize this thread"].exists)
+        shot("09a-remove")
 
         // Search finds a word that only a reply has, and nothing that lacks it.
         app.tabBars.buttons["Stream"].tap()

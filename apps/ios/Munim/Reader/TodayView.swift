@@ -108,7 +108,7 @@ struct TodayView: View {
                         .foregroundStyle(theme.mute)
                     Spacer(minLength: 0)
                 }
-                .frame(minHeight: 28)
+                .frame(minHeight: 44)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -184,6 +184,8 @@ struct TodayView: View {
                             ForEach(groups, id: \.0) { code, count in
                                 NavigationLink(value: Place.source(code)) {
                                     Text("\(SourceTag.names[code] ?? code) \(count)").font(.mono(12.5)).foregroundStyle(theme.mute)
+                                        .frame(minHeight: 44)
+                                        .contentShape(.rect)
                                 }
                                 .buttonStyle(.plain)
                             }

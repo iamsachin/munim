@@ -133,23 +133,26 @@ struct WatchesView: View {
 
     private func row(_ watch: Api.WatchOut) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Toggle(isOn: Binding { watch.on } set: { on in change(watch, on: on) }) {
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        // An off watch is muted, not faded: its name stays readable.
-                        Text(watch.name).font(.sans(16, .semibold)).foregroundStyle(watch.on ? theme.ink : theme.mute)
-                        if watch.week > 0 { Text("\(watch.week) new").font(.mono(12.5)).foregroundStyle(theme.accent) }
-                    }
-                    HStack(spacing: 6) {
-                        if watch.kind == .topic { AIBadge() }
-                        Text("\(watch.kind.rawValue.capitalized) · \(watch.last.map { "last match \(age(of: $0)) ago" } ?? "no matches")")
-                            .font(.mono(12))
-                            .foregroundStyle(theme.mute)
+            HStack(spacing: 4) {
+                Toggle(isOn: Binding { watch.on } set: { on in change(watch, on: on) }) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            // An off watch is muted, not faded: its name stays readable.
+                            Text(watch.name).font(.sans(16, .semibold)).foregroundStyle(watch.on ? theme.ink : theme.mute)
+                            if watch.week > 0 { Text("\(watch.week) new").font(.mono(12.5)).foregroundStyle(theme.accent) }
+                        }
+                        HStack(spacing: 6) {
+                            if watch.kind == .topic { AIBadge() }
+                            Text("\(watch.kind.rawValue.capitalized) · \(watch.last.map { "last match \(age(of: $0)) ago" } ?? "no matches")")
+                                .font(.mono(12))
+                                .foregroundStyle(theme.mute)
+                        }
                     }
                 }
+                .tint(theme.accent)
+                .accessibilityLabel("Watch \(watch.name)")
+                more(watch)
             }
-            .tint(theme.accent)
-            .accessibilityLabel("Watch \(watch.name)")
             // A topic is not looked for on X: only words and accounts can be asked of it.
             if watch.kind != .topic {
                 // One switch is the watch. Looking on X is a lesser choice beside it, and looks
@@ -168,6 +171,19 @@ struct WatchesView: View {
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button("Remove", systemImage: "trash") { removing = watch }.tint(theme.a3)
         }
+        .contextMenu {
+            Button("Remove watch", systemImage: "trash", role: .destructive) { removing = watch }
+        }
+    }
+
+    /// What else can be done with a watch, where it can be seen: a swipe is not.
+    private func more(_ watch: Api.WatchOut) -> some View {
+        Menu {
+            Button("Remove watch", systemImage: "trash", role: .destructive) { removing = watch }
+        } label: {
+            Image(systemName: "ellipsis").foregroundStyle(theme.mute).frame(width: 36, height: 44).contentShape(.rect)
+        }
+        .accessibilityLabel("More for \(watch.name)")
     }
 
     private func change(_ watch: Api.WatchOut, on: Bool? = nil, onX: Bool? = nil) {

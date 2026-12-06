@@ -55,10 +55,13 @@ struct SectionHead: View {
             SectionLabel(title)
             Spacer()
             if let more, let place {
-                NavigationLink(more, value: place).font(.sans(14, .medium, relativeTo: .subheadline)).tint(theme.accent)
+                NavigationLink(value: place) {
+                    Text(more).font(.sans(14, .medium, relativeTo: .subheadline)).frame(minHeight: 44).contentShape(.rect)
+                }
+                .tint(theme.accent)
             }
         }
-        .frame(minHeight: 32)
+        .frame(minHeight: 44)
     }
 }
 

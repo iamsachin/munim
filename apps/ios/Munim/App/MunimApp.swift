@@ -88,5 +88,36 @@ struct MainView: View {
             return .handled
         })
         .sheet(item: $pressed) { LinkSheet(url: $0.url) }
+        .overlay(alignment: .bottom) { UndoBanner() }
+    }
+}
+
+/// Says what was just removed, with the way to take it back, above the tab bar.
+private struct UndoBanner: View {
+    @Environment(Reader.self) private var reader
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        if let removed = reader.removed {
+            HStack(spacing: 12) {
+                Text(removed.says).font(.sans(15)).foregroundStyle(theme.ink)
+                Spacer(minLength: 0)
+                if let undo = removed.undo {
+                    Button("Undo", action: undo)
+                        .font(.sans(15, .semibold))
+                        .foregroundStyle(theme.onAccent)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 44)
+                        .background(theme.accent, in: .rect(cornerRadius: 10))
+                }
+            }
+            .padding(.leading, 16)
+            .padding(.trailing, 6)
+            .frame(minHeight: 56)
+            .background(theme.card, in: .rect(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(theme.line))
+            .padding(.horizontal, 16)
+            .padding(.bottom, 70)
+        }
     }
 }

@@ -95,6 +95,9 @@ struct FeedsView: View {
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button("Remove", systemImage: "trash") { removing = feed }.tint(theme.a3)
         }
+        .contextMenu {
+            Button("Remove feed", systemImage: "trash", role: .destructive) { removing = feed }
+        }
     }
 
     private func add() {

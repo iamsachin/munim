@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 
 /// What has been read from the server, kept while the app is open so that going back to a list
 /// or an item shows it at once. A change to one item is written into every list that holds it.
@@ -49,7 +50,8 @@ import Observation
         await call(or: { self.problems[query] = $0 }) { api in
             let source = query.source.flatMap(Operations.ReaderApiListItems.Input.Query.SourcePayload.init(rawValue:))
             let asked = Operations.ReaderApiListItems.Input.Query(show: query.show, source: source, feed: query.feed, q: query.search, limit: query.limit)
-            self.lists[query] = try await api.readerApiListItems(query: asked).ok.body.json
+            // What was just removed and can still be brought back stays out, whatever the server says.
+            self.lists[query] = try await api.readerApiListItems(query: asked).ok.body.json.filter { !self.hiddenItems.contains($0.id) }
             self.problems[query] = nil
         }
     }
@@ -151,6 +153,70 @@ import Observation
         await loadCounts()
     }
 
+    /// What was just removed and can still be brought back, or what came of a removal that failed.
+    struct Removed {
+        let says: String
+        var undo: (() -> Void)?
+    }
+
+    private(set) var removed: Removed?
+    @ObservationIgnored private var waiting: (() async -> Void)?
+    @ObservationIgnored private var timer: Task<Void, Never>?
+    /// The items and questions taken off the screen and not yet off the server.
+    @ObservationIgnored private var hiddenItems: Set<Int> = []
+    @ObservationIgnored var hiddenAsks: Set<Int> = []
+
+    /// Removes something on screen at once and on the server ten seconds on (owner's request,
+    /// 2026-12-06, in place of a question before every removal): until then Undo brings it
+    /// back, and the server was never asked. A second removal sends the first on its way.
+    /// `run` asks the server; `back` reads again what was taken off the screen.
+    func later(_ says: String, run: @escaping () async throws -> Void, back: @escaping () async -> Void) {
+        sendWaiting()
+        waiting = { [weak self] in
+            do {
+                try await run()
+            } catch {
+                await back()
+                let sorry = "Not removed. \(reason(error))"
+                self?.removed = Removed(says: sorry)
+                try? await Task.sleep(for: .seconds(8))
+                if self?.removed?.says == sorry { self?.removed = nil }
+            }
+        }
+        removed = Removed(says: says) { [weak self] in
+            self?.timer?.cancel()
+            self?.waiting = nil
+            self?.removed = nil
+            Task { await back() }
+        }
+        UIAccessibility.post(notification: .announcement, argument: says)
+        timer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(10))
+            if !Task.isCancelled { self?.sendWaiting() }
+        }
+    }
+
+    private func sendWaiting() {
+        guard let send = waiting else { return }
+        waiting = nil
+        removed = nil
+        timer?.cancel()
+        Task { await send() }
+    }
+
+    /// Takes a saved page or an email off every list now, and removes it for real unless undone.
+    func removeLater(_ id: Int, email: Bool) {
+        hiddenItems.insert(id)
+        for query in lists.keys { lists[query]?.removeAll { $0.id == id } }
+        later(email ? "Email removed" : "Page removed") { [weak self] in
+            try await self?.remove(id)
+            self?.hiddenItems.remove(id)
+        } back: { [weak self] in
+            self?.hiddenItems.remove(id)
+            for query in (self?.lists.keys).map(Array.init) ?? [] { await self?.load(query) }
+        }
+    }
+
     /// Removes a saved page or an email from Munim, with its highlights. Only those two kinds
     /// can be removed. Throws the server's reason if it would not.
     func remove(_ id: Int) async throws {
@@ -178,6 +244,12 @@ import Observation
         digests = nil
         checked = nil
         asks = nil
+        // A removal still waiting belongs to the session that is over: it is not sent.
+        timer?.cancel()
+        waiting = nil
+        removed = nil
+        hiddenItems = []
+        hiddenAsks = []
         x = nil
     }
 

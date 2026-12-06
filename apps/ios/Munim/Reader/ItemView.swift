@@ -204,7 +204,6 @@ struct ItemView: View {
     @State private var problem: String?
     /// The highlight whose note is open.
     @State private var editing: Editing?
-    @State private var removing = false
     @State private var shownFocus = false
     /// How far down the owner is, and where the item is as the scroll view places it.
     @State private var reading = ReadingPlace()
@@ -412,25 +411,10 @@ struct ItemView: View {
             // A page the owner saved and an email are theirs to remove. Nothing else is.
             if item.source == .web || item.source == .nl {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Remove from Munim", systemImage: "trash") { removing = true }
-                        .confirmationDialog(
-                            item.source == .web ? "Remove this page from Munim?" : "Remove this email from Munim?",
-                            isPresented: $removing,
-                            titleVisibility: .visible
-                        ) {
-                            Button("Remove it", role: .destructive) {
-                                Task {
-                                    do {
-                                        try await reader.remove(id)
-                                        dismiss()
-                                    } catch {
-                                        problem = reason(error)
-                                    }
-                                }
-                            }
-                        } message: {
-                            Text("Its highlights go with it. Questions asked about it stay.")
-                        }
+                    Button("Remove from Munim", systemImage: "trash") {
+                        reader.removeLater(id, email: item.source == .nl)
+                        dismiss()
+                    }
                 }
             }
             // What can be done with the item, under the thumb. No reply control: nothing is written back.

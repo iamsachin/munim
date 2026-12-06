@@ -5,7 +5,7 @@ extension Reader {
     typealias Scope = Api.AskIn.ScopePayload
 
     func loadAsks() async {
-        await call { self.asks = try await $0.readerApiListAsks().ok.body.json }
+        await call { self.asks = try await $0.readerApiListAsks().ok.body.json.filter { !self.hiddenAsks.contains($0.id) } }
     }
 
     /// Sends a question. The server only stores it; its worker puts it to the model, and the
@@ -26,6 +26,20 @@ extension Reader {
         async let highlights: Void = loadHighlights()
         async let counts: Void = loadCounts()
         _ = await (asks, highlights, counts)
+    }
+
+    /// Takes a conversation off the list now, and removes it for real unless undone.
+    func removeConversationLater(_ ids: [Int]) {
+        guard let first = ids.first else { return }
+        hiddenAsks.formUnion(ids)
+        asks?.removeAll { ids.contains($0.id) }
+        later("Conversation removed") { [weak self] in
+            try await self?.removeConversation(first)
+            self?.hiddenAsks.subtract(ids)
+        } back: { [weak self] in
+            self?.hiddenAsks.subtract(ids)
+            await self?.loadAsks()
+        }
     }
 
     /// Keeps some words of a finished answer as a highlight: its line, and the characters within it.
@@ -96,8 +110,4 @@ func answerMarks(_ line: String, unit: Int, ask: Int, highlights: [Api.Highlight
     return marks
 }
 
-/// What removing something says it does, in the web app's words.
-enum Removal {
-    static let conversation = "Its questions and answers, and the highlights in them, are deleted from Munim. What they cost stays on the record under AI."
-}
 

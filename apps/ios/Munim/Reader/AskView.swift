@@ -22,7 +22,7 @@ struct AskBar: View {
                 .labelStyle(.iconOnly)
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(theme.onAccent)
-                .frame(width: 38, height: 38)
+                .frame(width: 44, height: 44)
                 .background(theme.accent, in: .rect(cornerRadius: 8))
                 .opacity(busy || question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
                 .disabled(busy || question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -66,7 +66,7 @@ struct AskView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     AskBar(prompt: "Ask across your feeds, saved items and threads", busy: busy, send: ask)
                     HStack(spacing: 8) {
-                        Text("Search in").font(.sans(13.5, relativeTo: .footnote)).foregroundStyle(theme.mute)
+                        Text("Ask about").font(.sans(13.5, relativeTo: .footnote)).foregroundStyle(theme.mute)
                         ForEach(Self.scopes, id: \.0) { each, name in
                             Chip(title: name, on: scope == each) { scope = each }
                         }
@@ -174,7 +174,6 @@ struct ConversationView: View {
     let open: (Opened) -> Void
     @State private var busy = false
     @State private var refused: String?
-    @State private var removing = false
 
     private var group: [Api.AskOut] {
         conversations(reader.asks ?? []).first { group in
@@ -241,24 +240,13 @@ struct ConversationView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(.hidden, for: .tabBar)
         .toolbar {
-            // A conversation is the owner's to remove, once there is one. It asks first.
+            // A conversation is the owner's to remove, once there is one: at once, with Undo.
             if let first = group.first {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Remove conversation", systemImage: "trash") { removing = true }
-                        .confirmationDialog("Remove this conversation?", isPresented: $removing, titleVisibility: .visible) {
-                            Button("Remove it", role: .destructive) {
-                                Task {
-                                    do {
-                                        try await reader.removeConversation(first.id)
-                                        dismiss()
-                                    } catch {
-                                        refused = reason(error)
-                                    }
-                                }
-                            }
-                        } message: {
-                            Text(Removal.conversation)
-                        }
+                    Button("Remove conversation", systemImage: "trash") {
+                        reader.removeConversationLater(group.map(\.id))
+                        dismiss()
+                    }
                 }
             }
         }
