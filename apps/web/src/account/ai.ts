@@ -2,8 +2,8 @@
 import type { AiChoice, AiKey } from '../api/client';
 
 export const PROVIDERS = {
-  openai: { name: 'OpenAI', code: 'OAI' },
-  anthropic: { name: 'Anthropic', code: 'ANT' },
+  openai: { name: 'OpenAI' },
+  anthropic: { name: 'Anthropic' },
 } as const;
 export type Provider = keyof typeof PROVIDERS;
 

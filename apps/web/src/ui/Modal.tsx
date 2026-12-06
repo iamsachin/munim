@@ -39,7 +39,7 @@ export function Modal({
         if (e.target === e.currentTarget) onClose();
       }}
       className={cx(
-        'm-0 size-full max-h-none max-w-none justify-center bg-transparent p-32 text-ink backdrop:bg-scrim open:flex',
+        'm-0 size-full max-h-none max-w-none justify-center bg-transparent p-40 text-ink backdrop:bg-scrim open:flex',
         align === 'center' ? 'items-center' : 'items-start pt-[12vh]',
         className,
       )}

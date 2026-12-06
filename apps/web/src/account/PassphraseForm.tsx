@@ -87,7 +87,7 @@ export function PassphraseForm({
           setValue(e.target.value);
         }}
       />
-      <div id="passphrase-message" role="alert" className="text-note text-a3 empty:hidden">
+      <div id="passphrase-message" role="alert" className="text-ui text-a3 empty:hidden">
         {message}
       </div>
       <Button type="submit" variant="primary" disabled={waiting || busy}>

@@ -24,12 +24,12 @@ import {
   type Provider,
 } from './ai';
 
-const KEY_COLS = 'grid-cols-[34px_110px_minmax(0,1fr)_110px_170px]';
+const KEY_COLS = 'grid-cols-[130px_minmax(0,1fr)_120px_200px]';
 const MODEL_COLS = 'grid-cols-[minmax(0,1fr)_240px_90px]';
 const PRICE_COLS = 'grid-cols-[minmax(0,1fr)_150px_150px_70px]';
 const USAGE_COLS = 'grid-cols-[minmax(0,1fr)_170px_80px_100px_100px_80px]';
-const META = 'font-mono text-meta text-mute';
-const HEADING = 'px-16 pt-16 pb-6';
+const META = 'text-fine text-mute';
+const HEADING = 'px-16 pt-16 pb-8';
 
 export function AiSettings() {
   const [editing, setEditing] = useState<Provider | null>(null);
@@ -107,7 +107,7 @@ export function AiSettings() {
       {spend.data?.paused && (
         <div
           role="status"
-          className="flex items-center gap-8 border-b border-line px-16 py-10 text-a3"
+          className="flex items-center gap-8 border-b border-line px-16 py-8 text-a3"
         >
           <StatusDot tone="a3" />
           AI is paused: this month&apos;s limit is reached. Raise the limit, or wait for next month.
@@ -117,14 +117,11 @@ export function AiSettings() {
       <SectionLabel as="h2" className={HEADING}>
         Providers
       </SectionLabel>
-      <p className="px-16 pb-6 text-note text-mute">
+      <p className="px-16 pb-8 text-ui text-mute">
         A key is sealed before it is stored. Only its last four characters come back to this screen.
       </p>
       <Table label="Providers">
         <TableHeader className={KEY_COLS}>
-          <Th>
-            <span className="sr-only">Code</span>
-          </Th>
           <Th>Provider</Th>
           <Th>Key</Th>
           <Th>Status</Th>
@@ -137,12 +134,11 @@ export function AiSettings() {
           <ErrorState what="the providers" onRetry={() => void stored.refetch()} />
         )}
         {stored.data?.map(({ provider: p, tail, ok }) => {
-          const { name, code } = PROVIDERS[p];
+          const { name } = PROVIDERS[p];
           const key = tail === null ? null : { tail, ok };
           const form = `key-${p}`;
           return (
             <TableRow key={p} pad={6} hover={false} className={`${KEY_COLS} items-center`}>
-              <Cell className="font-mono text-code font-medium text-mute">{code}</Cell>
               <Cell className="font-semibold">{name}</Cell>
               <Cell>
                 {editing === p ? (
@@ -166,21 +162,21 @@ export function AiSettings() {
                       }}
                     />
                     {/* Why it was not saved: the provider could not be asked, or it is no key. */}
-                    <div role="alert" className="pt-4 text-note text-a3 empty:hidden">
+                    <div role="alert" className="pt-4 text-ui text-a3 empty:hidden">
                       {save.isError && !sessionOver(save.error) ? reason(save.error) : null}
                     </div>
                   </form>
                 ) : (
-                  <span className="font-mono text-sm text-mute">
+                  <span className="text-ui text-mute">
                     {key ? `Ends in ${key.tail}` : 'No key'}
                   </span>
                 )}
               </Cell>
-              <Cell className="flex items-center gap-6 text-note">
+              <Cell className="flex items-center gap-8 text-ui">
                 <StatusDot tone={!key ? 'line' : key.ok ? 'ok' : 'a3'} />
                 {!key ? 'No key' : key.ok ? 'Connected' : 'Key rejected'}
               </Cell>
-              <Cell className="flex justify-end gap-6">
+              <Cell className="flex justify-end gap-8">
                 {editing === p ? (
                   <>
                     <Button type="submit" form={form} size="md" disabled={save.isPending}>
@@ -248,12 +244,12 @@ export function AiSettings() {
             return (
               <TableRow key={f} pad={6} hover={false} className={`${MODEL_COLS} items-center`}>
                 <Cell>
-                  <div className="font-medium">{name}</div>
-                  <div className="text-note text-mute">{note}</div>
+                  <div className="font-semibold">{name}</div>
+                  <div className="text-ui text-mute">{note}</div>
                   {model === null && (
-                    <div className="text-note text-a3">No model chosen, so this is off.</div>
+                    <div className="text-ui text-a3">No model chosen, so this is off.</div>
                   )}
-                  <div role="alert" className="text-note text-a3 empty:hidden">
+                  <div role="alert" className="text-ui text-a3 empty:hidden">
                     {failed && !sessionOver(choose.error) ? reason(choose.error) : null}
                   </div>
                 </Cell>
@@ -296,7 +292,7 @@ export function AiSettings() {
       <SectionLabel as="h2" className={HEADING}>
         Prices
       </SectionLabel>
-      <p className="max-w-720 px-16 pb-6 text-note text-pretty text-mute">
+      <p className="max-w-720 px-16 pb-8 text-ui text-pretty text-mute">
         Providers do not say what a model costs anywhere Munim can read it. Enter the price of a
         million tokens for each model in use, from its provider&apos;s pricing page. A model without
         a price still runs, but its cost is not counted and the limit cannot stop it.
@@ -341,7 +337,7 @@ export function AiSettings() {
       {spend.isPending && <LoadingRows what="the limit" rows={1} />}
       {spend.isError && <ErrorState what="the limit" onRetry={() => void spend.refetch()} />}
       {spend.data && (
-        <div className="flex items-center gap-12 border-y border-rule px-16 py-dn-6">
+        <div className="flex items-center gap-16 border-y border-rule px-16 py-dn-6">
           <Toggle
             on={limit !== null}
             label="Monthly limit"
@@ -349,7 +345,7 @@ export function AiSettings() {
               setLimit.mutate(on ? (isAmount(limitShown) ? Number(limitShown) : 10) : null);
             }}
           />
-          <div className="flex items-center gap-6 text-mute">
+          <div className="flex items-center gap-8 text-mute">
             $
             <Input
               type="number"
@@ -370,18 +366,18 @@ export function AiSettings() {
               }}
             />
           </div>
-          <span className="text-note text-mute">
+          <span className="text-ui text-mute">
             {limit === null
               ? 'No limit. AI keeps running whatever it costs.'
               : "AI pauses when this month's cost reaches the limit."}
           </span>
-          <span role="alert" className="text-note text-a3 empty:hidden">
+          <span role="alert" className="text-ui text-a3 empty:hidden">
             {setLimit.isError && !sessionOver(setLimit.error) ? reason(setLimit.error) : null}
           </span>
         </div>
       )}
 
-      <div className={`${HEADING} flex items-center gap-6`}>
+      <div className={`${HEADING} flex items-center gap-8`}>
         <SectionLabel as="h2" className="mr-8">
           Usage
         </SectionLabel>
@@ -437,13 +433,11 @@ export function AiSettings() {
             <Cell />
             <Cell />
             <Cell />
-            <Cell className="text-right font-mono text-meta font-medium">
-              {usd(usage.data.cost)}
-            </Cell>
+            <Cell className="text-right text-fine">{usd(usage.data.cost)}</Cell>
           </TableRow>
         )}
       </Table>
-      <p className="px-16 py-10 text-note text-mute">
+      <p className="px-16 py-8 text-ui text-mute">
         A call costs its tokens at the price entered for its model when the call was made.
       </p>
     </main>
@@ -474,7 +468,7 @@ function PriceRow({
     (Number(input) !== saved?.input || Number(output) !== saved.output);
   const form = `price-${provider}-${model}`;
   const field = (label: string, value: string, set: (text: string) => void) => (
-    <div className="flex items-center gap-6 text-mute">
+    <div className="flex items-center gap-8 text-mute">
       $
       <Input
         form={form}
@@ -503,10 +497,10 @@ function PriceRow({
             }
           }}
         />
-        <div className="truncate font-mono text-sm">{model}</div>
-        <div className="text-note text-mute">{PROVIDERS[provider].name}</div>
-        {!saved && <div className="text-note text-a3">No price, so its cost is not counted.</div>}
-        <div role="alert" className="text-note text-a3 empty:hidden">
+        <div className="truncate text-ui">{model}</div>
+        <div className="text-ui text-mute">{PROVIDERS[provider].name}</div>
+        {!saved && <div className="text-ui text-a3">No price, so its cost is not counted.</div>}
+        <div role="alert" className="text-ui text-a3 empty:hidden">
           {save.isError && !sessionOver(save.error) ? reason(save.error) : null}
         </div>
       </Cell>

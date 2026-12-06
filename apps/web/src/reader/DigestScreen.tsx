@@ -49,9 +49,7 @@ export function DigestScreen() {
             {k}
           </Chip>
         ))}
-        <span className="ml-auto font-mono text-meta text-mute">
-          Daily at 7:00 · Weekly on Sunday
-        </span>
+        <span className="ml-auto text-fine text-mute">Daily at 7:00 · Weekly on Sunday</span>
         {digests.data && (
           <Toggle
             label="Write digests"
@@ -65,11 +63,11 @@ export function DigestScreen() {
       {/* The words keep a width that is easy to read; the sections stand two abreast where
           there is room (owner's request, 2026-12-06, after the right half stood empty), read
           across and then down, so nothing is scrolled back up for. */}
-      <div className="@container flex min-h-0 flex-1 flex-col gap-18 overflow-y-auto px-16 py-20 *:max-w-760">
+      <div className="@container flex min-h-0 flex-1 flex-col gap-16 overflow-y-auto px-16 py-24 *:max-w-760">
         {digests.isPending && <LoadingRows what="the digest" rows={4} />}
         {digests.isError && <ErrorState what="the digest" onRetry={() => void digests.refetch()} />}
         {set.isError && (
-          <div role="alert" className="text-note text-a3">
+          <div role="alert" className="text-ui text-a3">
             That could not be changed. Try again.
           </div>
         )}
@@ -81,20 +79,22 @@ export function DigestScreen() {
             <div className="flex flex-col gap-8">
               <div className="flex items-center gap-8">
                 <AiBadge />
-                <span className="font-mono text-meta text-mute">Written from your stream</span>
+                <span className="text-fine text-mute">Written from your stream</span>
               </div>
               <h2 className="text-headline leading-headline font-semibold">
                 {digestTitle(digest)}
               </h2>
-              <div className="text-read leading-prose text-pretty">
+              <div className="max-w-[60ch] text-read leading-prose text-pretty">
                 {digest.lead || digest.problem}
               </div>
             </div>
-            <div className="grid max-w-1600! items-start gap-x-24 gap-y-18 @4xl:grid-cols-2">
+            <div className="grid max-w-1600! items-start gap-x-24 gap-y-16 @4xl:grid-cols-2">
               {digest.sections.map((section, n) => (
-                <section key={n} className="flex min-w-0 flex-col gap-6">
+                <section key={n} className="flex min-w-0 flex-col gap-8">
                   <SectionLabel as="h3">{section.head}</SectionLabel>
-                  <div className="text-prose leading-prose text-pretty">{section.text}</div>
+                  <div className="max-w-[60ch] text-read leading-prose text-pretty">
+                    {section.text}
+                  </div>
                   {section.cites.map((cite, i) => (
                     <Cited key={i} cite={cite} />
                   ))}

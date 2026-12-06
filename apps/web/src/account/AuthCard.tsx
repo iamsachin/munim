@@ -16,7 +16,7 @@ export function AuthCard({
   return (
     <main className="grid min-h-screen place-items-center p-16">
       {documentTitle && <title>{`${documentTitle} · Munim`}</title>}
-      <Card className="w-full max-w-360 gap-12">
+      <Card className="w-full max-w-360 gap-16">
         <Brand />
         <h1 className="text-title font-semibold">{heading}</h1>
         {children}

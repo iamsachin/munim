@@ -21,11 +21,11 @@ export function Highlights() {
   return (
     <main className="flex min-h-0 flex-1 flex-col">
       <ScreenHeader title="Highlights">
-        <span className="text-note text-mute">
+        <span className="text-ui text-mute">
           Select text in any article, comment or answer to highlight it.
         </span>
       </ScreenHeader>
-      <div className="flex min-h-0 flex-1 flex-col gap-10 overflow-y-auto p-16">
+      <div className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto p-16">
         {highlights.isPending && <LoadingRows what="highlights" rows={3} />}
         {highlights.isError && (
           <ErrorState what="the highlights" onRetry={() => void highlights.refetch()} />
@@ -42,7 +42,7 @@ export function Highlights() {
               </div>
               {editing === key ? (
                 <form
-                  className="flex gap-6"
+                  className="flex gap-8"
                   onSubmit={(e) => {
                     e.preventDefault();
                     setNoteOf.mutate({ id: h.id, note });
@@ -75,7 +75,7 @@ export function Highlights() {
               ) : (
                 h.note && <div className="break-words text-mute">Note: {h.note}</div>
               )}
-              <div className="flex items-baseline gap-10 font-mono text-meta text-mute">
+              <div className="flex items-baseline gap-8 text-fine text-mute">
                 {/* A passage of an answer is the model's words, and is marked as such. */}
                 {h.source ? <SourceTag src={h.source} icon={h.icon} /> : <AiBadge />}
                 <span className="min-w-0 truncate">
@@ -94,7 +94,6 @@ export function Highlights() {
                 </span>
                 <span className="ml-auto">{day(h.created_at, now)}</span>
                 <Button
-                  className="font-sans"
                   aria-label={`${h.note ? 'Edit' : 'Add'} note: ${which}`}
                   onClick={() => {
                     setNote(h.note);
@@ -104,7 +103,6 @@ export function Highlights() {
                   {h.note ? 'Edit' : 'Add'} note
                 </Button>
                 <Button
-                  className="font-sans"
                   aria-label={`Remove: ${which}`}
                   onClick={() => {
                     remove.mutate(h.id);

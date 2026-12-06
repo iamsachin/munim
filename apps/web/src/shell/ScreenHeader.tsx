@@ -12,7 +12,7 @@ export function ScreenHeader({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-6 border-b border-line px-16 py-12">
+    <div className="flex items-center gap-8 border-b border-line px-16 py-16">
       <title>{`${title} · Munim`}</title>
       {before}
       <h1 className="mr-8 text-title font-semibold">{title}</h1>

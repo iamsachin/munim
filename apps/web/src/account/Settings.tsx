@@ -25,17 +25,17 @@ export function Settings() {
   return (
     <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <ScreenHeader title="Security and settings" />
-      <div className="grid max-w-980 grid-cols-2 items-start gap-12 p-16">
+      <div className="grid max-w-980 grid-cols-2 items-start gap-16 p-16">
         <EncryptionCard />
         <SignInCard />
         <DevicesCard />
-        <Card className="gap-10">
+        <Card className="gap-8">
           <SectionLabel as="h2">Appearance</SectionLabel>
-          <div className="flex items-center gap-12">
+          <div className="flex items-center gap-16">
             <span id="set-theme" className="w-70 text-mute">
               Theme
             </span>
-            <div role="group" aria-labelledby="set-theme" className="flex gap-6">
+            <div role="group" aria-labelledby="set-theme" className="flex gap-8">
               {keys(THEMES).map((t) => (
                 <Chip
                   key={t}
@@ -49,7 +49,7 @@ export function Settings() {
               ))}
             </div>
           </div>
-          <div className="flex items-center gap-12">
+          <div className="flex items-center gap-16">
             <span id="set-accent" className="w-70 text-mute">
               Accent
             </span>
@@ -67,11 +67,11 @@ export function Settings() {
               ))}
             </div>
           </div>
-          <div className="flex items-center gap-12">
+          <div className="flex items-center gap-16">
             <span id="set-density" className="w-70 text-mute">
               Density
             </span>
-            <div role="group" aria-labelledby="set-density" className="flex gap-6">
+            <div role="group" aria-labelledby="set-density" className="flex gap-8">
               {keys(DENSITIES).map((d) => (
                 <Chip
                   key={d}

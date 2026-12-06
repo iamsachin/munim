@@ -47,23 +47,15 @@ const COLORS = [
 ] as const;
 
 const SIZES = [
-  ['headline 22', 'text-headline leading-headline font-semibold'],
-  ['title 17', 'text-title font-semibold'],
-  ['brand 15.5', 'text-brand font-semibold'],
-  ['read 15', 'text-read leading-read'],
-  ['prose 14.5', 'text-prose leading-prose'],
-  ['input 14', 'text-input'],
-  ['base 13.5', 'text-base'],
-  ['btn 13', 'text-btn font-semibold'],
-  ['note 12.5', 'text-note'],
-  ['sm 12', 'text-sm'],
-  ['meta 11.5', 'font-mono text-meta'],
-  ['code 11', 'font-mono text-code font-medium'],
-  ['label 10.5', 'font-mono text-label tracking-label uppercase'],
-  ['micro 9', 'font-mono text-micro'],
+  ['headline 28', 'text-headline leading-headline font-semibold'],
+  ['title 22', 'text-title font-semibold'],
+  ['read 18', 'text-read leading-read'],
+  ['lead 16', 'text-lead font-semibold'],
+  ['ui 14', 'text-ui'],
+  ['fine 12', 'text-fine'],
 ] as const;
 
-const STREAM_COLS = 'grid-cols-[34px_minmax(0,1fr)_40px_30px_16px]';
+const STREAM_COLS = 'grid-cols-[52px_minmax(0,1fr)_56px_36px_16px]';
 
 interface StreamRow {
   src: Source;
@@ -145,7 +137,7 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <Card className={cx('gap-10', className)}>
+    <Card className={cx('gap-8', className)}>
       <SectionLabel as="h2">{title}</SectionLabel>
       {children}
     </Card>
@@ -169,11 +161,11 @@ export function Gallery() {
   };
 
   return (
-    <main className="mx-auto flex max-w-1120 flex-col gap-12 p-16">
+    <main className="mx-auto flex max-w-1120 flex-col gap-16 p-16">
       <title>Design system · Munim</title>
-      <header className="flex flex-wrap items-center gap-x-20 gap-y-8 border-b border-line pb-12">
+      <header className="flex flex-wrap items-center gap-x-24 gap-y-8 border-b border-line pb-16">
         <h1 className="text-title font-semibold">Munim design system</h1>
-        <div role="group" aria-label="Theme" className="flex gap-6">
+        <div role="group" aria-label="Theme" className="flex gap-8">
           {keys(THEMES).map((t) => (
             <Chip
               key={t}
@@ -199,7 +191,7 @@ export function Gallery() {
             />
           ))}
         </div>
-        <div role="group" aria-label="Density" className="flex gap-6">
+        <div role="group" aria-label="Density" className="flex gap-8">
           {keys(DENSITIES).map((d) => (
             <Chip
               key={d}
@@ -214,13 +206,13 @@ export function Gallery() {
         </div>
       </header>
 
-      <div className="grid grid-cols-2 items-start gap-12">
+      <div className="grid grid-cols-2 items-start gap-16">
         <Section title="Colour">
           <div className="grid grid-cols-[repeat(auto-fill,minmax(72px,1fr))] gap-8">
             {COLORS.map(([name, bg]) => (
               <div key={name} className="flex flex-col gap-4">
                 <div className={cx('h-36 rounded-5 border border-line', bg)} />
-                <span className="font-mono text-code text-mute">{name}</span>
+                <span className="text-fine text-mute">{name}</span>
               </div>
             ))}
           </div>
@@ -228,15 +220,15 @@ export function Gallery() {
 
         <Section title="Type" className="row-span-3">
           {SIZES.map(([name, cls]) => (
-            <div key={name} className="grid grid-cols-[96px_minmax(0,1fr)] items-baseline gap-x-10">
-              <span className="font-mono text-code text-mute">{name}</span>
+            <div key={name} className="grid grid-cols-[96px_minmax(0,1fr)] items-baseline gap-x-8">
+              <span className="text-fine text-mute">{name}</span>
               <span className={cx('truncate', cls)}>Chunking by reply tree beats length 0123</span>
             </div>
           ))}
         </Section>
 
         <Section title="Buttons">
-          <div className="flex flex-wrap items-center gap-6">
+          <div className="flex flex-wrap items-center gap-8">
             <Button>Open digest</Button>
             <Button size="md">Disconnect</Button>
             <Button size="lg">Rotate keys</Button>
@@ -247,7 +239,7 @@ export function Gallery() {
               This device
             </Button>
           </div>
-          <div className="flex flex-wrap items-center gap-6">
+          <div className="flex flex-wrap items-center gap-8">
             <Button variant="primary">Ask</Button>
             <Button variant="primary" disabled>
               Reply
@@ -256,7 +248,7 @@ export function Gallery() {
         </Section>
 
         <Section title="Chips, toggles, swatches">
-          <div className="flex flex-wrap items-center gap-6">
+          <div className="flex flex-wrap items-center gap-8">
             {['All', 'Unread', 'Saved', 'Video'].map((label) => (
               <Chip
                 key={label}
@@ -269,21 +261,21 @@ export function Gallery() {
               </Chip>
             ))}
           </div>
-          <div className="flex flex-wrap items-center gap-6">
+          <div className="flex flex-wrap items-center gap-8">
             <SuggestChip>Summarize this thread</SuggestChip>
             <SuggestChip>Which threads have replies to me?</SuggestChip>
           </div>
-          <div className="flex items-center gap-12">
+          <div className="flex items-center gap-16">
             <div className="flex-1">
-              <div className="font-medium">Lock when idle</div>
-              <div className="text-note text-mute">After 5 minutes</div>
+              <div>Lock when idle</div>
+              <div className="text-ui text-mute">After 5 minutes</div>
             </div>
             <Toggle on={lock} label="Lock when idle" onChange={setLock} />
           </div>
-          <div className="flex items-center gap-12">
+          <div className="flex items-center gap-16">
             <div className="flex-1">
-              <div className="font-medium">Hide previews in notifications</div>
-              <div className="text-note text-mute">Show only the source name</div>
+              <div>Hide previews in notifications</div>
+              <div className="text-ui text-mute">Show only the source name</div>
             </div>
             <Toggle on={previews} label="Hide previews in notifications" onChange={setPreviews} />
           </div>
@@ -297,33 +289,33 @@ export function Gallery() {
               <option>gpt-5.4-mini</option>
             </optgroup>
           </Select>
-          <div className="flex gap-6">
+          <div className="flex gap-8">
             <Input className="flex-1" aria-label="Feed URL" placeholder="Feed URL" />
             <Button variant="accent">Ask</Button>
           </div>
-          <div className="flex gap-6">
+          <div className="flex gap-8">
             <Input size="lg" className="flex-1" aria-label="Reply" placeholder="Reply" />
             <Button variant="primary">Reply</Button>
           </div>
         </Section>
 
         <Section title="Marks">
-          <div className="flex flex-wrap items-center gap-12">
+          <div className="flex flex-wrap items-center gap-16">
             <AiBadge />
             {keys(SOURCES).map((s) => (
               <SourceTag key={s} src={s} />
             ))}
           </div>
-          <div className="flex flex-wrap items-center gap-12">
-            <span className="flex items-center gap-6 text-note">
+          <div className="flex flex-wrap items-center gap-16">
+            <span className="flex items-center gap-8 text-ui">
               <StatusDot tone="ok" />
               Connected
             </span>
-            <span className="flex items-center gap-6 text-note">
+            <span className="flex items-center gap-8 text-ui">
               <StatusDot tone="a3" />
               Disconnected
             </span>
-            <span className="flex items-center gap-6 text-note">
+            <span className="flex items-center gap-8 text-ui">
               <StatusDot tone="line" />
               Not available yet
             </span>
@@ -338,7 +330,7 @@ export function Gallery() {
             <Highlight>
               Recovery is where most schemes quietly give the server a copy of the key.
             </Highlight>
-            <div className="pt-3 font-mono text-code text-mute">
+            <div className="pt-4 text-fine text-mute">
               Notes on end-to-end encryption for small apps · Plain Crypto
             </div>
           </div>
@@ -350,7 +342,7 @@ export function Gallery() {
             <h2 className="font-semibold">This morning&apos;s digest</h2>
             <Button className="ml-auto">Open digest</Button>
           </div>
-          <div className="text-prose leading-prose text-pretty">
+          <div className="text-read leading-prose text-pretty">
             Eighteen new items since yesterday evening. Two threads you replied to have new answers.
             The busiest discussion is the Hacker News thread on a local-first reading archive, and
             three of your watches matched.
@@ -375,10 +367,10 @@ export function Gallery() {
             <Button>All watches</Button>
           </div>
           {WATCHES.map(([name, n, last]) => (
-            <div key={name} className="flex items-baseline gap-10 px-6 py-dn-3">
-              <span className="font-medium">{name}</span>
-              <span className="font-mono text-meta text-accent">{n} new</span>
-              <span className="ml-auto font-mono text-meta text-mute">{last}</span>
+            <div key={name} className="flex items-baseline gap-8 px-8 py-dn-3">
+              <span>{name}</span>
+              <span className="text-fine text-accent">{n} new</span>
+              <span className="ml-auto text-fine text-mute">{last}</span>
             </div>
           ))}
           <CitationRow
@@ -389,10 +381,10 @@ export function Gallery() {
         </Card>
       </div>
 
-      <div className="grid grid-cols-[200px_minmax(0,1fr)] items-start gap-12">
+      <div className="grid grid-cols-[200px_minmax(0,1fr)] items-start gap-16">
         <nav
           aria-label="Sidebar sample"
-          className="flex flex-col rounded-6 border border-line bg-panel px-8 py-14"
+          className="flex flex-col rounded-6 border border-line bg-panel px-8 py-16"
         >
           <SectionLabel as="h2" className="px-8 pb-4">
             Views
@@ -408,9 +400,9 @@ export function Gallery() {
         <div className="rounded-6 border border-line">
           <Table label="Stream">
             <TableHeader className={STREAM_COLS}>
-              <Th>Src</Th>
+              <Th>Source</Th>
               <Th>Item</Th>
-              <Th className="text-right">Repl</Th>
+              <Th className="text-right">Replies</Th>
               <Th className="text-right">Age</Th>
               <Th>
                 <span className="sr-only">Saved</span>
@@ -425,7 +417,7 @@ export function Gallery() {
                 <Cell>
                   <SourceTag src={r.src} />
                 </Cell>
-                <Cell className="flex min-w-0 items-center gap-10">
+                <Cell className="flex min-w-0 items-center gap-8">
                   {r.media && <MediaThumb kind={r.media} onClick={() => undefined} />}
                   <RowButton
                     onClick={() => {
@@ -433,12 +425,11 @@ export function Gallery() {
                     }}
                     className={cx('min-w-0 flex-1 truncate', r.unread && 'font-semibold')}
                   >
-                    {r.title}{' '}
-                    <span className="pl-6 font-mono text-meta font-normal text-mute">{r.sub}</span>
+                    {r.title} <span className="pl-8 text-fine font-normal text-mute">{r.sub}</span>
                   </RowButton>
                 </Cell>
-                <Cell className="text-right font-mono text-meta text-mute">{r.replies}</Cell>
-                <Cell className="text-right font-mono text-meta text-mute">{r.age}</Cell>
+                <Cell className="text-right text-fine text-mute">{r.replies}</Cell>
+                <Cell className="text-right text-fine text-mute">{r.age}</Cell>
                 <Cell>
                   <SaveDot
                     saved={saved.has(i)}
@@ -453,13 +444,13 @@ export function Gallery() {
         </div>
       </div>
       <h2 className="pt-8 text-title font-semibold">States</h2>
-      <div className="grid grid-cols-3 items-start gap-12">
+      <div className="grid grid-cols-3 items-start gap-16">
         <div className="rounded-6 border border-line">
-          <SectionLabel className="border-b border-line px-16 py-5">Loading</SectionLabel>
+          <SectionLabel className="border-b border-line px-16 py-4">Loading</SectionLabel>
           <LoadingRows what="the stream" rows={4} />
         </div>
         <div className="rounded-6 border border-line">
-          <SectionLabel className="border-b border-line px-16 py-5">Could not load</SectionLabel>
+          <SectionLabel className="border-b border-line px-16 py-4">Could not load</SectionLabel>
           <ErrorState
             what="the stream"
             detail="The server did not answer."
@@ -467,14 +458,14 @@ export function Gallery() {
           />
         </div>
         <div className="rounded-6 border border-line">
-          <SectionLabel className="border-b border-line px-16 py-5">Empty</SectionLabel>
+          <SectionLabel className="border-b border-line px-16 py-4">Empty</SectionLabel>
           <EmptyState>{EMPTY.stream}</EmptyState>
         </div>
       </div>
       <Section title="Empty wording">
         {keys(EMPTY).map((k) => (
-          <div key={k} className="grid grid-cols-[96px_minmax(0,1fr)] items-baseline gap-x-10">
-            <span className="font-mono text-code text-mute">{k}</span>
+          <div key={k} className="grid grid-cols-[96px_minmax(0,1fr)] items-baseline gap-x-8">
+            <span className="text-fine text-mute">{k}</span>
             <span className="text-mute">{EMPTY[k]}</span>
           </div>
         ))}

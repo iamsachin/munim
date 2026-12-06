@@ -12,7 +12,6 @@ export function RemoveConversation({ ids }: { ids: readonly number[] }) {
   if (first === undefined) return null;
   return (
     <Button
-      className="font-sans"
       danger
       onClick={() => {
         removeLater(

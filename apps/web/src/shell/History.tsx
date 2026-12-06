@@ -38,7 +38,7 @@ export function History() {
     </Button>
   );
   return (
-    <div role="group" aria-label="History" className="ml-auto flex gap-6 pl-16">
+    <div role="group" aria-label="History" className="ml-auto flex gap-8 pl-16">
       {arrow('Back', -1, known?.canGoBack, 'M15 5l-7 7 7 7')}
       {arrow('Forward', 1, known?.canGoForward, 'M9 5l7 7-7 7')}
     </div>

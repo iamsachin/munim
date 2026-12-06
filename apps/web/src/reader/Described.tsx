@@ -32,7 +32,7 @@ export function Described({
         type="button"
         aria-expanded={open}
         aria-label={open ? 'Show less' : 'Show more'}
-        className="flex h-24 w-full cursor-pointer items-center gap-10 text-mute hover:text-ink"
+        className="flex h-24 w-full cursor-pointer items-center gap-8 text-mute hover:text-ink"
         onClick={() => {
           setOpen(!open);
         }}

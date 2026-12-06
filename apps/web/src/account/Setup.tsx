@@ -66,10 +66,10 @@ export function Setup() {
             setRepeat(e.target.value);
           }}
         />
-        <div id="setup-rule" className="text-note text-mute">
+        <div id="setup-rule" className="text-ui text-mute">
           At least {MIN_PASSPHRASE} characters. A few unrelated words work well.
         </div>
-        <div id="setup-problem" role="alert" className="text-note text-a3 empty:hidden">
+        <div id="setup-problem" role="alert" className="text-ui text-a3 empty:hidden">
           {problem}
         </div>
         <Button type="submit" variant="primary" disabled={busy}>

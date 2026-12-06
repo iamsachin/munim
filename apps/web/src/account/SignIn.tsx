@@ -17,7 +17,7 @@ export function SignIn() {
           session.set('open');
         }}
       />
-      <p className="text-note text-mute">
+      <p className="text-ui text-mute">
         Forgot it? It can be reset from the server&apos;s command line.
       </p>
     </AuthCard>
@@ -89,7 +89,7 @@ function ByCode() {
           </Button>
         </>
       )}
-      <div role="alert" className="text-note text-a3 empty:hidden">
+      <div role="alert" className="text-ui text-a3 empty:hidden">
         {problem}
       </div>
     </AuthCard>

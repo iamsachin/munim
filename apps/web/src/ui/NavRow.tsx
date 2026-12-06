@@ -3,7 +3,7 @@ import { NavLink } from 'react-router';
 import { StatusDot, type Tone } from './atoms';
 import { cx } from './cx';
 
-const BASE = 'flex items-center justify-between gap-6 rounded-5 px-8 py-dn-3 text-left';
+const BASE = 'flex items-center justify-between gap-8 rounded-5 px-8 py-dn-3 text-left';
 
 /** Sidebar row: optional dot, name, optional count. Without `to` it is a planned, disabled entry. */
 export function NavRow({
@@ -23,7 +23,7 @@ export function NavRow({
         {dot ? <StatusDot tone={dot} /> : <span className="size-6" />}
         {name}
       </span>
-      <span className="font-mono text-meta text-mute">{count}</span>
+      <span className="text-fine text-mute">{count}</span>
     </>
   );
   if (to === undefined) {

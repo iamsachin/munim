@@ -13,8 +13,8 @@ import { Cell, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
 import { EMPTY } from './copy';
 import { age, readingTotal, useChangeItem, useItems, useSavePage } from './queries';
 
-const COLS = 'grid-cols-[40px_minmax(0,1fr)_160px_70px_90px_70px]';
-const META = 'font-mono text-meta text-mute';
+const COLS = 'grid-cols-[52px_minmax(0,1fr)_160px_70px_90px_70px]';
+const META = 'text-fine text-mute';
 
 export function Later() {
   const items = useItems({ show: 'later' });
@@ -37,7 +37,7 @@ export function Later() {
         {items.isSuccess && <span className={META}>{readingTotal(rows)}</span>}
       </ScreenHeader>
       <form
-        className="flex flex-col gap-6 border-b border-rule px-16 py-dn-4"
+        className="flex flex-col gap-8 border-b border-rule px-16 py-dn-4"
         onSubmit={(e) => {
           e.preventDefault();
           if (url.trim() && !fetching)
@@ -48,7 +48,7 @@ export function Later() {
             });
         }}
       >
-        <div className="flex gap-6">
+        <div className="flex gap-8">
           <Input
             size="md"
             className="flex-1"
@@ -64,20 +64,18 @@ export function Later() {
             {fetching ? 'Fetching' : 'Save page'}
           </Button>
         </div>
-        <div role="alert" className="flex gap-8 text-note text-a3 empty:hidden">
+        <div role="alert" className="flex gap-8 text-ui text-a3 empty:hidden">
           {refused && (
             <>
               <span>{reason(sent.error)}</span>
-              <span className="truncate font-mono text-meta text-mute">
-                {String(sent.variables)}
-              </span>
+              <span className="truncate text-fine text-mute">{String(sent.variables)}</span>
             </>
           )}
         </div>
       </form>
       <Table label="Read later" className="flex min-h-0 flex-1 flex-col">
         <TableHeader className={COLS}>
-          <Th>Src</Th>
+          <Th>Source</Th>
           <Th>Item</Th>
           <Th>From</Th>
           <Th className="text-right">Time</Th>
@@ -92,7 +90,7 @@ export function Later() {
               <Cell>
                 <SourceTag src={item.source} icon={item.icon} />
               </Cell>
-              <Cell className="min-w-0 font-medium">
+              <Cell className="min-w-0 font-semibold">
                 {/* Read where everything is read: open in the Stream. */}
                 <Link to={itemPlace(item.id)} className="block truncate text-ink hover:underline">
                   {item.title}

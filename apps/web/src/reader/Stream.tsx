@@ -33,7 +33,7 @@ import { GetTranscript } from './GetTranscript';
 import { MediaPreview } from './MediaPreview';
 import { age, TEXTS, useAiTools, useChangeItem, useFoldReply, useItem, useItems } from './queries';
 
-const COLS = 'grid-cols-[34px_minmax(0,1fr)_40px_30px_16px]';
+const COLS = 'grid-cols-[52px_minmax(0,1fr)_56px_36px_16px]';
 // How many items a list asks for at a time, as the server gives them.
 const PAGE = 200;
 const FILTERS = ['All', 'Unread', 'Saved', 'Video'] as const;
@@ -125,8 +125,8 @@ export function Stream() {
   const tail = (
     <>
       {older && (
-        <div className="flex items-center justify-between gap-10 px-16 py-10">
-          <span className="font-mono text-meta text-mute">Showing the newest {limit}</span>
+        <div className="flex items-center justify-between gap-8 px-16 py-8">
+          <span className="text-fine text-mute">Showing the newest {limit}</span>
           <Button
             disabled={items.isFetching}
             onClick={() => {
@@ -140,7 +140,7 @@ export function Stream() {
     </>
   );
   const arrived = waiting > 0 && (
-    <div className="flex justify-center border-b border-line py-6">
+    <div className="flex justify-center border-b border-line py-8">
       <Button
         variant="primary"
         onClick={() => {
@@ -234,7 +234,7 @@ export function Stream() {
             </Chip>
           ))}
           {source === 'YT' && (
-            <div role="group" aria-label="View" className="ml-auto flex gap-6">
+            <div role="group" aria-label="View" className="ml-auto flex gap-8">
               {VIEWS.map((v) => (
                 <Chip
                   key={v}
@@ -297,9 +297,9 @@ export function Stream() {
         ) : (
           <Table label="Stream" className="flex min-h-0 flex-1 flex-col">
             <TableHeader className={COLS}>
-              <Th>Src</Th>
+              <Th>Source</Th>
               <Th>Item</Th>
-              <Th className="text-right">Repl</Th>
+              <Th className="text-right">Replies</Th>
               <Th className="text-right">Age</Th>
               <Th>
                 <span className="sr-only">Saved</span>
@@ -322,7 +322,7 @@ export function Stream() {
                     )}
                     <SourceTag src={item.source} icon={item.icon} />
                   </Cell>
-                  <Cell className="flex min-w-0 items-center gap-10">
+                  <Cell className="flex min-w-0 items-center gap-8">
                     {item.media && (
                       <MediaThumb
                         kind={item.media}
@@ -342,13 +342,13 @@ export function Stream() {
                         className={cx('min-w-0 truncate', item.unread && 'font-semibold')}
                       >
                         {item.title}{' '}
-                        <span className="pl-6 font-mono text-meta font-normal text-mute">
+                        <span className="pl-8 text-fine font-normal text-mute">
                           {[item.origin, item.sub].filter(Boolean).join(' · ')}
                         </span>
                       </RowButton>
                       {/* In a search: the words round the match, when the title has none. */}
                       {item.match && (
-                        <span className="truncate text-note text-mute">
+                        <span className="truncate text-ui text-mute">
                           {item.match.reply && 'In a reply: '}
                           {item.match.text.slice(0, item.match.start)}
                           <Found>{item.match.text.slice(item.match.start, item.match.end)}</Found>
@@ -359,10 +359,8 @@ export function Stream() {
                     {/* A long item that was begun says how much of it is left. */}
                     {started(item) && <Left item={item} />}
                   </Cell>
-                  <Cell className="text-right font-mono text-meta text-mute">
-                    {item.replies || ''}
-                  </Cell>
-                  <Cell className="text-right font-mono text-meta text-mute">
+                  <Cell className="text-right text-fine text-mute">{item.replies || ''}</Cell>
+                  <Cell className="text-right text-fine text-mute">
                     {age(item.published_at, now)}
                   </Cell>
                   <Cell>
@@ -399,7 +397,7 @@ export function Stream() {
             {/* The keys for moving about, where the eye already is (owner's request, 2026-12-06). */}
             <div
               aria-hidden="true"
-              className="flex flex-none items-center gap-14 border-t border-line px-16 py-5 font-mono text-meta text-mute"
+              className="flex flex-none items-center gap-16 border-t border-line px-16 py-4 text-fine text-mute"
             >
               <span>
                 <Kbd>J</Kbd> <Kbd>K</Kbd> move
@@ -505,7 +503,7 @@ function VideoCard({
         type="button"
         aria-current={selected || undefined}
         onClick={onOpen}
-        className="group flex cursor-pointer flex-col gap-6 text-left"
+        className="group flex cursor-pointer flex-col gap-8 text-left"
       >
         <span
           className={cx(
@@ -525,7 +523,7 @@ function VideoCard({
             />
           )}
           {length && (
-            <span className="absolute right-4 bottom-4 rounded-4 bg-scrim px-4 font-mono text-code text-ink">
+            <span className="absolute right-4 bottom-4 rounded-4 bg-scrim px-4 text-fine text-ink">
               {length}
             </span>
           )}
@@ -534,7 +532,7 @@ function VideoCard({
           {item.title}
         </span>
       </button>
-      <div className="flex items-center gap-6 font-mono text-meta text-mute">
+      <div className="flex items-center gap-8 text-fine text-mute">
         <span className="min-w-0 flex-1 truncate">
           {item.origin} · {age(item.published_at, now)}
         </span>
@@ -656,7 +654,7 @@ function Thread({
   // The reply whose line is under the pointer, or has the keyboard: it is lit all the way down.
   const [hot, setHot] = useState<number | null>(null);
   const frame = cx(
-    'relative flex min-h-0 min-w-0 flex-col gap-12 border-l border-line bg-panel p-14',
+    'relative flex min-h-0 min-w-0 flex-col gap-16 border-l border-line bg-panel p-16',
     // Expanded, the text keeps a line length that is easy to read, in the middle.
     pane.filled && 'px-[max(14px,calc((100%-88ch)/2))]',
   );
@@ -690,7 +688,7 @@ function Thread({
       {/* In a narrow pane the source and age have a line of their own above the buttons;
           with room, they share one. */}
       <div className="@container">
-        <div className="flex flex-wrap items-center gap-8 font-mono text-meta text-mute">
+        <div className="flex flex-wrap items-center gap-8 text-fine text-mute">
           <span className="flex min-w-0 basis-full items-center gap-8 @md:flex-1 @md:basis-0">
             <SourceTag src={it.source} icon={it.icon} inheritSize />
             <span className="min-w-0 truncate">
@@ -701,7 +699,7 @@ function Thread({
             </span>
           </span>
           <Button
-            className="ml-auto font-sans"
+            className="ml-auto"
             aria-pressed={it.saved_at !== null}
             aria-keyshortcuts="s"
             onClick={() => {
@@ -712,7 +710,6 @@ function Thread({
             <Kbd aria-hidden="true">S</Kbd>
           </Button>
           <Button
-            className="font-sans"
             aria-pressed={it.later_at !== null}
             aria-keyshortcuts="l"
             onClick={() => {
@@ -731,12 +728,12 @@ function Thread({
       {ai.shown && <AskCard what={isArticle ? 'article' : 'thread'} item={it.id} />}
 
       {matches.count > 0 && (
-        <div className="flex items-center gap-6 font-mono text-meta text-mute">
+        <div className="flex items-center gap-8 text-fine text-mute">
           <span role="status">
             Match {matches.at + 1} of {matches.count}
           </span>
           <Button
-            className="ml-auto font-sans"
+            className="ml-auto"
             aria-label="Previous match"
             onClick={() => {
               matches.go(matches.at - 1);
@@ -745,7 +742,6 @@ function Thread({
             ↑
           </Button>
           <Button
-            className="font-sans"
             aria-label="Next match"
             onClick={() => {
               matches.go(matches.at + 1);
@@ -766,13 +762,13 @@ function Thread({
                 where={{ item: it.id, reply: null }}
                 marks={marks[0]}
                 links={it.links}
-                className="pb-12"
+                className="pb-16"
               />
             )}
             {/* A video with a long description: the player, the description folded to a few
                 lines, then whatever follows it, which is the transcript. */}
             {it.described > 0 && (
-              <div className="flex flex-col gap-12 pb-12">
+              <div className="flex flex-col gap-16 pb-16">
                 <Blocks
                   blocks={it.blocks.slice(0, 1)}
                   where={{ item: it.id, reply: null }}
@@ -835,7 +831,7 @@ function Thread({
                         // Folded, a plus stands where the line was.
                         className={cx(
                           look,
-                          'w-11 text-left font-mono text-code',
+                          'w-11 text-left text-fine',
                           drawn.folded && 'before:hidden',
                           lit ? 'text-accent' : 'text-mute',
                         )}
@@ -869,10 +865,10 @@ function Thread({
                     );
                   })}
                   <div className="min-w-0 flex-1 border-b border-b-rule py-dn-4">
-                    <div className="flex items-baseline gap-6">
-                      <span className="font-semibold text-a2">{c.who}</span>
+                    <div className="flex items-baseline gap-8">
+                      <span className="font-semibold">{c.who}</span>
                       {/* Folded, a reply is this one line; the replies under it go with it. */}
-                      <span className="font-mono text-code text-mute">
+                      <span className="text-fine text-mute">
                         {c.meta}
                         {drawn.folded && ` · ${String(drawn.hides)} hidden`}
                       </span>

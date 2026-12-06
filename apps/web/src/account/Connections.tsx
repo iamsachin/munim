@@ -20,12 +20,6 @@ import { NewslettersPanel } from './Newsletters';
 
 const COLS = 'grid-cols-[34px_110px_minmax(80px,1fr)_minmax(0,150px)_90px_110px_100px]';
 
-const PLANNED = [
-  ['CAL', 'Calendar'],
-  ['ML', 'Mail'],
-  ['BUD', 'Budget'],
-] as const;
-
 /** Every row is what the server says. A source Munim cannot read says so, and why. */
 export function Connections() {
   const hackerNews = useHackerNews();
@@ -83,10 +77,10 @@ export function Connections() {
 
   return (
     <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <div className="flex items-baseline gap-12 border-b border-line px-16 py-12">
+      <div className="flex items-baseline gap-16 border-b border-line px-16 py-16">
         <title>Connections · Munim</title>
         <h1 className="text-title font-semibold">Connections</h1>
-        <span className="text-note text-mute">
+        <span className="text-ui text-mute">
           Sign-ins to sources are sealed on the server and never sent to the browser.
         </span>
       </div>
@@ -110,13 +104,11 @@ export function Connections() {
             <SourceTag src="HN" icon={sourceIcon('HN')} />
           </Cell>
           <Cell className="font-semibold">Hacker News</Cell>
-          <Cell className="font-mono text-sm text-mute">Front page</Cell>
-          <Cell className="text-note text-mute">Read</Cell>
-          <Cell className="font-mono text-meta text-mute">
-            {hn?.enabled ? ago(hn.synced_at) : ''}
-          </Cell>
+          <Cell className="text-ui text-mute">Front page</Cell>
+          <Cell className="text-ui text-mute">Read</Cell>
+          <Cell className="text-fine text-mute">{hn?.enabled ? ago(hn.synced_at) : ''}</Cell>
           <Cell
-            className="flex items-center gap-6 text-note"
+            className="flex items-center gap-8 text-ui"
             title={hnTrouble === 'Not syncing' ? hn?.problem : undefined}
           >
             <StatusDot tone={hn?.enabled && !hnTrouble ? 'ok' : 'a3'} />
@@ -143,15 +135,13 @@ export function Connections() {
             <SourceTag src="YT" icon={sourceIcon('YT')} />
           </Cell>
           <Cell className="font-semibold">YouTube</Cell>
-          <Cell className="truncate font-mono text-sm text-mute">
+          <Cell className="truncate text-ui text-mute">
             {yt?.connected ? yt.account : yt?.configured ? 'Ready to connect' : 'Not set up'}
           </Cell>
-          <Cell className="text-note text-mute">Read</Cell>
-          <Cell className="font-mono text-meta text-mute">
-            {yt?.connected ? ago(yt.synced_at) : ''}
-          </Cell>
+          <Cell className="text-ui text-mute">Read</Cell>
+          <Cell className="text-fine text-mute">{yt?.connected ? ago(yt.synced_at) : ''}</Cell>
           <Cell
-            className="flex items-center gap-6 text-note"
+            className="flex items-center gap-8 text-ui"
             title={ytTrouble === 'Not syncing' ? yt?.problem : undefined}
           >
             <StatusDot tone={yt?.connected && !ytTrouble ? 'ok' : 'a3'} />
@@ -202,13 +192,13 @@ export function Connections() {
             <SourceTag src="RSS" />
           </Cell>
           <Cell className="font-semibold">RSS</Cell>
-          <Cell className="font-mono text-sm text-mute">
+          <Cell className="text-ui text-mute">
             {feeds.data ? `${String(count)} ${count === 1 ? 'feed' : 'feeds'}` : ''}
           </Cell>
-          <Cell className="text-note text-mute">Read</Cell>
-          <Cell className="font-mono text-meta text-mute">{ago(fetched)}</Cell>
+          <Cell className="text-ui text-mute">Read</Cell>
+          <Cell className="text-fine text-mute">{ago(fetched)}</Cell>
           <Cell
-            className="flex items-center gap-6 text-note"
+            className="flex items-center gap-8 text-ui"
             title={
               failing ? `${String(failing)} of ${String(count)} could not be refreshed` : undefined
             }
@@ -239,15 +229,15 @@ export function Connections() {
             <SourceTag src="NL" />
           </Cell>
           <Cell className="font-semibold">Newsletters</Cell>
-          <Cell className="truncate font-mono text-sm text-mute">
+          <Cell className="truncate text-ui text-mute">
             {newsletters.data?.set_up ? newsletters.data.address : 'Not set up'}
           </Cell>
-          <Cell className="text-note text-mute">Receives mail</Cell>
-          <Cell className="font-mono text-meta text-mute">
+          <Cell className="text-ui text-mute">Receives mail</Cell>
+          <Cell className="text-fine text-mute">
             {newsletters.data?.set_up ? ago(newsletters.data.synced_at) : ''}
           </Cell>
           <Cell
-            className="flex items-center gap-6 text-note"
+            className="flex items-center gap-8 text-ui"
             title={newsletters.data?.problem || undefined}
           >
             <StatusDot
@@ -290,14 +280,14 @@ export function Connections() {
             <SourceTag src="X" />
           </Cell>
           <Cell className="font-semibold">X</Cell>
-          <Cell className="truncate font-mono text-sm text-mute">
+          <Cell className="truncate text-ui text-mute">
             {x.data?.connected ? `Token ending ${x.data.tail}` : 'Not set up'}
           </Cell>
-          <Cell className="text-note text-mute">Watches only</Cell>
-          <Cell className="font-mono text-meta text-mute">
+          <Cell className="text-ui text-mute">Watches only</Cell>
+          <Cell className="text-fine text-mute">
             {x.data?.connected ? ago(x.data.synced_at) : ''}
           </Cell>
-          <Cell className="flex items-center gap-6 text-note" title={x.data?.problem || undefined}>
+          <Cell className="flex items-center gap-8 text-ui" title={x.data?.problem || undefined}>
             <StatusDot tone={x.data?.connected && !x.data.problem && !x.isError ? 'ok' : 'a3'} />
             {x.isError
               ? 'Could not load'
@@ -339,26 +329,11 @@ export function Connections() {
             )}
           </Cell>
         </TableRow>
-
-        {PLANNED.map(([code, name]) => (
-          <TableRow key={code} pad={6} hover={false} className={`${COLS} items-center`}>
-            <Cell className="font-mono text-code font-medium text-mute">{code}</Cell>
-            <Cell className="font-semibold text-mute">{name}</Cell>
-            <Cell />
-            <Cell />
-            <Cell />
-            <Cell className="flex items-center gap-6 text-note text-mute">
-              <StatusDot tone="line" />
-              Not available yet
-            </Cell>
-            <Cell className="justify-self-end">
-              <Button size="md" disabled aria-label={`Later: ${name} is not available yet`}>
-                Later
-              </Button>
-            </Cell>
-          </TableRow>
-        ))}
       </Table>
+      {/* What is not built has no row and no button that cannot be pressed: it is said in words. */}
+      <p className="px-16 py-16 text-ui text-mute">
+        Calendar, Mail and Budget are planned and not built yet
+      </p>
       {/* Shown while setting up, and whenever there is something to say about the sign-in. */}
       {yt && (settingUp || yt.problem || (yt.configured && !yt.connected)) && (
         <YouTubeSetup
@@ -401,7 +376,7 @@ function XSetup({
   const save = useSetXToken();
 
   return (
-    <section aria-label="X setup" className="flex max-w-760 flex-col gap-8 px-16 py-14">
+    <section aria-label="X setup" className="flex max-w-760 flex-col gap-8 px-16 py-16">
       <SectionLabel as="h2">X</SectionLabel>
       {problem && (
         <p role="status" className="text-a3">
@@ -418,7 +393,7 @@ function XSetup({
             not sent to an AI model.
           </p>
           <form
-            className="flex gap-6"
+            className="flex gap-8"
             onSubmit={(e) => {
               e.preventDefault();
               if (!token.trim() || save.isPending) return;
@@ -449,7 +424,7 @@ function XSetup({
               Cancel
             </Button>
           </form>
-          <div role="alert" className="text-note text-a3 empty:hidden">
+          <div role="alert" className="text-ui text-a3 empty:hidden">
             {save.isError && !sessionOver(save.error) ? reason(save.error) : null}
           </div>
         </>
@@ -487,7 +462,7 @@ function YouTubeSetup({
   const entering = open || !state.configured;
 
   return (
-    <section aria-label="YouTube setup" className="flex max-w-760 flex-col gap-8 px-16 py-14">
+    <section aria-label="YouTube setup" className="flex max-w-760 flex-col gap-8 px-16 py-16">
       <SectionLabel as="h2">YouTube</SectionLabel>
       {state.problem && (
         <p role="status" className="text-a3">
@@ -502,7 +477,7 @@ function YouTubeSetup({
             API and create an OAuth client of the type &quot;Web application&quot; with this
             redirect address:
           </p>
-          <p className="font-mono text-sm wrap-anywhere">{state.redirect_uri}</p>
+          <p className="font-mono text-ui wrap-anywhere">{state.redirect_uri}</p>
           {!state.redirect_ok && (
             <p className="text-a3">
               Google only sends people back to an https address, or to this machine. Open Munim over
@@ -511,7 +486,7 @@ function YouTubeSetup({
           )}
           {entering ? (
             <form
-              className="flex gap-6"
+              className="flex gap-8"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (id.trim() && secret.trim() && !save.isPending) {
@@ -552,10 +527,10 @@ function YouTubeSetup({
           ) : (
             <p className="text-mute">The client ID and secret are saved.</p>
           )}
-          <div role="alert" className="text-note text-a3 empty:hidden">
+          <div role="alert" className="text-ui text-a3 empty:hidden">
             {save.isError && !sessionOver(save.error) ? reason(save.error) : null}
           </div>
-          <p className="text-note text-mute">
+          <p className="text-ui text-mute">
             While the Google project is in testing, Google ends the sign-in after 7 days and you
             connect again.
           </p>

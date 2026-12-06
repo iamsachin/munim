@@ -1,5 +1,5 @@
 import { useCounts, useFeeds } from '../reader/queries';
-import { SectionLabel, SOURCES, type Source } from '../ui/atoms';
+import { SOURCES, type Source } from '../ui/atoms';
 import { NavRow } from '../ui/NavRow';
 import { Brand } from './Brand';
 import { MOD } from './shortcuts';
@@ -11,9 +11,9 @@ const SOURCE_ROWS: Source[] = ['X', 'HN', 'YT', 'WEB', 'NL'];
 function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
     <nav aria-label={label} className="flex flex-col">
-      <SectionLabel aria-hidden="true" className="px-8 pb-4">
+      <span aria-hidden="true" className="px-8 pb-4 text-fine font-semibold text-mute">
         {label}
-      </SectionLabel>
+      </span>
       {children}
     </nav>
   );
@@ -60,17 +60,17 @@ function Fold({
             // Not kept: it opens shut next time.
           }
         }}
-        className="flex cursor-pointer list-none items-center justify-between gap-6 rounded-5 px-8 py-dn-3 text-mute hover:bg-card [&::-webkit-details-marker]:hidden"
+        className="flex cursor-pointer list-none items-center justify-between gap-8 rounded-5 px-8 py-dn-3 text-mute hover:bg-card [&::-webkit-details-marker]:hidden"
       >
         <span className="flex items-center gap-8">
           <span className="size-6" />
           {label}
         </span>
-        <span aria-hidden="true" className="font-mono text-meta group-open:rotate-90">
+        <span aria-hidden="true" className="text-fine group-open:rotate-90">
           ›
         </span>
       </summary>
-      <nav aria-label={label} className="flex flex-col pb-6">
+      <nav aria-label={label} className="flex flex-col pb-8">
         {children}
       </nav>
     </details>
@@ -84,7 +84,7 @@ export function Sidebar({ onCommands }: { onCommands: () => void }) {
   return (
     <aside className="flex min-h-0 flex-col border-r border-line bg-panel">
       {/* The navigation scrolls on short windows; the commands button below stays in view. */}
-      <div className="flex min-h-0 flex-1 flex-col gap-16 overflow-y-auto px-8 pt-14 pb-8">
+      <div className="flex min-h-0 flex-1 flex-col gap-16 overflow-y-auto px-8 pt-16 pb-8">
         <div className="px-8">
           <Brand />
         </div>
@@ -98,7 +98,7 @@ export function Sidebar({ onCommands }: { onCommands: () => void }) {
         <Group label="Made for you">
           <NavRow name="Digest" to="/digest" />
           <NavRow name="Watches" count={counts?.watches} to="/watches" />
-          <NavRow name="Ask" dot="accent" to="/ask" />
+          <NavRow name="Ask" to="/ask" />
         </Group>
         <div className="flex flex-col border-t border-line pt-8">
           <Fold name="sources" label="Sources" inside={['/stream/', '/rss']}>
@@ -129,7 +129,7 @@ export function Sidebar({ onCommands }: { onCommands: () => void }) {
       <button
         type="button"
         onClick={onCommands}
-        className="mx-8 mt-8 mb-14 flex flex-none cursor-pointer items-center justify-between gap-8 rounded-5 border border-line px-8 py-7 text-left font-mono text-code text-mute hover:border-accent"
+        className="mx-8 mt-8 mb-16 flex flex-none cursor-pointer items-center justify-between gap-8 rounded-5 border border-line px-8 py-8 text-left text-fine text-mute hover:border-accent"
       >
         Commands
         <span>

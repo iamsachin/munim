@@ -29,7 +29,7 @@ export function CitationRow({
 }) {
   const className = cx(
     // Centred, not on the baseline: the source is an icon, which has none.
-    'grid items-center gap-x-10 rounded-5 px-10 py-6',
+    'grid items-center gap-x-8 rounded-5 px-8 py-8',
     index === undefined
       ? 'grid-cols-[34px_minmax(0,1fr)]'
       : 'grid-cols-[20px_34px_minmax(0,1fr)_auto]',
@@ -38,13 +38,13 @@ export function CitationRow({
   );
   const cells = (
     <>
-      {index !== undefined && <span className="font-mono text-code text-accent">{index}</span>}
+      {index !== undefined && <span className="text-fine text-accent">{index}</span>}
       <SourceTag src={src} icon={icon} />
       <span className="flex min-w-0 flex-col gap-2">
         {title && <span className="truncate">{title}</span>}
         {quote && <span className={cx('text-pretty', title && 'text-mute')}>“{quote}”</span>}
       </span>
-      {index !== undefined && <span className="font-mono text-meta text-mute">{from}</span>}
+      {index !== undefined && <span className="text-fine text-mute">{from}</span>}
     </>
   );
   return to ? (

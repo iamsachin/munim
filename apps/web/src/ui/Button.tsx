@@ -3,12 +3,12 @@ import { cx } from './cx';
 
 /** Ghost sizes, named by the prototype's padding. `stretch` fills the height of the input beside it. */
 const GHOST = {
-  sm: 'px-10 py-3 text-sm font-medium',
-  md: 'px-10 py-4 text-sm font-medium',
-  lg: 'px-10 py-5 text-sm font-medium',
-  mdw: 'px-12 py-4 text-sm font-medium',
-  lgw: 'px-12 py-5 text-sm font-medium',
-  stretch: 'px-10 text-note font-semibold',
+  sm: 'px-8 py-4 text-ui font-semibold',
+  md: 'px-8 py-4 text-ui font-semibold',
+  lg: 'px-8 py-4 text-ui font-semibold',
+  mdw: 'px-16 py-4 text-ui font-semibold',
+  lgw: 'px-16 py-4 text-ui font-semibold',
+  stretch: 'px-8 text-ui font-semibold',
 };
 
 interface Style {
@@ -31,7 +31,7 @@ export function buttonClass({
 }: Style = {}) {
   return cx(
     // 28 px at least on its short side, so that it is easy to hit (owner's request, 2026-12-06).
-    'inline-flex min-h-28 cursor-pointer items-center justify-center gap-6 rounded-5 leading-ui whitespace-nowrap disabled:cursor-default disabled:opacity-55',
+    'inline-flex min-h-28 cursor-pointer items-center justify-center gap-8 rounded-5 leading-ui whitespace-nowrap not-disabled:active:opacity-75 disabled:cursor-default disabled:opacity-55',
     variant === 'ghost' &&
       cx(
         'border',
@@ -39,15 +39,15 @@ export function buttonClass({
         // What cannot be taken back has no box until it is pointed at: only it differs.
         danger
           ? 'border-transparent text-a3 not-disabled:hover:border-a3'
-          : 'border-line text-ink not-disabled:hover:border-accent',
+          : 'border-dim text-ink not-disabled:hover:border-accent',
       ),
     variant === 'primary' &&
       cx(
         'bg-accent font-semibold text-bg not-disabled:hover:brightness-108',
-        compact ? 'px-12 py-4 text-sm' : 'px-16 py-6 text-btn',
+        compact ? 'px-16 py-4 text-ui' : 'px-16 py-8 text-ui',
       ),
     variant === 'accent' &&
-      'border border-accent px-12 text-note font-semibold text-accent not-disabled:hover:bg-accent/14',
+      'border border-accent px-16 text-ui font-semibold text-accent not-disabled:hover:bg-accent/14',
   );
 }
 

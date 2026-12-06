@@ -1,6 +1,6 @@
 import { cx } from './cx';
 
-/** On/Off pill. `label` names what is being switched, for screen readers. */
+/** A switch. `label` names what is being switched, for screen readers. */
 export function Toggle({
   on,
   label,
@@ -26,13 +26,20 @@ export function Toggle({
       onClick={() => {
         onChange(!on);
       }}
+      // The usual shape: a track and a knob, on to the right. Its name is beside it or heads
+      // its column, never inside it.
       className={cx(
-        'min-h-28 w-52 cursor-pointer rounded-pill border text-sm leading-ui font-semibold disabled:cursor-default',
-        // On is said by its word, its fill and a light edge; the accent is kept for a screen's action.
-        on ? 'border-ink bg-ink text-bg' : 'border-line text-mute',
+        'relative h-24 w-40 flex-none cursor-pointer rounded-pill border disabled:cursor-default disabled:opacity-55',
+        on ? 'border-ink bg-ink' : 'border-dim',
       )}
     >
-      {on ? 'On' : 'Off'}
+      <span
+        aria-hidden="true"
+        className={cx(
+          'absolute top-3 size-16 rounded-pill transition-[left]',
+          on ? 'left-19 bg-bg' : 'left-3 bg-dim',
+        )}
+      />
     </button>
   );
 }
