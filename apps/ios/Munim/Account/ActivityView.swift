@@ -67,7 +67,7 @@ struct ActivityView: View {
                     Spacer(minLength: 8)
                     // A log is read for when a thing happened, so it says the time, not how long ago.
                     Text(line.at.formatted(.dateTime.day().month(.abbreviated).hour().minute()))
-                        .font(.mono(12))
+                        .font(.meta(12))
                         .foregroundStyle(theme.mute)
                 }
                 StatusLine(text: outcomeOf(source: line.source.rawValue, found: line.found, tokensIn: line.tokensIn, tokensOut: line.tokensOut, cost: line.cost), bad: !line.problem.isEmpty)

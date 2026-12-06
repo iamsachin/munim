@@ -35,7 +35,7 @@ struct Cited: View {
                         VStack(spacing: 6) {
                             SourceTag(source: cite.source.rawValue, icon: cite.siteIcon ?? cite.icon, size: 28)
                             if let site = cite.site, !site.isEmpty {
-                                Text(site).font(.mono(10.5)).foregroundStyle(theme.mute).lineLimit(1).truncationMode(.middle)
+                                Text(site).font(.meta(10.5)).foregroundStyle(theme.mute).lineLimit(1).truncationMode(.middle)
                             }
                         }
                         .padding(.horizontal, 6)
@@ -46,7 +46,7 @@ struct Cited: View {
             .frame(maxHeight: .infinity)
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(cite.title).font(.sans(15.5, .medium)).lineLimit(2).multilineTextAlignment(.leading)
+                Text(cite.title).font(.sans(15.5, .semibold)).lineLimit(2).multilineTextAlignment(.leading)
                 if let opening = cite.opening, !opening.isEmpty {
                     Text(opening)
                         .font(.sans(13.5, relativeTo: .footnote))
@@ -56,7 +56,7 @@ struct Cited: View {
                 }
                 HStack(spacing: 6) {
                     SourceTag(source: cite.source.rawValue, icon: cite.icon, size: 13)
-                    Text(from).font(.mono(11.5)).foregroundStyle(theme.mute).lineLimit(1)
+                    Text(from).font(.meta(11.5)).foregroundStyle(theme.mute).lineLimit(1)
                 }
             }
             .padding(.horizontal, 12)

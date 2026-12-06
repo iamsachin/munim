@@ -52,7 +52,7 @@ struct SettingsView: View {
                             } label: {
                                 VStack(spacing: 6) {
                                     Circle().fill(accent.tone(light: look.light).color).frame(width: 26, height: 26)
-                                    Text(accent.name).font(.sans(12.5, .medium, relativeTo: .caption))
+                                    Text(accent.name).font(.sans(12.5, .semibold, relativeTo: .caption))
                                 }
                                 .frame(maxWidth: .infinity, minHeight: 64)
                                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(look.accent == accent ? theme.accent : theme.line))
@@ -80,12 +80,13 @@ struct SettingsView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(device.name)
                                 Text(device.current ? "this iPhone" : "last seen \(age(of: device.lastSeen)) ago")
-                                    .font(.mono(12))
+                                    .font(.meta(12))
                                     .foregroundStyle(theme.mute)
                             }
                             Spacer()
                             if !device.current {
-                                Button("Revoke") { revoking = device }
+                                Button("Sign out") { revoking = device }
+                                    .accessibilityLabel("Sign out \(device.name)")
                                     .frame(minHeight: 44)
                                     .contentShape(.rect)
                                     .tint(theme.a3)

@@ -33,7 +33,7 @@ struct SourceTag: View {
                         VStack(alignment: .leading, spacing: 2) {
                             image.resizable().scaledToFit().frame(width: size, height: size).clipShape(.rect(cornerRadius: 3))
                             // A feed's own icon does not say it is a feed, so it is labelled.
-                            if source == "RSS" { Text("rss").font(.mono(9)).foregroundStyle(theme.a2) }
+                            if source == "RSS" { Text("rss").font(.meta(9)).foregroundStyle(theme.a2) }
                         }
                     } else {
                         mark
@@ -64,7 +64,7 @@ struct AIBadge: View {
 
     var body: some View {
         Text("AI")
-            .font(.mono(10.5, .medium))
+            .font(.meta(10.5, .semibold))
             .foregroundStyle(theme.onAccent)
             .padding(.horizontal, 5)
             .padding(.vertical, 1)
@@ -81,9 +81,9 @@ struct SectionLabel: View {
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(text.uppercased())
-            .font(.mono(11))
-            .kerning(0.9)
+        // Sentence case, whole words: capitals all have one shape and are read letter by letter.
+        Text(text)
+            .font(.meta(13, .semibold))
             .foregroundStyle(theme.mute)
             .accessibilityAddTraits(.isHeader)
     }
@@ -99,7 +99,7 @@ struct Chip: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.sans(14, .medium, relativeTo: .subheadline))
+                .font(.sans(14, .semibold, relativeTo: .subheadline))
                 .padding(.horizontal, 14)
                 .frame(minHeight: 36)
                 .foregroundStyle(on ? theme.onAccent : theme.ink)
@@ -142,7 +142,9 @@ struct MunimField: ViewModifier {
             .padding(.horizontal, 14)
             .frame(minHeight: 50)
             .background(theme.card, in: .rect(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(focused ? theme.accent : theme.line))
+            // The edge of what is typed in can be seen: 3.8 : 1 against the page, where the divider
+            // colour it had was 1.35 : 1.
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(focused ? theme.accent : theme.dim))
     }
 }
 
@@ -212,5 +214,43 @@ extension View {
         safeAreaInset(edge: .top, spacing: 0) { ScreenHeader(title: title, trailing: trailing, below: below) }
             // The system's bar would put a second, small title over the app's own.
             .toolbarVisibility(.hidden, for: .navigationBar)
+    }
+}
+
+/// An icon with its word under it, for a bar of actions: a picture alone is a guess until tried
+/// (owner's decision, 2026-12-06).
+struct Stacked: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(spacing: 2) {
+            configuration.icon
+            configuration.title.font(.meta(10.5, .semibold)).lineLimit(1).fixedSize()
+        }
+    }
+}
+
+/// A field with its label above it, always in view (owner's decision, 2026-12-06: placeholder
+/// text is not a label, since it goes at the first key). A hint, and what went wrong, sit
+/// between the label and the field, where the keyboard does not cover them.
+struct Field<Content: View>: View {
+    @Environment(\.theme) private var theme
+    let label: String
+    var hint: String?
+    /// A hint about what a model judges carries the badge.
+    var ai = false
+    var wrong: String?
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.sans(14.5, .semibold, relativeTo: .subheadline)).foregroundStyle(theme.ink)
+            if let hint {
+                HStack(spacing: 6) {
+                    if ai { AIBadge() }
+                    Text(hint).font(.sans(13.5, relativeTo: .footnote)).foregroundStyle(theme.mute)
+                }
+            }
+            if let wrong { StatusLine(text: wrong, bad: true) }
+            content
+        }
     }
 }

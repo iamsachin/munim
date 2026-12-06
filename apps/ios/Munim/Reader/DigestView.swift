@@ -30,8 +30,8 @@ struct DigestView: View {
                         }
                     }) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Write digests").font(.sans(16, .medium))
-                            Text("Daily at 7:00 · Weekly on Sunday").font(.mono(12)).foregroundStyle(theme.mute)
+                            Text("Write digests").font(.sans(16, .semibold))
+                            Text("Daily at 7:00 · Weekly on Sunday").font(.meta(12)).foregroundStyle(theme.mute)
                         }
                     }
                     .tint(theme.accent)
@@ -61,7 +61,7 @@ struct DigestView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 AIBadge()
-                Text("Written from your stream").font(.mono(12)).foregroundStyle(theme.mute)
+                Text("Written from your stream").font(.meta(12)).foregroundStyle(theme.mute)
             }
             Text(digestTitle(kind: digest.kind, day: digest.day))
                 .font(.sans(22, .semibold, relativeTo: .title2))

@@ -30,7 +30,7 @@ struct TodayView: View {
             .background(theme.bg)
             .screenHeader("Today") {
                 Text(Date.now.formatted(Date.FormatStyle(locale: Locale(identifier: "en_GB")).weekday(.wide).day().month(.wide)))
-                    .font(.mono(12))
+                    .font(.meta(12))
                     .foregroundStyle(theme.mute)
             }
             .refreshable { await load() }
@@ -72,7 +72,7 @@ struct TodayView: View {
                                         }
                                         .accessibilityHidden(true)
                                     Text("\(minutesLeft(minutes: item.minutes, progress: item.progress)) min left · \(item.origin)")
-                                        .font(.mono(12))
+                                        .font(.meta(12))
                                         .foregroundStyle(theme.mute)
                                         .lineLimit(1)
                                 }
@@ -104,7 +104,7 @@ struct TodayView: View {
                 HStack(spacing: 8) {
                     Circle().fill(checked.problems > 0 ? theme.a3 : theme.ok).frame(width: 7, height: 7)
                     Text("Last checked \(age(of: checked.at)) ago" + (checked.problems == 0 ? "" : " · \(checked.problems) \(checked.problems == 1 ? "source has" : "sources have") a problem"))
-                        .font(.mono(12))
+                        .font(.meta(12))
                         .foregroundStyle(theme.mute)
                     Spacer(minLength: 0)
                 }
@@ -183,7 +183,7 @@ struct TodayView: View {
                         HStack(spacing: 14) {
                             ForEach(groups, id: \.0) { code, count in
                                 NavigationLink(value: Place.source(code)) {
-                                    Text("\(SourceTag.names[code] ?? code) \(count)").font(.mono(12.5)).foregroundStyle(theme.mute)
+                                    Text("\(SourceTag.names[code] ?? code) \(count)").font(.meta(12.5)).foregroundStyle(theme.mute)
                                         .frame(minHeight: 44)
                                         .contentShape(.rect)
                                 }
@@ -203,7 +203,7 @@ struct TodayView: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(item.title).font(.sans(16)).lineLimit(2).multilineTextAlignment(.leading)
                                 Text((item.replies > 0 ? "\(item.replies) \(item.replies == 1 ? "reply" : "replies") · " : "") + age(of: item.publishedAt))
-                                    .font(.mono(12))
+                                    .font(.meta(12))
                                     .foregroundStyle(theme.mute)
                             }
                             Spacer(minLength: 0)
@@ -240,7 +240,7 @@ struct TodayView: View {
                                     .clipShape(.rect(cornerRadius: 6))
                                     .accessibilityHidden(true)
                                     Text(item.title).font(.sans(14, relativeTo: .subheadline)).lineLimit(2).multilineTextAlignment(.leading)
-                                    Text(item.origin).font(.mono(11.5)).foregroundStyle(theme.mute).lineLimit(1)
+                                    Text(item.origin).font(.meta(11.5)).foregroundStyle(theme.mute).lineLimit(1)
                                 }
                                 .frame(width: 168, alignment: .leading)
                             }
@@ -262,11 +262,11 @@ struct TodayView: View {
                 if matched.isEmpty { Quiet(Empty.matches) }
                 ForEach(Array(matched)) { watch in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text(watch.name).font(.sans(16, .medium))
-                        Text("\(watch.week) new").font(.mono(12.5)).foregroundStyle(theme.accent)
+                        Text(watch.name).font(.sans(16, .semibold))
+                        Text("\(watch.week) new").font(.meta(12.5)).foregroundStyle(theme.accent)
                         Spacer()
                         if let last = watch.last {
-                            Text("\(age(of: last)) ago").font(.mono(12.5)).foregroundStyle(theme.mute)
+                            Text("\(age(of: last)) ago").font(.meta(12.5)).foregroundStyle(theme.mute)
                         }
                     }
                     .frame(minHeight: 44)
@@ -306,7 +306,7 @@ struct TodayView: View {
                             Text(item.title).font(.sans(16)).lineLimit(1)
                             Spacer(minLength: 0)
                             Text(started(minutes: item.minutes, video: item.media == .video, progress: item.progress) ? "\(minutesLeft(minutes: item.minutes, progress: item.progress)) min left" : "\(item.minutes) min")
-                                .font(.mono(12.5))
+                                .font(.meta(12.5))
                                 .foregroundStyle(theme.mute)
                         }
                         .frame(minHeight: 44)
@@ -335,7 +335,7 @@ struct TodayView: View {
                             .multilineTextAlignment(.leading)
                         HStack(spacing: 6) {
                             if highlight.source == nil { AIBadge() }
-                            Text("\(highlight.title) · \(highlight.origin)").font(.mono(12)).foregroundStyle(theme.mute).lineLimit(1)
+                            Text("\(highlight.title) · \(highlight.origin)").font(.meta(12)).foregroundStyle(theme.mute).lineLimit(1)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

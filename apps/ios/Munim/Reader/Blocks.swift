@@ -186,7 +186,7 @@ struct Blocks: View {
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(theme.line))
         case .code(let code):
             ScrollView(.horizontal) {
-                Text(code).font(.mono(size * 0.8)).textSelection(.enabled).padding(12)
+                Text(code).font(.meta(size * 0.8)).textSelection(.enabled).padding(12)
             }
             .background(theme.card, in: .rect(cornerRadius: 6))
         case .image(let src, let alt):
@@ -230,7 +230,7 @@ struct Blocks: View {
                 image.resizable().scaledToFit()
             } else {
                 Rectangle().fill(theme.card).aspectRatio(16 / 9, contentMode: .fit)
-                    .overlay { if phase.error != nil { Text("Picture not available").font(.mono(12)).foregroundStyle(theme.mute) } }
+                    .overlay { if phase.error != nil { Text("Picture not available").font(.meta(12)).foregroundStyle(theme.mute) } }
             }
         }
         .clipShape(.rect(cornerRadius: 6))

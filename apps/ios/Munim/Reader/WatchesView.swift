@@ -30,8 +30,10 @@ struct WatchesView: View {
                     Text("Topic").tag(Kind.topic)
                 }
                 .pickerStyle(.segmented)
-                HStack(spacing: 8) {
-                    TextField("Keyword, person or topic", text: $name)
+                // A topic's matches are a model's judgement, so its hint carries the badge.
+                Field(label: "Watch for", hint: Self.how[kind.rawValue], ai: kind == .topic, wrong: refused) {
+                  HStack(spacing: 8) {
+                    TextField("", text: $name)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .submitLabel(.done)
@@ -42,16 +44,8 @@ struct WatchesView: View {
                     Button(busy ? "Adding…" : "Add watch", action: add)
                         .buttonStyle(MunimButton())
                         .frame(width: 118)
-                        .disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-                if let refused {
-                    StatusLine(text: refused, bad: true)
-                } else {
-                    HStack(spacing: 6) {
-                        // A topic's matches are a model's judgement.
-                        if kind == .topic { AIBadge() }
-                        Text(Self.how[kind.rawValue] ?? "").font(.sans(13.5, relativeTo: .footnote)).foregroundStyle(theme.mute)
-                    }
+                        .disabled(busy)
+                  }
                 }
             }
             .listRowSeparator(.hidden)
@@ -90,7 +84,7 @@ struct WatchesView: View {
                                     HStack(spacing: 6) {
                                         // Only a match a model judged is marked as its work.
                                         if match.judged { AIBadge() }
-                                        Text("\(match.watch) · \(age(of: match.publishedAt))").font(.mono(12)).foregroundStyle(theme.mute)
+                                        Text("\(match.watch) · \(age(of: match.publishedAt))").font(.meta(12)).foregroundStyle(theme.mute)
                                     }
                                 }
                                 Spacer(minLength: 0)
@@ -139,12 +133,12 @@ struct WatchesView: View {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             // An off watch is muted, not faded: its name stays readable.
                             Text(watch.name).font(.sans(16, .semibold)).foregroundStyle(watch.on ? theme.ink : theme.mute)
-                            if watch.week > 0 { Text("\(watch.week) new").font(.mono(12.5)).foregroundStyle(theme.accent) }
+                            if watch.week > 0 { Text("\(watch.week) new").font(.meta(12.5)).foregroundStyle(theme.accent) }
                         }
                         HStack(spacing: 6) {
                             if watch.kind == .topic { AIBadge() }
                             Text("\(watch.kind.rawValue.capitalized) · \(watch.last.map { "last match \(age(of: $0)) ago" } ?? "no matches")")
-                                .font(.mono(12))
+                                .font(.meta(12))
                                 .foregroundStyle(theme.mute)
                         }
                     }
@@ -198,7 +192,11 @@ struct WatchesView: View {
     }
 
     private func add() {
-        guard !busy, !name.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        guard !busy else { return }
+        guard !name.trimmingCharacters(in: .whitespaces).isEmpty else {
+            refused = "Type a \(kind.rawValue) to watch for"
+            return
+        }
         busy = true
         refused = nil
         Task {

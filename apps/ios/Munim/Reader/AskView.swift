@@ -114,7 +114,7 @@ struct AskView: View {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(first.about?.title ?? first.question).font(.sans(16)).foregroundStyle(theme.ink).lineLimit(2).multilineTextAlignment(.leading)
                                         Text("\(group.count) \(group.count == 1 ? "question" : "questions") · \(age(of: last.askedAt))")
-                                            .font(.mono(12))
+                                            .font(.meta(12))
                                             .foregroundStyle(theme.mute)
                                     }
                                     Spacer(minLength: 0)
@@ -313,8 +313,8 @@ private struct Exchange: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 AIBadge()
-                if !plain { Text(Self.from[asked.scope.rawValue] ?? "").font(.mono(11.5)).foregroundStyle(theme.mute) }
-                if asked.status == .pending, !asked.answer.isEmpty { Text("· writing").font(.mono(11.5)).foregroundStyle(theme.mute) }
+                if !plain { Text(Self.from[asked.scope.rawValue] ?? "").font(.meta(11.5)).foregroundStyle(theme.mute) }
+                if asked.status == .pending, !asked.answer.isEmpty { Text("· writing").font(.meta(11.5)).foregroundStyle(theme.mute) }
             }
             if !asked.answer.isEmpty {
                 // Each line is a unit, as a paragraph of an item is: once the answer is finished,
@@ -345,19 +345,19 @@ private struct Exchange: View {
                         if let item = cite.itemId { open(Opened(id: item, quote: cite.quote ?? "", reply: cite.reply)) }
                     } label: {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text("\(n + 1)").font(.mono(12)).foregroundStyle(theme.accent).frame(width: 18, alignment: .leading)
+                            Text("\(n + 1)").font(.meta(12)).foregroundStyle(theme.accent).frame(width: 18, alignment: .leading)
                             VStack(alignment: .leading, spacing: 4) {
                                 if !plain {
                                     HStack(spacing: 6) {
                                         SourceTag(source: cite.source.rawValue, icon: cite.icon, size: 14)
-                                        Text(cite.title).font(.sans(14.5, .medium, relativeTo: .subheadline)).lineLimit(1)
+                                        Text(cite.title).font(.sans(14.5, .semibold, relativeTo: .subheadline)).lineLimit(1)
                                     }
                                 }
                                 if let quote = cite.quote, !quote.isEmpty {
                                     Text("\u{201C}\(quote)\u{201D}").font(.sans(14.5, relativeTo: .subheadline)).foregroundStyle(theme.mute).multilineTextAlignment(.leading)
                                 }
                                 // Words from a reply are said with who wrote them.
-                                Text((cite.who ?? "").isEmpty ? cite.origin : cite.who ?? "").font(.mono(12)).foregroundStyle(theme.a2)
+                                Text((cite.who ?? "").isEmpty ? cite.origin : cite.who ?? "").font(.meta(12)).foregroundStyle(theme.a2)
                             }
                             Spacer(minLength: 0)
                         }

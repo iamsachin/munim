@@ -92,23 +92,28 @@ struct AiView: View {
                 let key = keys.first { $0.provider == provider }
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text(name).font(.sans(16, .medium))
+                        Text(name).font(.sans(16, .semibold))
                         Spacer()
                         Text(key?.tail.map { "key ····\($0) · \(key?.models.count ?? 0) models" } ?? "no key")
-                            .font(.mono(12))
+                            .font(.meta(12))
                             .foregroundStyle(key?.tail == nil ? theme.mute : key?.ok == true ? theme.ok : theme.a3)
                     }
                     if key?.tail != nil {
-                        Button("Remove key") { removing = provider }.font(.sans(15, .medium)).tint(theme.a3).buttonStyle(.borderless)
+                        Button("Remove key") { removing = provider }.font(.sans(15, .semibold)).tint(theme.a3).buttonStyle(.borderless)
                     } else {
-                        HStack(spacing: 8) {
-                            SecureField("Paste a key", text: Binding { pasted[provider.rawValue] ?? "" } set: { pasted[provider.rawValue] = $0 })
+                        Field(label: "API key") {
+                          HStack(spacing: 8) {
+                            SecureField("", text: Binding { pasted[provider.rawValue] ?? "" } set: { pasted[provider.rawValue] = $0 })
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                                 .modifier(MunimField())
                                 .accessibilityLabel("\(name) key")
-                            Button("Save") {
+                            Button("Save key") {
                                 let key = (pasted[provider.rawValue] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                                guard !key.isEmpty else {
+                                    refused = "Paste the \(name) key"
+                                    return
+                                }
                                 pasted[provider.rawValue] = ""
                                 change {
                                     _ = try await $0.aiApiSetKey(path: .init(provider: .init(rawValue: provider.rawValue) ?? .openai), body: .json(.init(key: key))).ok
@@ -116,8 +121,8 @@ struct AiView: View {
                                 }
                             }
                             .buttonStyle(MunimButton())
-                            .frame(width: 84)
-                            .disabled((pasted[provider.rawValue] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            .frame(width: 104)
+                          }
                         }
                     }
                 }
@@ -179,18 +184,25 @@ struct AiView: View {
                 let known = prices.first { $0.provider.rawValue == provider && $0.model == model }
                 let typed = typedPrices[key] ?? (known.map { String($0.input) } ?? "", known.map { String($0.output) } ?? "")
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(model).font(.mono(13))
-                    HStack(spacing: 8) {
-                        TextField("In, $ a million", text: Binding { typed.input } set: { typedPrices[key] = ($0, typed.output) })
-                            .keyboardType(.decimalPad)
-                            .modifier(MunimField())
-                            .accessibilityLabel("Price of a million tokens in, for \(model)")
-                        TextField("Out, $ a million", text: Binding { typed.output } set: { typedPrices[key] = (typed.input, $0) })
-                            .keyboardType(.decimalPad)
-                            .modifier(MunimField())
-                            .accessibilityLabel("Price of a million tokens out, for \(model)")
-                        Button("Save") {
-                            guard let input = Double(typed.input), let output = Double(typed.output) else { return }
+                    Text(model).font(.meta(13))
+                    HStack(alignment: .bottom, spacing: 8) {
+                        Field(label: "Input, $ a million") {
+                            TextField("", text: Binding { typed.input } set: { typedPrices[key] = ($0, typed.output) })
+                                .keyboardType(.decimalPad)
+                                .modifier(MunimField())
+                                .accessibilityLabel("Price of a million tokens in, for \(model)")
+                        }
+                        Field(label: "Output, $ a million") {
+                            TextField("", text: Binding { typed.output } set: { typedPrices[key] = (typed.input, $0) })
+                                .keyboardType(.decimalPad)
+                                .modifier(MunimField())
+                                .accessibilityLabel("Price of a million tokens out, for \(model)")
+                        }
+                        Button("Save price") {
+                            guard let input = Double(typed.input), let output = Double(typed.output) else {
+                                refused = "Type both prices of \(model), as numbers"
+                                return
+                            }
                             change {
                                 _ = try await $0.aiApiSetPrice(body: .json(.init(provider: .init(rawValue: provider) ?? .openai, model: model, input: input, output: output))).ok
                                 typedPrices[key] = nil
@@ -198,8 +210,7 @@ struct AiView: View {
                             }
                         }
                         .buttonStyle(MunimButton(quiet: true))
-                        .frame(width: 72)
-                        .disabled(Double(typed.input) == nil || Double(typed.output) == nil)
+                        .frame(width: 104)
                     }
                 }
             }
@@ -218,17 +229,20 @@ struct AiView: View {
                 LabeledContent("Spent this month", value: String(format: "$%.2f", limit.spent))
             }
             HStack(spacing: 8) {
-                TextField("No limit", text: $typedLimit)
+                TextField("", text: $typedLimit)
                     .keyboardType(.decimalPad)
                     .modifier(MunimField())
                     .accessibilityLabel("Monthly limit in dollars")
-                Button("Save") {
+                Button("Save limit") {
+                    guard typedLimit.isEmpty || Double(typedLimit) != nil else {
+                        refused = "Type the limit as a number, or leave it empty for no limit"
+                        return
+                    }
                     let dollars = Double(typedLimit)
                     change { limit = try await $0.aiApiSetLimit(body: .json(.init(limit: dollars))).ok.body.json }
                 }
                 .buttonStyle(MunimButton(quiet: true))
-                .frame(width: 72)
-                .disabled(!typedLimit.isEmpty && Double(typedLimit) == nil)
+                .frame(width: 104)
             }
         } header: {
             SectionLabel("Monthly limit in dollars")
@@ -251,13 +265,13 @@ struct AiView: View {
                 ForEach(Array(usage.rows.enumerated()), id: \.offset) { _, row in
                     VStack(alignment: .leading, spacing: 3) {
                         HStack {
-                            Text(Self.features[row.feature.rawValue] ?? row.feature.rawValue).font(.sans(16, .medium))
+                            Text(Self.features[row.feature.rawValue] ?? row.feature.rawValue).font(.sans(16, .semibold))
                             Spacer()
                             // A model with no price has a cost that is not known, and says so.
-                            Text(row.cost.map { String(format: "$%.2f", $0) } ?? "cost unknown").font(.mono(12.5)).foregroundStyle(row.cost == nil ? theme.a3 : theme.ink)
+                            Text(row.cost.map { String(format: "$%.2f", $0) } ?? "cost unknown").font(.meta(12.5)).foregroundStyle(row.cost == nil ? theme.a3 : theme.ink)
                         }
                         Text("\(row.model) · \(row.requests) \(row.requests == 1 ? "call" : "calls") · \(row.tokensIn) in · \(row.tokensOut) out")
-                            .font(.mono(12))
+                            .font(.meta(12))
                             .foregroundStyle(theme.mute)
                             .lineLimit(1)
                     }

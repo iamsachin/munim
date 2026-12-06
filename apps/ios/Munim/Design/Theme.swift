@@ -144,7 +144,13 @@ extension Font {
         .custom("IBM Plex Sans", size: size, relativeTo: style).weight(weight)
     }
 
-    /// IBM Plex Mono: source codes, counts, ages and the upper-case labels.
+    /// Dates, counts and small labels: the same typeface as everything else, with figures of
+    /// one width so that they line up (owner's decision, 2026-12-06: one typeface, two weights).
+    static func meta(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        .custom("IBM Plex Sans", size: size, relativeTo: .caption).weight(weight).monospacedDigit()
+    }
+
+    /// IBM Plex Mono, for what is code: the boxes a sign-in code is typed into.
     static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         .custom("IBM Plex Mono", size: size, relativeTo: .caption).weight(weight)
     }
