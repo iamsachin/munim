@@ -92,6 +92,12 @@ for (const [name, state] of [
 
 const rows = (page: Page) => page.getByRole('table', { name: 'Stream' }).getByRole('row');
 
+/** Opens a group of the sidebar that is shut until asked for, so that a row in it can be pressed. */
+async function unfold(page: Page, group: 'Sources' | 'Settings') {
+  const fold = page.locator('details', { has: page.locator('summary', { hasText: group }) });
+  if ((await fold.getAttribute('open')) === null) await fold.locator('summary').click();
+}
+
 test('sidebar navigates and marks the current view', async ({ page }) => {
   await open(page, '/');
   await expect(page).toHaveURL(/\/today$/);
@@ -116,6 +122,7 @@ test('a source stream opens a thread from that source, not the last one selected
   await open(page, '/stream');
   const thread = page.getByRole('complementary', { name: 'Thread' });
   await expect(thread.getByRole('heading')).toHaveText(/^What finally got you/);
+  await unfold(page, 'Sources');
   await page.getByRole('link', { name: /^X\b/ }).click();
   await expect(thread.getByRole('heading')).toHaveText(/^Shipped offline sync/);
   await expect(rows(page).filter({ hasText: 'Shipped offline sync' })).toHaveAttribute(
@@ -154,6 +161,7 @@ test('stream: source, filter and search narrow the list', async ({ page }) => {
   await page.getByLabel('Search the stream').fill('zzz');
   await expect(page.getByText('Nothing matches that search.')).toBeVisible();
 
+  await unfold(page, 'Sources');
   await page.getByRole('link', { name: /^Hacker News/ }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hacker News');
   await expect(rows(page)).toHaveCount(2); // the search is kept: header + the SQLite thread
@@ -223,7 +231,7 @@ test("stream: a row shows its site's own icon, or the source's mark where there 
   // This feed's site has no icon, and X has no site Munim asks: each shows its mark.
   for (const title of ['The case for boring sync protocols', 'Shipped offline sync']) {
     await expect(row(title).locator('img')).toHaveCount(0);
-    await expect(row(title).locator('svg')).toBeVisible();
+    await expect(row(title).locator('svg').first()).toBeVisible();
   }
 });
 
@@ -542,7 +550,17 @@ test('ask bar: a question opens Ask, waits for its answer and shows it with what
   page,
 }) => {
   await open(page, '/today');
-  const bar = page.getByRole('search').getByLabel('Ask');
+  // The box searches until asking is chosen: a search opens the Stream at what it found.
+  const box = page.getByRole('search');
+  await box.getByLabel('Search').fill('sqlite');
+  await box.getByLabel('Search').press('Enter');
+  await expect(page).toHaveURL(/\/stream\?q=sqlite$/);
+  await expect(page.getByPlaceholder('Search the stream')).toHaveValue('sqlite');
+  await expect(rows(page)).toHaveCount(2);
+  await page.goto('/today');
+  await box.getByRole('button', { name: 'Ask' }).click();
+  const bar = box.getByLabel('Ask', { exact: true });
+  await bar.fill('');
   await bar.press('Enter');
   await expect(page).toHaveURL(/\/today$/);
   /** Holds the answer where it is, so that each stage can be looked at for as long as needed. */
@@ -748,9 +766,11 @@ test('ask: a question that cannot be sent says so, and one with no model says wh
   );
   await page.unroute('**/api/asks');
 
+  await unfold(page, 'Settings');
   await page.getByRole('link', { name: 'AI', exact: true }).click();
   await page.getByRole('button', { name: 'Remove key for OpenAI' }).click();
-  const bar = page.getByRole('search').getByLabel('Ask');
+  await page.getByRole('search').getByRole('button', { name: 'Ask' }).click();
+  const bar = page.getByRole('search').getByLabel('Ask', { exact: true });
   await bar.fill('Anything new?');
   await bar.press('Enter');
   await expect(page.getByText('No model is chosen for Ask. Choose one under AI.')).toBeVisible();
@@ -851,6 +871,7 @@ test('thread question is scoped to the open item', async ({ page }) => {
     'aria-pressed',
     'true',
   );
+  await page.getByRole('search').getByRole('button', { name: 'Ask' }).click();
   await expect(page.getByText('in open item')).toBeVisible();
 });
 
@@ -870,6 +891,7 @@ test('nothing is summarised automatically: a summary is one press away, as an As
   ).toBeVisible();
   await expect(page.getByText('From open item')).toHaveCount(0);
 
+  await unfold(page, 'Sources');
   await page.getByRole('link', { name: /^RSS/ }).click();
   await page.getByRole('button', { name: 'Summarize this article' }).click();
   await expect(page.getByText('Summarize this article')).toBeVisible();
@@ -1029,11 +1051,13 @@ test('ai: reaching the monthly limit pauses AI and says so; no limit never pause
   await expect(page).toHaveScreenshot('ai-paused-dark.png');
   expect(await axeFailures(page)).toEqual([]);
 
-  const bar = page.getByRole('search').getByLabel('Ask');
+  await page.getByRole('search').getByRole('button', { name: 'Ask' }).click();
+  const bar = page.getByRole('search').getByLabel('Ask', { exact: true });
   await bar.fill('Anything new?');
   await bar.press('Enter');
   await expect(page.getByText(/AI is paused: this month's limit is reached/)).toBeVisible();
 
+  await unfold(page, 'Settings');
   await page.getByRole('link', { name: 'AI', exact: true }).click();
   await page.getByRole('switch', { name: 'Monthly limit' }).click();
   await expect(page.getByRole('status')).toHaveCount(0);
@@ -1381,6 +1405,7 @@ test('connections: only sources Munim reads are listed, and feeds show their rea
   await page.getByLabel('Feed URL').fill('https://feeds.example/new.xml');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByRole('button', { name: /^Example Feed/ })).toBeVisible();
+  await unfold(page, 'Settings');
   await page.getByRole('link', { name: 'Connections' }).click();
   await expect(rss).toContainText('6 feeds');
   await expect(rss).toContainText('Just now');
@@ -1422,6 +1447,7 @@ test('x: a token is pasted in under Connections, and a watch is then switched on
   expect(await axeFailures(page)).toEqual([]);
 
   // Disconnected, the token is forgotten.
+  await unfold(page, 'Settings');
   await page.getByRole('link', { name: 'Connections', exact: true }).click();
   await page.getByRole('button', { name: 'Disconnect X' }).click();
   await expect(row).toContainText('Not set up');
@@ -1989,8 +2015,8 @@ test('keyboard: / focuses the ask bar; rss moves with j and k', async ({ page })
     'The case for boring sync protocols',
   );
   await page.keyboard.press('/');
-  await expect(page.getByRole('search').getByLabel('Ask')).toBeFocused();
-  await expect(page.getByRole('search').getByLabel('Ask')).toHaveValue('');
+  await expect(page.getByRole('search').getByLabel('Search')).toBeFocused();
+  await expect(page.getByRole('search').getByLabel('Search')).toHaveValue('');
 });
 
 test('keyboard: single-key shortcuts can be switched off; the commands shortcut still works', async ({
@@ -2276,6 +2302,7 @@ test('later: a page is saved by its address, from the field or the palette; one 
   await expect(row.getByTitle('Web pages')).toBeVisible();
   await expect(field).toHaveValue('');
   await expect(page.getByRole('link', { name: /^Read later/ })).toHaveText(/6$/);
+  await unfold(page, 'Sources');
   await expect(page.getByRole('link', { name: /^Web pages/ })).toHaveText(/1$/);
 
   await page.getByRole('link', { name: /^Stream/ }).click();
@@ -2286,24 +2313,32 @@ test('later: a page is saved by its address, from the field or the palette; one 
   await expect(page.getByRole('row', { name: /blog\.example/ })).toBeVisible();
 });
 
-test('stream: a saved page can be removed, after asking', async ({ page }) => {
+test('stream: a saved page is removed at once, and Undo brings it back', async ({ page }) => {
   await open(page, '/later');
   await page.getByLabel('Page address').fill('https://example.com/a-page');
   await page.getByLabel('Page address').press('Enter');
   await expect(page.getByRole('row', { name: /A saved example page/ })).toBeVisible();
 
+  await unfold(page, 'Sources');
   await page.getByRole('link', { name: /^Web pages/ }).click();
+  const saved = page.getByRole('row', { name: /A saved example page/ });
+  const notice = page.getByRole('status').filter({ hasText: 'Page removed' });
+  // It goes at once, nothing is asked, and for ten seconds Undo is offered.
   await page.getByRole('button', { name: 'Remove', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Remove page' });
-  await expect(dialog).toContainText('Remove A saved example page?');
+  await expect(saved).toHaveCount(0);
+  await expect(notice).toBeVisible();
   await expect(page).toHaveScreenshot('stream-remove-page-dark.png');
   expect(await axeFailures(page)).toEqual([]);
-  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await notice.getByRole('button', { name: 'Undo' }).click();
+  await expect(saved).toBeVisible();
+  await expect(notice).toHaveCount(0);
+  // Nothing was asked of the server: it is still counted.
   await expect(page.getByRole('link', { name: /^Web pages/ })).toHaveText(/1$/);
 
+  // Left alone for ten seconds, it is removed for real.
   await page.getByRole('button', { name: 'Remove', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Remove page' }).click();
-  await expect(dialog).toBeHidden();
+  await page.clock.runFor(11_000);
+  await expect(notice).toHaveCount(0);
   await expect(page.getByRole('link', { name: /^Web pages/ })).toHaveText(/0$/);
   await expect(page.getByText('No pages saved yet.')).toBeVisible();
   await expect(page.getByRole('link', { name: /^Read later/ })).toHaveText(/5$/);
@@ -2451,6 +2486,7 @@ test('ai tools: the AI box is hidden until its button is pressed, and the choice
   // Kept on the server: there after a reload, and on the RSS screen too.
   await page.reload();
   await expect(page.getByLabel('Ask about this thread')).toBeVisible();
+  await unfold(page, 'Sources');
   await page.getByRole('link', { name: /^RSS/ }).click();
   await expect(page.getByLabel('Ask about this article')).toBeVisible();
   await page.getByRole('button', { name: 'AI tools' }).click();
@@ -2764,6 +2800,7 @@ test('progress: a long article opens where it was left, says how much is left, a
   // An article of eight minutes that was left 64% of the way down, on this device or another.
   const server = await open(page, '/today');
   server.readSoFar(18, 0.64);
+  await unfold(page, 'Sources');
   await page.getByRole('navigation').getByRole('link', { name: /^RSS/ }).click();
   const pane = page.getByRole('article');
   const bar = page.getByRole('progressbar', { name: 'Read so far' });
@@ -2802,7 +2839,7 @@ test('progress: a long article opens where it was left, says how much is left, a
   await expect(bar).toHaveCount(0);
 });
 
-test('ask: a conversation is removed after being asked, with all its questions', async ({
+test('ask: a conversation is removed at once with all its questions, and Undo brings it back', async ({
   page,
 }) => {
   await open(page, '/ask');
@@ -2811,21 +2848,21 @@ test('ask: a conversation is removed after being asked, with all its questions',
   const before = await rows.count();
   const opened = await rows.first().innerText();
   const pane = page.getByRole('region', { name: 'Conversation' });
+  const notice = page.getByRole('status').filter({ hasText: 'Conversation removed' });
+  // It goes at once, and the next conversation is the one open; Undo brings it back.
   await pane.getByRole('button', { name: 'Remove', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Remove conversation' });
-  await expect(dialog).toContainText('Remove this conversation?');
-  await expect(dialog).toContainText('the highlights in them, are deleted from Munim');
+  await expect(rows).toHaveCount(before - 1);
+  await expect(notice).toBeVisible();
   await expect(page).toHaveScreenshot('ask-remove-dark.png');
   expect(await axeFailures(page)).toEqual([]);
-
-  // Backing out leaves it where it was.
-  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await notice.getByRole('button', { name: 'Undo' }).click();
   await expect(rows).toHaveCount(before);
 
-  // Removed, it is gone from the list, and the next conversation is the one open.
+  // Left alone for ten seconds, it is removed for real.
+  await rows.first().click();
   await pane.getByRole('button', { name: 'Remove', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Remove conversation' }).click();
-  await expect(dialog).toBeHidden();
+  await page.clock.runFor(11_000);
+  await expect(notice).toHaveCount(0);
   await expect(rows).toHaveCount(before - 1);
   await expect(list).not.toContainText(opened.split('\n')[0] ?? opened);
 });

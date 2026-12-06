@@ -3,7 +3,8 @@ import { SectionLabel, SOURCES, type Source } from '../ui/atoms';
 import { NavRow } from '../ui/NavRow';
 import { Brand } from './Brand';
 import { MOD } from './shortcuts';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { useLocation } from 'react-router';
 
 const SOURCE_ROWS: Source[] = ['X', 'HN', 'YT', 'WEB', 'NL'];
 
@@ -18,6 +19,64 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+const SETTINGS = ['/connections', '/ai', '/activity', '/settings'];
+
+/**
+ * A group that is shut until asked for (owner's request, 2026-12-06: twenty-one rows made
+ * every choice slower). It is open while the screen in front is one of its own, and otherwise
+ * as the owner last left it in this browser.
+ */
+function Fold({
+  name,
+  label,
+  inside,
+  children,
+}: {
+  name: string;
+  label: string;
+  inside: readonly string[];
+  children: ReactNode;
+}) {
+  const key = `munim.sidebar.${name}`;
+  const here = useLocation().pathname;
+  const [asked, setAsked] = useState(() => {
+    try {
+      return localStorage.getItem(key) === 'open';
+    } catch {
+      return false;
+    }
+  });
+  const open = asked || inside.some((path) => here.startsWith(path));
+  return (
+    <details open={open} className="group">
+      <summary
+        onClick={(e) => {
+          // Kept in step by hand, so that it cannot be shut on the screen being shown.
+          e.preventDefault();
+          setAsked(!open);
+          try {
+            localStorage.setItem(key, open ? 'shut' : 'open');
+          } catch {
+            // Not kept: it opens shut next time.
+          }
+        }}
+        className="flex cursor-pointer list-none items-center justify-between gap-6 rounded-5 px-8 py-dn-3 text-mute hover:bg-card [&::-webkit-details-marker]:hidden"
+      >
+        <span className="flex items-center gap-8">
+          <span className="size-6" />
+          {label}
+        </span>
+        <span aria-hidden="true" className="font-mono text-meta group-open:rotate-90">
+          ›
+        </span>
+      </summary>
+      <nav aria-label={label} className="flex flex-col pb-6">
+        {children}
+      </nav>
+    </details>
+  );
+}
+
 export function Sidebar({ onCommands }: { onCommands: () => void }) {
   const feeds = useFeeds();
   // Undefined until the server answers: a row then shows no number rather than a wrong one.
@@ -29,39 +88,42 @@ export function Sidebar({ onCommands }: { onCommands: () => void }) {
         <div className="px-8">
           <Brand />
         </div>
-        <Group label="Views">
+        <Group label="Read">
           <NavRow name="Today" to="/today" />
           <NavRow name="Stream" count={counts?.stream} to="/stream" />
           <NavRow name="Read later" count={counts?.later} to="/later" />
           <NavRow name="Saved" count={counts?.saved} to="/saved" />
           <NavRow name="Highlights" count={counts?.highlights} to="/highlights" />
-          <NavRow name="RSS" count={feeds.data?.reduce((n, f) => n + f.articles, 0)} to="/rss" />
+        </Group>
+        <Group label="Made for you">
           <NavRow name="Digest" to="/digest" />
           <NavRow name="Watches" count={counts?.watches} to="/watches" />
           <NavRow name="Ask" dot="accent" to="/ask" />
         </Group>
-        <Group label="Sources">
-          {SOURCE_ROWS.map((s) => (
+        <div className="flex flex-col border-t border-line pt-8">
+          <Fold name="sources" label="Sources" inside={['/stream/', '/rss']}>
+            {SOURCE_ROWS.map((s) => (
+              <NavRow
+                key={s}
+                name={SOURCES[s].name}
+                count={counts?.sources[s]}
+                dot={SOURCES[s].tone}
+                to={`/stream/${s.toLowerCase()}`}
+              />
+            ))}
             <NavRow
-              key={s}
-              name={SOURCES[s].name}
-              count={counts?.sources[s]}
-              dot={SOURCES[s].tone}
-              to={`/stream/${s.toLowerCase()}`}
+              name="RSS feeds"
+              count={feeds.data?.reduce((n, f) => n + f.articles, 0)}
+              to="/rss"
             />
-          ))}
-        </Group>
-        <Group label="Account">
-          <NavRow name="Connections" to="/connections" />
-          <NavRow name="AI" to="/ai" />
-          <NavRow name="Activity" to="/activity" />
-          <NavRow name="Security and settings" to="/settings" />
-        </Group>
-        <Group label="Planned">
-          <NavRow name="Calendar" />
-          <NavRow name="Mail" />
-          <NavRow name="Budget" />
-        </Group>
+          </Fold>
+          <Fold name="settings" label="Settings" inside={SETTINGS}>
+            <NavRow name="Connections" to="/connections" />
+            <NavRow name="AI" to="/ai" />
+            <NavRow name="Activity" to="/activity" />
+            <NavRow name="Security and settings" to="/settings" />
+          </Fold>
+        </div>
       </div>
       {/* The handoff has an encryption status button here; this slot now opens the commands. */}
       <button

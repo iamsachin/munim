@@ -23,10 +23,6 @@ export const EMPTY = {
   activity: 'Nothing fetched yet. A line appears each time a source is checked.',
 } as const;
 
-/** What removing a conversation does, said before it is done. */
-export const CONVERSATION_REMOVAL =
-  'Its questions and answers, and the highlights in them, are deleted from Munim. What they cost stays on the record under AI.';
-
 /**
  * Said under a post from X in place of "No replies yet". How many replied is known and shown;
  * each reply would be charged for as a post. Not one of the empty states the gallery lists.

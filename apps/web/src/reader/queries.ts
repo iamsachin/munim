@@ -1,3 +1,4 @@
+import { useHidden } from '../shell/Undo';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   api,
@@ -23,14 +24,19 @@ export const useFeeds = () =>
  * A list of items. While a changed query loads, the previous rows stay on screen, so typing in
  * the search field does not blank the list.
  */
-export const useItems = (query: ItemQuery = {}, enabled = true) =>
-  useQuery({
+export const useItems = (query: ItemQuery = {}, enabled = true) => {
+  const hidden = useHidden();
+  return useQuery({
     queryKey: ['items', query],
     queryFn: () => api.items(query),
     refetchInterval: ASK_AGAIN_MS,
     placeholderData: keepPreviousData,
     enabled,
+    // What was just removed and can still be brought back is already out of every list.
+    select: (list) =>
+      hidden.size ? list.filter((item) => !hidden.has(`item:${String(item.id)}`)) : list,
   });
+};
 
 /** One item opened: its text, replies and address. Not asked for until there is an id. */
 export const useItem = (id: number | undefined, q = '') =>
@@ -398,13 +404,17 @@ export function useSetDigests() {
  * What was asked and answered. While an answer is being written it is asked for a few times a
  * second, so the words are seen as they arrive.
  */
-export const useAsks = () =>
-  useQuery({
+export const useAsks = () => {
+  const hidden = useHidden();
+  return useQuery({
     queryKey: ['asks'],
     queryFn: api.asks,
     refetchInterval: (query) =>
       query.state.data?.some((asked) => asked.status === 'pending') ? 400 : false,
+    select: (list) =>
+      hidden.size ? list.filter((asked) => !hidden.has(`ask:${String(asked.id)}`)) : list,
   });
+};
 
 /**
  * Sends a question to the server, where the worker puts it to the model: the answer comes to

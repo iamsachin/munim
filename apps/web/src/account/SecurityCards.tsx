@@ -285,6 +285,7 @@ export function DevicesCard() {
               </Button>
             ) : (
               <Button
+                danger
                 size="md"
                 aria-label={`Revoke ${d.name}`}
                 onClick={() => {

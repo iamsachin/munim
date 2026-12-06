@@ -73,10 +73,12 @@ export function AskCard({ what, item }: { what: 'thread' | 'article'; item: numb
 export function AiToolsButton({ ai }: { ai: { shown: boolean; toggle: () => void } }) {
   return (
     <Button
-      className="font-sans"
+      // Its key is drawn by CSS, as a key cap: written as text it would not be in the name above.
+      className="font-sans after:rounded-4 after:border after:border-line after:bg-card after:px-5 after:font-mono after:text-code after:content-['A']"
       aria-label="AI tools"
       title="AI tools"
       aria-pressed={ai.shown}
+      aria-keyshortcuts="a"
       onClick={ai.toggle}
     >
       AI

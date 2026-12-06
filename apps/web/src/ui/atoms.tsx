@@ -150,14 +150,21 @@ export function SaveDot({ saved, onToggle }: { saved: boolean; onToggle: () => v
       aria-label="Save"
       aria-pressed={saved}
       onClick={onToggle}
-      className="relative z-1 flex size-16 cursor-pointer items-center justify-center rounded-pill"
+      // The mark is small; the square that takes the click is 28 px.
+      className={cx(
+        "relative z-1 flex size-16 cursor-pointer items-center justify-center after:absolute after:-inset-6 after:content-['']",
+        saved ? 'text-accent' : 'text-dim hover:text-mute',
+      )}
     >
-      <span
-        className={cx(
-          'size-8 rounded-pill border',
-          saved ? 'border-accent bg-accent' : 'border-dim',
-        )}
-      />
+      <svg aria-hidden="true" viewBox="0 0 12 14" className="h-14 w-12">
+        <path
+          d="M2 1.5h8v11L6 9.6l-4 2.9z"
+          fill={saved ? 'currentColor' : 'none'}
+          stroke="currentColor"
+          strokeWidth="1.4"
+          strokeLinejoin="round"
+        />
+      </svg>
     </button>
   );
 }

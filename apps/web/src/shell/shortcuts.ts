@@ -24,7 +24,7 @@ export const HELP: { title: string; rows: { keys: string[]; what: string }[] }[]
     title: 'Anywhere',
     rows: [
       { keys: [MOD, 'K'], what: 'Commands' },
-      { keys: ['/'], what: 'Ask' },
+      { keys: ['/'], what: 'Search' },
       { keys: ['?'], what: 'This list' },
       { keys: ['Esc'], what: 'Close' },
     ],

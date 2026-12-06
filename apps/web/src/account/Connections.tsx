@@ -125,6 +125,7 @@ export function Connections() {
           </Cell>
           <Cell className="justify-self-end">
             <Button
+              danger={hn?.enabled === true}
               size="md"
               aria-label={`${hn?.enabled ? 'Disconnect' : 'Connect'} Hacker News`}
               disabled={!hn || setHackerNews.isPending}
@@ -160,6 +161,7 @@ export function Connections() {
           <Cell className="justify-self-end">
             {yt?.connected ? (
               <Button
+                danger
                 size="md"
                 aria-label="Disconnect YouTube"
                 disabled={disconnect.isPending}
@@ -312,6 +314,7 @@ export function Connections() {
           <Cell className="justify-self-end">
             {x.data?.connected ? (
               <Button
+                danger
                 size="md"
                 aria-label="Disconnect X"
                 disabled={forgetX.isPending}

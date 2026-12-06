@@ -12,7 +12,7 @@ import type { Item } from '../api/client';
 import { useTheme } from '../settings';
 import { focusId, useKeys } from '../shell/keys';
 import { ScreenHeader } from '../shell/ScreenHeader';
-import { Found, MediaThumb, SaveDot, SourceTag, SOURCES, type Source } from '../ui/atoms';
+import { Found, Kbd, MediaThumb, SaveDot, SourceTag, SOURCES, type Source } from '../ui/atoms';
 import { Button, buttonClass } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { cx } from '../ui/cx';
@@ -49,10 +49,17 @@ export function Stream() {
   // The list keeps the width its header needs: title, filters and the search field.
   const [pane, paneGrid] = usePane('stream', 440);
   const ai = useAiTools();
-  const [query, setQuery] = useState('');
   // An address like /stream?item=7 is a link to one item, which then opens.
   // It may also name words in the item, or in one of its replies: a citation's.
   const [address] = useSearchParams();
+  // A search made in the top bar arrives as /stream?q=words, and can be changed here.
+  const sent = address.get('q') ?? '';
+  const [query, setQuery] = useState(sent);
+  const [seen, setSeen] = useState(sent);
+  if (sent !== seen) {
+    setSeen(sent);
+    setQuery(sent);
+  }
   const linked = Number(address.get('item')) || undefined;
   const quote = address.get('quote');
   const reply = address.get('reply');
@@ -306,7 +313,13 @@ export function Stream() {
                   selected={item.id === current?.id}
                   className={cx(COLS, 'min-h-44 items-center')}
                 >
-                  <Cell>
+                  <Cell className="relative">
+                    {item.unread && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-1/2 -left-10 size-5 -translate-y-1/2 rounded-pill bg-accent"
+                      />
+                    )}
                     <SourceTag src={item.source} icon={item.icon} />
                   </Cell>
                   <Cell className="flex min-w-0 items-center gap-10">
@@ -383,6 +396,27 @@ export function Stream() {
                 </div>
               )}
             </TableBody>
+            {/* The keys for moving about, where the eye already is (owner's request, 2026-12-06). */}
+            <div
+              aria-hidden="true"
+              className="flex flex-none items-center gap-14 border-t border-line px-16 py-5 font-mono text-meta text-mute"
+            >
+              <span>
+                <Kbd>J</Kbd> <Kbd>K</Kbd> move
+              </span>
+              <span>
+                <Kbd>S</Kbd> save
+              </span>
+              <span>
+                <Kbd>L</Kbd> read later
+              </span>
+              <span>
+                <Kbd>/</Kbd> search
+              </span>
+              <span>
+                <Kbd>?</Kbd> all keys
+              </span>
+            </div>
           </Table>
         )}
       </main>
@@ -669,20 +703,24 @@ function Thread({
           <Button
             className="ml-auto font-sans"
             aria-pressed={it.saved_at !== null}
+            aria-keyshortcuts="s"
             onClick={() => {
               change.mutate({ id, saved: !it.saved_at });
             }}
           >
             {it.saved_at ? 'Saved' : 'Save'}
+            <Kbd aria-hidden="true">S</Kbd>
           </Button>
           <Button
             className="font-sans"
             aria-pressed={it.later_at !== null}
+            aria-keyshortcuts="l"
             onClick={() => {
               change.mutate({ id, later: !it.later_at });
             }}
           >
             {it.later_at ? 'Queued' : 'Read later'}
+            <Kbd aria-hidden="true">L</Kbd>
           </Button>
           <AiToolsButton ai={ai} />
           <PaneFill pane={pane} />
@@ -886,7 +924,7 @@ function Thread({
 
       <div className="flex items-center justify-end gap-8">
         {(it.source === 'WEB' || it.source === 'NL') && (
-          <RemovePage id={it.id} title={it.title} email={it.source === 'NL'} />
+          <RemovePage id={it.id} email={it.source === 'NL'} />
         )}
         {it.url ? (
           <a

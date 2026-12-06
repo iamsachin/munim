@@ -184,6 +184,7 @@ export function Rss() {
               {feed.articles} {feed.articles === 1 ? 'article' : 'articles'}
             </span>
             <Button
+              danger
               className="ml-auto"
               aria-label={`Remove feed: ${feed.title}`}
               onClick={() => {
