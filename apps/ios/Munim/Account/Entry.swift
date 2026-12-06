@@ -141,7 +141,7 @@ struct SignInView: View {
                 }
             }
             Refusal(refused: refused)
-            Button("Use another server", action: session.forget)
+            Button("Use another server", action: session.forget).frame(minHeight: 44).contentShape(.rect)
                 .font(.sans(15, .medium))
                 .tint(theme.mute)
                 .padding(.top, 8)
@@ -306,7 +306,7 @@ struct SetupNotice: View {
             Button(busy ? "Setting up…" : "Set up", action: setUp)
                 .buttonStyle(MunimButton())
                 .disabled(busy || passphrase.isEmpty || passphrase != again)
-            Button("Use another server", action: session.forget).font(.sans(15, .medium)).tint(theme.mute)
+            Button("Use another server", action: session.forget).frame(minHeight: 44).contentShape(.rect).font(.sans(15, .medium)).tint(theme.mute)
         }
     }
 

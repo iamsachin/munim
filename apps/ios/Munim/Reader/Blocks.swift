@@ -271,7 +271,7 @@ struct Described<Content: View>: View {
                         .foregroundStyle(theme.mute)
                     Rectangle().fill(theme.line).frame(height: 1)
                 }
-                .frame(minHeight: 36)
+                .frame(minHeight: 44)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)

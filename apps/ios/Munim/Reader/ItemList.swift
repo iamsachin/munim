@@ -99,20 +99,35 @@ struct ItemList<Header: View>: View {
         .listRowSeparator(.hidden)
         .listRowBackground(theme.bg.overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1).padding(.horizontal, 16) })
         .swipeActions(edge: .trailing) {
-            Button(item.savedAt == nil ? "Save" : "Unsave", systemImage: "bookmark") {
-                Task { await reader.change(item.id, saved: item.savedAt == nil) }
-            }
-            .tint(theme.accent)
-            Button(item.laterAt == nil ? "Later" : "Not later", systemImage: "clock") {
-                Task { await reader.change(item.id, later: item.laterAt == nil) }
-            }
-            .tint(theme.a2)
+            save(item).tint(theme.accent)
+            later(item).tint(theme.a2)
         }
         .swipeActions(edge: .leading) {
-            Button(item.unread ? "Read" : "Unread", systemImage: item.unread ? "envelope.open" : "envelope.badge") {
-                Task { await reader.change(item.id, read: item.unread) }
-            }
-            .tint(theme.dim)
+            read(item).tint(theme.dim)
+        }
+        // A swipe is not seen until it is known: a long press offers the same (owner's request, 2026-12-06).
+        .contextMenu {
+            save(item)
+            later(item)
+            read(item)
+        }
+    }
+
+    private func save(_ item: Api.ItemOut) -> some View {
+        Button(item.savedAt == nil ? "Save" : "Unsave", systemImage: "bookmark") {
+            Task { await reader.change(item.id, saved: item.savedAt == nil) }
+        }
+    }
+
+    private func later(_ item: Api.ItemOut) -> some View {
+        Button(item.laterAt == nil ? "Later" : "Not later", systemImage: "clock") {
+            Task { await reader.change(item.id, later: item.laterAt == nil) }
+        }
+    }
+
+    private func read(_ item: Api.ItemOut) -> some View {
+        Button(item.unread ? "Read" : "Unread", systemImage: item.unread ? "envelope.open" : "envelope.badge") {
+            Task { await reader.change(item.id, read: item.unread) }
         }
     }
 }

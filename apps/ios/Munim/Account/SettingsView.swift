@@ -86,6 +86,8 @@ struct SettingsView: View {
                             Spacer()
                             if !device.current {
                                 Button("Revoke") { revoking = device }
+                                    .frame(minHeight: 44)
+                                    .contentShape(.rect)
                                     .tint(theme.a3)
                                     .buttonStyle(.borderless)
                                     // Revoking signs a device out at once, so it asks first (owner's
