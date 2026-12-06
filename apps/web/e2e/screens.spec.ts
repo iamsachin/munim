@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { FAKE_ITEMS } from './fake-items';
 import { fakeServer, GOOD, NOW, type State, GOOD_CODE } from './fake-server';
 
@@ -2527,6 +2527,67 @@ test('ai tools: the AI box is hidden until its button is pressed, and the choice
   // The a key brings it back, with the cursor in its field.
   await page.keyboard.press('a');
   await expect(page.getByLabel('Ask about this article')).toBeFocused();
+});
+
+test('text settings: the font, size, spacing and width of an open item are the owner’s, and are kept', async ({
+  page,
+}) => {
+  await open(page, '/stream');
+  const thread = page.getByRole('complementary', { name: 'Thread' });
+  const button = thread.getByRole('button', { name: 'Text', exact: true });
+  const card = thread.getByRole('region', { name: 'Text' });
+  const reply = thread.locator('[data-highlight-reply="0"] p').first();
+  const look = (of: Locator) =>
+    of.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return [style.fontFamily.split(',')[0], style.fontSize, style.lineHeight].join(' ');
+    });
+
+  // Closed until asked for, and the text is as designed until something is chosen.
+  await expect(card).toHaveCount(0);
+  expect(await look(reply)).toBe('"IBM Plex Sans" 13.5px 19.575px');
+  await button.click();
+  await expect(card.getByRole('button', { name: 'Sans' })).toHaveAttribute('aria-pressed', 'true');
+
+  // A font's name is written in that font, and a size's at that size.
+  expect(await look(card.getByRole('button', { name: 'Serif' }))).toContain('"IBM Plex Serif"');
+  expect(await look(card.getByRole('button', { name: 'Largest' }))).toContain(' 16px ');
+
+  // Each choice is seen at once in the text under the card: here, in a reply.
+  await card.getByRole('button', { name: 'Serif' }).click();
+  await card.getByRole('button', { name: 'Larger' }).click();
+  await card.getByRole('button', { name: 'Loose' }).click();
+  await card.getByRole('button', { name: 'Wide' }).click();
+  expect(await look(reply)).toBe('"IBM Plex Serif" 16.2px 26.73px');
+  // Who wrote the reply, and the item's title, are not the item's text: they stay as they were.
+  expect(await look(thread.getByRole('heading', { level: 2 }))).toContain('"IBM Plex Sans" 17px');
+  await expect(page).toHaveScreenshot('stream-text-settings-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  // Kept in this browser, with the theme.
+  const kept = await page.evaluate(
+    () => JSON.parse(localStorage.getItem('munim.theme') ?? '{}') as Record<string, string>,
+  );
+  expect(kept).toMatchObject({ face: 'Serif', size: 'Larger', spacing: 'Loose', width: 'Wide' });
+
+  // An article follows them too, with its lines as long as was chosen; the card is closed again.
+  await button.click();
+  await expect(card).toHaveCount(0);
+  await unfold(page, 'Sources');
+  await page.getByRole('link', { name: /^RSS/ }).click();
+  const line = page.getByRole('main').locator('p[data-unit]').first();
+  expect(await look(line)).toBe('"IBM Plex Serif" 18px 33.3px');
+  // 76 characters of its own size, where the design has 60.
+  expect(await line.evaluate((el) => getComputedStyle(el).maxWidth)).toBe('820.8px');
+});
+
+test('text settings: the card in the light theme', async ({ page }) => {
+  await open(page, '/stream', 'Light');
+  const thread = page.getByRole('complementary', { name: 'Thread' });
+  await thread.getByRole('button', { name: 'Text', exact: true }).click();
+  await thread.getByRole('region', { name: 'Text' }).getByRole('button', { name: 'Serif' }).click();
+  await expect(page).toHaveScreenshot('stream-text-settings-light.png');
+  expect(await axeFailures(page)).toEqual([]);
 });
 
 test('opening: an item is opened from Saved, Read later, Today and its highlight', async ({

@@ -11,6 +11,7 @@ import { Field } from '../ui/Field';
 import { PaneEdge, PaneFill, usePane } from '../ui/pane';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { AiToolsButton, AskCard } from './AskCard';
+import { TextSettings, TextSettingsButton } from './TextSettings';
 import { Blocks } from './Blocks';
 import { Ending } from './Ending';
 import { EMPTY, removalOf } from './copy';
@@ -26,6 +27,8 @@ export function Rss() {
   const [chosenFeed, setChosenFeed] = useState<number | undefined>(undefined);
   const [pane, paneGrid] = usePane('rss', 460);
   const ai = useAiTools();
+  // The card that sets the text, closed until asked for.
+  const [setting, setSetting] = useState(false);
   const [chosen, setChosen] = useState<number | undefined>(undefined);
   const [url, setUrl] = useState('');
   const [missing, setMissing] = useState(false);
@@ -283,6 +286,12 @@ export function Rss() {
                     </a>
                   ) : null}
                   <AiToolsButton ai={ai} />
+                  <TextSettingsButton
+                    shown={setting}
+                    toggle={() => {
+                      setSetting((shown) => !shown);
+                    }}
+                  />
                   <PaneFill pane={pane} />
                 </div>
               </div>
@@ -290,6 +299,7 @@ export function Rss() {
                 {current.title}
               </h2>
               {ai.shown && <AskCard what="article" item={current.id} />}
+              {setting && <TextSettings />}
               {article.isPending && <LoadingRows what="the article" rows={4} />}
               {article.isError && (
                 <ErrorState what="the article" onRetry={() => void article.refetch()} />
@@ -300,7 +310,7 @@ export function Rss() {
                   where={{ item: article.data.id, reply: null }}
                   marks={marks}
                   links={article.data.links}
-                  className="max-w-[62ch]"
+                  className="max-w-[calc(var(--read-width)+2ch)]"
                 />
               )}
               {article.data && article.data.blocks.length > 0 && <Ending item={article.data} />}
