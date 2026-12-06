@@ -27,8 +27,9 @@ export function Toggle({
         onChange(!on);
       }}
       className={cx(
-        'w-52 cursor-pointer rounded-pill border py-4 text-sm leading-ui font-semibold disabled:cursor-default',
-        on ? 'border-accent bg-accent text-bg' : 'border-line text-mute',
+        'min-h-28 w-52 cursor-pointer rounded-pill border text-sm leading-ui font-semibold disabled:cursor-default',
+        // On is said by its word, its fill and a light edge; the accent is kept for a screen's action.
+        on ? 'border-ink bg-ink text-bg' : 'border-line text-mute',
       )}
     >
       {on ? 'On' : 'Off'}

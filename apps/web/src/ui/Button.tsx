@@ -30,14 +30,16 @@ export function buttonClass({
   compact = false,
 }: Style = {}) {
   return cx(
-    'inline-block cursor-pointer rounded-5 leading-ui whitespace-nowrap disabled:cursor-default disabled:opacity-55',
+    // 28 px at least on its short side, so that it is easy to hit (owner's request, 2026-12-06).
+    'inline-flex min-h-28 cursor-pointer items-center justify-center gap-6 rounded-5 leading-ui whitespace-nowrap disabled:cursor-default disabled:opacity-55',
     variant === 'ghost' &&
       cx(
-        'border border-line',
+        'border',
         GHOST[size],
+        // What cannot be taken back has no box until it is pointed at: only it differs.
         danger
-          ? 'text-a3 not-disabled:hover:border-a3'
-          : 'text-ink not-disabled:hover:border-accent',
+          ? 'border-transparent text-a3 not-disabled:hover:border-a3'
+          : 'border-line text-ink not-disabled:hover:border-accent',
       ),
     variant === 'primary' &&
       cx(

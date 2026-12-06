@@ -85,7 +85,7 @@ export function Watches() {
               setDraft(e.target.value);
             }}
           />
-          <Button type="submit" size="lgw">
+          <Button type="submit" variant="primary" compact>
             Add watch
           </Button>
         </form>
@@ -146,6 +146,7 @@ export function Watches() {
             </Cell>
             <Cell className="justify-self-end">
               <Button
+                danger
                 aria-label={`Remove watch ${w.name}`}
                 onClick={() => {
                   remove.mutate(w.id);

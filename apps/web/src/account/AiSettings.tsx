@@ -205,6 +205,7 @@ export function AiSettings() {
                     </Button>
                     {key && (
                       <Button
+                        danger
                         size="md"
                         aria-label={`Remove key for ${name}`}
                         disabled={remove.isPending}

@@ -8,8 +8,9 @@ export function Chip({ on, className, ...rest }: ComponentProps<'button'> & { on
       type="button"
       aria-pressed={on}
       className={cx(
-        'cursor-pointer rounded-pill border px-10 py-2 text-sm',
-        on ? 'border-accent bg-accent font-semibold text-bg' : 'border-line text-mute',
+        'inline-flex min-h-28 cursor-pointer items-center gap-6 rounded-pill border px-10 text-sm',
+        // Which is on is said by fill and weight: the accent is kept for a screen's own action.
+        on ? 'border-dim bg-card font-semibold text-ink' : 'border-line text-mute',
         className,
       )}
       {...rest}

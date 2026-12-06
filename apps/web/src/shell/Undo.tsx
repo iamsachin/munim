@@ -1,0 +1,105 @@
+import { useSyncExternalStore } from 'react';
+import { reason } from '../api/client';
+import { Button } from '../ui/Button';
+
+/** How long a removal can be taken back. */
+const WAIT_MS = 10_000;
+
+interface Said {
+  says: string;
+  undo?: () => void;
+}
+
+// What has been removed on screen and not yet on the server ("item:5", "ask:3"), what the
+// owner is told of it, and the removal still waiting, if any.
+let hidden: ReadonlySet<string> = new Set();
+let said: Said | undefined;
+let waiting: (() => void) | undefined;
+const watchers = new Set<() => void>();
+const subscribe = (watcher: () => void) => {
+  watchers.add(watcher);
+  return () => {
+    watchers.delete(watcher);
+  };
+};
+const tell = () => {
+  for (const watcher of watchers) watcher();
+};
+
+/**
+ * Removes something at once on screen and, ten seconds on, for real (owner's request,
+ * 2026-12-06, in place of a question before every removal): until then one press of Undo
+ * brings it back, and nothing was ever asked of the server. `keys` are hidden from the lists
+ * meanwhile. A second removal, or leaving the page, sends the first on its way.
+ */
+export function removeLater(says: string, keys: readonly string[], run: () => Promise<unknown>) {
+  waiting?.();
+  hidden = new Set([...hidden, ...keys]);
+  const show = () => {
+    hidden = new Set([...hidden].filter((key) => !keys.includes(key)));
+  };
+  const mine: Said = {
+    says,
+    undo: () => {
+      clearTimeout(timer);
+      waiting = undefined;
+      show();
+      said = undefined;
+      tell();
+    },
+  };
+  const go = () => {
+    clearTimeout(timer);
+    waiting = undefined;
+    if (said === mine) said = undefined;
+    tell();
+    void run().then(
+      () => {
+        show();
+        tell();
+      },
+      (error: unknown) => {
+        show();
+        const sorry: Said = { says: `Not removed. ${reason(error)}` };
+        said = sorry;
+        tell();
+        setTimeout(() => {
+          if (said === sorry) said = undefined;
+          tell();
+        }, WAIT_MS);
+      },
+    );
+  };
+  const timer = setTimeout(go, WAIT_MS);
+  waiting = go;
+  said = mine;
+  tell();
+}
+
+// Leaving sends what is waiting on its way. (Unit tests load this file with no window.)
+if (typeof window !== 'undefined') window.addEventListener('pagehide', () => waiting?.());
+
+/** What is removed on screen and not yet for real: lists leave these out. */
+export const useHidden = () => useSyncExternalStore(subscribe, () => hidden);
+
+/** Says what was just removed, with the way to take it back. Always in the page, so it is read out. */
+export function UndoNotice() {
+  const now = useSyncExternalStore(subscribe, () => said);
+  return (
+    <div
+      role="status"
+      className="fixed bottom-44 left-1/2 z-40 flex -translate-x-1/2 items-center gap-12 rounded-8 border border-line bg-card py-6 pr-6 pl-12 shadow-lg empty:hidden"
+    >
+      {now && (
+        <>
+          {now.says}
+          {now.undo && (
+            <Button variant="primary" compact onClick={now.undo}>
+              Undo
+            </Button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

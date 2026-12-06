@@ -358,7 +358,7 @@ export function Ask() {
                   </>
                 )}
                 <span className="ml-auto">
-                  <RemoveConversation id={first.id} />
+                  <RemoveConversation ids={current.map((asked) => asked.id)} />
                 </span>
               </div>
               {first.about && (

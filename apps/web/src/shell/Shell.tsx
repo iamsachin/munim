@@ -12,6 +12,7 @@ import { focusId, shortcutKey } from './keys';
 import { Palette } from './Palette';
 import { ShortcutHelp } from './ShortcutHelp';
 import { GO } from './shortcuts';
+import { UndoNotice } from './Undo';
 import { Sidebar } from './Sidebar';
 
 /** What screens can ask of the shell, through the router's outlet context. */
@@ -137,6 +138,7 @@ export function Shell() {
       {!locked && <SelectionHighlight />}
       {locked && <LockScreen />}
       {!locked && <LinkMenus />}
+      {!locked && <UndoNotice />}
       {!locked && overlay === 'palette' && <Palette onClose={close} onHelp={showShortcuts} />}
       {!locked && overlay === 'help' && <ShortcutHelp onClose={close} />}
     </>
