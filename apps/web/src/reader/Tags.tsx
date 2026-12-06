@@ -1,18 +1,21 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
-import { Button } from '../ui/Button';
-import { Field } from '../ui/Field';
-import { focusOnMount, Input } from '../ui/Input';
+import { focusOnMount } from '../ui/Input';
 import { useTags } from './queries';
 
 /** Where a tag's own screen is. */
 export const tagPlace = (name: string) => `/tags/${encodeURIComponent(name)}`;
 
+// A tag, and the two things that stand where a tag would: all one shape.
+const PILL = 'inline-flex min-h-28 items-center rounded-pill border text-sm';
+
 /**
  * The tags of an item or of a highlight, and the way to add one (owner's request, 2026-12-07;
  * not in the handoff). A tag leads to everything under it, and the mark beside it takes it
- * off. Adding is a button until it is pressed, then a field that offers the tags already in
- * use; a tag is kept in lower case, so the server's answer is what is shown.
+ * off. After them is a pill with a plus: pressed, it is an empty tag to type in, which Enter
+ * makes a tag and leaves empty for the next (owner's request the same day, in place of a
+ * labelled field with buttons: its shape says what it is). It offers the tags already in
+ * use. A tag is kept in lower case, so the server's answer is what is shown.
  */
 export function Tags({
   tags,
@@ -29,15 +32,16 @@ export function Tags({
   const list = useId();
   const [adding, setAdding] = useState(false);
   const [typed, setTyped] = useState('');
-  const [missing, setMissing] = useState(false);
+
+  const add = () => {
+    if (typed.trim()) onChange([...tags, typed]);
+    setTyped('');
+  };
 
   return (
-    <div className="flex flex-wrap items-end gap-8">
+    <div className="flex flex-wrap items-center gap-8">
       {tags.map((tag) => (
-        <span
-          key={tag}
-          className="inline-flex min-h-28 items-center rounded-pill border border-dim text-sm"
-        >
+        <span key={tag} className={`${PILL} border-dim`}>
           <Link to={tagPlace(tag)} className="py-4 pr-4 pl-8 text-ink hover:underline">
             {tag}
           </Link>
@@ -55,39 +59,37 @@ export function Tags({
       ))}
       {adding ? (
         <form
-          noValidate
-          className="flex items-end gap-8"
+          className="inline-flex"
           onSubmit={(e) => {
             e.preventDefault();
-            // The button is always live: pressed with nothing typed, it says what is missing.
-            if (!typed.trim()) {
-              setMissing(true);
-              return;
-            }
-            onChange([...tags, typed]);
-            setTyped('');
-            setMissing(false);
+            add();
           }}
         >
-          <Field label="Tag" error={missing ? 'Type a tag first.' : ''}>
-            <Input
-              ref={focusOnMount}
-              size="md"
-              list={list}
-              maxLength={40}
-              aria-label={of && `Tag for ${of}`}
-              className="w-160"
-              value={typed}
-              onChange={(e) => {
-                setTyped(e.target.value);
-                setMissing(false);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') setAdding(false);
-              }}
-            />
-          </Field>
-          {/* The tags already in use, which the field offers as it is typed in. */}
+          <input
+            ref={focusOnMount}
+            list={list}
+            maxLength={40}
+            // As wide as what is typed, as a tag is as wide as its name.
+            size={Math.max(typed.length + 1, 8)}
+            aria-label={of ? `New tag for ${of}` : 'New tag'}
+            className={`${PILL} border-accent bg-transparent px-8 text-ink outline-none`}
+            value={typed}
+            onChange={(e) => {
+              setTyped(e.target.value);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                setTyped('');
+                setAdding(false);
+              }
+            }}
+            // Left with a name in it, it is a tag; left empty, it is the plus again.
+            onBlur={() => {
+              add();
+              setAdding(false);
+            }}
+          />
+          {/* The tags already in use, which the pill offers as it is typed in. */}
           <datalist id={list}>
             {known.data
               ?.filter((tag) => !tags.includes(tag.name))
@@ -95,28 +97,19 @@ export function Tags({
                 <option key={tag.name} value={tag.name} />
               ))}
           </datalist>
-          <Button type="submit" size="md">
-            Add tag
-          </Button>
-          <Button
-            size="md"
-            onClick={() => {
-              setAdding(false);
-              setMissing(false);
-            }}
-          >
-            Done
-          </Button>
         </form>
       ) : (
-        <Button
-          aria-label={of && `Add tag to ${of}`}
+        <button
+          type="button"
+          aria-label={of ? `Add tag to ${of}` : 'Add tag'}
+          title="Add tag"
+          className={`${PILL} min-w-28 cursor-pointer justify-center border-dim px-8 text-mute hover:border-ink hover:text-ink`}
           onClick={() => {
             setAdding(true);
           }}
         >
-          Add tag
-        </Button>
+          <span aria-hidden="true">+</span>
+        </button>
       )}
     </div>
   );

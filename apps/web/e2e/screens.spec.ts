@@ -3038,26 +3038,34 @@ test('tags: an item is tagged where it is read, and each tag is a view of what i
   const thread = page.getByRole('complementary', { name: 'Thread' });
   // The sidebar's group of tags, which is there only when there is a tag.
   const sidebar = page.locator('details').filter({ hasText: 'Tags' });
-  // No tag yet: the sidebar has no Tags, and the item offers to add one.
+  // No tag yet: the sidebar has no Tags, and the item has a pill with a plus.
   await expect(sidebar).toHaveCount(0);
-  await thread.getByRole('button', { name: 'Add tag', exact: true }).click();
-  const field = thread.getByRole('combobox', { name: /^Tag/ });
-  await expect(field).toBeFocused();
+  const plus = thread.getByRole('button', { name: 'Add tag', exact: true });
+  await plus.click();
+  // Pressed, the pill is an empty tag to type in. It has no label above it and no buttons.
+  const pill = thread.getByRole('combobox', { name: 'New tag' });
+  await expect(pill).toBeFocused();
+  await expect(plus).toHaveCount(0);
 
-  // The button is live with nothing typed, and says what is missing.
-  await thread.getByRole('button', { name: 'Add tag', exact: true }).click();
-  await expect(thread.getByRole('alert')).toHaveText('Type a tag first.');
-  // A tag is kept in lower case; a second is added without the field going away.
-  await field.fill('Reading Later');
-  await field.press('Enter');
+  // Enter makes it a tag, kept in lower case, and leaves an empty one for the next.
+  await pill.fill('Reading Later');
+  await pill.press('Enter');
   await expect(thread.getByRole('link', { name: 'reading later' })).toBeVisible();
-  await field.fill('sync');
-  await field.press('Enter');
-  await expect(thread.getByRole('link', { name: 'sync', exact: true })).toBeVisible();
+  await expect(pill).toBeFocused();
+  await expect(pill).toHaveValue('');
+  // Left with a name in it, it is a tag too; and then it is the plus again.
+  await pill.fill('sync');
   await expect(page).toHaveScreenshot('stream-tags-adding-dark.png');
   expect(await axeFailures(page)).toEqual([]);
-  await thread.getByRole('button', { name: 'Done' }).click();
-  await expect(field).toHaveCount(0);
+  await thread.getByRole('heading', { level: 2 }).click();
+  await expect(thread.getByRole('link', { name: 'sync', exact: true })).toBeVisible();
+  await expect(plus).toBeVisible();
+  // Escape puts the plus back, and what was typed is not kept.
+  await plus.click();
+  await pill.fill('not this');
+  await pill.press('Escape');
+  await expect(plus).toBeVisible();
+  await expect(thread.getByRole('link', { name: 'not this' })).toHaveCount(0);
 
   // The sidebar now lists them, each with how much is under it; one is taken off again.
   await sidebar.locator('summary').click();
@@ -3081,9 +3089,9 @@ test('tags: a highlight has tags of its own, and a tag shows its items and its h
   // A highlight is tagged where highlights are listed.
   const card = page.locator('section').filter({ hasText: 'Chunking by reply tree' });
   await card.getByRole('button', { name: /^Add tag to/ }).click();
-  await card.getByRole('combobox', { name: /^Tag for/ }).fill('threads');
-  await card.getByRole('button', { name: 'Add tag', exact: true }).click();
-  await expect(card.getByRole('link', { name: 'threads' })).toBeVisible();
+  await card.getByRole('combobox', { name: /^New tag for/ }).fill('threads');
+  await card.getByRole('combobox', { name: /^New tag for/ }).press('Enter');
+  await expect(card.getByRole('link', { name: 'threads', exact: true })).toBeVisible();
 
   // A tag with an item and a highlight under it shows both.
   server.hasTags(FAKE_ITEMS[2]?.id ?? 0, ['threads'], 'Chunking by reply tree');
