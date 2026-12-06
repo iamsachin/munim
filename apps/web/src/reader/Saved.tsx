@@ -9,7 +9,7 @@ import { Cell, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
 import { EMPTY } from './copy';
 import { age, heldOf, kindOf, KINDS, useItems, type Kind } from './queries';
 
-const COLS = 'grid-cols-[56px_20px_minmax(0,1fr)_120px_160px_64px]';
+const COLS = 'grid-cols-[56px_24px_minmax(0,1fr)_120px_160px_64px]';
 const META = 'text-meta text-mute';
 
 export function Saved() {

@@ -14,7 +14,7 @@ import { Cell, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
 import { EMPTY } from './copy';
 import { age, readingTotal, useChangeItem, useItems, useSavePage } from './queries';
 
-const COLS = 'grid-cols-[20px_minmax(0,1fr)_160px_70px_90px_130px]';
+const COLS = 'grid-cols-[24px_minmax(0,1fr)_160px_70px_90px_130px]';
 const META = 'text-meta text-mute';
 
 export function Later() {
