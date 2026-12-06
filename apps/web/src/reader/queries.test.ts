@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { age, conversations, day, heldOf, kindOf, readingTotal } from './queries';
+import { tagTone } from './Tags';
 
 test('age is shown in the largest whole unit, in the short form', () => {
   const now = Date.parse('2026-11-14T12:00:00Z');
@@ -73,4 +74,20 @@ test('questions are grouped into conversations, the one last added to first', ()
     [1, 3, 4],
     [2],
   ]);
+});
+
+test('a tag has one of four colours, always the same for the same name', () => {
+  // The iPhone has the same cases (`Tagging` in LogicTests.swift): a change to one is to both.
+  expect(['rust', 'sync', 'to read', 'self hosting', 'a'].map(tagTone)).toEqual([
+    tagTone('rust'),
+    tagTone('sync'),
+    tagTone('to read'),
+    tagTone('self hosting'),
+    'a4',
+  ]);
+  expect(tagTone('a')).toBe('a4');
+  expect(tagTone('b')).toBe('ok');
+  expect(tagTone('c')).toBe('accent');
+  expect(tagTone('d')).toBe('a2');
+  expect(tagTone('rust')).toBe(tagTone('rust'));
 });
