@@ -18,7 +18,7 @@ from account.auth import OWNER
 from account.models import Device
 from reader import ask, blocks, links
 from ai.models import Usage
-from reader.models import Activity, Ask, Digest, Feed, Highlight, Item, Link, Match, Source, Watch
+from reader.models import Activity, Ask, Digest, Feed, Highlight, Item, Link, Match, Source, Tag, Watch
 
 PASSPHRASE = "four unrelated words"
 
@@ -37,6 +37,7 @@ Usage.objects.all().delete()
 Session.objects.all().delete()
 Device.objects.all().delete()
 Link.objects.all().delete()
+Tag.objects.all().delete()
 for browser in (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
     "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0",
@@ -167,7 +168,9 @@ article = Item.objects.get(guid="rss-1")
 quote = "fails quietly"
 unit = 7  # before the quotation come two paragraphs, a heading, a paragraph and three list items
 start = "A reader you run yourself fails quietly, which is the only kind of failure I can live with.".index(quote)
-Highlight.objects.create(item=article, unit=unit, start=start, end=start + len(quote), quote=quote, note="The whole case for self-hosting.")
+marked = Highlight.objects.create(item=article, unit=unit, start=start, end=start + len(quote), quote=quote, note="The whole case for self-hosting.")
+# The highlight has a tag of its own, which the Library lists.
+marked.tags.add(Tag.objects.create(name="worth keeping"))
 article.feed = Feed.objects.create(url="https://lowtech.example/feed.xml", title="Low Tech Notes", site_url="https://lowtech.example/", fetched_at=now - timedelta(minutes=14))
 article.save()
 Feed.objects.create(url="https://slow.example/feed.xml", title="The Slow Server", problem="The address answers 404.")

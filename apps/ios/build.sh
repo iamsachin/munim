@@ -6,7 +6,7 @@
 #
 # `test` runs the unit tests and every part of the interface tests, in one go. With parts it
 # runs only those: `./build.sh test Stream Article`. A part is a `test…` function of
-# MunimUITests/ReaderFlow.swift, named without "test" and its number. The interface tests need
+# MunimUITests/ReaderFlow.swift, named without "test" and its number; `Unit` is the unit tests. The interface tests need
 # the test stack (`pnpm db && pnpm test-stack:server`, from the repository root): its data is
 # put back to apps/ios/seed.py before each run.
 set -e
@@ -26,6 +26,8 @@ if [ "$action" != test ]; then run "$action" "$@"; exit; fi
 
 only=""
 for part in "$@"; do
+  # The unit tests alone: they need the server only for one of them, and take seconds.
+  if [ "$part" = Unit ]; then only="$only -only-testing:MunimTests"; continue; fi
   name=$(sed -n "s/^    func \(test[0-9]*$part\)().*/\1/p" MunimUITests/ReaderFlow.swift)
   [ -n "$name" ] || { echo "There is no part named $part. The parts:" $(sed -n 's/^    func test[0-9]*\([A-Za-z]*\)().*/\1/p' MunimUITests/ReaderFlow.swift); exit 1; }
   only="$only -only-testing:MunimUITests/ReaderFlow/$name"

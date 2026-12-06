@@ -291,6 +291,8 @@ struct ItemView: View {
                         .font(.sans(22, .semibold, relativeTo: .title2))
                         .accessibilityAddTraits(.isHeader)
                     ItemFacts(sub: item.sub, words: item.words, minutes: item.minutes, video: video, published: item.publishedAt, place: kept ? reading : nil)
+                    // Its tags, each leading to everything under it, and the way to change them.
+                    TagRow(tags: item.tags) { names in Task { await reader.tag(item: id, names) } }
                     let text = item.blocks.map(\.block)
                     if item.described == 0 {
                         Blocks(blocks: text, links: links, watch: URL(string: item.url), marks: marks[0], actions: actions)

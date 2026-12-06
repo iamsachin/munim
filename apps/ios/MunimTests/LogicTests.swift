@@ -394,7 +394,7 @@ import UIKit
 
     @Test func aHighlightInAnAnswerIsMarkedInItsLine() {
         func highlight(_ unit: Int, _ start: Int, _ quote: String) -> Api.HighlightOut {
-            Api.HighlightOut(id: 5, unit: unit, start: start, end: start + quote.count, quote: quote, note: "", createdAt: .now, askId: 1, title: "", origin: "")
+            Api.HighlightOut(id: 5, unit: unit, start: start, end: start + quote.count, quote: quote, note: "", createdAt: .now, tags: [], askId: 1, title: "", origin: "")
         }
         #expect(answerMarks("One read state matters.", unit: 0, ask: 1, highlights: [highlight(0, 4, "read state")]).marked == [Marked(range: 4..<14, id: 5)])
         // If the line has changed, it is found by its words; another line's highlight is not this one's.
@@ -491,7 +491,7 @@ import UIKit
     /// What the server really sends for an item: nulls where nothing is set, and a block of each kind.
     @Test func anItemIsReadWithItsNulls() throws {
         let sent = """
-        {"id": 7, "source": "HN", "title": "A title", "origin": "ana", "sub": "3 points", "replies": 1,
+        {"id": 7, "tags": ["rust"], "source": "HN", "title": "A title", "origin": "ana", "sub": "3 points", "replies": 1,
          "published_at": "2026-12-03T22:46:45.123456Z", "words": 420, "minutes": 2, "progress": 0.25, "unread": true, "saved_at": null,
          "later_at": "2026-12-03T22:46:45Z", "media": null, "thumb": null, "icon": null, "url": "https://a.example",
          "blocks": [{"type": "paragraph", "spans": [{"text": "Hello", "marks": ["bold"], "href": null}]},
@@ -506,6 +506,7 @@ import UIKit
         decoder.dateDecodingStrategy = .custom { try Dates().decode($0.singleValueContainer().decode(String.self)) }
         let item = try decoder.decode(Api.ItemDetail.self, from: Data(sent.utf8))
         #expect(item.savedAt == nil && item.laterAt != nil && item.media == nil)
+        #expect(item.tags == ["rust"])
         #expect(item.blocks.map(\.block).count == 4)
         #expect(item.blocks[0].block == .paragraph([Api.Span(text: "Hello", marks: [.bold])]))
         // A page the item links to comes with its article, as blocks like the item's own.
@@ -544,5 +545,21 @@ import UIKit
         #expect(!serif.contains("Plex") && !system.contains("Plex") && serif != system)
         // Code is IBM Plex Mono whatever the text is read in.
         #expect(plex(17, mono: true, face: .serif).familyName == "IBM Plex Mono")
+    }
+}
+
+@Suite struct Tagging {
+    /// As the server keeps a tag (`reader/tags.py`): what is shown until it has answered.
+    @Test func aTagIsKeptInLowerCaseWithSingleSpaces() {
+        #expect(tidyTag("  Slow   Web ") == "slow web")
+        #expect(tidyTag("RUST") == "rust")
+        #expect(tidyTag("   ") == "")
+        #expect(tidyTag(String(repeating: "x", count: 90)).count == 40)
+    }
+
+    /// The web's cases (`queries.test.ts`): a change to one is a change to both.
+    @Test func aTagHasOneOfFourColoursAlwaysTheSameForTheSameName() {
+        #expect(["a", "b", "c", "d"].map(tagTone) == [1, 2, 3, 0])
+        #expect(tagTone("rust") == tagTone("rust"))
     }
 }

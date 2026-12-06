@@ -5,7 +5,7 @@ struct LibraryView: View {
     /// The Library's lists. Each is one touch from the tab, and one from any other (owner's
     /// request, 2026-12-06: as a menu of rows, everything was two or three touches away).
     enum Shelf: String, CaseIterable {
-        case later = "Read later", saved = "Saved", highlights = "Highlights", watches = "Watches", feeds = "Feeds", digest = "Digest"
+        case later = "Read later", saved = "Saved", highlights = "Highlights", tags = "Tags", watches = "Watches", feeds = "Feeds", digest = "Digest"
     }
 
     @Environment(Reader.self) private var reader
@@ -22,6 +22,7 @@ struct LibraryView: View {
                 case .later: ShelfView(later: true) { open(Opened(id: $0.id)) }
                 case .saved: ShelfView(later: false) { open(Opened(id: $0.id)) }
                 case .highlights: HighlightsView(open: open) { path.append($0) }
+                case .tags: TagsView { path.append($0) }
                 case .watches: WatchesView(open: open)
                 case .feeds: FeedsView()
                 case .digest: DigestView(open: open)
@@ -45,7 +46,8 @@ struct LibraryView: View {
             .task {
                 async let counts: Void = reader.loadCounts()
                 async let feeds: Void = reader.loadFeeds()
-                _ = await (counts, feeds)
+                async let tags: Void = reader.loadTags()
+                _ = await (counts, feeds, tags)
             }
             .readerPlaces($path)
         }
@@ -57,6 +59,7 @@ struct LibraryView: View {
         case .later: reader.counts?.later
         case .saved: reader.counts?.saved
         case .highlights: reader.counts?.highlights
+        case .tags: reader.tags?.count
         case .watches: reader.counts?.watches
         case .feeds: reader.feeds?.count
         case .digest: nil

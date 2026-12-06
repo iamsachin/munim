@@ -7,6 +7,8 @@ struct HighlightsView: View {
     let open: (Opened) -> Void
     let go: (Place) -> Void
     @State private var editing: Api.HighlightOut?
+    /// The highlight whose tags are being changed.
+    @State private var tagging: Api.HighlightOut?
 
     var body: some View {
         List {
@@ -39,6 +41,9 @@ struct HighlightsView: View {
             _ = await (highlights, asks)
         }
         .sheet(item: $editing) { NoteSheet(id: $0.id) }
+        .sheet(item: $tagging) { highlight in
+            TagSheet(tags: highlight.tags) { names in Task { await reader.tag(highlight: highlight.id, names) } }
+        }
     }
 
     private func row(_ highlight: Api.HighlightOut) -> some View {
@@ -68,6 +73,11 @@ struct HighlightsView: View {
                     }
                     Text(highlight.title).font(.meta(12)).foregroundStyle(theme.mute).lineLimit(1)
                 }
+                // Its own tags, apart from its item's.
+                if !highlight.tags.isEmpty {
+                    Text(highlight.tags.joined(separator: " · ")).font(.meta(12, .semibold)).foregroundStyle(theme.accent).lineLimit(1)
+                        .accessibilityLabel("Tags: \(highlight.tags.joined(separator: ", "))")
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
@@ -77,9 +87,11 @@ struct HighlightsView: View {
         .listRowBackground(theme.bg.overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1).padding(.horizontal, 16) })
         .swipeActions(edge: .trailing) {
             Button("Note", systemImage: "square.and.pencil") { editing = highlight }.tint(theme.a2)
+            Button("Tags", systemImage: "tag") { tagging = highlight }.tint(theme.dim)
         }
         .contextMenu {
             Button("Note, or remove", systemImage: "square.and.pencil") { editing = highlight }
+            Button("Tags", systemImage: "tag") { tagging = highlight }
         }
     }
 }

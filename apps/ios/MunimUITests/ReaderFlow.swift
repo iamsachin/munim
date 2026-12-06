@@ -55,10 +55,25 @@ import XCTest
         XCTAssert(app.staticTexts["Today"].waitForExistence(timeout: 10))
     }
 
-    /// Opens the Library on one of its lists. The chips run off the edge of the screen.
+    /// Opens the Library, whose lists are chips in a row.
     private func library() {
         app.tabBars.buttons["Library"].tap()
         XCTAssert(app.staticTexts["Library"].waitForExistence(timeout: 5))
+    }
+
+    /// A chip of the Library's row, brought into sight: the row runs off both edges of the
+    /// screen, and which chips are past an edge depends on the one pressed before.
+    private func shelf(_ name: String) -> XCUIElement {
+        let chip = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        XCTAssert(chip.waitForExistence(timeout: 10))
+        for _ in 0..<4 {
+            let past = chip.frame.maxX > app.frame.maxX - 8 ? -1.0 : chip.frame.minX < 8 ? 1.0 : 0
+            if past == 0 { break }
+            // The row is moved by a drag along it, at the height the chips are.
+            let at = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.midX, dy: chip.frame.midY))
+            at.press(forDuration: 0.05, thenDragTo: at.withOffset(CGVector(dx: past * 180, dy: 0)))
+        }
+        return chip
     }
 
     /// Signing in, and the day's first screen.
@@ -144,7 +159,7 @@ import XCTest
 
         // What was saved is in the Library, with what the seed saved.
         library()
-        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Saved")).firstMatch.tap()
+        shelf("Saved").tap()
         XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
         XCTAssert(row("Show HN").exists)
         shot("08-saved")
@@ -184,6 +199,26 @@ import XCTest
         app.buttons["Normal"].firstMatch.tap()
         app.buttons["Done"].tap()
         XCTAssertFalse(app.buttons["Serif"].waitForExistence(timeout: 2))
+        // A tag: the pill with a plus becomes an empty tag to type in, and Return makes it one,
+        // kept in lower case. The tags already in use are offered under it while it is open.
+        app.buttons["Add tag"].tap()
+        let pill = app.textFields["New tag"]
+        XCTAssert(pill.waitForExistence(timeout: 5))
+        XCTAssert(app.buttons["Use tag worth keeping"].waitForExistence(timeout: 5))
+        pill.typeText("Slow Web\n")
+        XCTAssert(app.buttons["Tag: slow web"].waitForExistence(timeout: 10))
+        shot("06-tagged")
+        // Leaving the pill empty puts the plus back; the mark on a tag takes it off.
+        app.buttons["Use tag worth keeping"].tap()
+        XCTAssert(app.buttons["Tag: worth keeping"].waitForExistence(timeout: 10))
+        app.buttons["Remove tag worth keeping"].tap()
+        XCTAssert(app.buttons["Tag: worth keeping"].waitForNonExistence(timeout: 10))
+        // The tag leads to everything under it.
+        words("Twelve months ago").tap()
+        app.buttons["Tag: slow web"].tap()
+        XCTAssert(row("A year of running").waitForExistence(timeout: 10))
+        shot("06-tag")
+        app.navigationBars.buttons.firstMatch.tap()
         // A link that leaves Munim asks first: open it, save it or read it later. This page is
         // nowhere to be fetched, and the sheet says so in the server's words.
         // The link runs over two lines: the end of its first line is pressed.
@@ -250,11 +285,19 @@ import XCTest
         open()
         library()
         // Highlights: the one the seed made, its note changed, and the item opened at it.
-        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Highlights")).firstMatch.tap()
+        shelf("Highlights").tap()
         let seeded = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "fails quietly")).firstMatch
         XCTAssert(seeded.waitForExistence(timeout: 10))
         XCTAssert(app.staticTexts["The whole case for self-hosting."].exists)
+        // It has a tag of its own, which a swipe changes: every tag in use is there to tick.
+        XCTAssert(seeded.label.contains("worth keeping"))
         shot("08b-highlights")
+        seeded.swipeLeft()
+        app.buttons["Tags"].tap()
+        XCTAssert(app.buttons["worth keeping"].waitForExistence(timeout: 5))
+        XCTAssert(app.buttons["worth keeping"].isSelected)
+        shot("08b-tags")
+        app.buttons["Done"].tap()
         seeded.swipeLeft()
         app.buttons["Note"].tap()
         let note = app.textViews["Note"].exists ? app.textViews["Note"] : app.textFields["Note"]
@@ -287,17 +330,25 @@ import XCTest
         library()
         // The Library opens on a list (the one last looked at; Read later at first), with the
         // others one touch away.
-        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Read later")).firstMatch.tap()
+        shelf("Read later").tap()
         XCTAssert(row("How to do great work").waitForExistence(timeout: 10))
         shot("07-library")
-        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Saved")).firstMatch.tap()
+        shelf("Saved").tap()
         XCTAssert(row("Show HN").waitForExistence(timeout: 10))
+
+        // Tags: each in use, with how much is under it, and what that is.
+        shelf("Tags").tap()
+        let tag = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "worth keeping")).firstMatch
+        XCTAssert(tag.waitForExistence(timeout: 10))
+        shot("08f-tags")
+        tag.tap()
+        XCTAssert(app.staticTexts["Highlights"].waitForExistence(timeout: 10))
+        XCTAssert(app.staticTexts["No item has this tag."].waitForExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
 
         // RSS feeds: one that fetches and one that cannot; a feed's articles; a feed removed.
         // The chips run off the edge of the screen: the row is moved along to reach the later ones.
-        let feeds = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Feeds")).firstMatch
-        if feeds.frame.maxX > app.frame.maxX { app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Highlights")).firstMatch.swipeLeft() }
-        feeds.tap()
+        shelf("Feeds").tap()
         let feed = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Low Tech Notes")).firstMatch
         XCTAssert(feed.waitForExistence(timeout: 10))
         let broken = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "The Slow Server")).firstMatch
@@ -313,9 +364,7 @@ import XCTest
         XCTAssert(broken.waitForNonExistence(timeout: 10))
 
         // Watches: what is watched, what matched, and one added.
-        let watches = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Watches")).firstMatch
-        if watches.frame.minX < 0 { app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Feeds")).firstMatch.swipeRight() }
-        watches.tap()
+        shelf("Watches").tap()
         XCTAssert(app.staticTexts["self-hosting"].waitForExistence(timeout: 10))
         XCTAssert(app.staticTexts["pgvector"].exists)
         app.textFields["Keyword, person or topic"].tap()
@@ -325,16 +374,12 @@ import XCTest
         shot("08h-watches")
 
         // The digest: its sections, and what each drew on. Its chip is off the edge: the row moves.
-        let digest = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Digest")).firstMatch
-        if digest.frame.maxX > app.frame.maxX { app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Watches")).firstMatch.swipeLeft() }
-        digest.tap()
+        shelf("Digest").tap()
         XCTAssert(app.staticTexts["Threads worth opening"].waitForExistence(timeout: 10))
         shot("08i-digest")
 
         // Read later, and a saved page removed from it after a confirmation.
-        let later = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Read later")).firstMatch
-        if later.frame.minX < 0 { app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Highlights")).firstMatch.swipeRight() }
-        later.tap()
+        shelf("Read later").tap()
         XCTAssert(row("How to do great work").waitForExistence(timeout: 10))
         shot("09-later")
         // It is long and half read: its row says how much is left, and it opens where it was left.
