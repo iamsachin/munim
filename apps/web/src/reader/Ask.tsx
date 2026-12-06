@@ -39,7 +39,7 @@ const place = (cite: Asked['cites'][number]) =>
   // An item that has since been removed has no number left; the Stream then opens as it is.
   itemPlace(cite.item_id ?? 0, cite.quote, cite.reply);
 
-const COLS = 'grid-cols-[20px_minmax(0,1fr)_72px_36px]';
+const COLS = 'grid-cols-[24px_minmax(0,1fr)_72px_36px]';
 
 /**
  * An answer, as far as it has been written. Each of its lines is a unit, as a paragraph of an

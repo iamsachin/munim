@@ -34,7 +34,7 @@ import { MediaPreview } from './MediaPreview';
 import { age, TEXTS, useAiTools, useChangeItem, useFoldReply, useItem, useItems } from './queries';
 
 // The first column is the source's icon, with room before it for the dot of an unread row.
-const COLS = 'grid-cols-[28px_minmax(0,1fr)_56px_36px_16px]';
+const COLS = 'grid-cols-[32px_minmax(0,1fr)_56px_36px_16px]';
 // How many items a list asks for at a time, as the server gives them.
 const PAGE = 200;
 const FILTERS = ['All', 'Unread', 'Saved', 'Video'] as const;
