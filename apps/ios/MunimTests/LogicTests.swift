@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UIKit
 
 @testable import Munim
 
@@ -514,5 +515,29 @@ import Testing
         let kept = Reader.kept(item, from: held)
         #expect(kept.savedAt == held.savedAt && !kept.unread && kept.comments[0].folded)
         #expect(kept.title == item.title)
+    }
+}
+
+@Suite @MainActor struct TextSetting {
+    @Test func theChoicesAreKeptAndAnythingElseIsTheDesigns() throws {
+        let kept = try #require(UserDefaults(suiteName: "munim.tests.text"))
+        kept.removePersistentDomain(forName: "munim.tests.text")
+        #expect(Look(kept).text == TextLook())
+
+        kept.set("serif", forKey: "munim.text.face")
+        kept.set("larger", forKey: "munim.text.size")
+        kept.set("not a choice", forKey: "munim.text.spacing")
+        let look = Look(kept).text
+        #expect(look == TextLook(face: .serif, size: .larger, spacing: .normal, width: .normal))
+        #expect(look.size.scale == 1.2)
+    }
+
+    @Test func aFaceIsTheFontItSays() {
+        #expect(plex(17).familyName == "IBM Plex Sans")
+        // The system's serif and the system's own font are neither Plex nor each other.
+        let serif = plex(17, face: .serif).fontName, system = plex(17, face: .system).fontName
+        #expect(!serif.contains("Plex") && !system.contains("Plex") && serif != system)
+        // Code is IBM Plex Mono whatever the text is read in.
+        #expect(plex(17, mono: true, face: .serif).familyName == "IBM Plex Mono")
     }
 }

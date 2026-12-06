@@ -93,6 +93,17 @@ import XCTest
         // The highlight the seed made is there to tap: its note opens, and can be changed.
         XCTAssert(words("fails quietly").exists)
         shot("06-article")
+        // How the text is set: a font and a size are chosen, seen in the article, and put back.
+        app.buttons["Text"].tap()
+        XCTAssert(app.buttons["Serif"].waitForExistence(timeout: 5))
+        app.buttons["Serif"].tap()
+        app.buttons["Larger"].tap()
+        XCTAssert(app.buttons["Serif"].isSelected && app.buttons["Larger"].isSelected)
+        shot("06-text")
+        app.buttons["Sans"].tap()
+        app.buttons["Normal"].firstMatch.tap()
+        app.buttons["Done"].tap()
+        XCTAssertFalse(app.buttons["Serif"].waitForExistence(timeout: 2))
         // A link that leaves Munim asks first: open it, save it or read it later. This page is
         // nowhere to be fetched, and the sheet says so in the server's words.
         // The link runs over two lines: the end of its first line is pressed.

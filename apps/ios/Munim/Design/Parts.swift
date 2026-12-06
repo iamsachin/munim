@@ -95,12 +95,14 @@ struct Chip: View {
     @Environment(\.theme) private var theme
     let title: String
     let on: Bool
+    /// As every chip is written, unless a choice is drawn as what it gives (a font in that font).
+    var font = Font.sans(14, .semibold, relativeTo: .subheadline)
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.sans(14, .semibold, relativeTo: .subheadline))
+                .font(font)
                 .padding(.horizontal, 14)
                 .frame(minHeight: 36)
                 .foregroundStyle(on ? theme.onAccent : theme.ink)

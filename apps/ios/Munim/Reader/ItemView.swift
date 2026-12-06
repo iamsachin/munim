@@ -198,10 +198,13 @@ private struct ItemFacts: View {
 /// An item open to read: its text, then its whole discussion.
 struct ItemView: View {
     @Environment(Reader.self) private var reader
+    @Environment(Look.self) private var look
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     let opened: Opened
     @State private var problem: String?
+    /// Whether the sheet that sets the text is up.
+    @State private var setting = false
     /// The highlight whose note is open.
     @State private var editing: Editing?
     @State private var shownFocus = false
@@ -230,6 +233,12 @@ struct ItemView: View {
         .toolbarVisibility(.hidden, for: .tabBar)
         .task(load)
         .sheet(item: $editing) { NoteSheet(id: $0.id) }
+        // Low, and the item behind it still moves: each choice is seen at once in the text above.
+        .sheet(isPresented: $setting) {
+            TextSettings()
+                .presentationDetents([.height(430)])
+                .presentationBackgroundInteraction(.enabled)
+        }
     }
 
     private func load() async {
@@ -293,7 +302,7 @@ struct ItemView: View {
                         let units = unitsOf(about).count
                         // One piece of the list, as an item's text always is, so that all of it
                         // is drawn and the screen can be brought to any of its words.
-                        VStack(alignment: .leading, spacing: 17 * 1.05) {
+                        VStack(alignment: .leading, spacing: 17 * 1.05 * look.text.size.scale) {
                             Blocks(blocks: Array(text.prefix(1)), watch: URL(string: item.url), marks: marks[0], actions: actions)
                             // Open already if what the item was opened at is in it.
                             Described(open: marks[0].prefix(units).contains { !$0.found.isEmpty || $0.marked.contains { $0.id == opened.highlight } }) {
@@ -347,8 +356,11 @@ struct ItemView: View {
                         }
                     }
                 }
-                .padding(.horizontal, 20)
+                // The text's width is the owner's: on a phone, the margin at either side of it.
+                .padding(.horizontal, 20 + look.text.width.margin)
                 .padding(.vertical, 16)
+                // An item's own text and its replies are set as the owner chose; nothing else is.
+                .environment(\.textLook, look.text)
             }
             .scrollPosition($position)
             .onScrollGeometryChange(for: [CGFloat].self) { scrolled in
@@ -452,6 +464,16 @@ struct ItemView: View {
                     SourceTag(source: item.source.rawValue, icon: item.icon, size: 16)
                     Text(item.origin).font(.sans(16, .semibold)).lineLimit(1)
                 }
+            }
+            // How the text is set: its font, size, line spacing and width. "Aa" is how an iPhone
+            // says so (Safari, Books); it is read out as what it is.
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    setting = true
+                } label: {
+                    Text("Aa").font(.sans(17, .semibold))
+                }
+                .accessibilityLabel("Text")
             }
             // A page the owner saved and an email are theirs to remove. Nothing else is.
             if item.source == .web || item.source == .nl {

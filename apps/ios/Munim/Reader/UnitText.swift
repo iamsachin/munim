@@ -44,7 +44,15 @@ struct Composed {
 }
 
 /// IBM Plex at a size that follows the text size set in iOS.
-@MainActor func plex(_ size: CGFloat, bold: Bool = false, italic: Bool = false, mono: Bool = false) -> UIFont {
+/// `face` is the owner's choice for an open item's text: IBM Plex Sans as designed, the system's
+/// serif (New York), or the system's own font. Code is always IBM Plex Mono.
+@MainActor func plex(_ size: CGFloat, bold: Bool = false, italic: Bool = false, mono: Bool = false, face: TextLook.Face = .sans) -> UIFont {
+    if !mono, face != .sans {
+        var own = UIFont.systemFont(ofSize: size, weight: bold ? .semibold : .regular).fontDescriptor
+        if face == .serif { own = own.withDesign(.serif) ?? own }
+        if italic { own = own.withSymbolicTraits(own.symbolicTraits.union(.traitItalic)) ?? own }
+        return UIFontMetrics(forTextStyle: .body).scaledFont(for: UIFont(descriptor: own, size: size))
+    }
     let family = UIFontDescriptor(fontAttributes: [
         .family: mono ? "IBM Plex Mono" : "IBM Plex Sans",
         .traits: [UIFontDescriptor.TraitKey.weight: bold ? UIFont.Weight.semibold : UIFont.Weight.regular],
@@ -64,13 +72,14 @@ struct Composed {
     heading: Bool = false,
     links: [String: Api.LinkOut] = [:],
     icons: [String: UIImage] = [:],
-    marks: Marks = Marks()
+    marks: Marks = Marks(),
+    look: TextLook = TextLook()
 ) -> Composed {
     var composed = Composed()
     let ink = UIColor(quiet ? theme.mute : theme.ink)
     let spacing = NSMutableParagraphStyle()
     // A heading's lines sit closer than a paragraph's: it is larger, and seldom more than two.
-    spacing.lineSpacing = size * (heading ? 0.15 : 0.32)
+    spacing.lineSpacing = size * max(0, (heading ? 0.15 : 0.32) + look.spacing.lead)
     var at = 0
 
     func add(_ string: String, _ attributes: [NSAttributedString.Key: Any], source: NSRange, exact: Bool) {
@@ -91,7 +100,7 @@ struct Composed {
             picture.bounds = CGRect(x: 0, y: -side * 0.15, width: side, height: side)
             let drawn = NSMutableAttributedString(attachment: picture)
             drawn.append(NSAttributedString(string: "\u{2009}"))
-            drawn.addAttributes([.link: link, .paragraphStyle: spacing, .font: plex(size)], range: NSRange(location: 0, length: drawn.length))
+            drawn.addAttributes([.link: link, .paragraphStyle: spacing, .font: plex(size, face: look.face)], range: NSRange(location: 0, length: drawn.length))
             composed.pieces.append(.init(drawn: NSRange(location: composed.text.length, length: drawn.length), source: NSRange(location: at, length: 0), exact: false))
             composed.text.append(drawn)
         }
@@ -103,7 +112,7 @@ struct Composed {
             let name = known.count > 60 ? "\(known.prefix(60))…" : known
             add(
                 "\u{2009}\(name)\u{2009}",
-                [.font: plex(size * 0.94), .foregroundColor: UIColor(theme.accent), .backgroundColor: UIColor(theme.card), .link: link],
+                [.font: plex(size * 0.94, face: look.face), .foregroundColor: UIColor(theme.accent), .backgroundColor: UIColor(theme.card), .link: link],
                 source: source,
                 exact: false
             )
@@ -111,7 +120,7 @@ struct Composed {
             var attributes: [NSAttributedString.Key: Any] = [
                 .font: marked.contains(.code)
                     ? plex(size * 0.9, mono: true)
-                    : plex(size, bold: heading || marked.contains(.bold), italic: marked.contains(.italic)),
+                    : plex(size, bold: heading || marked.contains(.bold), italic: marked.contains(.italic), face: look.face),
                 .foregroundColor: ink,
             ]
             if marked.contains(.code) { attributes[.backgroundColor] = UIColor(theme.card) }
@@ -167,6 +176,7 @@ struct UnitText: View {
     @Environment(\.theme) private var theme
     @Environment(Session.self) private var session
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.textLook) private var look
     let spans: [Api.Span]
     var size: CGFloat = 17
     var quiet = false
@@ -181,7 +191,7 @@ struct UnitText: View {
     var body: some View {
         // Read so that the text is drawn again when the text size set in iOS changes.
         let _ = typeSize
-        let composed = compose(spans, size: size, theme: theme, quiet: quiet, heading: heading, links: links, icons: icons, marks: marks)
+        let composed = compose(spans, size: size, theme: theme, quiet: quiet, heading: heading, links: links, icons: icons, marks: marks, look: look)
         Drawn(composed: composed, own: spans.map(\.text).joined() as NSString, marks: marks, place: place, actions: actions)
             .frame(maxWidth: .infinity, alignment: .leading)
             .task(id: wanted) {
