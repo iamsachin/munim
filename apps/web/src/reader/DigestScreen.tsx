@@ -62,7 +62,10 @@ export function DigestScreen() {
           />
         )}
       </ScreenHeader>
-      <div className="flex min-h-0 max-w-760 flex-1 flex-col gap-18 overflow-y-auto px-16 py-20">
+      {/* The words keep a width that is easy to read; the sections stand two abreast where
+          there is room (owner's request, 2026-12-06, after the right half stood empty), read
+          across and then down, so nothing is scrolled back up for. */}
+      <div className="@container flex min-h-0 flex-1 flex-col gap-18 overflow-y-auto px-16 py-20 *:max-w-760">
         {digests.isPending && <LoadingRows what="the digest" rows={4} />}
         {digests.isError && <ErrorState what="the digest" onRetry={() => void digests.refetch()} />}
         {set.isError && (
@@ -87,15 +90,17 @@ export function DigestScreen() {
                 {digest.lead || digest.problem}
               </div>
             </div>
-            {digest.sections.map((section, n) => (
-              <section key={n} className="flex flex-col gap-6">
-                <SectionLabel as="h3">{section.head}</SectionLabel>
-                <div className="text-prose leading-prose text-pretty">{section.text}</div>
-                {section.cites.map((cite, i) => (
-                  <Cited key={i} cite={cite} />
-                ))}
-              </section>
-            ))}
+            <div className="grid max-w-1600! items-start gap-x-24 gap-y-18 @4xl:grid-cols-2">
+              {digest.sections.map((section, n) => (
+                <section key={n} className="flex min-w-0 flex-col gap-6">
+                  <SectionLabel as="h3">{section.head}</SectionLabel>
+                  <div className="text-prose leading-prose text-pretty">{section.text}</div>
+                  {section.cites.map((cite, i) => (
+                    <Cited key={i} cite={cite} />
+                  ))}
+                </section>
+              ))}
+            </div>
             {!digests.data?.on && <EmptyState compact>{DIGEST_OFF}</EmptyState>}
           </>
         )}
