@@ -5,6 +5,7 @@ import { SectionLabel, StatusDot } from '../ui/atoms';
 import { Button, buttonClass } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { Chip } from '../ui/Chip';
+import { Field, Wrong } from '../ui/Field';
 import { focusOnMount, Input } from '../ui/Input';
 import { ErrorState, LoadingRows } from '../ui/States';
 import { Toggle } from '../ui/Toggle';
@@ -39,11 +40,8 @@ export function Row({
   );
 }
 
-const Problem = ({ children }: { children: ReactNode }) => (
-  <div role="alert" className="text-ui text-a3 empty:hidden">
-    {children}
-  </div>
-);
+// What went wrong, with its mark: the shared line.
+const Problem = Wrong;
 
 export function SignInCard() {
   const session = useSession();
@@ -144,7 +142,7 @@ export function SignInCard() {
                 session.set('locked');
               }}
             >
-              Lock
+              Lock now
             </Button>
           </Row>
         </>
@@ -159,53 +157,56 @@ export function SignInCard() {
               setChanging(true);
             }}
           >
-            Change
+            Change passphrase
           </Button>
         </Row>
       )}
       {changing && (
         <form
-          className="flex flex-col gap-8 border-b border-rule py-8"
+          className="flex flex-col gap-16 border-b border-rule py-16"
           onSubmit={(e) => {
             e.preventDefault();
             void change();
           }}
         >
-          <Input
-            ref={focusOnMount}
-            size="md"
-            type="password"
-            autoComplete="current-password"
-            aria-label="Current passphrase"
-            placeholder="Current passphrase"
-            value={current}
-            onChange={(e) => {
-              setCurrent(e.target.value);
-            }}
-          />
-          <Input
-            size="md"
-            type="password"
-            autoComplete="new-password"
-            aria-label="New passphrase"
-            placeholder="New passphrase"
-            value={next}
-            onChange={(e) => {
-              setNext(e.target.value);
-            }}
-          />
-          <Input
-            size="md"
-            type="password"
-            autoComplete="new-password"
-            aria-label="Repeat new passphrase"
-            placeholder="Repeat new passphrase"
-            value={repeat}
-            onChange={(e) => {
-              setRepeat(e.target.value);
-            }}
-          />
           <Problem>{problem}</Problem>
+          <Field label="Current passphrase">
+            <Input
+              ref={focusOnMount}
+              size="md"
+              type="password"
+              autoComplete="current-password"
+              aria-label="Current passphrase"
+              value={current}
+              onChange={(e) => {
+                setCurrent(e.target.value);
+              }}
+            />
+          </Field>
+          <Field label="New passphrase">
+            <Input
+              size="md"
+              type="password"
+              autoComplete="new-password"
+              aria-label="New passphrase"
+              value={next}
+              onChange={(e) => {
+                setNext(e.target.value);
+              }}
+            />
+          </Field>
+          <Field label="Repeat new passphrase">
+            <Input
+              size="md"
+              type="password"
+              autoComplete="new-password"
+              aria-label="Repeat new passphrase"
+              value={repeat}
+              onChange={(e) => {
+                setRepeat(e.target.value);
+              }}
+            />
+          </Field>
           <div className="flex gap-8">
             <Button type="submit" size="md">
               Save passphrase
@@ -221,11 +222,7 @@ export function SignInCard() {
           {done}
         </p>
       )}
-      <Row name="Two-step sign-in" note="Passkeys, with one-time codes as backup. Not built yet.">
-        <Button size="md" disabled aria-label="Later: two-step sign-in is not built yet">
-          Later
-        </Button>
-      </Row>
+      <Row name="Two-step sign-in" note="Passkeys, with one-time codes as backup. Not built yet." />
     </Card>
   );
 }
@@ -287,14 +284,14 @@ export function DevicesCard() {
               <Button
                 danger
                 size="md"
-                aria-label={`Revoke ${d.name}`}
+                aria-label={`Sign out ${d.name}`}
                 onClick={() => {
                   api.revokeDevice(d.id).then(load, (error: unknown) => {
                     if (!session.refused(error)) setDevices('failed');
                   });
                 }}
               >
-                Revoke
+                Sign out
               </Button>
             )}
           </div>
@@ -389,29 +386,29 @@ export function DataCard() {
               ? `This cannot be undone. A code was ${session.signIn === 'email' ? 'sent to your email' : "written to the server's log"}: enter it to confirm.`
               : 'This cannot be undone. Enter your passphrase to confirm.'}
           </p>
-          <div className="flex gap-8">
+          <Problem>{problem}</Problem>
+          <Field label={byCode ? 'Code' : 'Passphrase'} className={byCode ? 'w-160' : 'max-w-320'}>
             <Input
               ref={focusOnMount}
               size="md"
               type={byCode ? 'text' : 'password'}
               inputMode={byCode ? 'numeric' : undefined}
               autoComplete={byCode ? 'one-time-code' : 'current-password'}
-              className="flex-1"
               aria-label={byCode ? 'Code to confirm deleting' : 'Passphrase to confirm deleting'}
-              placeholder={byCode ? 'Code' : 'Passphrase'}
               value={passphrase}
               onChange={(e) => {
                 setPassphrase(e.target.value);
               }}
             />
-            <Button type="submit" size="stretch" danger disabled={busy}>
+          </Field>
+          <div className="flex gap-8">
+            <Button type="submit" size="md" danger className="border-a3" disabled={busy}>
               Delete everything
             </Button>
-            <Button size="stretch" onClick={close}>
+            <Button size="md" onClick={close}>
               Cancel
             </Button>
           </div>
-          <Problem>{problem}</Problem>
         </form>
       )}
       {done && (

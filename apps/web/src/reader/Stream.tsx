@@ -699,7 +699,6 @@ function Thread({
             </span>
           </span>
           <Button
-            className="ml-auto"
             aria-pressed={it.saved_at !== null}
             aria-keyshortcuts="s"
             onClick={() => {
@@ -716,7 +715,7 @@ function Thread({
               change.mutate({ id, later: !it.later_at });
             }}
           >
-            {it.later_at ? 'Queued' : 'Read later'}
+            {it.later_at ? 'In Read later' : 'Read later'}
             <Kbd aria-hidden="true">L</Kbd>
           </Button>
           <AiToolsButton ai={ai} />
@@ -918,7 +917,7 @@ function Thread({
         )}
       </div>
 
-      <div className="flex items-center justify-end gap-8">
+      <div className="flex items-center gap-8">
         {(it.source === 'WEB' || it.source === 'NL') && (
           <RemovePage id={it.id} email={it.source === 'NL'} />
         )}
@@ -932,11 +931,7 @@ function Thread({
           >
             Open original
           </a>
-        ) : (
-          <Button size="md" disabled title="This item has no address to open">
-            Open original
-          </Button>
-        )}
+        ) : null}
       </div>
     </Frame>
   );
