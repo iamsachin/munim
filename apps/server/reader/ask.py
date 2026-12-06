@@ -15,7 +15,7 @@ from django.utils import timezone
 from ai import providers, spend
 from ai.models import Feature, Provider, usable
 from munim import vault
-from reader import blocks, icons
+from reader import blocks, icons, links
 from reader.models import KEPT_FROM_AI, SEARCH_LANGUAGE, Ask, Item
 
 # How much is sent: a few items, each cut short, or one open item nearly whole.
@@ -153,7 +153,14 @@ def prompt(ask: Ask, items: list[Item]) -> str:
         replies = "\n".join(
             f"{reply['who']}: {blocks.text_of(reply['blocks'])}" for reply in item.comments
         )
-        text = f"{item.body}\n\nReplies:\n{replies}" if replies else item.body
+        own = item.body
+        if ask.scope == Ask.Scope.ITEM:
+            # A question about one post is answered from the pages it links to as well
+            # (owner's decision, 2026-12-06): each as much as an item among many is given.
+            for page in links.kept_of(links.pages_of(item)):
+                words = blocks.text_of(page["blocks"])[:ITEM_CHARACTERS]  # type: ignore[arg-type]
+                own += f"\n\nLinked page: {page['title']} ({page['href']})\n{words}"
+        text = f"{own}\n\nReplies:\n{replies}" if replies else own
         parts.append(
             f"[{number}] {item.title}\n"
             f"From {_origin(item)}, {item.published_at:%Y-%m-%d}\n"

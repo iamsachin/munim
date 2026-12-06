@@ -110,7 +110,14 @@ import XCTest
         let fold = app.buttons["Fold reply by tin_orchard"]
         XCTAssert(fold.waitForExistence(timeout: 10))
         XCTAssert(words("Until sync breaks and everything is unread again.").exists)
+        // The page the post links to is under it, folded: its name leads to it, its first
+        // words are there, and a line unfolds the rest.
+        XCTAssert(app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Linked page: Why feeds outlast")).firstMatch.exists)
+        XCTAssert(words("Feeds outlast the apps").exists)
+        XCTAssert(app.buttons["Show more"].exists)
         shot("04-thread")
+        // The linked page stands above the replies: they are brought clear of the bar of buttons.
+        app.swipeUp()
         fold.tap()
         XCTAssert(app.buttons["Unfold reply by tin_orchard"].waitForExistence(timeout: 5))
         XCTAssertFalse(words("Until sync breaks and everything is unread again.").exists)

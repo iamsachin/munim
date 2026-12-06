@@ -168,6 +168,10 @@ Left out: automatic summaries, an original-email view, text-to-speech, public li
 
 - [x] A long item keeps how far it was read, opens there again on either app, and says how much is left; every item says its words and minutes (approved by the owner, 2026-12-04)
 
+## Linked pages
+
+- [x] A Hacker News post shows the pages it links to (the first five), each with its article folded under the post, on the web and the iPhone; Ask about the post is given them (owner's request, 2026-12-06)
+
 ## Old items
 
 - [x] What was fetched and never touched is removed a year after it arrived; everything the owner marked, and what answers, digests and watches point to, stays (owner's decision, 2026-12-06)

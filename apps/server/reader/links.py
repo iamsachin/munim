@@ -3,6 +3,12 @@
 A link is looked at once, by the worker, when an item that has it is opened: its page is
 fetched through the same checks as a feed and only its title is kept. The publisher sees
 Munim's server, never the owner's browser.
+
+The pages a Hacker News post itself links to are the exception (owner's decision, 2026-12-06):
+the first five have their article kept too, cleaned as a page the owner saves is, to be read
+folded under the post and given to Ask with it. It is the same one fetch, made only when the
+post is opened: never for a post nobody reads, never a link in a reply, never a link followed
+from the page, and a page with no article to keep (one that needs a sign-in) keeps none.
 """
 
 import hashlib
@@ -13,7 +19,8 @@ from urllib.parse import urlsplit
 from django.utils import timezone
 
 from reader import blocks, feeds
-from reader.models import Item, Link
+from reader.blocks import Block
+from reader.models import Item, Link, Source
 
 # A page larger than this is not read at all, and its link keeps its address for a name.
 MAX_PAGE_BYTES = 2_000_000
@@ -23,6 +30,8 @@ TITLE_CHARACTERS = 200
 MOST_AT_ONCE = 15
 # A page that could not be read is tried again after this long, not on every opening.
 AGAIN_AFTER = timedelta(days=1)
+# How many of the pages a Hacker News post links to have their article kept.
+MOST_PAGES = 5
 
 
 def key_of(href: str) -> str:
@@ -47,6 +56,37 @@ def hrefs_of(item: Item) -> list[str]:
     return list(found)
 
 
+def pages_of(item: Item) -> list[str]:
+    """The pages whose article is kept with an item: the first few a Hacker News post links to
+    in its own text. Nothing for any other source, and nothing from its replies."""
+    if item.source != Source.HACKER_NEWS:
+        return []
+    return hrefs_of(Item(blocks=item.blocks, comments=[], url=item.url))[:MOST_PAGES]
+
+
+def kept_of(hrefs: list[str]) -> list[dict[str, object]]:
+    """The pages among these whose article is kept, in their order: where each is, what it is
+    called, the site it is on and its text."""
+    keys = {key_of(href): href for href in hrefs}
+    kept = {
+        keys[key]: (title, found)
+        for key, title, found in Link.objects.filter(key__in=keys).values_list(
+            "key", "title", "blocks"
+        )
+        if found
+    }
+    return [
+        {
+            "href": href,
+            "title": kept[href][0],
+            "site": urlsplit(href).hostname or "",
+            "blocks": kept[href][1],
+        }
+        for href in hrefs
+        if href in kept
+    ]
+
+
 def site_of(href: str) -> str:
     """The front page of the site a link is on, where its icon is asked for."""
     parts = urlsplit(href)
@@ -56,16 +96,23 @@ def site_of(href: str) -> str:
 def titles_of(hrefs: list[str]) -> dict[str, str]:
     """The titles already known, by address. A page looked at that had none is known as ''."""
     keys = {key_of(href): href for href in hrefs}
-    return {keys[link.key]: link.title for link in Link.objects.filter(key__in=keys)}
+    known = Link.objects.filter(key__in=keys).values_list("key", "title")
+    return {keys[key]: title for key, title in known}
 
 
-def unread(hrefs: list[str]) -> list[str]:
-    """The addresses still to be looked at: never yet, or without success more than a day ago."""
+def unread(hrefs: list[str], pages: list[str] | None = None) -> list[str]:
+    """The addresses still to be looked at: never yet, or without success more than a day ago.
+    One of `pages`, whose article is wanted, also if it was only ever looked at for its title."""
     keys = {key_of(href): href for href in hrefs}
+    wanted = {key_of(href) for href in pages or []}
     settled = Link.objects.filter(key__in=keys).exclude(
         title="", read_at__lt=timezone.now() - AGAIN_AFTER
     )
-    done = set(settled.values_list("key", flat=True))
+    done = {
+        key
+        for key, kept in settled.values_list("key", "blocks")
+        if kept is not None or key not in wanted
+    }
     return [href for key, href in keys.items() if key not in done]
 
 
@@ -103,14 +150,32 @@ def title_in(page: bytes) -> str:
     return " ".join((head.title or head.shared).split())[:TITLE_CHARACTERS]
 
 
-def _title(href: str) -> str:
+def _article(page: bytes, href: str) -> list[Block]:
+    """The page's article, cleaned as a page the owner saves is, without its pictures: a
+    picture is only ever served as one of an item's own. Nothing if it has no article."""
+    # Here, not above: the page cleaner's own imports come back to this module.
+    from reader import pages  # noqa: PLC0415
+
+    try:
+        found: list[Block] = pages.clean(page, href)["blocks"]  # type: ignore[assignment]
+    except feeds.FeedProblem:
+        return []
+    except Exception:  # noqa: BLE001
+        # What comes from outside is not trusted to be well-formed: a page the cleaner cannot
+        # read keeps no article, and the links after it are still looked at.
+        return []
+    return [block for block in found if block["type"] not in ("image", "video")]
+
+
+def _look(href: str, keep: bool) -> tuple[str, list[Block]]:
+    """A page's title, and with `keep` its article: both from the one fetch."""
     try:
         got = feeds.download(href, limit=MAX_PAGE_BYTES, what="page")
     except feeds.FeedProblem:
-        return ""
+        return "", []
     if got is None or got.content_type not in ("text/html", "application/xhtml+xml"):
-        return ""
-    return title_in(got.content)
+        return "", []
+    return title_in(got.content), _article(got.content, href) if keep else []
 
 
 def read(item_id: int) -> None:
@@ -119,8 +184,11 @@ def read(item_id: int) -> None:
     item = Item.objects.filter(pk=item_id).first()
     if item is None:
         return
-    for href in unread(hrefs_of(item))[:MOST_AT_ONCE]:
-        Link.objects.update_or_create(
-            key=key_of(href),
-            defaults={"url": href, "title": _title(href), "read_at": timezone.now()},
-        )
+    pages = pages_of(item)
+    for href in unread(hrefs_of(item), pages)[:MOST_AT_ONCE]:
+        title, article = _look(href, href in pages)
+        kept: dict[str, object] = {"url": href, "title": title, "read_at": timezone.now()}
+        # Only where it was looked for: a link in a reply does not forget an article kept.
+        if href in pages:
+            kept["blocks"] = article
+        Link.objects.update_or_create(key=key_of(href), defaults=kept)

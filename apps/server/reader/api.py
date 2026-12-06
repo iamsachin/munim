@@ -264,6 +264,18 @@ class LinkOut(Schema):
     icon: str
 
 
+class PageOut(Schema):
+    """A page a Hacker News post links to, with its article to read under the post."""
+
+    href: str
+    # What the page is called, or empty if it does not say.
+    title: str
+    # The site it is on, to say where the words are from.
+    site: str
+    # Its article, without pictures.
+    blocks: list[Block]
+
+
 class ItemDetail(ItemOut):
     """An item opened: its own page's address, its text as blocks, and its replies."""
 
@@ -279,6 +291,10 @@ class ItemDetail(ItemOut):
     # still looking some of them up, and asking again will have more titles.
     links: list[LinkOut]
     links_pending: bool
+    # For a Hacker News post: the first few pages its own text links to, each with its article,
+    # which the apps show folded under the post. They come as the links' titles do: while
+    # `links_pending`, some may still be on their way. Empty for anything else.
+    pages: list[PageOut]
     # For a video with a long description: how many of the blocks after its player are that
     # description. The apps show four lines of it until asked for the rest, so that what was
     # said in the video (its transcript, which follows) is not pages below. Otherwise 0.
@@ -569,7 +585,8 @@ def get_item(request: HttpRequest, item_id: int, q: str = "") -> ItemDetail:
     item = get_object_or_404(Item.objects.select_related("feed"), pk=item_id)
     hrefs = links.hrefs_of(item)
     titles = links.titles_of(hrefs)
-    pending = bool(links.unread(hrefs))
+    pages = links.pages_of(item)
+    pending = bool(links.unread(hrefs, pages))
     if pending:
         # The worker looks them up, a few at a time; one job for an item at a time. In a
         # transaction of its own: if one is already queued the insert fails, and that must not
@@ -592,6 +609,7 @@ def get_item(request: HttpRequest, item_id: int, q: str = "") -> ItemDetail:
                 for n, href in enumerate(hrefs)
             ],
             "links_pending": pending,
+            "pages": links.kept_of(pages),
             **_row(item),
             "url": item.url,
             "blocks": _shown(item),

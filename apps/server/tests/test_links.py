@@ -7,8 +7,8 @@ from django.test import Client
 from django.utils import timezone
 
 from munim import data
-from reader import links
-from reader.models import Item, Link
+from reader import ask, links
+from reader.models import Ask, Item, Link
 from reader.tasks import read_links
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
@@ -161,3 +161,97 @@ def test_a_links_icon_is_its_sites_and_only_a_link_the_item_has_can_be_asked_for
 def test_links_need_an_open_session(client: Client, story: Item) -> None:
     client.post("/api/sign-out")
     assert client.get(f"/api/items/{story.pk}/links/0/icon").status_code == 401
+
+
+ARTICLE = (
+    "<html><head><title>Why feeds last</title></head><body><nav>Home</nav><article>"
+    "<h1>Why feeds last</h1><img src='/lead.png' alt='A chart'>"
+    + "".join(
+        f"<p>Paragraph {n} of the article says something long enough to keep.</p>" for n in range(8)
+    )
+    + "<p>See <a href='https://d.example/more'>more</a>.</p></article></body></html>"
+)
+
+
+def post(guid: str, *hrefs: str, source: str = "HN", reply: str = "") -> Item:
+    """A post whose own text is these links, and whose one reply has another."""
+    said = {"who": "pfk", "at": timezone.now().isoformat(), "depth": 0}
+    return Item.objects.create(
+        source=source,
+        guid=guid,
+        title="A post",
+        blocks=[{"type": "paragraph", "spans": [linked(href, href)]} for href in hrefs],
+        comments=[{**said, "blocks": [{"type": "paragraph", "spans": [linked(reply, reply)]}]}]
+        if reply
+        else [],
+        published_at=timezone.now(),
+    )
+
+
+def test_the_pages_a_hacker_news_post_links_to_are_kept_to_read_under_it(
+    owner_client: Client, web: Any
+) -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        page = ARTICLE if "article" in request.url.path else "<title>Thin</title><p>Sign in.</p>"
+        return httpx.Response(200, content=page.encode(), headers={"Content-Type": "text/html"})
+
+    web(handler)
+    hrefs = [f"https://a.example/article{n}" for n in range(6)]
+    story = post("1", "https://a.example/thin", *hrefs, reply="https://b.example/article")
+    address = f"/api/items/{story.pk}"
+
+    # Opening the post fetches nothing and has no page yet; the worker's look brings them.
+    opened = owner_client.get(address).json()
+    assert (opened["pages"], opened["links_pending"], seen) == ([], True, [])
+    read_links(item_id=story.pk)
+    opened = owner_client.get(address).json()
+    assert opened["links_pending"] is False
+    # The first five links of the post's own text, and of those the ones with an article: not
+    # the page that only asks for a sign-in, not the sixth article, not the one in a reply.
+    assert [page["href"] for page in opened["pages"]] == hrefs[:4]
+    assert Link.objects.get(url="https://a.example/thin").blocks == []
+    assert Link.objects.get(url=hrefs[5]).blocks is None
+    assert Link.objects.get(url="https://b.example/article").blocks is None
+    # Each is fetched once, for its title and its article together.
+    assert len(seen) == len(set(seen)) == 8
+    first = opened["pages"][0]
+    assert (first["title"], first["site"]) == ("Why feeds last", "a.example")
+    # Its article, as a saved page's is cleaned: no navigation, and no picture.
+    words = [block["spans"][0]["text"] for block in first["blocks"] if block["type"] == "paragraph"]
+    assert words[0] == "Paragraph 0 of the article says something long enough to keep."
+    assert not any(block["type"] == "image" for block in first["blocks"])
+    assert "Home" not in str(first["blocks"])
+
+    # A question about the post is given the pages too; one across many items is not.
+    about = Ask(question="What does it say?", scope=Ask.Scope.ITEM, item=story)
+    assert "Linked page: Why feeds last (https://a.example/article0)" in ask.prompt(about, [story])
+    assert "Paragraph 7 of the article" in ask.prompt(about, [story])
+    everything = Ask(question="What is new?", scope=Ask.Scope.EVERYTHING)
+    assert "Linked page" not in ask.prompt(everything, [story])
+
+
+def test_only_a_hacker_news_post_keeps_pages_and_a_link_known_by_its_title_is_read_again(
+    owner_client: Client, web: Any
+) -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        return httpx.Response(200, content=ARTICLE.encode(), headers={"Content-Type": "text/html"})
+
+    web(handler)
+    # A feed's article links to a page: its title is looked up, and nothing of it is kept.
+    article = post("2", "https://a.example/article", source="RSS")
+    read_links(item_id=article.pk)
+    assert owner_client.get(f"/api/items/{article.pk}").json()["pages"] == []
+    assert Link.objects.get().blocks is None
+
+    # A Hacker News post links to the same page: it is read once more, for its article.
+    story = post("3", "https://a.example/article")
+    assert owner_client.get(f"/api/items/{story.pk}").json()["links_pending"] is True
+    read_links(item_id=story.pk)
+    opened = owner_client.get(f"/api/items/{story.pk}").json()
+    assert (len(opened["pages"]), opened["links_pending"], len(seen)) == (1, False, 2)

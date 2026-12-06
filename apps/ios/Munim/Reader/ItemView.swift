@@ -319,6 +319,9 @@ struct ItemView: View {
                         GetTranscript(id: id, stands: stands)
                     }
 
+                    // A Hacker News post: the pages it links to, each folded under it.
+                    LinkedPages(pages: item.pages)
+
                     // Something read, with no discussion under it, ends with what is next.
                     if [.rss, .web, .nl].contains(item.source), item.comments.isEmpty, !item.blocks.isEmpty {
                         Ending(item: item)

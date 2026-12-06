@@ -32,8 +32,9 @@ export function Blocks({
 }: {
   blocks: readonly Block[];
   /** The item these blocks belong to, and which reply if they are one: a selection in them is
-   * saved as a highlight there. */
-  where: { item: number; reply: number | null };
+   * saved as a highlight there. Without it they are not the item's own text (a page it links
+   * to): they have no units, so nothing in them is highlighted or scrolled to. */
+  where?: { item: number; reply: number | null };
   /** What to mark in each unit of the text: highlights, and what a search matched. */
   marks: readonly Marks[] | undefined;
   /** What is known of the pages the item links to: each link is shown with its site's icon,
@@ -71,8 +72,8 @@ export function Blocks({
   return (
     // A long address has nowhere to break, and would run out of a narrow pane.
     <div
-      data-highlight-item={where.item}
-      data-highlight-reply={where.reply ?? ''}
+      data-highlight-item={where?.item}
+      data-highlight-reply={where && (where.reply ?? '')}
       className={cx(
         'flex flex-col font-item wrap-anywhere',
         compact ? 'gap-8 text-item-reply leading-item-reply' : 'gap-16',
@@ -85,7 +86,7 @@ export function Blocks({
           case 'paragraph':
             // pre-line keeps the line breaks an author put inside a paragraph, as in verse.
             return (
-              <p key={i} data-unit={unit} className={cx(read, 'whitespace-pre-line')}>
+              <p key={i} data-unit={where && unit} className={cx(read, 'whitespace-pre-line')}>
                 {run(unit, block.spans)}
               </p>
             );
@@ -93,13 +94,13 @@ export function Blocks({
             return block.level === 2 ? (
               <h3
                 key={i}
-                data-unit={unit}
+                data-unit={where && unit}
                 className="pt-8 text-item-head leading-title font-semibold"
               >
                 {run(unit, block.spans)}
               </h3>
             ) : (
-              <h4 key={i} data-unit={unit} className="text-item font-semibold">
+              <h4 key={i} data-unit={where && unit} className="text-item font-semibold">
                 {run(unit, block.spans)}
               </h4>
             );
@@ -117,7 +118,7 @@ export function Blocks({
                 className={cx(read, 'flex flex-col gap-16 border-l-2 border-line pl-16 text-mute')}
               >
                 {paragraphs.map((spans, n) => (
-                  <p key={n} data-unit={unit + n} className="whitespace-pre-line">
+                  <p key={n} data-unit={where && unit + n} className="whitespace-pre-line">
                     {run(unit + n, spans)}
                   </p>
                 ))}
@@ -136,7 +137,7 @@ export function Blocks({
                 )}
               >
                 {block.items.map((spans, n) => (
-                  <li key={n} data-unit={unit + n} className="whitespace-pre-line">
+                  <li key={n} data-unit={where && unit + n} className="whitespace-pre-line">
                     {run(unit + n, spans)}
                   </li>
                 ))}
@@ -154,7 +155,7 @@ export function Blocks({
                   return (
                     <Cell
                       key={c}
-                      data-unit={at}
+                      data-unit={where && at}
                       scope={heading ? 'col' : undefined}
                       className={cx(
                         'min-w-96 px-8 py-8 text-left align-top whitespace-pre-line',

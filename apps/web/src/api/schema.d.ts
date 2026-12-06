@@ -1404,6 +1404,8 @@ export interface components {
       links: components['schemas']['LinkOut'][];
       /** Links Pending */
       links_pending: boolean;
+      /** Pages */
+      pages: components['schemas']['PageOut'][];
       /** Described */
       described: number;
       /** Transcript */
@@ -1432,6 +1434,29 @@ export interface components {
       ordered: boolean;
       /** Items */
       items: components['schemas']['Span'][][];
+    };
+    /**
+     * PageOut
+     * @description A page a Hacker News post links to, with its article to read under the post.
+     */
+    PageOut: {
+      /** Href */
+      href: string;
+      /** Title */
+      title: string;
+      /** Site */
+      site: string;
+      /** Blocks */
+      blocks: (
+        | components['schemas']['Paragraph']
+        | components['schemas']['Heading']
+        | components['schemas']['Quote']
+        | components['schemas']['ListBlock']
+        | components['schemas']['Table']
+        | components['schemas']['Code']
+        | components['schemas']['Image']
+        | components['schemas']['Video']
+      )[];
     };
     /** Paragraph */
     Paragraph: {
