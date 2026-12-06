@@ -590,6 +590,8 @@ export async function fakeServer(page: Page, start: State = 'open') {
   // The video whose description is long and whose transcript follows it, if a test asked.
   let described: number | undefined;
   let paged: number | undefined;
+  // The post whose linked page is still being fetched, if a test said so.
+  let fetching: number | undefined;
   // The owner's tags, by the number of the item or the highlight that has them.
   const itemTags = new Map<number, string[]>();
   const highlightTags = new Map<number, string[]>();
@@ -1296,6 +1298,19 @@ export async function fakeServer(page: Page, start: State = 'open') {
                 : item.title === RICH_TITLE
                   ? richBlocks(item.id)
                   : item.paragraphs.map(paragraph)),
+          // A post with a linked page links to it in its own text, as a Hacker News story does.
+          ...(item.id === paged || item.id === fetching
+            ? [
+                {
+                  type: 'paragraph',
+                  spans: [
+                    text('https://lowtech.example/a-year', {
+                      href: 'https://lowtech.example/a-year',
+                    }),
+                  ],
+                },
+              ]
+            : []),
           ...(fetched.has(item.id) ? describedBlocks.slice(2) : []),
         ],
         comments: item.comments.map(({ text: said, ...comment }, n) => ({
@@ -1304,7 +1319,19 @@ export async function fakeServer(page: Page, start: State = 'open') {
           folded: folded.has(`${String(item.id)} ${String(n)}`),
         })),
         highlights: highlights.filter((highlight) => highlight.item_id === item.id),
-        links: item.title === RICH_TITLE ? richLinks(item.id) : [],
+        links:
+          item.title === RICH_TITLE
+            ? richLinks(item.id)
+            : item.id === paged || item.id === fetching
+              ? // As the real server does: every address the text links to is listed.
+                [
+                  {
+                    href: 'https://lowtech.example/a-year',
+                    title: '',
+                    icon: `/api/items/${String(item.id)}/links/0/icon`,
+                  },
+                ]
+              : [],
         links_pending: false,
         pages:
           item.id === paged
@@ -1326,6 +1353,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
                 },
               ]
             : [],
+        pages_pending: item.id === fetching ? 1 : 0,
         described: item.id === described ? 2 : 0,
         // A video's transcript: as a test said or as asking for it left it. Otherwise it is
         // taken to be there already, so that every other video's screen is as it was.
@@ -1407,6 +1435,10 @@ export async function fakeServer(page: Page, start: State = 'open') {
       transcripts.set(id, state);
     },
     /** A video has a long description (two blocks of it) and a transcript after it. */
+    /** A post's linked page is still being fetched. */
+    isFetchingLinkedPage(id: number | undefined) {
+      fetching = id;
+    },
     /** Gives a post a page it links to, with its article. */
     hasLinkedPage(id: number) {
       paged = id;

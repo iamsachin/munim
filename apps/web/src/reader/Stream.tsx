@@ -22,6 +22,7 @@ import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { Cell, RowButton, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
 import { AiToolsButton, AskCard } from './AskCard';
 import { LinkedPages } from './LinkedPages';
+import { onlyLinksTo } from './links';
 import { Tags } from './Tags';
 import { TextSettings, TextSettingsButton } from './TextSettings';
 import { Blocks } from './Blocks';
@@ -697,6 +698,10 @@ function Thread({
   }
   const it = item.data;
   const isArticle = TEXTS.includes(it.source);
+  // The pages shown in cards under the text, and whether a block is only a link to one.
+  const shownBelow = it.pages.map((page) => page.href);
+  const onlyALink = (block: (typeof it.blocks)[number]) =>
+    block.type === 'paragraph' && onlyLinksTo(block.spans, shownBelow);
 
   return (
     <Frame aria-label="Thread" className={frame}>
@@ -786,12 +791,14 @@ function Thread({
         <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
           <div ref={text} className="flex flex-col">
             {/* An article is read here, in the reading size the RSS screen uses. */}
-            {it.blocks.length > 0 && it.described === 0 && (
+            {/* A post that is nothing but a link to a page shown below has no text to draw. */}
+            {it.described === 0 && it.blocks.some((block) => !onlyALink(block)) && (
               <Blocks
                 blocks={it.blocks}
                 where={{ item: it.id, reply: null }}
                 marks={marks[0]}
                 links={it.links}
+                without={shownBelow}
                 className="pb-16"
               />
             )}
@@ -829,7 +836,7 @@ function Thread({
             {it.transcript && it.transcript !== 'kept' && (
               <GetTranscript id={it.id} state={it.transcript} />
             )}
-            <LinkedPages pages={it.pages} />
+            <LinkedPages pages={it.pages} pending={it.pages_pending} />
             {isArticle && it.blocks.length > 0 && it.comments.length === 0 && <Ending item={it} />}
             {it.comments.map((c, n) => {
               const drawn = folds[n];

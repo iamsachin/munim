@@ -120,6 +120,12 @@ import XCTest
         XCTAssertFalse(row("A year of running").exists)
         app.buttons["All"].tap()
 
+        // A post whose linked page has not been fetched yet says that it is coming.
+        row("Show HN").tap()
+        XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Fetching the linked page")).firstMatch.waitForExistence(timeout: 10))
+        shot("03b-fetching")
+        app.navigationBars.buttons.firstMatch.tap()
+
         // A discussion: its replies, and folding one with those under it.
         row("What finally got you").tap()
         let fold = app.buttons["Fold reply by tin_orchard"]

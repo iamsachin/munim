@@ -18,6 +18,20 @@ export function isBare(text: string, href: string): boolean {
   return shown.includes('.') && plain(href).startsWith(plain(shown));
 }
 
+/**
+ * Whether a paragraph is nothing but a link to one of these addresses. Such a line is not
+ * drawn where the page itself is shown under the text (owner's request, 2026-12-07): the
+ * page's card names it and leads to it, so the link above it said the same thing twice. A
+ * link inside a sentence stays: the sentence needs it. The iPhone has the same rule.
+ */
+export function onlyLinksTo(
+  spans: readonly { text: string; href?: string | null }[],
+  hrefs: readonly string[],
+): boolean {
+  const said = spans.filter((span) => span.text.trim());
+  return said.length === 1 && !!said[0]?.href && hrefs.includes(said[0].href);
+}
+
 /** What a card is called until its page's title is known, or if it has none: its site and path. */
 export function nameOf(href: string): string {
   const name = plain(href)

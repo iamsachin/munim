@@ -3380,6 +3380,10 @@
             "title": "Pages",
             "type": "array"
           },
+          "pages_pending": {
+            "title": "Pages Pending",
+            "type": "integer"
+          },
           "described": {
             "title": "Described",
             "type": "integer"
@@ -3411,6 +3415,7 @@
           "links",
           "links_pending",
           "pages",
+          "pages_pending",
           "described"
         ],
         "title": "ItemDetail",

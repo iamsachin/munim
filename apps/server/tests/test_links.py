@@ -206,9 +206,11 @@ def test_the_pages_a_hacker_news_post_links_to_are_kept_to_read_under_it(
     # Opening the post fetches nothing and has no page yet; the worker's look brings them.
     opened = owner_client.get(address).json()
     assert (opened["pages"], opened["links_pending"], seen) == ([], True, [])
+    # It says how many pages are on their way: the five it will keep, not the sixth.
+    assert opened["pages_pending"] == 5
     read_links(item_id=story.pk)
     opened = owner_client.get(address).json()
-    assert opened["links_pending"] is False
+    assert (opened["links_pending"], opened["pages_pending"]) == (False, 0)
     # The first five links of the post's own text, and of those the ones with an article: not
     # the page that only asks for a sign-in, not the sixth article, not the one in a reply.
     assert [page["href"] for page in opened["pages"]] == hrefs[:4]

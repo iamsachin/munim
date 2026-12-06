@@ -83,6 +83,16 @@ func isBare(_ text: String, href: String) -> Bool {
     return shown.contains(".") && plain(href).hasPrefix(plain(shown))
 }
 
+/// Whether a paragraph is nothing but a link to one of these addresses. Such a line is not
+/// drawn where the page itself is shown under the text (owner's request, 2026-12-07): the
+/// page's card names it and leads to it. A link inside a sentence stays. The web's rule, with
+/// its cases (`onlyLinksTo` in reader/links.ts).
+func onlyLinks(_ spans: [Api.Span], to hrefs: Set<String>) -> Bool {
+    let said = spans.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    guard said.count == 1, let href = said[0].href else { return false }
+    return hrefs.contains(href)
+}
+
 /// What a card is called until its page's title is known, or if it has none: its site and path.
 func nameOf(_ href: String) -> String {
     let name = plain(href).replacing(/[?#].*$/, with: "").replacing(/\/$/, with: "")
@@ -127,6 +137,9 @@ struct Blocks: View {
     var links: [String: Api.LinkOut] = [:]
     /// Where the item's video plays, for a video block's Play.
     var watch: URL?
+    /// The addresses of pages shown under this text: a line that is only a link to one of them
+    /// is not drawn. Its unit is still counted.
+    var without: Set<String> = []
     /// Which reply this text is (nil for the item's own), and what to mark in each of its units.
     var reply: Int?
     var marks: [Marks] = []
@@ -150,7 +163,7 @@ struct Blocks: View {
     @ViewBuilder private func view(of block: Block, unit: Int) -> some View {
         switch block {
         case .paragraph(let spans):
-            text(spans, unit)
+            if !onlyLinks(spans, to: without) { text(spans, unit) }
         case .heading(let level, let spans):
             // Clearly larger than the text, and nearer to what it heads than to what came before.
             text(spans, unit, size: level <= 2 ? em * 1.35 : em * 1.15, heading: true)
