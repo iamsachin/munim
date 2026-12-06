@@ -505,5 +505,14 @@ import Testing
         #expect(item.savedAt == nil && item.laterAt != nil && item.media == nil)
         #expect(item.blocks.map(\.block).count == 4)
         #expect(item.blocks[0].block == .paragraph([Api.Span(text: "Hello", marks: [.bold])]))
+
+        // An answer that was on its way when the owner changed the item does not undo the change.
+        var held = item
+        held.savedAt = Date(timeIntervalSince1970: 0)
+        held.unread = false
+        held.comments[0].folded = true
+        let kept = Reader.kept(item, from: held)
+        #expect(kept.savedAt == held.savedAt && !kept.unread && kept.comments[0].folded)
+        #expect(kept.title == item.title)
     }
 }
