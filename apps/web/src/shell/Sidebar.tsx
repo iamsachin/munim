@@ -1,5 +1,5 @@
 import { useCounts, useFeeds, useTags } from '../reader/queries';
-import { tagPlace } from '../reader/Tags';
+import { tagPlace, tagTone } from '../reader/Tags';
 import { SOURCES, type Source } from '../ui/atoms';
 import { NavRow } from '../ui/NavRow';
 import { Brand } from './Brand';
@@ -127,6 +127,7 @@ export function Sidebar({ onCommands }: { onCommands: () => void }) {
                   key={tag.name}
                   name={tag.name}
                   count={tag.items + tag.highlights}
+                  dot={tagTone(tag.name)}
                   to={tagPlace(tag.name)}
                 />
               ))}
