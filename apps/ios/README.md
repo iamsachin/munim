@@ -17,13 +17,14 @@ You need a Mac with the current Xcode and [XcodeGen](https://github.com/yonaskol
 ## Tests
 
 - `MunimTests`: the logic, with nothing running.
-- `MunimUITests`: the whole app against a real server. Start the disposable one and give it something to read first:
+- `MunimUITests`: the whole app against a real server, in eight parts (sign-in, the Stream, an article, a video, highlights, the Library, Ask, Settings). Start the disposable server, then run them; the script puts the server's data back to `seed.py` first:
 
   ```sh
   pnpm db && pnpm test-stack:server        # in one terminal, from the repository root
-  cd apps/server && MUNIM_DEBUG=1 MUNIM_DB_NAME=munim_e2e uv run python manage.py shell < ../ios/seed.py
   MUNIM_SIMULATOR="platform=iOS Simulator,name=iPhone 18 Pro" apps/ios/build.sh test
   ```
+
+  To try one screen, name its part, or several: `apps/ios/build.sh test Stream Article`. A part alone takes about two minutes; all of them about nine.
 
   Set `TEST_RUNNER_MUNIM_SHOTS` to a folder to keep a picture of each screen.
 

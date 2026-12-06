@@ -3,6 +3,14 @@ import XCTest
 /// The app against a real Munim: the disposable test server (`pnpm test-stack:server`), seeded
 /// with apps/ios/seed.py. Everything that crosses to the server is tried here: the sign-in
 /// cookie, the token Django asks for, and what each screen reads and changes.
+///
+/// It is in parts, each a test of its own, so that a change to one screen is tried in two
+/// minutes and not in six (owner's request, 2026-12-06): `apps/ios/build.sh test Stream` seeds
+/// the server and runs that part alone. Every part passes on the seed as it is, so none rests
+/// on what another did; and the parts are numbered in an order in which each also passes
+/// after the ones before it, which is how they all run in one go (XCTest runs them by name).
+/// A new part goes where what it changes cannot upset a later one: Settings, which deletes
+/// everything, is last.
 @MainActor final class ReaderFlow: XCTestCase {
     private let app = XCUIApplication()
 
@@ -10,13 +18,14 @@ import XCTest
         continueAfterFailure = false
         app.launchArguments = ["-munim.server", "http://localhost:8001"]
         app.launch()
-        // A run before this one may have left the app signed in.
-        if app.tabBars.buttons["Settings"].waitForExistence(timeout: 5) {
-            app.tabBars.buttons["Settings"].tap()
-            app.swipeUp()
-            app.buttons["Sign out"].tap()
-        }
-        XCTAssert(app.secureTextFields["Passphrase"].waitForExistence(timeout: 10))
+    }
+
+    /// Whether the app has come up signed in. The part before may have left it so; after the
+    /// seed, which signs every device out, it has not.
+    private func signedIn() -> Bool {
+        let field = app.secureTextFields["Passphrase"], today = app.staticTexts["Today"]
+        for _ in 0..<60 where !field.exists && !today.exists { usleep(250_000) }
+        return today.exists
     }
 
     /// Keeps a picture of the screen where `MUNIM_SHOTS` says, for looking at after the run.
@@ -40,7 +49,26 @@ import XCTest
         app.buttons["Sign in"].tap()
     }
 
-    func testSigningInReadingAndKeeping() {
+    /// Signs in if the app is not, as every part but the first begins.
+    private func open() {
+        if !signedIn() { signIn("four unrelated words") }
+        XCTAssert(app.staticTexts["Today"].waitForExistence(timeout: 10))
+    }
+
+    /// Opens the Library on one of its lists. The chips run off the edge of the screen.
+    private func library() {
+        app.tabBars.buttons["Library"].tap()
+        XCTAssert(app.staticTexts["Library"].waitForExistence(timeout: 5))
+    }
+
+    /// Signing in, and the day's first screen.
+    func test1SignIn() {
+        if signedIn() {
+            app.tabBars.buttons["Settings"].tap()
+            app.swipeUp()
+            app.buttons["Sign out"].tap()
+        }
+        XCTAssert(app.secureTextFields["Passphrase"].waitForExistence(timeout: 10))
         shot("01-sign-in")
         signIn("not the passphrase")
         XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] %@", "passphrase")).element(boundBy: 1).waitForExistence(timeout: 10))
@@ -56,6 +84,11 @@ import XCTest
         XCTAssert(app.buttons.containing(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "How to do great work", "min left")).firstMatch.exists)
         shot("02b-today")
 
+    }
+
+    /// The Stream: its filters, a discussion and its folds, saving, and search.
+    func test2Stream() {
+        open()
         // The Stream, newest first.
         app.tabBars.buttons["Stream"].tap()
         XCTAssert(app.staticTexts["Stream"].waitForExistence(timeout: 10))
@@ -88,6 +121,46 @@ import XCTest
         XCTAssert(app.buttons["Saved"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
 
+        // Search finds a word that only a reply has, and nothing that lacks it.
+        app.tabBars.buttons["Stream"].tap()
+        app.buttons["Search"].tap()
+        XCTAssert(app.searchFields.firstMatch.waitForExistence(timeout: 5))
+        app.searchFields.firstMatch.tap()
+        app.searchFields.firstMatch.typeText("optional")
+        XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
+        XCTAssertFalse(row("A year on paper").exists)
+        // The row says where the word is, since its title does not have it.
+        XCTAssert(row("What finally got you").label.contains("In a reply:"))
+        XCTAssert(row("What finally got you").label.contains("optional"))
+        shot("09b-search")
+        app.navigationBars.buttons.firstMatch.tap()
+
+        // What was saved is in the Library, with what the seed saved.
+        library()
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Saved")).firstMatch.tap()
+        XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
+        XCTAssert(row("Show HN").exists)
+        shot("08-saved")
+
+        // The sign-in outlives the app, and the fold was kept by the server: it is still there
+        // when the discussion is read again. (Not tried a moment after signing in: iOS writes a
+        // cookie to disk a little later, and an app killed before then comes up signed out.)
+        app.terminate()
+        app.launch()
+        XCTAssert(app.staticTexts["Today"].waitForExistence(timeout: 20), "the sign-in outlives the app")
+        app.tabBars.buttons["Stream"].tap()
+        XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
+        row("What finally got you").tap()
+        XCTAssert(app.buttons["Unfold reply by tin_orchard"].waitForExistence(timeout: 10))
+        shot("09c-thread-again")
+        app.navigationBars.buttons.firstMatch.tap()
+    }
+
+    /// An article: how its text is set, its links, a table and its end.
+    func test3Article() {
+        open()
+        app.tabBars.buttons["Stream"].tap()
+        XCTAssert(row("A year of running").waitForExistence(timeout: 10))
         row("A year of running").tap()
         XCTAssert(words("What broke").waitForExistence(timeout: 10))
         // The highlight the seed made is there to tap: its note opens, and can be changed.
@@ -135,7 +208,13 @@ import XCTest
         XCTAssert(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "How to do great work")).firstMatch.exists)
         shot("06a-ending")
         app.navigationBars.buttons.firstMatch.tap()
+    }
 
+    /// A video: its folded description, its transcript, and playing it.
+    func test4Video() {
+        open()
+        app.tabBars.buttons["Stream"].tap()
+        XCTAssert(row("Building a home server").waitForExistence(timeout: 10))
         row("Building a home server").tap()
         XCTAssert(words("Twelve units").waitForExistence(timeout: 10))
         // A long description is folded to its first lines, with what was said in the video under it.
@@ -157,19 +236,12 @@ import XCTest
         sleep(8)
         shot("06c-playing")
         app.navigationBars.buttons.firstMatch.tap()
+    }
 
-        app.tabBars.buttons["Library"].tap()
-        XCTAssert(app.staticTexts["Library"].waitForExistence(timeout: 5))
-        // The Library opens on a list (the one last looked at; Read later at first), with the
-        // others one touch away.
-        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Read later")).firstMatch.tap()
-        XCTAssert(row("How to do great work").waitForExistence(timeout: 10))
-        shot("07-library")
-        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Saved")).firstMatch.tap()
-        XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
-        XCTAssert(row("Show HN").exists)
-        shot("08-saved")
-
+    /// Highlights: the one the seed made, its note, and one made by selecting words.
+    func test5Highlights() {
+        open()
+        library()
         // Highlights: the one the seed made, its note changed, and the item opened at it.
         app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Highlights")).firstMatch.tap()
         let seeded = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "fails quietly")).firstMatch
@@ -200,6 +272,19 @@ import XCTest
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssert(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "A year of running")).element(boundBy: 1).waitForExistence(timeout: 10), "the new highlight is listed with the first")
         shot("08f-two-highlights")
+    }
+
+    /// The Library's other lists: Read later, Saved, feeds, watches and the digest.
+    func test6Library() {
+        open()
+        library()
+        // The Library opens on a list (the one last looked at; Read later at first), with the
+        // others one touch away.
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Read later")).firstMatch.tap()
+        XCTAssert(row("How to do great work").waitForExistence(timeout: 10))
+        shot("07-library")
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Saved")).firstMatch.tap()
+        XCTAssert(row("Show HN").waitForExistence(timeout: 10))
 
         // RSS feeds: one that fetches and one that cannot; a feed's articles; a feed removed.
         // The chips run off the edge of the screen: the row is moved along to reach the later ones.
@@ -264,6 +349,20 @@ import XCTest
         app.buttons["Remove from Munim"].tap()
         XCTAssert(app.staticTexts["Nothing to read later."].waitForExistence(timeout: 5))
         XCTAssert(app.staticTexts["Page removed"].waitForNonExistence(timeout: 15))
+    }
+
+    /// Ask: conversations, an answer's citations, a follow-up, and a conversation removed.
+    func test7Ask() {
+        open()
+        // A reply is folded first: a citation that points into it must show it all the same.
+        app.tabBars.buttons["Stream"].tap()
+        XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
+        row("What finally got you").tap()
+        XCTAssert(words("I moved when the fifth app").waitForExistence(timeout: 10))
+        // The Stream's part folds it too, when that has run before this one.
+        if app.buttons["Fold reply by tin_orchard"].exists { app.buttons["Fold reply by tin_orchard"].tap() }
+        XCTAssert(app.buttons["Unfold reply by tin_orchard"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
 
         // Ask: what was asked, as conversations; an answer with the words it rests on; a follow-up sent.
         app.tabBars.buttons["Ask"].tap()
@@ -297,33 +396,12 @@ import XCTest
         XCTAssert(app.tabBars.buttons["Ask"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["Summarize this thread"].exists)
         shot("09a-remove")
+    }
 
-        // Search finds a word that only a reply has, and nothing that lacks it.
-        app.tabBars.buttons["Stream"].tap()
-        app.buttons["Search"].tap()
-        XCTAssert(app.searchFields.firstMatch.waitForExistence(timeout: 5))
-        app.searchFields.firstMatch.tap()
-        app.searchFields.firstMatch.typeText("optional")
-        XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
-        XCTAssertFalse(row("A year on paper").exists)
-        // The row says where the word is, since its title does not have it.
-        XCTAssert(row("What finally got you").label.contains("In a reply:"))
-        XCTAssert(row("What finally got you").label.contains("optional"))
-        shot("09b-search")
-        app.navigationBars.buttons.firstMatch.tap()
-
-        // The fold was kept by the server: it is still there when the discussion is read again.
-        app.tabBars.buttons["Stream"].tap()
-        app.terminate()
-        app.launch()
-        XCTAssert(app.staticTexts["Today"].waitForExistence(timeout: 10), "the sign-in outlives the app")
-        app.tabBars.buttons["Stream"].tap()
-        XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
-        row("What finally got you").tap()
-        XCTAssert(app.buttons["Unfold reply by tin_orchard"].waitForExistence(timeout: 10))
-        shot("09c-thread-again")
-        app.navigationBars.buttons.firstMatch.tap()
-
+    /// Settings: devices, connections, AI, the activity log, security and data, the look, and
+    /// everything deleted at the end.
+    func test8Settings() {
+        open()
         // The look, and the way out.
         app.tabBars.buttons["Settings"].tap()
         XCTAssert(app.buttons["Connections"].waitForExistence(timeout: 10))
