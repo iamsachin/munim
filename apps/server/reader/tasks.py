@@ -17,6 +17,7 @@ from reader import (
     images,
     links,
     newsletters,
+    old,
     previews,
     transcripts,
     watches,
@@ -158,6 +159,13 @@ def match_watches(timestamp: int) -> None:
 def trim_activity(timestamp: int) -> None:
     """Every day: lines of the activity log older than thirty days are removed."""
     activity.trim()
+
+
+@app.periodic(cron="53 3 * * *")
+@app.task(queueing_lock="remove_old", lock="remove_old")
+def remove_old(timestamp: int) -> None:
+    """Every day: what was fetched a year ago and never touched is removed (`reader/old.py`)."""
+    old.remove()
 
 
 @app.periodic(cron="*/5 * * * *")

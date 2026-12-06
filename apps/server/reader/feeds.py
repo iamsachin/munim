@@ -21,6 +21,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from reader import old
 from reader.blocks import Block, from_html, text_of
 from reader.models import Feed, Item
 
@@ -259,6 +260,7 @@ def minutes(body: str) -> int:
 def store(feed: Feed, parsed: Parsed, fetched: Download) -> None:
     """Saves a fetched feed and its entries. An entry seen before is updated, not added again."""
     with transaction.atomic():
+        first = feed.fetched_at is None
         feed.title = parsed.title
         feed.site_url = parsed.site_url
         feed.etag = fetched.etag
@@ -276,6 +278,10 @@ def store(feed: Feed, parsed: Parsed, fetched: Download) -> None:
         }
         for entry in parsed.entries:
             if held.get(entry.guid) == (entry.url, entry.title, entry.blocks, entry.published_at):
+                continue
+            # A feed added now brings all it lists. After that, what is not held and is over
+            # a year old was removed for its age, and is not brought back.
+            if not first and entry.guid not in held and old.past(entry.published_at):
                 continue
             Item.objects.update_or_create(
                 feed=feed,

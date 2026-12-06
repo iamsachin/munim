@@ -357,6 +357,7 @@ def test_the_poll_is_scheduled_every_fifteen_minutes() -> None:
         "reader.tasks.read_transcripts": "37 * * * *",
         "reader.tasks.match_watches": "12 * * * *",
         "reader.tasks.recover_jobs": "*/5 * * * *",
+        "reader.tasks.remove_old": "53 3 * * *",
         "reader.tasks.trim_activity": "41 3 * * *",
         "reader.tasks.write_digests": "0 * * * *",
     }

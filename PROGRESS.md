@@ -12,9 +12,9 @@ Everything on screen comes from the server: RSS, Hacker News and YouTube; the St
 
 Not possible today: replies to any source. X is read for watches only. Reddit and Instagram are dropped: Reddit stopped accepting requests for API access (its answer, 2026-11-20), and Instagram has no official way to read a personal feed.
 
-Milestone 5 has begun: a web page can be saved by its address and removed again. Newsletters by email are built, and wait for the owner's Resend key and subdomain to be tried for real. Next: PDF and EPUB uploads, which need a design first.
+Milestone 5 has begun: a web page can be saved by its address and removed again. Newsletters by email are built, and wait for the owner's Resend key and subdomain to be tried for real. Next, in the order the owner chose on 2026-12-06: reading settings (font, size, line spacing, width; both apps), tags and filtered views, then PDF and EPUB uploads. Each needs a design first.
 
-Milestone 6 has begun: a native iPhone app (`apps/ios`) signs in, reads the Stream and an item with its discussion, and keeps things for later. It has run in the simulator against a real server, not yet on the owner's iPhone.
+Milestone 6 has begun: a native iPhone app (`apps/ios`) signs in, reads the Stream and an item with its discussion, and keeps things for later. It runs on the owner's iPhone against their live server.
 
 ## 0. Preparation
 
@@ -166,6 +166,10 @@ Left out: automatic summaries, an original-email view, text-to-speech, public li
 
 - [x] A long item keeps how far it was read, opens there again on either app, and says how much is left; every item says its words and minutes (approved by the owner, 2026-12-04)
 
+## Old items
+
+- [x] What was fetched and never touched is removed a year after it arrived; everything the owner marked, and what answers, digests and watches point to, stays (owner's decision, 2026-12-06)
+
 ## 6. The iPhone app
 
 A native app for the newest iOS only, for the owner's own use (owner's decision, 2026-12-04), drawn from the mockups on the design canvas and the web app's tokens. It talks to the same API as the web app and holds nothing of its own but the sign-in and the look.
@@ -185,7 +189,7 @@ A native app for the newest iOS only, for the owner's own use (owner's decision,
 - [x] Security and data: the Encryption card in the approved words, the idle lock, changing the passphrase, the export, and deleting everything after the passphrase; first-run setup of a new Munim; a video played in place once Play is tapped; the Stream asking for what is new each minute
 - [x] Activity: the log of what was fetched, with All, Problems, X and AI
 - [x] Saving from another app's share sheet: "Save to Munim" puts the link shared in Read later
-- [ ] Run on the owner's iPhone
+- [x] Run on the owner's iPhone
 
 ## Later
 
