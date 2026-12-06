@@ -62,7 +62,16 @@ import UIKit
     func open(_ id: Int, search: String = "") async throws {
         guard let api = session.api else { return }
         do {
-            items[id] = try await api.readerApiGetItem(path: .init(itemId: id), query: .init(q: search)).ok.body.json
+            let before = changes
+            let fresh = try await api.readerApiGetItem(path: .init(itemId: id), query: .init(q: search)).ok.body.json
+            // An open item is asked for again while it waits for something. An answer that was on
+            // its way when the owner changed the item is older than the change (found 2026-12-06:
+            // an item just saved was drawn unsaved again): what they changed is kept as it is held.
+            if changes != before, let held = items[id] {
+                items[id] = Reader.kept(fresh, from: held)
+            } else {
+                items[id] = fresh
+            }
         } catch {
             if !session.refused(error) { throw error }
         }
@@ -117,6 +126,7 @@ import UIKit
 
     /// Folds a reply, with those under it, or opens it again. Shown at once; the server remembers it.
     func fold(item id: Int, reply index: Int, _ folded: Bool) async {
+        changes += 1
         items[id]?.comments[index].folded = folded
         await call { _ = try await $0.readerApiFoldReply(path: .init(itemId: id, index: index), body: .json(.init(folded: folded))) }
     }
@@ -130,6 +140,7 @@ import UIKit
         await call { api in
             let place = Api.HighlightIn(reply: reply, unit: unit, start: start, end: end, quote: quote)
             let made = try await api.readerApiAddHighlight(path: .init(itemId: id), body: .json(place)).created.body.json
+            self.changes += 1
             self.items[id]?.highlights.append(.init(id: made.id, reply: made.reply, unit: made.unit, start: made.start, end: made.end, quote: made.quote))
             self.highlights?.insert(made, at: 0)
         }
@@ -148,6 +159,7 @@ import UIKit
         await call { api in
             _ = try await api.readerApiRemoveHighlight(path: .init(highlightId: id)).noContent
             self.highlights?.removeAll { $0.id == id }
+            self.changes += 1
             for item in self.items.keys { self.items[item]?.highlights.removeAll { $0.id == id } }
         }
         await loadCounts()
@@ -265,10 +277,30 @@ import UIKit
                 if belongs { lists[query]?[at] = item } else { lists[query]?.remove(at: at) }
             }
         }
+        changes += 1
         items[item.id]?.unread = item.unread
         items[item.id]?.savedAt = item.savedAt
         items[item.id]?.laterAt = item.laterAt
         items[item.id]?.progress = item.progress
+    }
+
+    /// How many times the owner has changed an open item, so that an answer asked for before a
+    /// change is told from one asked for after it.
+    @ObservationIgnored private var changes = 0
+
+    /// An item as the server just gave it, with what the owner can change taken from the one
+    /// held: its marks, how far it was read, which replies are folded and its highlights.
+    nonisolated static func kept(_ fresh: Api.ItemDetail, from held: Api.ItemDetail) -> Api.ItemDetail {
+        var now = fresh
+        now.unread = held.unread
+        now.savedAt = held.savedAt
+        now.laterAt = held.laterAt
+        now.progress = held.progress
+        now.highlights = held.highlights
+        for (index, reply) in held.comments.enumerated() where index < now.comments.count {
+            now.comments[index].folded = reply.folded
+        }
+        return now
     }
 
     /// Drops the lists of items, which something else has changed (a feed removed, a page saved).
