@@ -144,7 +144,7 @@ export function ProgressLine({ place, className }: { place: Place; className?: s
       className={className}
     >
       {/* Its length follows the reading, so it is computed, not a design value. */}
-      <div className="h-2 bg-accent" style={{ width: `${String(at * 100)}%` }} />
+      <div className="h-2 bg-mute" style={{ width: `${String(at * 100)}%` }} />
     </div>
   );
 }
@@ -159,10 +159,10 @@ export function LeftNow({ place, item }: { place: Place; item: Read }) {
 /** In a list: how much of a begun item is left, as a short bar and the minutes. */
 export function Left({ item }: { item: Read }) {
   return (
-    <span className="inline-flex shrink-0 items-center gap-6 font-mono text-meta font-normal whitespace-nowrap text-mute">
+    <span className="inline-flex shrink-0 items-center gap-8 text-fine font-normal whitespace-nowrap text-mute">
       <span aria-hidden="true" className="block h-3 w-40 overflow-hidden rounded-2 bg-line">
         <span
-          className="block h-full bg-accent"
+          className="block h-full bg-mute"
           style={{ width: `${String(item.progress * 100)}%` }}
         />
       </span>

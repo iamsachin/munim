@@ -38,7 +38,7 @@ const place = (cite: Asked['cites'][number]) =>
   // An item that has since been removed has no number left; the Stream then opens as it is.
   itemPlace(cite.item_id ?? 0, cite.quote, cite.reply);
 
-const COLS = 'grid-cols-[34px_minmax(0,1fr)_40px_30px]';
+const COLS = 'grid-cols-[52px_minmax(0,1fr)_72px_36px]';
 
 /**
  * An answer, as far as it has been written. Each of its lines is a unit, as a paragraph of an
@@ -75,7 +75,7 @@ function Answer({
   return (
     <div
       data-highlight-ask={asked.status === 'answered' ? asked.id : undefined}
-      className="flex flex-col gap-8 text-prose leading-prose text-pretty"
+      className="flex max-w-[60ch] flex-col gap-8 text-read leading-prose text-pretty"
     >
       {lines.map((line, unit) => (
         <p key={unit} data-unit={unit}>
@@ -105,15 +105,15 @@ function Exchange({
 }) {
   return (
     <>
-      <div className="max-w-4/5 self-end rounded-8 bg-card px-12 py-8 text-prose">
+      <div className="max-w-4/5 self-end rounded-8 bg-card px-16 py-8 text-read">
         {asked.question}
       </div>
       <Card tone="ai" className="gap-8">
         <div className="flex items-center gap-8">
           <AiBadge />
-          {!plain && <span className="font-mono text-code text-mute">{FROM[asked.scope]}</span>}
+          {!plain && <span className="text-fine text-mute">{FROM[asked.scope]}</span>}
           {asked.status === 'pending' && asked.answer && (
-            <span role="status" className="font-mono text-code text-mute">
+            <span role="status" className="text-fine text-mute">
               · writing
             </span>
           )}
@@ -121,9 +121,9 @@ function Exchange({
         {asked.answer ? (
           <Answer asked={asked} highlights={highlights} plain={plain} />
         ) : asked.problem ? (
-          <div className="text-prose leading-prose text-pretty">{asked.problem}</div>
+          <div className="text-read leading-prose text-pretty">{asked.problem}</div>
         ) : (
-          <div role="status" className="text-prose text-mute">
+          <div role="status" className="text-read text-mute">
             Waiting for the answer.
           </div>
         )}
@@ -154,7 +154,7 @@ function FollowUp({ about, onAsk }: { about: string; onAsk: (question: string) =
   const [question, setQuestion] = useState('');
   return (
     <form
-      className="flex gap-6"
+      className="flex gap-8"
       onSubmit={(e) => {
         e.preventDefault();
         if (onAsk(question)) setQuestion('');
@@ -224,7 +224,7 @@ export function Ask() {
   return (
     <main className="flex min-h-0 flex-1 flex-col">
       <ScreenHeader title="Ask" before={<AiBadge />}>
-        <span className="mr-4 text-sm text-mute">Search in</span>
+        <span className="mr-4 text-ui text-mute">Search in</span>
         {SCOPES.map((s) => (
           <Chip
             key={s}
@@ -255,9 +255,9 @@ export function Ask() {
         <div className={cx('flex min-h-0 min-w-0 flex-col', pane.filled && 'hidden')}>
           <Table label="Conversations" className="flex min-h-0 flex-1 flex-col">
             <TableHeader className={COLS}>
-              <Th>Src</Th>
+              <Th>Source</Th>
               <Th>Conversation</Th>
-              <Th className="text-right">Msgs</Th>
+              <Th className="text-right">Messages</Th>
               <Th className="text-right">Age</Th>
             </TableHeader>
             <TableBody className="min-h-0 flex-1 overflow-y-auto">
@@ -281,13 +281,13 @@ export function Ask() {
                         className="min-w-0 flex-1 truncate"
                       >
                         {about?.title ?? group[0]?.question}{' '}
-                        <span className="pl-6 font-mono text-meta text-mute">
+                        <span className="pl-8 text-fine text-mute">
                           {about?.origin ?? (group[0] && FROM[group[0].scope])}
                         </span>
                       </RowButton>
                     </Cell>
-                    <Cell className="text-right font-mono text-meta text-mute">{messages}</Cell>
-                    <Cell className="text-right font-mono text-meta text-mute">
+                    <Cell className="text-right text-fine text-mute">{messages}</Cell>
+                    <Cell className="text-right text-fine text-mute">
                       {age(group.at(-1)?.asked_at ?? '', now)}
                     </Cell>
                   </TableRow>
@@ -316,13 +316,13 @@ export function Ask() {
               )}
             </TableBody>
           </Table>
-          <div className="flex flex-col gap-8 border-t border-line px-16 py-10">
+          <div className="flex flex-col gap-8 border-t border-line px-16 py-8">
             {unsent.map((question, n) => (
-              <div key={n} role="alert" className="text-note text-a3">
+              <div key={n} role="alert" className="text-ui text-a3">
                 “{question}” could not be sent. Ask it again.
               </div>
             ))}
-            <div className="flex flex-wrap items-center gap-6">
+            <div className="flex flex-wrap items-center gap-8">
               <SectionLabel>Try</SectionLabel>
               {TRY.map((t) => (
                 <SuggestChip
@@ -341,7 +341,7 @@ export function Ask() {
         <section
           aria-label="Conversation"
           className={cx(
-            'relative flex min-h-0 min-w-0 flex-col gap-12 border-l border-line bg-panel p-14',
+            'relative flex min-h-0 min-w-0 flex-col gap-16 border-l border-line bg-panel p-16',
             // Expanded, the text keeps a line length that is easy to read, in the middle.
             pane.filled && 'px-[max(14px,calc((100%-88ch)/2))]',
           )}
@@ -350,7 +350,7 @@ export function Ask() {
           {first && last && (
             <>
               {/* What it is about, if it is about an item, and the way to remove it. */}
-              <div className="flex items-center gap-8 font-mono text-meta text-mute">
+              <div className="flex items-center gap-8 text-fine text-mute">
                 {first.about && (
                   <>
                     <SourceTag src={first.about.source} icon={first.about.icon} inheritSize />
@@ -382,7 +382,7 @@ export function Ask() {
                 tabIndex={0}
                 className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto"
               >
-                <div className="mb-auto flex flex-col gap-10">
+                <div className="mb-auto flex flex-col gap-8">
                   {current.map((asked) => (
                     <Exchange
                       key={asked.id}

@@ -21,7 +21,7 @@ export function AskBar() {
   const [asking, setAsking] = useState(false);
 
   return (
-    <header className="flex items-center border-b border-line bg-panel px-16 py-10">
+    <header className="flex items-center border-b border-line bg-panel px-16 py-8">
       <form
         role="search"
         onSubmit={(e) => {
@@ -66,11 +66,11 @@ export function AskBar() {
               ? 'Ask across your feeds, saved items and threads'
               : 'Search everything you follow and saved'
           }
-          className="min-w-0 flex-1 bg-transparent py-6 text-input outline-none placeholder:text-mute"
+          className="min-w-0 flex-1 bg-transparent py-8 text-lead outline-none placeholder:text-mute"
         />
         {asking ? (
           <>
-            <span className="font-mono text-code whitespace-nowrap text-mute">
+            <span className="text-fine whitespace-nowrap text-mute">
               in {state.scope.toLowerCase()}
             </span>
             <Button type="submit" variant="primary">
@@ -78,7 +78,7 @@ export function AskBar() {
             </Button>
           </>
         ) : (
-          <span aria-hidden="true" className="pr-6">
+          <span aria-hidden="true" className="pr-8">
             <Kbd>/</Kbd>
           </span>
         )}

@@ -12,7 +12,7 @@ export function Card({
     <section
       className={cx(
         'flex min-w-0 flex-col rounded-6 border',
-        compact ? 'p-12' : 'p-14',
+        compact ? 'p-16' : 'p-16',
         tone === 'ai' ? 'border-ai-line bg-ai-fill' : 'border-line bg-panel',
         className,
       )}

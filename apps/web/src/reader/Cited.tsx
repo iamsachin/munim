@@ -31,7 +31,7 @@ export function Cited({ cite }: { cite: components['schemas']['DigestCite'] }) {
       {/* A video's still, an article's first picture or its page's preview picture. A page
           with no picture says where it is instead: its site's icon and name, in the same
           place, so the cards line up and none has an empty side. */}
-      <span className="flex aspect-video h-full shrink-0 flex-col items-center justify-center gap-6 bg-line px-8">
+      <span className="flex aspect-video h-full shrink-0 flex-col items-center justify-center gap-8 bg-line px-8">
         {pictured ? (
           <img
             src={cite.thumb ?? undefined}
@@ -61,17 +61,17 @@ export function Cited({ cite }: { cite: components['schemas']['DigestCite'] }) {
               </span>
             )}
             {cite.site && (
-              <span className="max-w-full truncate font-mono text-code text-mute">{cite.site}</span>
+              <span className="max-w-full truncate text-fine text-mute">{cite.site}</span>
             )}
           </>
         )}
       </span>
-      <span className="flex min-w-0 flex-1 flex-col justify-center gap-2 px-12">
-        <span className="truncate font-medium">{cite.title}</span>
+      <span className="flex min-w-0 flex-1 flex-col justify-center gap-2 px-16">
+        <span className="truncate font-semibold">{cite.title}</span>
         {cite.opening && (
-          <span className="line-clamp-2 text-note text-pretty text-mute">{cite.opening}</span>
+          <span className="line-clamp-2 text-ui text-pretty text-mute">{cite.opening}</span>
         )}
-        <span className="flex min-w-0 items-center gap-6 font-mono text-code text-mute">
+        <span className="flex min-w-0 items-center gap-8 text-fine text-mute">
           <SourceTag src={cite.source} icon={cite.icon} inheritSize />
           <span className="truncate">{from.join(' · ')}</span>
         </span>

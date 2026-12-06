@@ -16,7 +16,7 @@ export function TableHeader({ className, ...rest }: ComponentProps<'div'>) {
     <div
       role="row"
       className={cx(
-        'grid gap-x-12 border-b border-line px-16 py-5 font-mono text-label tracking-label text-mute uppercase',
+        'grid items-end gap-x-16 border-b border-line px-16 py-8 font-semibold text-mute',
         className,
       )}
       {...rest}
@@ -47,7 +47,7 @@ export function TableRow({
       role="row"
       aria-current={selected || undefined}
       className={cx(
-        'relative grid gap-x-12 border-b border-rule px-16',
+        'relative grid gap-x-16 border-b border-rule px-16',
         PAD[pad],
         hover && 'hover:bg-card',
         selected && 'row-bar bg-card',

@@ -13,7 +13,7 @@ const starts = (lengths: readonly number[]) =>
 const firstUnits = (blocks: readonly Block[]) => starts(blocks.map(unitCount));
 const startsOf = (spans: readonly Span[]) => starts(spans.map((span) => span.text.length));
 
-const READ = 'text-read leading-read text-pretty';
+const READ = 'max-w-[60ch] text-read leading-read text-pretty';
 
 /**
  * An item's text, drawn from the blocks the server made of it. Every source's text arrives in
@@ -46,7 +46,8 @@ export function Blocks({
   className?: string;
 }) {
   // A reply wraps as the design draws it; only reading text is balanced.
-  const read = compact ? '' : READ;
+  // A reply is read as an article is: the same size, with less room between its parts.
+  const read = READ;
   // The number of each block's first unit. A highlight is stored by its unit's number.
   const first = useMemo(() => firstUnits(blocks).map((unit) => unit + from), [blocks, from]);
   const known = useMemo(() => new Map(links?.map((link) => [link.href, link])), [links]);
@@ -72,7 +73,7 @@ export function Blocks({
     <div
       data-highlight-item={where.item}
       data-highlight-reply={where.reply ?? ''}
-      className={cx('flex flex-col wrap-anywhere', compact ? 'gap-6' : 'gap-12', className)}
+      className={cx('flex flex-col wrap-anywhere', compact ? 'gap-8' : 'gap-16', className)}
     >
       {blocks.map((block, i) => {
         const unit = first[i] ?? 0;
@@ -86,7 +87,7 @@ export function Blocks({
             );
           case 'heading':
             return block.level === 2 ? (
-              <h3 key={i} data-unit={unit} className="pt-6 text-title leading-title font-semibold">
+              <h3 key={i} data-unit={unit} className="pt-8 text-title leading-title font-semibold">
                 {run(unit, block.spans)}
               </h3>
             ) : (
@@ -105,7 +106,7 @@ export function Blocks({
             return (
               <blockquote
                 key={i}
-                className={cx(read, 'flex flex-col gap-12 border-l-2 border-line pl-12 text-mute')}
+                className={cx(read, 'flex flex-col gap-16 border-l-2 border-line pl-16 text-mute')}
               >
                 {paragraphs.map((spans, n) => (
                   <p key={n} data-unit={unit + n} className="whitespace-pre-line">
@@ -122,7 +123,7 @@ export function Blocks({
                 key={i}
                 className={cx(
                   read,
-                  'flex flex-col gap-4 pl-20',
+                  'flex flex-col gap-4 pl-24',
                   block.ordered ? 'list-decimal' : 'list-disc',
                 )}
               >
@@ -148,7 +149,7 @@ export function Blocks({
                       data-unit={at}
                       scope={heading ? 'col' : undefined}
                       className={cx(
-                        'min-w-96 px-10 py-6 text-left align-top whitespace-pre-line',
+                        'min-w-96 px-8 py-8 text-left align-top whitespace-pre-line',
                         heading ? 'bg-card font-semibold' : 'font-normal',
                       )}
                     >
@@ -168,9 +169,7 @@ export function Blocks({
                 tabIndex={0}
                 className="overflow-x-auto rounded-5 border border-line"
               >
-                <table
-                  className={cx(compact ? '' : 'text-read leading-read', 'w-full border-collapse')}
-                >
+                <table className="w-full border-collapse text-read leading-read">
                   {block.head && <thead>{row(block.rows[0] ?? [], 0, true)}</thead>}
                   <tbody>
                     {block.rows.slice(headed).map((cells, n) => row(cells, n + headed, false))}
@@ -186,7 +185,7 @@ export function Blocks({
                 // Code scrolls sideways rather than wrapping, so the keyboard must be able to reach it.
                 // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
                 tabIndex={0}
-                className="overflow-x-auto rounded-5 border border-line bg-card p-10 font-mono text-sm leading-read"
+                className="overflow-x-auto rounded-5 border border-line bg-card p-8 font-mono text-ui leading-read"
               >
                 {block.text}
               </pre>
@@ -236,7 +235,7 @@ function Run({
       className={cx(
         marks.includes('bold') && 'font-semibold',
         marks.includes('italic') && 'italic',
-        marks.includes('code') && 'rounded-2 bg-card px-3 font-mono',
+        marks.includes('code') && 'rounded-2 bg-card px-4 font-mono',
       )}
     >
       {text}
@@ -276,7 +275,7 @@ function Run({
         aria-label={name}
         title={span.href}
         data-title={name}
-        className="relative inline-flex h-lh max-w-full items-center gap-4 rounded-4 border border-line bg-card px-6 align-bottom text-accent no-underline after:min-w-0 after:truncate after:content-[attr(data-title)] hover:border-accent"
+        className="relative inline-flex h-lh max-w-full items-center gap-4 rounded-4 border border-line bg-card px-8 align-bottom text-accent no-underline after:min-w-0 after:truncate after:content-[attr(data-title)] hover:border-accent"
       >
         {link && <SiteIcon src={link.icon} className="size-14 shrink-0 rounded-2" />}
         {/* What a search matched in the address is not marked: it could not be seen, and
@@ -296,7 +295,7 @@ function Run({
       title={link?.title || undefined}
       className="underline underline-offset-2"
     >
-      {link && <SiteIcon src={link.icon} className="mr-3 inline size-12 rounded-2 align-middle" />}
+      {link && <SiteIcon src={link.icon} className="mr-4 inline size-12 rounded-2 align-middle" />}
       {marks.length ? styled : text}
     </a>
   );
@@ -307,7 +306,7 @@ function Picture({ src, alt }: { src: string; alt: string }) {
   const [failed, setFailed] = useState(false);
   if (failed) {
     return (
-      <p className="rounded-5 border border-line px-10 py-8 text-note text-mute">
+      <p className="rounded-5 border border-line px-8 py-8 text-ui text-mute">
         {alt ? `An image could not be loaded: ${alt}` : 'An image could not be loaded.'}
       </p>
     );

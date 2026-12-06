@@ -11,7 +11,7 @@ export function EmptyState({
   compact?: boolean;
   children: ReactNode;
 }) {
-  return <p className={cx('text-mute', compact ? 'py-12' : 'px-16 py-24')}>{children}</p>;
+  return <p className={cx('text-mute', compact ? 'py-16' : 'px-16 py-24')}>{children}</p>;
 }
 
 const WIDTHS = ['w-1/2', 'w-2/3', 'w-2/5', 'w-3/5'];
@@ -54,7 +54,7 @@ export function ErrorState({
         <StatusDot tone="a3" />
         Could not load {what}.
       </div>
-      {detail && <div className="font-mono text-meta text-mute">{detail}</div>}
+      {detail && <div className="text-fine text-mute">{detail}</div>}
       <Button size="md" onClick={onRetry}>
         Try again
       </Button>

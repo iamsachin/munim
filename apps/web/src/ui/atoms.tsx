@@ -36,10 +36,9 @@ export const SOURCES = {
 export type Source = keyof typeof SOURCES;
 
 export function AiBadge() {
+  // An outline, so that it reads as a label: the filled accent is what can be pressed.
   return (
-    <span className="rounded-4 bg-accent px-6 py-1 font-mono text-label font-medium tracking-label text-bg">
-      AI
-    </span>
+    <span className="rounded-4 border border-dim px-4 text-fine font-semibold text-ink">AI</span>
   );
 }
 
@@ -48,12 +47,7 @@ export function SectionLabel({
   className,
   ...rest
 }: ComponentProps<'div'> & { as?: 'div' | 'h2' | 'h3' }) {
-  return (
-    <Tag
-      className={cx('font-mono text-label tracking-label text-mute uppercase', className)}
-      {...rest}
-    />
-  );
+  return <Tag className={cx('text-lead font-semibold', className)} {...rest} />;
 }
 
 /**
@@ -100,8 +94,8 @@ export function SourceTag({
       {/* A feed's own icon does not say it is a feed, so it is labelled (owner's request).
           Not in a line of metadata, which names the feed beside it. */}
       {src === 'RSS' && own && !inheritSize && (
-        <span aria-hidden="true" className="font-mono text-micro leading-none">
-          rss
+        <span aria-hidden="true" className="text-fine leading-none text-mute">
+          RSS
         </span>
       )}
       <span className="sr-only">{name}</span>
@@ -123,7 +117,7 @@ export function StatusDot({ tone, size = 6 }: { tone: Tone; size?: 6 | 7 }) {
 
 export function Highlight(props: ComponentProps<'mark'>) {
   return (
-    <mark className="rounded-2 bg-mark box-decoration-clone px-2 py-1 text-inherit" {...props} />
+    <mark className="rounded-2 bg-mark box-decoration-clone px-2 py-2 text-inherit" {...props} />
   );
 }
 
@@ -136,7 +130,7 @@ export function Found(props: ComponentProps<'mark'>) {
     <mark
       data-found
       // Ink, whatever the text around it: a match in a muted quotation must still be readable.
-      className="rounded-2 bg-found box-decoration-clone px-2 py-1 text-ink data-current:outline data-current:outline-a2"
+      className="rounded-2 bg-found box-decoration-clone px-2 py-2 text-ink data-current:outline data-current:outline-a2"
       {...props}
     />
   );
@@ -200,8 +194,8 @@ export function MediaThumb({
           className="size-full object-cover"
         />
       ) : (
-        <span aria-hidden="true" className="rounded-2 bg-bg px-3 font-mono text-micro text-mute">
-          {kind === 'Video' ? 'VID' : 'IMG'}
+        <span aria-hidden="true" className="rounded-2 bg-bg px-4 text-fine text-mute">
+          {kind === 'Video' ? 'Video' : 'Image'}
         </span>
       )}
       <span className="sr-only">Preview {kind.toLowerCase()}</span>
@@ -213,7 +207,7 @@ export function MediaThumb({
 export function Kbd(props: ComponentProps<'kbd'>) {
   return (
     <kbd
-      className="rounded-4 border border-line bg-card px-5 font-mono text-code text-ink"
+      className="rounded-4 border border-line bg-card px-4 font-mono text-fine text-ink"
       {...props}
     />
   );

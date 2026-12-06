@@ -118,7 +118,7 @@ export function Rss() {
       <title>RSS · Munim</title>
       <div
         className={cx(
-          'flex min-h-0 flex-col gap-2 border-r border-line px-8 py-12',
+          'flex min-h-0 flex-col gap-2 border-r border-line px-8 py-16',
           pane.filled && 'hidden',
         )}
       >
@@ -139,26 +139,26 @@ export function Rss() {
                 add.reset();
               }}
               className={cx(
-                'flex cursor-pointer justify-between gap-6 rounded-5 px-8 py-dn-3 text-left hover:bg-card',
+                'flex cursor-pointer justify-between gap-8 rounded-5 px-8 py-dn-3 text-left hover:bg-card',
                 f.id === feed?.id ? 'bg-card text-ink' : 'text-mute',
               )}
             >
               <span className="truncate">{f.title}</span>
-              <span className="font-mono text-meta text-mute">{f.articles || ''}</span>
+              <span className="text-fine text-mute">{f.articles || ''}</span>
             </button>
           ))}
         </div>
         <form
-          className="mt-auto flex flex-col gap-6 px-2 pt-8"
+          className="mt-auto flex flex-col gap-8 px-2 pt-8"
           onSubmit={(e) => {
             e.preventDefault();
             if (url.trim() && !add.isPending) add.mutate(url.trim());
           }}
         >
-          <div role="alert" className="text-note text-a3 empty:hidden">
+          <div role="alert" className="text-ui text-a3 empty:hidden">
             {add.isError && !sessionOver(add.error) ? reason(add.error) : null}
           </div>
-          <div className="flex gap-6">
+          <div className="flex gap-8">
             <Input
               size="md"
               className="flex-1"
@@ -180,7 +180,7 @@ export function Rss() {
       <div className={cx('min-h-0 overflow-y-auto border-r border-line', pane.filled && 'hidden')}>
         {feed && (
           <div className="flex items-center gap-8 border-b border-rule px-16 py-dn-4">
-            <span className="font-mono text-meta text-mute">
+            <span className="text-fine text-mute">
               {feed.articles} {feed.articles === 1 ? 'article' : 'articles'}
             </span>
             <Button
@@ -197,7 +197,7 @@ export function Rss() {
           </div>
         )}
         {feed?.problem && (
-          <p role="status" className="border-b border-rule px-16 py-10 text-note text-a3">
+          <p role="status" className="border-b border-rule px-16 py-8 text-ui text-a3">
             Could not refresh this feed. {feed.problem}
           </p>
         )}
@@ -219,7 +219,7 @@ export function Rss() {
               a.id === current?.id && 'row-bar bg-card',
             )}
           >
-            <span className="flex items-center gap-6 font-mono text-code text-mute">
+            <span className="flex items-center gap-8 text-fine text-mute">
               {age(a.published_at, now)} ·{' '}
               {started(a) ? <Left item={a} /> : `${String(a.minutes)} min`}
             </span>
@@ -234,7 +234,7 @@ export function Rss() {
         <article
           ref={reading}
           className={cx(
-            'relative flex min-h-0 flex-1 flex-col gap-12 overflow-y-auto bg-panel px-24 py-20',
+            'relative flex min-h-0 flex-1 flex-col gap-16 overflow-y-auto bg-panel px-24 py-24',
             // Expanded, the text keeps a line length that is easy to read, in the middle.
             pane.filled && 'px-[max(24px,calc((100%-88ch)/2))]',
           )}
@@ -246,16 +246,16 @@ export function Rss() {
             <>
               {/* In a narrow pane the feed and age have a line of their own above the buttons. */}
               <div className="@container">
-                <div className="flex flex-wrap items-center gap-8 font-mono text-meta text-mute">
+                <div className="flex flex-wrap items-center gap-8 text-fine text-mute">
                   <span className="flex min-w-0 basis-full items-center gap-8 @md:flex-1 @md:basis-0">
-                    <span className="font-medium text-a2">RSS</span>
+                    <span>RSS</span>
                     <span className="min-w-0 truncate">
                       {feed.title} · {age(current.published_at, now)} · {lengthOf(current)}
                       {read !== null && <LeftNow place={read} item={current} />}
                     </span>
                   </span>
                   <Button
-                    className="ml-auto font-sans"
+                    className="ml-auto"
                     aria-pressed={current.saved_at !== null}
                     onClick={() => {
                       change.mutate({ id: current.id, saved: !current.saved_at });
@@ -269,12 +269,12 @@ export function Rss() {
                       target="_blank"
                       rel="noreferrer"
                       data-direct
-                      className={`${buttonClass()} font-sans`}
+                      className={`${buttonClass()} `}
                     >
                       Open original
                     </a>
                   ) : (
-                    <Button className="font-sans" disabled title="This feed gives no link for it">
+                    <Button disabled title="This feed gives no link for it">
                       Open original
                     </Button>
                   )}
@@ -316,13 +316,13 @@ export function Rss() {
             setRemoving(false);
           }}
         >
-          <div className="flex w-full max-w-420 flex-col gap-12 rounded-8 border border-line bg-panel p-14">
+          <div className="flex w-full max-w-420 flex-col gap-16 rounded-8 border border-line bg-panel p-16">
             <h2 className="text-title font-semibold text-pretty">Remove {feed.title}?</h2>
             <p className="text-mute">Munim stops following this feed. {removalOf(feed)}</p>
-            <div role="alert" className="text-note text-a3 empty:hidden">
+            <div role="alert" className="text-ui text-a3 empty:hidden">
               {remove.isError && !sessionOver(remove.error) ? reason(remove.error) : null}
             </div>
-            <div className="flex justify-end gap-6">
+            <div className="flex justify-end gap-8">
               <Button
                 size="md"
                 onClick={() => {

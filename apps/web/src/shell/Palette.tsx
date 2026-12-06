@@ -131,13 +131,13 @@ export function Palette({ onClose, onHelp }: { onClose: () => void; onHelp: () =
               run(command);
             }
           }}
-          className="border-b border-line bg-transparent px-14 py-10 text-input outline-none placeholder:text-mute"
+          className="border-b border-line bg-transparent px-16 py-8 text-lead outline-none placeholder:text-mute"
         />
         <ul
           id="palette-list"
           role="listbox"
           aria-label="Commands"
-          className="min-h-0 overflow-y-auto p-6"
+          className="min-h-0 overflow-y-auto p-8"
         >
           {shown.map((command, i) => (
             // Options are reached with the arrow keys from the field, which keeps the focus.
@@ -154,14 +154,12 @@ export function Palette({ onClose, onHelp }: { onClose: () => void; onHelp: () =
                 setMarked(i);
               }}
               className={cx(
-                'flex cursor-pointer items-center justify-between gap-12 rounded-5 px-8 py-dn-3',
+                'flex cursor-pointer items-center justify-between gap-16 rounded-5 px-8 py-dn-3',
                 i === index ? 'bg-card text-ink' : 'text-mute',
               )}
             >
               <span className="truncate">{command.label}</span>
-              {command.hint && (
-                <span className="font-mono text-meta text-mute">{command.hint}</span>
-              )}
+              {command.hint && <span className="text-fine text-mute">{command.hint}</span>}
             </li>
           ))}
         </ul>

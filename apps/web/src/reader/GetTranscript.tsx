@@ -18,8 +18,8 @@ export function GetTranscript({
   const ask = useAskForTranscript();
   const { says, button } = TRANSCRIPT[state];
   return (
-    <div className="flex flex-col items-start gap-6 pb-12">
-      <p role="status" className="text-note text-mute empty:hidden">
+    <div className="flex flex-col items-start gap-8 pb-16">
+      <p role="status" className="text-ui text-mute empty:hidden">
         {says}
       </p>
       {button && (
@@ -32,7 +32,7 @@ export function GetTranscript({
           {button}
         </Button>
       )}
-      <div role="alert" className="text-note text-a3 empty:hidden">
+      <div role="alert" className="text-ui text-a3 empty:hidden">
         {ask.isError && !sessionOver(ask.error) ? reason(ask.error) : null}
       </div>
     </div>

@@ -29,10 +29,10 @@ export function Row({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-12 border-b border-rule py-6">
+    <div className="flex items-center gap-16 border-b border-rule py-8">
       <div className="min-w-0 flex-1">
-        <div className="font-medium">{name}</div>
-        <div className="text-note text-mute">{note}</div>
+        <div className="font-semibold">{name}</div>
+        <div className="text-ui text-mute">{note}</div>
       </div>
       {children}
     </div>
@@ -40,7 +40,7 @@ export function Row({
 }
 
 const Problem = ({ children }: { children: ReactNode }) => (
-  <div role="alert" className="text-note text-a3 empty:hidden">
+  <div role="alert" className="text-ui text-a3 empty:hidden">
     {children}
   </div>
 );
@@ -99,7 +99,7 @@ export function SignInCard() {
         Sign-in and lock
       </SectionLabel>
       {session.signIn !== 'passphrase' ? (
-        <p className="py-6 text-pretty text-mute">
+        <p className="py-8 text-pretty text-mute">
           {session.signIn === 'email'
             ? "You sign in with a code sent to the owner's email address, which is set where this install runs."
             : 'You sign in with a code that Munim writes to its own log on the server, where whoever runs this install can read it.'}{' '}
@@ -119,7 +119,7 @@ export function SignInCard() {
           </Row>
           {minutes !== null && minutes !== undefined && (
             <Row name="Lock after" note="Time without activity">
-              <div role="group" aria-label="Lock after" className="flex gap-6">
+              <div role="group" aria-label="Lock after" className="flex gap-8">
                 {(Object.keys(LOCK_AFTER) as (keyof typeof LOCK_AFTER)[]).map((label) => (
                   <Chip
                     key={label}
@@ -165,7 +165,7 @@ export function SignInCard() {
       )}
       {changing && (
         <form
-          className="flex flex-col gap-6 border-b border-rule py-8"
+          className="flex flex-col gap-8 border-b border-rule py-8"
           onSubmit={(e) => {
             e.preventDefault();
             void change();
@@ -206,7 +206,7 @@ export function SignInCard() {
             }}
           />
           <Problem>{problem}</Problem>
-          <div className="flex gap-6">
+          <div className="flex gap-8">
             <Button type="submit" size="md">
               Save passphrase
             </Button>
@@ -217,7 +217,7 @@ export function SignInCard() {
         </form>
       )}
       {done && (
-        <p role="status" className="py-6 text-note text-mute">
+        <p role="status" className="py-8 text-ui text-mute">
           {done}
         </p>
       )}
@@ -265,10 +265,10 @@ export function DevicesCard() {
       {devices === 'failed' && <ErrorState what="the devices" onRetry={load} />}
       {Array.isArray(devices) &&
         devices.map((d) => (
-          <div key={d.id} className="flex items-center gap-12 border-b border-rule py-6">
+          <div key={d.id} className="flex items-center gap-16 border-b border-rule py-8">
             <div className="min-w-0 flex-1">
-              <div className="font-medium">{d.name}</div>
-              <div className="font-mono text-meta text-mute">
+              <div className="font-semibold">{d.name}</div>
+              <div className="text-fine text-mute">
                 {d.current ? 'This device · ' : ''}
                 {lastSeen(d.last_seen, now)}
               </div>
@@ -367,7 +367,7 @@ export function DataCard() {
         after you confirm with {byCode ? 'a code made for it' : 'your passphrase'}. Your{' '}
         {byCode ? 'devices stay' : 'passphrase and devices stay'}.
       </p>
-      <div className="flex gap-6">
+      <div className="flex gap-8">
         {/* A plain link: the browser downloads the archive the server sends. */}
         <a href="/api/export" download className={buttonClass({ size: 'lg' })}>
           Export everything
@@ -378,7 +378,7 @@ export function DataCard() {
       </div>
       {confirming && (
         <form
-          className="flex flex-col gap-6"
+          className="flex flex-col gap-8"
           onSubmit={(e) => {
             e.preventDefault();
             if (passphrase && !busy) void remove();
@@ -389,7 +389,7 @@ export function DataCard() {
               ? `This cannot be undone. A code was ${session.signIn === 'email' ? 'sent to your email' : "written to the server's log"}: enter it to confirm.`
               : 'This cannot be undone. Enter your passphrase to confirm.'}
           </p>
-          <div className="flex gap-6">
+          <div className="flex gap-8">
             <Input
               ref={focusOnMount}
               size="md"
@@ -415,7 +415,7 @@ export function DataCard() {
         </form>
       )}
       {done && (
-        <p role="status" className="text-note text-mute">
+        <p role="status" className="text-ui text-mute">
           Everything was deleted.
         </p>
       )}
@@ -451,7 +451,7 @@ export function EncryptionCard() {
         is kept as plain text in the database, so that search and Ask can work. Encrypting the disk
         it sits on is up to whoever runs this server.
       </p>
-      <dl className="grid grid-cols-[120px_minmax(0,1fr)] gap-x-12 gap-y-4 text-note">
+      <dl className="grid grid-cols-[120px_minmax(0,1fr)] gap-x-16 gap-y-4 text-ui">
         <dt className="text-mute">Master key</dt>
         <dd>{facts.data ? MASTER_KEY[facts.data.master_key] : unknown}</dd>
         <dt className="text-mute">Sealed now</dt>

@@ -115,7 +115,7 @@ function LinkMenu({ link, onClose }: { link: HTMLAnchorElement; onClose: () => v
     <div
       ref={box}
       style={place}
-      className={`fixed z-10 w-220 rounded-8 border border-line bg-panel p-6 text-body ${above ? '-translate-y-full' : ''}`}
+      className={`fixed z-10 w-220 rounded-8 border border-line bg-panel p-8 text-body ${above ? '-translate-y-full' : ''}`}
     >
       {keep.isIdle ? (
         <div role="menu" aria-label="Link" tabIndex={-1} className="flex flex-col outline-none">
@@ -135,10 +135,10 @@ function LinkMenu({ link, onClose }: { link: HTMLAnchorElement; onClose: () => v
         <div
           role={failed ? 'alert' : 'status'}
           aria-label="Link"
-          className="flex gap-8 px-8 py-dn-3 text-note"
+          className="flex gap-8 px-8 py-dn-3 text-ui"
         >
           {!keep.isPending && (
-            <span className="pt-5">
+            <span className="pt-4">
               <StatusDot tone={failed ? 'a3' : 'ok'} />
             </span>
           )}

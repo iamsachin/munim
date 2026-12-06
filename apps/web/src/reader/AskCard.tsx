@@ -25,13 +25,13 @@ export function AskCard({ what, item }: { what: 'thread' | 'article'; item: numb
   };
 
   return (
-    <Card tone="ai" compact className="gap-7">
-      <div className="flex items-center gap-8 font-mono text-label tracking-label text-accent uppercase">
+    <Card tone="ai" compact className="gap-8">
+      <div className="flex items-center gap-8 text-fine text-mute">
         <AiBadge />
         Ask
       </div>
       <form
-        className="flex gap-6"
+        className="flex gap-8"
         onSubmit={(e) => {
           e.preventDefault();
           send(question);
@@ -53,7 +53,7 @@ export function AskCard({ what, item }: { what: 'thread' | 'article'; item: numb
           Ask
         </Button>
       </form>
-      <div className="flex flex-wrap gap-6">
+      <div className="flex flex-wrap gap-8">
         <SuggestChip
           onClick={() => {
             send(`Summarize this ${what}`);
@@ -74,7 +74,7 @@ export function AiToolsButton({ ai }: { ai: { shown: boolean; toggle: () => void
   return (
     <Button
       // Its key is drawn by CSS, as a key cap: written as text it would not be in the name above.
-      className="font-sans after:rounded-4 after:border after:border-line after:bg-card after:px-5 after:font-mono after:text-code after:content-['A']"
+      className="after:rounded-4 after:border after:border-line after:bg-card after:px-4 after:font-mono after:text-fine after:content-['A']"
       aria-label="AI tools"
       title="AI tools"
       aria-pressed={ai.shown}

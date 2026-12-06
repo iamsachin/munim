@@ -59,7 +59,7 @@ export function Player({
         />
       )}
       <span className="absolute inset-0 flex items-center justify-center">
-        <span className="rounded-pill bg-scrim px-14 py-6 font-medium text-ink">▶ Play</span>
+        <span className="rounded-pill bg-scrim px-16 py-8 font-semibold text-ink">▶ Play</span>
       </span>
     </button>
   );

@@ -37,10 +37,10 @@ export function Activity() {
 
   return (
     <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <div className="flex flex-wrap items-center gap-x-12 gap-y-8 border-b border-line px-16 py-12">
+      <div className="flex flex-wrap items-center gap-x-16 gap-y-8 border-b border-line px-16 py-16">
         <title>Activity · Munim</title>
         <h1 className="text-title font-semibold">Activity</h1>
-        <div role="group" aria-label="Show" className="flex gap-6">
+        <div role="group" aria-label="Show" className="flex gap-8">
           {SHOWS.map(([code, name]) => (
             <Chip
               key={code}
@@ -53,7 +53,7 @@ export function Activity() {
             </Chip>
           ))}
         </div>
-        <span className="text-note text-mute">
+        <span className="text-ui text-mute">
           What Munim fetched in the last 30 days: one line for each run.
         </span>
       </div>
@@ -82,26 +82,24 @@ export function Activity() {
             className={`${COLS} items-baseline`}
           >
             <Cell>{line.source === 'AI' ? <AiBadge /> : <SourceTag src={line.source} />}</Cell>
-            <Cell className="font-mono text-meta whitespace-nowrap text-mute">
+            <Cell className="text-fine whitespace-nowrap text-mute">
               <time dateTime={line.at}>{WHEN.format(new Date(line.at))}</time>
             </Cell>
             <Cell className="min-w-0 truncate" title={line.what}>
               {line.what}
             </Cell>
             <Cell className="flex min-w-0 flex-col gap-2">
-              <span className="flex items-center gap-6 text-note">
+              <span className="flex items-center gap-8 text-ui">
                 <StatusDot tone={line.problem ? 'a3' : 'ok'} />
                 {outcomeOf(line)}
               </span>
               {/* Why it gave nothing, or what went wrong on the way: each failing feed by name. */}
-              {line.problem && (
-                <span className="text-note text-pretty text-a3">{line.problem}</span>
-              )}
+              {line.problem && <span className="text-ui text-pretty text-a3">{line.problem}</span>}
             </Cell>
           </TableRow>
         ))}
       </Table>
-      <p className="px-16 py-10 text-note text-mute">
+      <p className="px-16 py-8 text-ui text-mute">
         A search of X says how many posts X returned, which is what it charges for. Pictures and
         link titles are not listed.
       </p>

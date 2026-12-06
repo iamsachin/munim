@@ -29,20 +29,20 @@ export function MediaPreview({
 
   return (
     <Modal label="Media preview" onClose={onClose} className="cursor-zoom-out">
-      <div className="flex w-full max-w-880 cursor-default flex-col gap-10">
+      <div className="flex w-full max-w-880 cursor-default flex-col gap-8">
         {video ? (
           <Player src={video.src} alt={video.alt} video={video.video} start={play} />
         ) : (
           <div className="stripes-lg flex aspect-16/10 max-h-[70vh] items-center justify-center rounded-8 border border-line">
-            <span className="rounded-4 bg-bg px-10 py-4 font-mono text-sm text-mute">
+            <span className="rounded-4 bg-bg px-8 py-4 text-ui text-mute">
               {item.media} from {item.origin}
             </span>
           </div>
         )}
-        <div className="flex items-center gap-10">
+        <div className="flex items-center gap-8">
           <SourceTag src={item.source} icon={item.icon} />
           <span className="min-w-0 flex-1 truncate font-semibold">{item.title}</span>
-          <span className="font-mono text-meta text-mute">
+          <span className="text-fine text-mute">
             {item.origin} · {age(item.published_at, now)}
           </span>
           <Button size="mdw" onClick={onOpenThread}>

@@ -5,7 +5,7 @@ export function Brand() {
   return (
     <div className="flex items-center gap-8">
       <img src={icon} alt="" className="size-20 rounded-5" />
-      <span className="text-brand font-semibold">Munim</span>
+      <span className="text-lead font-semibold">Munim</span>
     </div>
   );
 }

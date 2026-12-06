@@ -9,8 +9,8 @@ import { Cell, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
 import { EMPTY } from './copy';
 import { age, heldOf, kindOf, KINDS, useItems, type Kind } from './queries';
 
-const COLS = 'grid-cols-[56px_34px_minmax(0,1fr)_120px_160px_64px]';
-const META = 'font-mono text-meta text-mute';
+const COLS = 'grid-cols-[56px_52px_minmax(0,1fr)_120px_160px_64px]';
+const META = 'text-fine text-mute';
 
 export function Saved() {
   const items = useItems({ show: 'saved' });
@@ -44,7 +44,7 @@ export function Saved() {
       <Table label="Saved" className="flex min-h-0 flex-1 flex-col">
         <TableHeader className={COLS}>
           <Th>Kind</Th>
-          <Th>Src</Th>
+          <Th>Source</Th>
           <Th>Item</Th>
           <Th>From</Th>
           <Th>Parsed</Th>
@@ -53,18 +53,18 @@ export function Saved() {
         <TableBody className="min-h-0 flex-1 overflow-y-auto">
           {rows.map((item) => (
             <TableRow key={item.id} className={`${COLS} items-baseline`}>
-              <Cell className="text-sm text-mute">{kindOf(item)}</Cell>
+              <Cell className="text-ui text-mute">{kindOf(item)}</Cell>
               <Cell>
                 <SourceTag src={item.source} icon={item.icon} />
               </Cell>
-              <Cell className="min-w-0 font-medium">
+              <Cell className="min-w-0 font-semibold">
                 {/* Read where everything is read: open in the Stream. */}
                 <Link to={itemPlace(item.id)} className="block truncate text-ink hover:underline">
                   {item.title}
                 </Link>
               </Cell>
               <Cell className={`${META} truncate`}>{item.origin}</Cell>
-              <Cell className="text-sm text-mute">{heldOf(item)}</Cell>
+              <Cell className="text-ui text-mute">{heldOf(item)}</Cell>
               <Cell className={`${META} text-right`}>
                 {item.saved_at ? age(item.saved_at, now) : ''}
               </Cell>

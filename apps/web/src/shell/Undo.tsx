@@ -88,7 +88,7 @@ export function UndoNotice() {
   return (
     <div
       role="status"
-      className="fixed bottom-44 left-1/2 z-40 flex -translate-x-1/2 items-center gap-12 rounded-8 border border-line bg-card py-6 pr-6 pl-12 shadow-lg empty:hidden"
+      className="fixed bottom-44 left-1/2 z-40 flex -translate-x-1/2 items-center gap-16 rounded-8 border border-line bg-card py-8 pr-8 pl-16 shadow-lg empty:hidden"
     >
       {now && (
         <>

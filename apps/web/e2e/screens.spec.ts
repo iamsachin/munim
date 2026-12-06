@@ -1396,9 +1396,11 @@ test('connections: only sources Munim reads are listed, and feeds show their rea
   await expect(rss).toContainText('5 feeds');
   await expect(rss).toContainText('31 min ago');
   await expect(rss).toContainText('Connected');
+  // What is not built has no row and no button: it is said in words.
   await expect(
-    page.getByRole('button', { name: 'Later: Calendar is not available yet' }),
-  ).toBeDisabled();
+    page.getByText('Calendar, Mail and Budget are planned and not built yet'),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Later/ })).toHaveCount(0);
   // A feed added this minute was fetched "Just now", not "0 min ago".
   await page.getByRole('link', { name: 'Manage feeds' }).click();
   await expect(page).toHaveURL(/\/rss$/);

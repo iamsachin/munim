@@ -8,7 +8,7 @@ import { Modal } from '../ui/Modal';
 import { Cell, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
 
 const COLS = 'grid-cols-[minmax(0,1fr)_70px_70px_200px]';
-const META = 'font-mono text-meta text-mute';
+const META = 'text-fine text-mute';
 
 /**
  * Under the Connections table: how newsletters arrive, and who they come from. The key and the
@@ -20,20 +20,20 @@ export function NewslettersPanel({ state, now }: { state: Newsletters; now: numb
 
   if (!state.set_up)
     return (
-      <section aria-label="Newsletters setup" className="flex max-w-760 flex-col gap-8 px-16 py-14">
+      <section aria-label="Newsletters setup" className="flex max-w-760 flex-col gap-8 px-16 py-16">
         <SectionLabel as="h2">Newsletters</SectionLabel>
         <p className="text-mute">
           Munim can read newsletters sent to an address of yours. The mail is received by Resend and
           collected from there every fifteen minutes. It is set up where Munim is installed: set{' '}
-          <code className="font-mono text-meta">MUNIM_RESEND_KEY</code> and{' '}
-          <code className="font-mono text-meta">MUNIM_NEWSLETTER_ADDRESS</code>, then start Munim
-          again. The README has the steps.
+          <code className="text-fine">MUNIM_RESEND_KEY</code> and{' '}
+          <code className="text-fine">MUNIM_NEWSLETTER_ADDRESS</code>, then start Munim again. The
+          README has the steps.
         </p>
       </section>
     );
 
   return (
-    <section aria-label="Newsletters" className="flex max-w-760 flex-col gap-8 px-16 py-14">
+    <section aria-label="Newsletters" className="flex max-w-760 flex-col gap-8 px-16 py-16">
       <SectionLabel as="h2">Newsletters</SectionLabel>
       {state.problem && (
         <p role="status" className="text-a3">
@@ -44,8 +44,8 @@ export function NewslettersPanel({ state, now }: { state: Newsletters; now: numb
         Subscribe to newsletters with this address. Each email that arrives at it becomes an item
         under Newsletters. A blocked sender&apos;s later mail is not kept.
       </p>
-      <p className="font-mono text-sm select-all">{state.address}</p>
-      <div role="alert" className="text-note text-a3 empty:hidden">
+      <p className="text-ui select-all">{state.address}</p>
+      <div role="alert" className="text-ui text-a3 empty:hidden">
         {block.isError && !sessionOver(block.error) ? reason(block.error) : null}
       </div>
       <Table label="Newsletter senders">
@@ -61,7 +61,7 @@ export function NewslettersPanel({ state, now }: { state: Newsletters; now: numb
           {state.senders.map((sender) => (
             <TableRow key={sender.id} pad={4} hover={false} className={`${COLS} items-center`}>
               <Cell className="min-w-0">
-                <div className={sender.blocked ? 'truncate text-mute' : 'truncate font-medium'}>
+                <div className={sender.blocked ? 'truncate text-mute' : 'truncate font-semibold'}>
                   {sender.name}
                 </div>
                 <div className={`${META} truncate`}>
@@ -71,7 +71,7 @@ export function NewslettersPanel({ state, now }: { state: Newsletters; now: numb
               </Cell>
               <Cell className={`${META} text-right`}>{sender.emails}</Cell>
               <Cell className={META}>{sender.last_at ? age(sender.last_at, now) : ''}</Cell>
-              <Cell className="flex justify-end gap-6">
+              <Cell className="flex justify-end gap-8">
                 {sender.can_unsubscribe && (
                   <Button
                     aria-label={`Unsubscribe from ${sender.name}`}
@@ -96,7 +96,7 @@ export function NewslettersPanel({ state, now }: { state: Newsletters; now: numb
           ))}
           {state.senders.length === 0 && (
             <div role="row">
-              <Cell className="py-12 text-mute">{EMPTY.senders}</Cell>
+              <Cell className="py-16 text-mute">{EMPTY.senders}</Cell>
             </div>
           )}
         </TableBody>
@@ -118,16 +118,16 @@ function Unsubscribe({ sender, onClose }: { sender: Sender; onClose: () => void 
   const leave = useUnsubscribe();
   return (
     <Modal label="Unsubscribe" onClose={onClose}>
-      <div className="flex w-full max-w-420 flex-col gap-12 rounded-8 border border-line bg-panel p-14">
+      <div className="flex w-full max-w-420 flex-col gap-16 rounded-8 border border-line bg-panel p-16">
         <h2 className="text-title font-semibold text-pretty">Unsubscribe from {sender.name}?</h2>
         <p className="text-mute">
           Munim sends this sender its own one-click unsubscribe request, and blocks it. The emails
           that have arrived are kept. To subscribe again, do so at the sender.
         </p>
-        <div role="alert" className="text-note text-a3 empty:hidden">
+        <div role="alert" className="text-ui text-a3 empty:hidden">
           {leave.isError && !sessionOver(leave.error) ? reason(leave.error) : null}
         </div>
-        <div className="flex justify-end gap-6">
+        <div className="flex justify-end gap-8">
           <Button size="md" onClick={onClose}>
             Cancel
           </Button>

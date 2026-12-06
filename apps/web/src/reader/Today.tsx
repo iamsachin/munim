@@ -69,8 +69,8 @@ function Video({ item }: { item: Item }) {
           />
         )}
       </span>
-      <span className="line-clamp-2 text-note text-pretty">{item.title}</span>
-      <span className="truncate font-mono text-code text-mute">{item.origin}</span>
+      <span className="line-clamp-2 text-ui text-pretty">{item.title}</span>
+      <span className="truncate text-fine text-mute">{item.origin}</span>
     </Link>
   );
 }
@@ -118,11 +118,11 @@ export function Today() {
   return (
     <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <ScreenHeader title="Today">
-        <span className="font-mono text-meta text-mute">{DATE.format(now)}</span>
+        <span className="text-fine text-mute">{DATE.format(now)}</span>
         {checked && (
           <Link
             to="/activity"
-            className="ml-auto flex items-center gap-6 font-mono text-meta text-mute hover:text-ink"
+            className="ml-auto flex items-center gap-8 text-fine text-mute hover:text-ink"
           >
             <StatusDot tone={checked.problems ? 'a3' : 'ok'} />
             Last checked {age(checked.at, now)} ago
@@ -139,16 +139,16 @@ export function Today() {
           className="flex max-w-1600 flex-col gap-8 px-16 pt-16"
         >
           <SectionLabel>Continue reading</SectionLabel>
-          <div className="grid grid-cols-4 gap-12">
+          <div className="grid grid-cols-4 gap-16">
             {begun.data.map((item) => (
               <Link
                 key={item.id}
                 to={`/stream?item=${String(item.id)}`}
-                className="flex min-w-0 flex-col gap-6 rounded-6 border border-line bg-panel p-12 text-ink hover:bg-card"
+                className="flex min-w-0 flex-col gap-8 rounded-6 border border-line bg-panel p-16 text-ink hover:bg-card"
               >
                 <span className="line-clamp-2 font-semibold text-pretty">{item.title}</span>
                 <Left item={item} />
-                <span className="truncate font-mono text-meta text-mute">{item.origin}</span>
+                <span className="truncate text-fine text-mute">{item.origin}</span>
               </Link>
             ))}
           </div>
@@ -156,8 +156,8 @@ export function Today() {
       )}
       {/* Two even columns across the width there is (owner's request, after the right side
           stood empty): the digest and the videos, then what is new and what the owner keeps. */}
-      <div className="grid max-w-1600 grid-cols-2 items-start gap-12 p-16">
-        <div className="flex min-w-0 flex-col gap-12">
+      <div className="grid max-w-1600 grid-cols-2 items-start gap-16 p-16">
+        <div className="flex min-w-0 flex-col gap-16">
           <Card tone="ai" className="gap-8">
             <div className="flex items-center gap-8">
               <AiBadge />
@@ -174,7 +174,7 @@ export function Today() {
               <ErrorState what="the digest" onRetry={() => void digests.refetch()} />
             )}
             {digests.data && (
-              <div className="text-prose leading-prose text-pretty">
+              <div className="text-read leading-prose text-pretty">
                 {daily
                   ? daily.lead || daily.problem
                   : digests.data.on
@@ -194,7 +194,7 @@ export function Today() {
 
           {videos.length > 0 && (
             <Section label="New videos" to="/stream/yt" action="Open YouTube">
-              <div className="grid grid-cols-5 gap-10 px-6 pt-2">
+              <div className="grid grid-cols-5 gap-8 px-8 pt-2">
                 {videos.map((item) => (
                   <Video key={item.id} item={item} />
                 ))}
@@ -203,7 +203,7 @@ export function Today() {
           )}
         </div>
 
-        <div className="flex min-w-0 flex-col gap-12">
+        <div className="flex min-w-0 flex-col gap-16">
           <Section label="New since yesterday" to="/stream" action="Open stream">
             {items.isPending && <LoadingRows what="new items" rows={3} />}
             {items.isError && <ErrorState what="new items" onRetry={() => void items.refetch()} />}
@@ -229,7 +229,7 @@ export function Today() {
             )}
             {bySource.length > 0 && (
               // How much is new from each source, each a way into that source's stream.
-              <div className="flex flex-wrap gap-x-14 gap-y-2 px-6 pb-4 font-mono text-meta">
+              <div className="flex flex-wrap gap-x-16 gap-y-2 px-8 pb-4 text-fine">
                 {bySource.map(({ source, rows }) => (
                   <Link
                     key={source}
@@ -245,15 +245,15 @@ export function Today() {
               <Link
                 key={item.id}
                 to={itemPlace(item.id)}
-                className="grid grid-cols-[30px_minmax(0,1fr)_auto_28px] items-baseline gap-x-10 rounded-5 px-6 py-dn-3 text-ink hover:bg-card"
+                className="grid grid-cols-[30px_minmax(0,1fr)_auto_28px] items-baseline gap-x-8 rounded-5 px-8 py-dn-3 text-ink hover:bg-card"
               >
                 <SourceTag src={item.source} icon={item.icon} />
                 <span className="truncate">{item.title}</span>
-                <span className="font-mono text-meta text-mute">
+                <span className="text-fine text-mute">
                   {item.replies > 0 &&
                     `${item.replies.toLocaleString('en-US')} ${item.replies === 1 ? 'reply' : 'replies'}`}
                 </span>
-                <span className="text-right font-mono text-meta text-mute">
+                <span className="text-right text-fine text-mute">
                   {age(item.published_at, now)}
                 </span>
               </Link>
@@ -270,10 +270,10 @@ export function Today() {
             )}
             {watches.map((w) => (
               <div key={w.name} className="flex flex-col">
-                <div className="flex items-baseline gap-10 px-6 py-dn-3">
-                  <span className="font-medium">{w.name}</span>
-                  <span className="font-mono text-meta text-accent">{w.week} new</span>
-                  <span className="ml-auto font-mono text-meta text-mute">
+                <div className="flex items-baseline gap-8 px-8 py-dn-3">
+                  <span>{w.name}</span>
+                  <span className="text-fine font-semibold">{w.week} new</span>
+                  <span className="ml-auto text-fine text-mute">
                     {w.last && `${age(w.last, now)} ago`}
                   </span>
                 </div>
@@ -285,7 +285,7 @@ export function Today() {
                     <Link
                       key={m.item_id}
                       to={itemPlace(m.item_id)}
-                      className="grid grid-cols-[30px_minmax(0,1fr)_auto] items-center gap-x-10 rounded-5 px-6 py-dn-2 text-mute hover:bg-card hover:text-ink"
+                      className="grid grid-cols-[30px_minmax(0,1fr)_auto] items-center gap-x-8 rounded-5 px-8 py-dn-2 text-mute hover:bg-card hover:text-ink"
                     >
                       <SourceTag src={m.source} icon={m.icon} />
                       <span className="truncate">{m.title}</span>
@@ -304,14 +304,14 @@ export function Today() {
               <Link
                 key={item.id}
                 to={itemPlace(item.id)}
-                className="grid grid-cols-[30px_minmax(0,1fr)_auto] items-baseline gap-x-10 rounded-5 px-6 py-dn-3 text-ink hover:bg-card"
+                className="grid grid-cols-[30px_minmax(0,1fr)_auto] items-baseline gap-x-8 rounded-5 px-8 py-dn-3 text-ink hover:bg-card"
               >
                 <SourceTag src={item.source} icon={item.icon} />
                 <span className="truncate">{item.title}</span>
                 {started(item) ? (
                   <Left item={item} />
                 ) : (
-                  <span className="font-mono text-meta text-mute">{item.minutes} min</span>
+                  <span className="text-fine text-mute">{item.minutes} min</span>
                 )}
               </Link>
             ))}
@@ -327,7 +327,7 @@ export function Today() {
               const said = (
                 <>
                   <Highlight>{h.quote}</Highlight>
-                  <div className="flex items-center gap-6 pt-3 font-mono text-code text-mute">
+                  <div className="flex items-center gap-8 pt-4 text-fine text-mute">
                     {!h.source && <AiBadge />}
                     {h.title} · {h.origin}
                   </div>
@@ -335,14 +335,14 @@ export function Today() {
               );
               // An item's highlight opens the item at it; an answer's has no such place.
               return h.item_id === null ? (
-                <div key={h.id} className="p-6">
+                <div key={h.id} className="p-8">
                   {said}
                 </div>
               ) : (
                 <Link
                   key={h.id}
                   to={itemPlace(h.item_id, h.quote, h.reply)}
-                  className="block rounded-5 p-6 text-ink hover:bg-card"
+                  className="block rounded-5 p-8 text-ink hover:bg-card"
                 >
                   {said}
                 </Link>

@@ -2,9 +2,9 @@ import type { ComponentProps } from 'react';
 import { cx } from './cx';
 
 const SIZE = {
-  sm: 'px-9 py-5 text-note',
-  md: 'px-9 py-6 text-note',
-  lg: 'px-10 py-8',
+  sm: 'px-8 py-4 text-ui',
+  md: 'px-8 py-8 text-ui',
+  lg: 'px-8 py-8',
 };
 
 /**
@@ -21,7 +21,7 @@ export function Input({
     <input
       className={cx(
         'min-w-0 rounded-5 border text-ink outline-none placeholder:text-mute focus:border-accent',
-        tone === 'ai' ? 'border-ai-line bg-bg' : 'border-line bg-card',
+        tone === 'ai' ? 'border-ai-line bg-bg' : 'border-dim bg-card',
         SIZE[size],
         className,
       )}
