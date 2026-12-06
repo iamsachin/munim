@@ -66,7 +66,9 @@ export function SourceTag({
 }) {
   const { name, tone } = SOURCES[src];
   const [failed, setFailed] = useState(false);
-  const size = inheritSize ? 'size-12' : 'size-14';
+  // 16 px in a list (owner's remark, 2026-12-06: at 14 it looked small in the column that
+  // was widened for the word "Source"); 12 in a line of metadata.
+  const size = inheritSize ? 'size-12' : 'size-16';
   const own = Boolean(icon) && !failed;
   return (
     // The name is shown on hover as well as read out: an icon alone can be unfamiliar.
@@ -204,7 +206,7 @@ export function MediaThumb({
 export function Kbd(props: ComponentProps<'kbd'>) {
   return (
     <kbd
-      className="rounded-4 border border-line bg-card px-4 font-mono text-micro text-ink"
+      className="rounded-4 border border-line bg-card px-4 font-mono text-code text-ink"
       {...props}
     />
   );
