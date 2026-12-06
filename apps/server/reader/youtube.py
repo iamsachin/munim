@@ -21,7 +21,7 @@ from django.utils import timezone
 from pydantic import BaseModel, ValidationError
 
 from munim import vault
-from reader import feeds
+from reader import feeds, old
 from reader.blocks import from_text, text_of
 from reader.models import Channel, Connection, Item, Source
 
@@ -318,6 +318,10 @@ def _chunks(ids: list[str]) -> Iterator[list[str]]:
 
 def _store(video: _Video) -> None:
     item = Item.objects.filter(source=Source.YOUTUBE, feed=None, guid=video.id).first()
+    # A channel that seldom posts lists videos over a year old among its newest: one that is
+    # not held was removed for its age, and is not brought back.
+    if item is None and old.past(video.snippet.publishedAt):
+        return
     item = item or Item(source=Source.YOUTUBE, guid=video.id)
     live = {"live": "live now", "upcoming": "upcoming"}.get(video.snippet.liveBroadcastContent)
     long = length(video.contentDetails.duration)

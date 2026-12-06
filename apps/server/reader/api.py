@@ -38,6 +38,8 @@ from reader import (
     youtube,
 )
 from reader.models import (
+    FINISHED,
+    STARTED,
     Activity,
     Ask,
     Connection,
@@ -518,8 +520,6 @@ def remove_page(request: HttpRequest, item_id: int) -> Status[None]:
 MAX_ITEMS = 200
 # The most a list ever holds, however much is asked for.
 MOST_ITEMS = 2000
-# What counts as begun and as finished, of the way down an item (`Item.progress`).
-STARTED, FINISHED = 0.02, 0.98
 
 
 @router.get("/items", response=list[ItemOut])

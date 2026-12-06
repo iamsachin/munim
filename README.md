@@ -138,6 +138,15 @@ Munim that is switched off for longer misses what arrived meanwhile.
 
 A native app for iPhone is in [`apps/ios`](apps/ios/README.md). It is not in the App Store: you build it yourself with Xcode and point it at your Munim's address.
 
+## What is kept, and for how long
+
+What Munim fetches from the sources you follow (feeds, Hacker News, YouTube, X) is kept for a
+year from the day it arrived, and then removed, unless you did something with it. Kept for good:
+anything you saved or put on Read later, highlighted, began and did not finish, or asked about;
+anything an answer or a digest names; anything a watch matched. A page you saved by its address
+and an email are never removed unless you remove them. The first upgrade to a version with this
+rule dates everything already held from that day, so nothing goes for a year after it.
+
 ## Upgrade
 
 ```sh

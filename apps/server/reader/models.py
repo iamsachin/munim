@@ -98,6 +98,10 @@ def reply_key(reply: dict[str, Any]) -> str:
     return f"{reply['who']} {reply['at']}"
 
 
+# What counts as begun and as finished, of the way down an item (`Item.progress`).
+STARTED, FINISHED = 0.02, 0.98
+
+
 class Item(models.Model):
     """One thing in the stream: a feed article, or a story from another source."""
 
@@ -115,6 +119,9 @@ class Item(models.Model):
     # The same words as plain text, for search and reading time.
     body = models.TextField(blank=True)
     published_at = models.DateTimeField()
+    # When Munim first held it, which is what its age is counted from (see `reader/old.py`):
+    # a feed added today brings articles published years ago.
+    added_at = models.DateTimeField(default=timezone.now, editable=False)
     # Where it came from, for sources that are not feeds: "612 points", a subreddit, a channel.
     origin = models.CharField(max_length=300, blank=True)
     # A second line beside that, such as "video 18:24". Often empty.
