@@ -14,7 +14,7 @@ import { Cell, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
 import { EMPTY } from './copy';
 import { age, readingTotal, useChangeItem, useItems, useSavePage } from './queries';
 
-const COLS = 'grid-cols-[52px_minmax(0,1fr)_160px_70px_90px_130px]';
+const COLS = 'grid-cols-[20px_minmax(0,1fr)_160px_70px_90px_130px]';
 const META = 'text-meta text-mute';
 
 export function Later() {
@@ -83,7 +83,9 @@ export function Later() {
       </form>
       <Table label="Read later" className="flex min-h-0 flex-1 flex-col">
         <TableHeader className={COLS}>
-          <Th>Source</Th>
+          <Th>
+            <span className="sr-only">Source</span>
+          </Th>
           <Th>Item</Th>
           <Th>From</Th>
           <Th className="text-right">Time</Th>

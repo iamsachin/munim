@@ -39,7 +39,7 @@ const place = (cite: Asked['cites'][number]) =>
   // An item that has since been removed has no number left; the Stream then opens as it is.
   itemPlace(cite.item_id ?? 0, cite.quote, cite.reply);
 
-const COLS = 'grid-cols-[52px_minmax(0,1fr)_72px_36px]';
+const COLS = 'grid-cols-[20px_minmax(0,1fr)_72px_36px]';
 
 /**
  * An answer, as far as it has been written. Each of its lines is a unit, as a paragraph of an
@@ -258,7 +258,9 @@ export function Ask() {
         <div className={cx('flex min-h-0 min-w-0 flex-col', pane.filled && 'hidden')}>
           <Table label="Conversations" className="flex min-h-0 flex-1 flex-col">
             <TableHeader className={COLS}>
-              <Th>Source</Th>
+              <Th>
+                <span className="sr-only">Source</span>
+              </Th>
               <Th>Conversation</Th>
               <Th className="text-right">Messages</Th>
               <Th className="text-right">Age</Th>
