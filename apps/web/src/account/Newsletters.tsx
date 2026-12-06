@@ -4,7 +4,7 @@ import { EMPTY } from '../reader/copy';
 import { age, useBlockSender, useUnsubscribe } from '../reader/queries';
 import { SectionLabel } from '../ui/atoms';
 import { Button } from '../ui/Button';
-import { Modal } from '../ui/Modal';
+import { Confirm } from '../ui/Confirm';
 import { Cell, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
 
 const COLS = 'grid-cols-[minmax(0,1fr)_70px_70px_200px]';
@@ -117,32 +117,19 @@ export function NewslettersPanel({ state, now }: { state: Newsletters; now: numb
 function Unsubscribe({ sender, onClose }: { sender: Sender; onClose: () => void }) {
   const leave = useUnsubscribe();
   return (
-    <Modal label="Unsubscribe" onClose={onClose}>
-      <div className="flex w-full max-w-420 flex-col gap-16 rounded-8 border border-line bg-panel p-16">
-        <h2 className="text-title font-semibold text-pretty">Unsubscribe from {sender.name}?</h2>
-        <p className="text-mute">
-          Munim sends this sender its own one-click unsubscribe request, and blocks it. The emails
-          that have arrived are kept. To subscribe again, do so at the sender.
-        </p>
-        <div role="alert" className="text-ui text-a3 empty:hidden">
-          {leave.isError && !sessionOver(leave.error) ? reason(leave.error) : null}
-        </div>
-        <div className="flex justify-end gap-8">
-          <Button size="md" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            size="md"
-            danger
-            disabled={leave.isPending}
-            onClick={() => {
-              leave.mutate(sender.id, { onSuccess: onClose });
-            }}
-          >
-            Unsubscribe
-          </Button>
-        </div>
-      </div>
-    </Modal>
+    <Confirm
+      label="Unsubscribe"
+      title={`Unsubscribe from ${sender.name}?`}
+      action="Unsubscribe"
+      busy={leave.isPending}
+      error={leave.isError && !sessionOver(leave.error) ? reason(leave.error) : null}
+      onConfirm={() => {
+        leave.mutate(sender.id, { onSuccess: onClose });
+      }}
+      onClose={onClose}
+    >
+      Munim sends this sender its own one-click unsubscribe request, and blocks it. The emails that
+      have arrived are kept. To subscribe again, do so at the sender.
+    </Confirm>
   );
 }

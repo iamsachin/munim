@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { reason, Refused } from '../api/client';
 import { Button } from '../ui/Button';
+import { Field } from '../ui/Field';
 import { focusOnMount, Input } from '../ui/Input';
 import { waitMessage } from './auth';
 
@@ -71,26 +72,30 @@ export function PassphraseForm({
         void send();
       }}
     >
-      <Input
-        ref={focusOnMount}
-        size="lg"
-        type={code ? 'text' : 'password'}
-        inputMode={code ? 'numeric' : undefined}
-        autoComplete={code ? 'one-time-code' : 'current-password'}
-        aria-label={code ? 'Code' : 'Passphrase'}
-        aria-invalid={message !== null}
-        aria-describedby="passphrase-message"
-        placeholder={code ? 'Code' : 'Passphrase'}
-        disabled={waiting}
-        value={value}
-        onChange={(e) => {
-          setValue(e.target.value);
-        }}
-      />
-      <div id="passphrase-message" role="alert" className="text-ui text-a3 empty:hidden">
-        {message}
-      </div>
-      <Button type="submit" variant="primary" disabled={waiting || busy}>
+      <Field
+        label={code ? 'Code' : 'Passphrase'}
+        // A field is as wide as what goes in it: the code is eight digits.
+        className={code ? 'w-160' : undefined}
+        error={message}
+        errorId="passphrase-message"
+      >
+        <Input
+          ref={focusOnMount}
+          size="lg"
+          type={code ? 'text' : 'password'}
+          inputMode={code ? 'numeric' : undefined}
+          autoComplete={code ? 'one-time-code' : 'current-password'}
+          aria-label={code ? 'Code' : 'Passphrase'}
+          aria-invalid={message !== null}
+          aria-describedby="passphrase-message"
+          disabled={waiting}
+          value={value}
+          onChange={(e) => {
+            setValue(e.target.value);
+          }}
+        />
+      </Field>
+      <Button type="submit" variant="primary" className="self-start" disabled={waiting || busy}>
         {submit}
       </Button>
     </form>

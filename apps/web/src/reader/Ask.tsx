@@ -13,6 +13,7 @@ import { Card } from '../ui/Card';
 import { Chip, SuggestChip } from '../ui/Chip';
 import { CitationRow } from '../ui/CitationRow';
 import { cx } from '../ui/cx';
+import { Field } from '../ui/Field';
 import { Input } from '../ui/Input';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { Cell, RowButton, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
@@ -154,24 +155,26 @@ function FollowUp({ about, onAsk }: { about: string; onAsk: (question: string) =
   const [question, setQuestion] = useState('');
   return (
     <form
-      className="flex gap-8"
+      className="flex items-end gap-8"
       onSubmit={(e) => {
         e.preventDefault();
         if (onAsk(question)) setQuestion('');
       }}
     >
-      <Input
-        size="md"
-        tone="ai"
-        className="flex-1"
-        aria-label={`Ask a follow-up to: ${about}`}
-        placeholder="Ask a follow-up"
-        value={question}
-        onChange={(e) => {
-          setQuestion(e.target.value);
-        }}
-      />
-      <Button type="submit">Ask</Button>
+      <Field label="Ask a follow-up" className="flex-1">
+        <Input
+          size="md"
+          tone="ai"
+          aria-label={`Ask a follow-up to: ${about}`}
+          value={question}
+          onChange={(e) => {
+            setQuestion(e.target.value);
+          }}
+        />
+      </Field>
+      <Button type="submit" size="md">
+        Ask
+      </Button>
     </form>
   );
 }
@@ -224,7 +227,7 @@ export function Ask() {
   return (
     <main className="flex min-h-0 flex-1 flex-col">
       <ScreenHeader title="Ask" before={<AiBadge />}>
-        <span className="mr-4 text-ui text-mute">Search in</span>
+        <span className="mr-4 text-ui text-mute">Ask about</span>
         {SCOPES.map((s) => (
           <Chip
             key={s}

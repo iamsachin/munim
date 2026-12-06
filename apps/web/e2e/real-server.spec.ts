@@ -108,14 +108,14 @@ test('a fresh install, from set-up to the admin, against the real server', async
   });
 
   await test.step('revoking the second browser signs it out', async () => {
-    await page.getByRole('button', { name: 'Revoke Firefox on Linux' }).click();
+    await page.getByRole('button', { name: 'Sign out Firefox on Linux' }).click();
     await expect(page.getByText('Firefox on Linux')).toHaveCount(0);
     await other.reload();
     await expect(heading(other, 'Sign in')).toBeVisible();
   });
 
   await test.step('the lock is held by the server, not the page', async () => {
-    await page.getByRole('button', { name: 'Lock', exact: true }).click();
+    await page.getByRole('button', { name: 'Lock now' }).click();
     await expect(heading(page, 'Locked')).toBeVisible();
     await page.reload();
     await expect(heading(page, 'Locked')).toBeVisible();
@@ -173,7 +173,7 @@ test('a fresh install, from set-up to the admin, against the real server', async
     await expect(page.getByText('This device · Active now')).toBeVisible();
 
     forgetWrongPassphrases();
-    await page.getByRole('button', { name: 'Sign out' }).click();
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(heading(page, 'Sign in')).toBeVisible();
     await enter(page, PASSPHRASE, 'Sign in');
     await expect(page.getByRole('alert')).toHaveText('That passphrase is not right.');
@@ -298,7 +298,7 @@ test('a fresh install, from set-up to the admin, against the real server', async
     await thread.getByRole('button', { name: 'Save' }).click();
     await expect(thread.getByRole('button', { name: 'Saved' })).toBeVisible();
     await thread.getByRole('button', { name: 'Read later' }).click();
-    await expect(thread.getByRole('button', { name: 'Queued' })).toBeVisible();
+    await expect(thread.getByRole('button', { name: 'In Read later' })).toBeVisible();
     await expect(thread.getByRole('link', { name: 'Open original' })).toHaveAttribute(
       'href',
       'https://lowtech.example/year',
@@ -313,7 +313,7 @@ test('a fresh install, from set-up to the admin, against the real server', async
 
     await page.goto('/later');
     await expect(page.getByText('1 item · 1 min')).toBeVisible();
-    await page.getByRole('button', { name: /^Done: A year of running/ }).click();
+    await page.getByRole('button', { name: /^Remove from list: A year of running/ }).click();
     await expect(page.getByText('The queue is empty.')).toBeVisible();
     await expect(page.getByRole('link', { name: /^Read later/ })).toHaveText(/0$/);
     await expect(page.getByRole('link', { name: /^Saved/ })).toHaveText(/1$/);

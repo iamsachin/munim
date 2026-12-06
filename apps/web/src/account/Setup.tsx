@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api, reason } from '../api/client';
 import { Button } from '../ui/Button';
+import { Field } from '../ui/Field';
 import { focusOnMount, Input } from '../ui/Input';
 import { AuthCard } from './AuthCard';
 import { MIN_PASSPHRASE, passphraseProblem } from './auth';
@@ -35,44 +36,49 @@ export function Setup() {
         It is the only way into this Munim. There is one owner and no username.
       </p>
       <form
-        className="flex flex-col gap-8"
+        className="flex flex-col gap-16"
         onSubmit={(e) => {
           e.preventDefault();
           void create();
         }}
       >
-        <Input
-          ref={focusOnMount}
-          size="lg"
-          type="password"
-          autoComplete="new-password"
-          aria-label="Passphrase"
-          aria-describedby="setup-rule setup-problem"
-          aria-invalid={problem !== null}
-          placeholder="Passphrase"
-          value={passphrase}
-          onChange={(e) => {
-            setPassphrase(e.target.value);
-          }}
-        />
-        <Input
-          size="lg"
-          type="password"
-          autoComplete="new-password"
-          aria-label="Repeat passphrase"
-          placeholder="Repeat passphrase"
-          value={repeat}
-          onChange={(e) => {
-            setRepeat(e.target.value);
-          }}
-        />
-        <div id="setup-rule" className="text-ui text-mute">
-          At least {MIN_PASSPHRASE} characters. A few unrelated words work well.
-        </div>
-        <div id="setup-problem" role="alert" className="text-ui text-a3 empty:hidden">
-          {problem}
-        </div>
-        <Button type="submit" variant="primary" disabled={busy}>
+        <Field
+          label="Passphrase"
+          hint={
+            <span id="setup-rule">
+              At least {MIN_PASSPHRASE} characters. A few unrelated words work well
+            </span>
+          }
+          error={problem}
+          errorId="setup-problem"
+        >
+          <Input
+            ref={focusOnMount}
+            size="lg"
+            type="password"
+            autoComplete="new-password"
+            aria-label="Passphrase"
+            aria-describedby="setup-rule setup-problem"
+            aria-invalid={problem !== null}
+            value={passphrase}
+            onChange={(e) => {
+              setPassphrase(e.target.value);
+            }}
+          />
+        </Field>
+        <Field label="Repeat passphrase">
+          <Input
+            size="lg"
+            type="password"
+            autoComplete="new-password"
+            aria-label="Repeat passphrase"
+            value={repeat}
+            onChange={(e) => {
+              setRepeat(e.target.value);
+            }}
+          />
+        </Field>
+        <Button type="submit" variant="primary" className="self-start" disabled={busy}>
           Create and open Munim
         </Button>
       </form>

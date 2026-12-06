@@ -7,13 +7,14 @@ import { reason, sessionOver } from '../api/client';
 import { ScreenHeader } from '../shell/ScreenHeader';
 import { SourceTag } from '../ui/atoms';
 import { Button } from '../ui/Button';
+import { Field } from '../ui/Field';
 import { Input } from '../ui/Input';
 import { ErrorState, LoadingRows } from '../ui/States';
 import { Cell, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
 import { EMPTY } from './copy';
 import { age, readingTotal, useChangeItem, useItems, useSavePage } from './queries';
 
-const COLS = 'grid-cols-[52px_minmax(0,1fr)_160px_70px_90px_70px]';
+const COLS = 'grid-cols-[52px_minmax(0,1fr)_160px_70px_90px_130px]';
 const META = 'text-fine text-mute';
 
 export function Later() {
@@ -23,6 +24,7 @@ export function Later() {
   const rows = items.data ?? [];
   const save = useSavePage();
   const [url, setUrl] = useState('');
+  const [missing, setMissing] = useState(false);
   // The last page sent, from here or from the command palette.
   const sent = useMutationState({ filters: { mutationKey: ['page'] } }).at(-1);
   const fetching = sent?.status === 'pending';
@@ -40,6 +42,7 @@ export function Later() {
         className="flex flex-col gap-8 border-b border-rule px-16 py-dn-4"
         onSubmit={(e) => {
           e.preventDefault();
+          setMissing(!url.trim());
           if (url.trim() && !fetching)
             save.mutate(url.trim(), {
               onSuccess: () => {
@@ -48,29 +51,34 @@ export function Later() {
             });
         }}
       >
-        <div className="flex gap-8">
-          <Input
-            size="md"
+        <div className="flex max-w-760 items-end gap-8">
+          <Field
+            label="Page address"
             className="flex-1"
-            aria-label="Page address"
-            placeholder="Page address"
-            value={url}
-            onChange={(e) => {
-              setUrl(e.target.value);
-              setDismissed(sent?.submittedAt ?? 0);
-            }}
-          />
-          <Button type="submit" size="stretch" disabled={fetching}>
+            error={
+              missing ? (
+                'Type the address of the page to save'
+              ) : refused ? (
+                <>
+                  {reason(sent.error)} <span className="text-mute">{String(sent.variables)}</span>
+                </>
+              ) : null
+            }
+          >
+            <Input
+              size="md"
+              aria-label="Page address"
+              value={url}
+              onChange={(e) => {
+                setUrl(e.target.value);
+                setMissing(false);
+                setDismissed(sent?.submittedAt ?? 0);
+              }}
+            />
+          </Field>
+          <Button type="submit" size="md" disabled={fetching}>
             {fetching ? 'Fetching' : 'Save page'}
           </Button>
-        </div>
-        <div role="alert" className="flex gap-8 text-ui text-a3 empty:hidden">
-          {refused && (
-            <>
-              <span>{reason(sent.error)}</span>
-              <span className="truncate text-fine text-mute">{String(sent.variables)}</span>
-            </>
-          )}
         </div>
       </form>
       <Table label="Read later" className="flex min-h-0 flex-1 flex-col">
@@ -103,12 +111,12 @@ export function Later() {
               <Cell className={META}>{item.later_at ? age(item.later_at, now) : ''}</Cell>
               <Cell className="justify-self-end">
                 <Button
-                  aria-label={`Done: ${item.title}`}
+                  aria-label={`Remove from list: ${item.title}`}
                   onClick={() => {
                     change.mutate({ id: item.id, later: false });
                   }}
                 >
-                  Done
+                  Remove from list
                 </Button>
               </Cell>
             </TableRow>

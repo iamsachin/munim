@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { reason, sessionOver, type Watches as Told } from '../api/client';
 import { ScreenHeader } from '../shell/ScreenHeader';
+import { removeLater } from '../shell/Undo';
 import { AiBadge, SectionLabel, SourceTag } from '../ui/atoms';
 import { Button } from '../ui/Button';
+import { Chip } from '../ui/Chip';
+import { Field } from '../ui/Field';
 import { Input } from '../ui/Input';
-import { Select } from '../ui/Select';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { Cell, Table, TableHeader, TableRow, Th } from '../ui/Table';
 import { Toggle } from '../ui/Toggle';
@@ -21,7 +23,7 @@ const KINDS: Record<Kind, { name: string; how: string }> = {
   topic: { name: 'Topic', how: 'Matched by its words, and judged by the Watch model hourly' },
 };
 
-const COLS = 'grid-cols-[minmax(0,1fr)_90px_80px_100px_60px_60px_70px]';
+const COLS = 'grid-cols-[minmax(0,1fr)_90px_80px_100px_60px_70px_120px]';
 const MATCH_COLS = 'grid-cols-[150px_34px_minmax(0,1fr)_40px]';
 const META = 'text-fine text-mute';
 
@@ -39,63 +41,73 @@ export function Watches() {
   const remove = useRemoveWatch();
   const [draft, setDraft] = useState('');
   const [kind, setKind] = useState<Kind>('keyword');
+  const [missing, setMissing] = useState(false);
   // Ages are worked out against one moment, so they do not change while the screen is open.
   const [now] = useState(() => Date.now());
   const failed = [add, set, remove].find((change) => change.isError && !sessionOver(change.error));
 
   return (
     <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <ScreenHeader title="Watches">
-        <form
-          className="ml-auto flex items-center gap-8"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const name = draft.trim();
-            if (!name) return;
-            add.mutate(
-              { name, kind },
-              {
-                onSuccess: () => {
-                  setDraft('');
-                },
+      <ScreenHeader title="Watches" />
+      {/* The screen's own form sits under its title, at the left, where the eye already is. */}
+      <form
+        className="flex flex-col gap-8 border-b border-rule px-16 py-16"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const name = draft.trim();
+          setMissing(!name);
+          if (!name) return;
+          add.mutate(
+            { name, kind },
+            {
+              onSuccess: () => {
+                setDraft('');
               },
-            );
-          }}
-        >
-          <Select
-            aria-label="Kind of watch"
-            title={KINDS[kind].how}
-            value={kind}
-            onChange={(e) => {
-              setKind(e.target.value as Kind);
-            }}
+            },
+          );
+        }}
+      >
+        {/* Three choices are shown, not folded into a menu. */}
+        <div role="group" aria-label="Kind of watch" className="flex gap-4">
+          {Object.entries(KINDS).map(([code, { name }]) => (
+            <Chip
+              key={code}
+              on={kind === code}
+              onClick={() => {
+                setKind(code as Kind);
+              }}
+            >
+              {name}
+            </Chip>
+          ))}
+        </div>
+        <div className="flex items-end gap-8">
+          <Field
+            label="Watch for"
+            hint={KINDS[kind].how}
+            className="w-320"
+            error={missing ? `Type a ${KINDS[kind].name.toLowerCase()} to watch for` : null}
           >
-            {Object.entries(KINDS).map(([code, { name }]) => (
-              <option key={code} value={code}>
-                {name}
-              </option>
-            ))}
-          </Select>
-          <Input
-            className="w-240"
-            aria-label="Keyword, person or topic"
-            placeholder="Keyword, person or topic"
-            value={draft}
-            onChange={(e) => {
-              setDraft(e.target.value);
-            }}
-          />
+            <Input
+              aria-label="Keyword, person or topic"
+              value={draft}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                setMissing(false);
+              }}
+            />
+          </Field>
           <Button type="submit" variant="primary" compact>
             Add watch
           </Button>
-        </form>
-      </ScreenHeader>
+        </div>
+      </form>
       {failed && (
         <div role="alert" className="px-16 pt-8 text-ui text-a3">
           {reason(failed.error)}
         </div>
       )}
-      <Table label="Watches">
+      <Table label="Watches" className="max-w-1200">
         <TableHeader className={COLS}>
           <Th>Watch</Th>
           <Th>Kind</Th>
@@ -149,10 +161,14 @@ export function Watches() {
                 danger
                 aria-label={`Remove watch ${w.name}`}
                 onClick={() => {
-                  remove.mutate(w.id);
+                  removeLater(
+                    `Watch \u201c${w.name}\u201d removed`,
+                    [`watch:${String(w.id)}`],
+                    () => remove.mutateAsync(w.id),
+                  );
                 }}
               >
-                Remove
+                Remove watch
               </Button>
             </Cell>
           </TableRow>

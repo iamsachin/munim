@@ -49,15 +49,20 @@ export function DigestScreen() {
             {k}
           </Chip>
         ))}
-        <span className="ml-auto text-fine text-mute">Daily at 7:00 · Weekly on Sunday</span>
         {digests.data && (
-          <Toggle
-            label="Write digests"
-            on={digests.data.on}
-            onChange={(on) => {
-              set.mutate(on);
-            }}
-          />
+          <label className="ml-16 flex items-center gap-8">
+            <Toggle
+              label="Write digests"
+              on={digests.data.on}
+              onChange={(on) => {
+                set.mutate(on);
+              }}
+            />
+            <span>
+              <span className="font-semibold">Write digests</span>{' '}
+              <span className="text-mute">Daily at 7:00, weekly on Sunday</span>
+            </span>
+          </label>
         )}
       </ScreenHeader>
       {/* The words keep a width that is easy to read; the sections stand two abreast where

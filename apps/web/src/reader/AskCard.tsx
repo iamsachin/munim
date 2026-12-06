@@ -4,6 +4,7 @@ import { AiBadge } from '../ui/atoms';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { SuggestChip } from '../ui/Chip';
+import { Field } from '../ui/Field';
 import { Input } from '../ui/Input';
 import { useAsk } from './queries';
 import { useReader } from './store';
@@ -31,25 +32,25 @@ export function AskCard({ what, item }: { what: 'thread' | 'article'; item: numb
         Ask
       </div>
       <form
-        className="flex gap-8"
+        className="flex items-end gap-8"
         onSubmit={(e) => {
           e.preventDefault();
           send(question);
         }}
       >
-        <Input
-          id="item-ask"
-          size="md"
-          tone="ai"
-          className="flex-1"
-          aria-label={`Ask about this ${what}`}
-          placeholder={`Ask about this ${what}`}
-          value={question}
-          onChange={(e) => {
-            setQuestion(e.target.value);
-          }}
-        />
-        <Button type="submit" variant="accent">
+        <Field label={`Ask about this ${what}`} className="flex-1">
+          <Input
+            id="item-ask"
+            size="md"
+            tone="ai"
+            aria-label={`Ask about this ${what}`}
+            value={question}
+            onChange={(e) => {
+              setQuestion(e.target.value);
+            }}
+          />
+        </Field>
+        <Button type="submit" variant="accent" className="min-h-28 self-end">
           Ask
         </Button>
       </form>

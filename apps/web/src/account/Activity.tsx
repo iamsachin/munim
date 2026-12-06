@@ -57,7 +57,7 @@ export function Activity() {
           What Munim fetched in the last 30 days: one line for each run.
         </span>
       </div>
-      <Table label="Activity">
+      <Table label="Activity" className="max-w-1200">
         <TableHeader className={COLS}>
           <Th>
             <span className="sr-only">Source</span>

@@ -6,6 +6,8 @@ import { ScreenHeader } from '../shell/ScreenHeader';
 import { AiBadge, SectionLabel, StatusDot } from '../ui/atoms';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
+import { Confirm } from '../ui/Confirm';
+import { Field, Wrong } from '../ui/Field';
 import { focusOnMount, Input } from '../ui/Input';
 import { Select } from '../ui/Select';
 import { ErrorState, LoadingRows } from '../ui/States';
@@ -26,7 +28,7 @@ import {
 
 const KEY_COLS = 'grid-cols-[130px_minmax(0,1fr)_120px_200px]';
 const MODEL_COLS = 'grid-cols-[minmax(0,1fr)_240px_90px]';
-const PRICE_COLS = 'grid-cols-[minmax(0,1fr)_150px_150px_70px]';
+const PRICE_COLS = 'grid-cols-[minmax(0,1fr)_190px_190px_100px]';
 const USAGE_COLS = 'grid-cols-[minmax(0,1fr)_170px_80px_100px_100px_80px]';
 const META = 'text-fine text-mute';
 const HEADING = 'px-16 pt-16 pb-8';
@@ -34,6 +36,9 @@ const HEADING = 'px-16 pt-16 pb-8';
 export function AiSettings() {
   const [editing, setEditing] = useState<Provider | null>(null);
   const [pasted, setPasted] = useState('');
+  const [missing, setMissing] = useState(false);
+  // Removing a key switches off what runs on it, and the key has to be pasted again: it asks.
+  const [removing, setRemoving] = useState<Provider | null>(null);
   // What is being typed as the limit; null while the field shows what the server holds.
   const [limitText, setLimitText] = useState<string | null>(null);
   const [period, setPeriod] = useState<Period>('this');
@@ -120,7 +125,7 @@ export function AiSettings() {
       <p className="px-16 pb-8 text-ui text-mute">
         A key is sealed before it is stored. Only its last four characters come back to this screen.
       </p>
-      <Table label="Providers">
+      <Table label="Providers" className="max-w-1200">
         <TableHeader className={KEY_COLS}>
           <Th>Provider</Th>
           <Th>Key</Th>
@@ -146,25 +151,35 @@ export function AiSettings() {
                     id={form}
                     onSubmit={(e) => {
                       e.preventDefault();
+                      setMissing(!pasted.trim());
                       if (pasted.trim()) save.mutate({ provider: p, key: pasted });
                     }}
                   >
-                    <Input
-                      ref={focusOnMount}
-                      type="password"
-                      autoComplete="off"
-                      className="w-full max-w-360"
-                      aria-label={`${name} API key`}
-                      placeholder="Paste key"
-                      value={pasted}
-                      onChange={(e) => {
-                        setPasted(e.target.value);
-                      }}
-                    />
-                    {/* Why it was not saved: the provider could not be asked, or it is no key. */}
-                    <div role="alert" className="pt-4 text-ui text-a3 empty:hidden">
-                      {save.isError && !sessionOver(save.error) ? reason(save.error) : null}
-                    </div>
+                    {/* Why it was not saved: nothing was pasted, the provider could not be
+                        asked, or it is no key. */}
+                    <Field
+                      label="API key"
+                      className="max-w-360"
+                      error={
+                        missing
+                          ? 'Paste the key'
+                          : save.isError && !sessionOver(save.error)
+                            ? reason(save.error)
+                            : null
+                      }
+                    >
+                      <Input
+                        ref={focusOnMount}
+                        type="password"
+                        autoComplete="off"
+                        aria-label={`${name} API key`}
+                        value={pasted}
+                        onChange={(e) => {
+                          setPasted(e.target.value);
+                          setMissing(false);
+                        }}
+                      />
+                    </Field>
                   </form>
                 ) : (
                   <span className="text-ui text-mute">
@@ -180,7 +195,7 @@ export function AiSettings() {
                 {editing === p ? (
                   <>
                     <Button type="submit" form={form} size="md" disabled={save.isPending}>
-                      Save
+                      Save key
                     </Button>
                     <Button size="md" onClick={stopEditing}>
                       Cancel
@@ -193,6 +208,7 @@ export function AiSettings() {
                       aria-label={`${key ? 'Replace' : 'Add'} key for ${name}`}
                       onClick={() => {
                         setPasted('');
+                        setMissing(false);
                         save.reset();
                         setEditing(p);
                       }}
@@ -206,7 +222,8 @@ export function AiSettings() {
                         aria-label={`Remove key for ${name}`}
                         disabled={remove.isPending}
                         onClick={() => {
-                          remove.mutate(p);
+                          remove.reset();
+                          setRemoving(p);
                         }}
                       >
                         Remove key
@@ -219,11 +236,33 @@ export function AiSettings() {
           );
         })}
       </Table>
+      {removing && (
+        <Confirm
+          label="Remove key"
+          title={`Remove the ${PROVIDERS[removing].name} key?`}
+          action="Remove key"
+          busy={remove.isPending}
+          error={remove.isError && !sessionOver(remove.error) ? reason(remove.error) : null}
+          onConfirm={() => {
+            remove.mutate(removing, {
+              onSuccess: () => {
+                setRemoving(null);
+              },
+            });
+          }}
+          onClose={() => {
+            setRemoving(null);
+          }}
+        >
+          Whatever runs on a {PROVIDERS[removing].name} model is switched off until you choose
+          another. To use it again you paste the key again.
+        </Confirm>
+      )}
 
       <SectionLabel as="h2" className={HEADING}>
         Models
       </SectionLabel>
-      <Table label="Models">
+      <Table label="Models" className="max-w-1200">
         <TableHeader className={MODEL_COLS}>
           <Th>Feature</Th>
           <Th>Model</Th>
@@ -297,7 +336,7 @@ export function AiSettings() {
         million tokens for each model in use, from its provider&apos;s pricing page. A model without
         a price still runs, but its cost is not counted and the limit cannot stop it.
       </p>
-      <Table label="Prices">
+      <Table label="Prices" className="max-w-1200">
         <TableHeader className={PRICE_COLS}>
           <Th>Model</Th>
           <Th>Input, per 1M tokens</Th>
@@ -393,7 +432,7 @@ export function AiSettings() {
           </Chip>
         ))}
       </div>
-      <Table label="Usage">
+      <Table label="Usage" className="max-w-1200">
         <TableHeader className={USAGE_COLS}>
           <Th>Feature</Th>
           <Th>Model</Th>
@@ -458,6 +497,7 @@ function PriceRow({
   const queries = useQueryClient();
   const [input, setInput] = useState(saved ? String(saved.input) : '');
   const [output, setOutput] = useState(saved ? String(saved.output) : '');
+  const [tried, setTried] = useState(false);
   const save = useMutation({
     mutationFn: api.setAiPrice,
     onSuccess: () => queries.invalidateQueries({ queryKey: ['ai-prices'] }),
@@ -481,6 +521,7 @@ function PriceRow({
         value={value}
         onChange={(e) => {
           set(e.target.value);
+          setTried(false);
         }}
       />
     </div>
@@ -490,8 +531,10 @@ function PriceRow({
       <Cell>
         <form
           id={form}
+          noValidate
           onSubmit={(e) => {
             e.preventDefault();
+            setTried(true);
             if (ready) {
               save.mutate({ provider, model, input: Number(input), output: Number(output) });
             }
@@ -500,9 +543,13 @@ function PriceRow({
         <div className="truncate text-ui">{model}</div>
         <div className="text-ui text-mute">{PROVIDERS[provider].name}</div>
         {!saved && <div className="text-ui text-a3">No price, so its cost is not counted.</div>}
-        <div role="alert" className="text-ui text-a3 empty:hidden">
-          {save.isError && !sessionOver(save.error) ? reason(save.error) : null}
-        </div>
+        <Wrong>
+          {tried && !(isAmount(input) && isAmount(output))
+            ? 'Type both prices, as numbers of 0 or more'
+            : save.isError && !sessionOver(save.error)
+              ? reason(save.error)
+              : null}
+        </Wrong>
       </Cell>
       <Cell>{field('Input', input, setInput)}</Cell>
       <Cell>{field('Output', output, setOutput)}</Cell>
@@ -512,9 +559,9 @@ function PriceRow({
           form={form}
           size="md"
           aria-label={`Save price of ${model}`}
-          disabled={!ready || save.isPending}
+          disabled={save.isPending}
         >
-          Save
+          Save price
         </Button>
       </Cell>
     </TableRow>

@@ -139,11 +139,11 @@ test('an item already in the read-later queue shows as queued, and can be taken 
 }) => {
   await open(page, '/stream');
   await page.getByRole('button', { name: /^Notes on end-to-end encryption/ }).click();
-  const queued = page.getByRole('button', { name: 'Queued' });
+  const queued = page.getByRole('button', { name: 'In Read later' });
   await expect(queued).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('link', { name: /^Read later/ })).toHaveText(/5$/);
   await queued.click();
-  await expect(page.getByRole('button', { name: 'Read later' })).toHaveAttribute(
+  await expect(page.getByRole('button', { name: 'Read later', exact: true })).toHaveAttribute(
     'aria-pressed',
     'false',
   );
@@ -184,7 +184,7 @@ test('stream: selecting, saving and queueing update the thread and the counts', 
   await expect(page.getByRole('link', { name: /^Saved/ })).toHaveText(/9$/);
 
   await thread.getByRole('button', { name: 'Read later' }).click();
-  await expect(thread.getByRole('button', { name: 'Queued' })).toBeVisible();
+  await expect(thread.getByRole('button', { name: 'In Read later' })).toBeVisible();
   await expect(page.getByRole('link', { name: /^Read later/ })).toHaveText(/6$/);
 });
 
@@ -769,6 +769,10 @@ test('ask: a question that cannot be sent says so, and one with no model says wh
   await unfold(page, 'Settings');
   await page.getByRole('link', { name: 'AI', exact: true }).click();
   await page.getByRole('button', { name: 'Remove key for OpenAI' }).click();
+  await page
+    .getByRole('dialog', { name: 'Remove key' })
+    .getByRole('button', { name: 'Remove key' })
+    .click();
   await page.getByRole('search').getByRole('button', { name: 'Ask' }).click();
   const bar = page.getByRole('search').getByLabel('Ask', { exact: true });
   await bar.fill('Anything new?');
@@ -940,19 +944,24 @@ test('ai: a new key makes that provider selectable; removing a key switches its 
   await expect(sonnet).toContainText('No price, so its cost is not counted.');
   await expect(prices.getByRole('row').filter({ hasText: 'gpt-5.5' })).toHaveCount(0);
   await expect(page).toHaveScreenshot('ai-price-missing-dark.png');
+  // The button is always live: pressed with a price missing or wrong, it says so.
   const save = page.getByRole('button', { name: 'Save price of claude-sonnet-5-5' });
-  await expect(save).toBeDisabled();
+  await save.click();
+  await expect(sonnet.getByRole('alert')).toHaveText('Type both prices, as numbers of 0 or more');
   await sonnet.getByLabel(/^Input price/).fill('3');
   await sonnet.getByLabel(/^Output price/).fill('-15');
-  await expect(save).toBeDisabled();
+  await save.click();
+  await expect(sonnet.getByRole('alert')).toHaveText('Type both prices, as numbers of 0 or more');
   await sonnet.getByLabel(/^Output price/).fill('15');
   await sonnet.getByLabel(/^Output price/).press('Enter');
   await expect(sonnet).not.toContainText('No price');
   await expect(sonnet.getByLabel(/^Input price/)).toHaveValue('3');
-  // Nothing to save until it is changed again.
-  await expect(save).toBeDisabled();
 
+  // Removing a key asks first, and says what it switches off.
   await page.getByRole('button', { name: 'Remove key for OpenAI' }).click();
+  const asked = page.getByRole('dialog', { name: 'Remove key' });
+  await expect(asked).toContainText('is switched off until you choose another');
+  await asked.getByRole('button', { name: 'Remove key' }).click();
   await expect(page.getByLabel('Model for Digest')).toHaveValue('');
   await expect(page.getByText('No model chosen, so this is off.')).toHaveCount(2);
   await expect(askModel).toHaveValue('anthropic/claude-sonnet-5-5');
@@ -974,11 +983,11 @@ test('ai: a rejected key is reported and Cancel leaves things alone', async ({ p
   await page.getByRole('button', { name: 'Replace key for OpenAI' }).click();
   // Too short to be a key at all: it is not saved, and the row says why.
   await page.getByLabel('OpenAI API key').fill('short');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Save key' }).click();
   await expect(page.getByRole('alert')).toHaveText('That is too short to be an API key.');
   // Long enough to ask the provider, which rejects it: it is saved, marked as rejected.
   await page.getByLabel('OpenAI API key').fill('sk-too-short');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Save key' }).click();
   await expect(providers(page).filter({ hasText: 'OpenAI' })).toContainText('Key rejected');
   await expect(page.getByLabel('Model for Ask')).toBeDisabled();
   await expect(page).toHaveScreenshot('ai-no-working-key-dark.png');
@@ -1000,7 +1009,7 @@ test('ai: if the provider cannot be asked, the key is not saved and the row says
   );
   await page.getByRole('button', { name: 'Add key for Anthropic' }).click();
   await page.getByLabel('Anthropic API key').fill('sk-ant-0123456789abcdefWXYZ');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Save key' }).click();
   await expect(page.getByRole('alert')).toHaveText(
     'Anthropic could not be reached, so the key was not checked.',
   );
@@ -1022,7 +1031,7 @@ test('ai: a change made after the session has locked brings up the lock screen',
   await page.getByRole('button', { name: 'Add key for Anthropic' }).click();
   await page.getByLabel('Anthropic API key').fill('sk-ant-0123456789abcdefWXYZ');
   server.lockNow();
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Save key' }).click();
   await expect(page.getByRole('heading', { name: 'Locked' })).toBeVisible();
 
   // Unlocked, the screen does not blame the key: nothing was wrong with it.
@@ -1030,7 +1039,7 @@ test('ai: a change made after the session has locked brings up the lock screen',
   await page.getByRole('button', { name: 'Unlock' }).click();
   await expect(page.getByRole('heading', { name: 'Locked' })).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Save key' }).click();
   await expect(providers(page).filter({ hasText: 'Anthropic' })).toContainText('Connected');
 });
 
@@ -1103,7 +1112,7 @@ test('ai: usage can be viewed for last month', async ({ page }) => {
 test('read later: Done removes the row and updates the totals', async ({ page }) => {
   await open(page, '/later');
   await expect(page.getByText('5 items · 1 h 22 min')).toBeVisible();
-  await page.getByRole('button', { name: /^Done: Kiln firing schedules/ }).click();
+  await page.getByRole('button', { name: /^Remove from list: Kiln firing schedules/ }).click();
   await expect(page.getByText('4 items · 40 min')).toBeVisible();
   await expect(page.getByRole('link', { name: /^Read later/ })).toHaveText(/4$/);
 });
@@ -1115,7 +1124,10 @@ test('watches: add one of a kind, refuse a duplicate, switch one off, remove one
   const table = page.getByRole('table', { name: 'Watches' });
   const field = page.getByLabel('Keyword, person or topic');
   // A topic is judged by a model, and is marked as such.
-  await page.getByLabel('Kind of watch').selectOption('topic');
+  await page
+    .getByRole('group', { name: 'Kind of watch' })
+    .getByRole('button', { name: 'Topic' })
+    .click();
   await field.fill('sqlite');
   await field.press('Enter');
   await expect(table.getByRole('row')).toHaveCount(7);
@@ -1141,7 +1153,14 @@ test('watches: add one of a kind, refuse a duplicate, switch one off, remove one
   // A switched-off watch is dimmed but must stay readable.
   expect(await axeFailures(page)).toEqual([]);
 
+  // Removed at once, with Undo offered; left alone for ten seconds it is gone for good.
   await page.getByRole('button', { name: 'Remove watch kiln' }).click();
+  await expect(table.getByRole('row')).toHaveCount(6);
+  const notice = page.getByRole('status').filter({ hasText: 'removed' });
+  await notice.getByRole('button', { name: 'Undo' }).click();
+  await expect(table.getByRole('row')).toHaveCount(7);
+  await page.getByRole('button', { name: 'Remove watch kiln' }).click();
+  await page.clock.runFor(11_000);
   await expect(table.getByRole('row')).toHaveCount(6);
   await expect(page.getByRole('link', { name: /^Watches/ })).toHaveText(/8$/);
 
@@ -1405,7 +1424,7 @@ test('connections: only sources Munim reads are listed, and feeds show their rea
   await page.getByRole('link', { name: 'Manage feeds' }).click();
   await expect(page).toHaveURL(/\/rss$/);
   await page.getByLabel('Feed URL').fill('https://feeds.example/new.xml');
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Add feed' }).click();
   await expect(page.getByRole('button', { name: /^Example Feed/ })).toBeVisible();
   await unfold(page, 'Settings');
   await page.getByRole('link', { name: 'Connections' }).click();
@@ -1451,7 +1470,11 @@ test('x: a token is pasted in under Connections, and a watch is then switched on
   // Disconnected, the token is forgotten.
   await unfold(page, 'Settings');
   await page.getByRole('link', { name: 'Connections', exact: true }).click();
+  // It asks first, and says what is lost.
   await page.getByRole('button', { name: 'Disconnect X' }).click();
+  const asked = page.getByRole('dialog', { name: 'Disconnect X' });
+  await expect(asked).toContainText('forgets the token');
+  await asked.getByRole('button', { name: 'Disconnect X' }).click();
   await expect(row).toContainText('Not set up');
 });
 
@@ -1465,7 +1488,14 @@ test('connections: YouTube is disconnected, and can be connected again with one 
   await expect(row).toContainText('Connected');
   await expect(page.getByRole('region', { name: 'YouTube setup' })).toHaveCount(0);
 
+  // It asks first: backing out leaves it connected, and saying yes disconnects it.
   await page.getByRole('button', { name: 'Disconnect YouTube' }).click();
+  const asked = page.getByRole('dialog', { name: 'Disconnect YouTube' });
+  await expect(asked).toContainText('forgets the sign-in');
+  await asked.getByRole('button', { name: 'Cancel' }).click();
+  await expect(row).toContainText('Connected');
+  await page.getByRole('button', { name: 'Disconnect YouTube' }).click();
+  await asked.getByRole('button', { name: 'Disconnect YouTube' }).click();
   await expect(row).toContainText('Ready to connect');
   await expect(row).toContainText('Disconnected');
   // The client ID and secret stay, so connecting again is a link to Google's sign-in.
@@ -1756,10 +1786,10 @@ test('sign-in by email: the settings say so, there is no lock, and deleting ever
   await expect(
     page.getByText('You sign in with a code sent to the owner', { exact: false }),
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Lock', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Lock now' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Change' })).toHaveCount(0);
   // Signing a device out is how it is closed.
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: /^Stream/ })).toHaveText(/22$/);
   await expect(page).toHaveScreenshot('settings-email-sign-in-dark.png');
   expect(await axeFailures(page)).toEqual([]);
@@ -1795,7 +1825,7 @@ test("sign-in on an install with no mail: the code is in the server's log, and t
   await expect(
     page.getByText('You sign in with a code that Munim writes to its own log', { exact: false }),
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Lock', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Lock now' })).toHaveCount(0);
 });
 
 test('idle lock: with nothing touched for the chosen time the screen locks itself', async ({
@@ -1852,7 +1882,7 @@ for (const theme of ['Dark', 'Light']) {
     page,
   }) => {
     await open(page, '/settings', theme);
-    await page.getByRole('button', { name: 'Lock', exact: true }).click();
+    await page.getByRole('button', { name: 'Lock now' }).click();
     await expect(page.getByRole('heading', { name: 'Locked' })).toBeVisible();
     // The app underneath is inert: not clickable, not focusable, not read aloud.
     const app = page.locator('div[inert]');
@@ -1880,7 +1910,7 @@ for (const theme of ['Dark', 'Light']) {
 
 test('lock: signing out from the lock screen leaves the app', async ({ page }) => {
   await open(page, '/settings');
-  await page.getByRole('button', { name: 'Lock', exact: true }).click();
+  await page.getByRole('button', { name: 'Lock now' }).click();
   // The settings screen underneath has a Sign out of its own; this is the lock screen's.
   await page
     .locator('section', { has: page.getByRole('heading', { name: 'Locked' }) })
@@ -1938,10 +1968,10 @@ test('settings: revoking a device removes it; signing out leaves the app', async
   await open(page, '/settings');
   await expect(page.getByText('This device · Active now')).toBeVisible();
   await expect(page.getByText('2 hours ago')).toBeVisible();
-  await page.getByRole('button', { name: 'Revoke Safari on iPhone' }).click();
+  await page.getByRole('button', { name: 'Sign out Safari on iPhone' }).click();
   await expect(page.getByText('Safari on iPhone')).toHaveCount(0);
   await expect(page.getByText('Firefox on Linux')).toBeVisible();
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
 
@@ -2046,7 +2076,7 @@ test('keyboard: no shortcut acts behind a dialog or the lock screen', async ({ p
 
   await page.keyboard.press('g');
   await page.keyboard.press(',');
-  await page.getByRole('button', { name: 'Lock', exact: true }).click();
+  await page.getByRole('button', { name: 'Lock now' }).click();
   await page.getByLabel('Passphrase').blur();
   await page.keyboard.press('g');
   await page.keyboard.press('s');

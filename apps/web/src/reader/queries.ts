@@ -342,12 +342,19 @@ const SCOPE_CODES = {
  * The watches and the latest items that matched them. On the Watches screen they are looked for
  * again every so often (`fresh`): a topic is judged by the worker, some moments after it is added.
  */
-export const useWatches = (fresh = false) =>
-  useQuery({
+export const useWatches = (fresh = false) => {
+  const hidden = useHidden();
+  return useQuery({
     queryKey: ['watches'],
     queryFn: api.watches,
     refetchInterval: fresh ? 15_000 : false,
+    // A watch just removed, which Undo can still bring back, is already out of the list.
+    select: (told) =>
+      hidden.size
+        ? { ...told, watches: told.watches.filter((w) => !hidden.has(`watch:${String(w.id)}`)) }
+        : told,
   });
+};
 
 /** What changes when a watch is added, switched or removed: the watches, and the sidebar's count. */
 function useWatchChange<In>(mutationFn: (input: In) => Promise<Watches>) {

@@ -5,6 +5,7 @@ import { ScreenHeader } from '../shell/ScreenHeader';
 import { AiBadge, Highlight, SourceTag } from '../ui/atoms';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
+import { Field } from '../ui/Field';
 import { focusOnMount, Input } from '../ui/Input';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { EMPTY } from './copy';
@@ -42,29 +43,29 @@ export function Highlights() {
               </div>
               {editing === key ? (
                 <form
-                  className="flex gap-8"
+                  className="flex items-end gap-8"
                   onSubmit={(e) => {
                     e.preventDefault();
                     setNoteOf.mutate({ id: h.id, note });
                     setEditing(null);
                   }}
                 >
-                  <Input
-                    ref={focusOnMount}
-                    size="md"
-                    className="flex-1"
-                    aria-label="Note"
-                    placeholder="Note"
-                    value={note}
-                    onChange={(e) => {
-                      setNote(e.target.value);
-                    }}
-                  />
-                  <Button type="submit" size="stretch">
+                  <Field label="Note" className="flex-1">
+                    <Input
+                      ref={focusOnMount}
+                      size="md"
+                      aria-label="Note"
+                      value={note}
+                      onChange={(e) => {
+                        setNote(e.target.value);
+                      }}
+                    />
+                  </Field>
+                  <Button type="submit" size="md">
                     Save note
                   </Button>
                   <Button
-                    size="stretch"
+                    size="md"
                     onClick={() => {
                       setEditing(null);
                     }}

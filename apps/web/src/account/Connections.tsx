@@ -14,11 +14,13 @@ import {
 } from '../reader/queries';
 import { SectionLabel, SourceTag, StatusDot } from '../ui/atoms';
 import { Button, buttonClass } from '../ui/Button';
+import { Confirm } from '../ui/Confirm';
+import { Field, Wrong } from '../ui/Field';
 import { Input } from '../ui/Input';
 import { Cell, Table, TableHeader, TableRow, Th } from '../ui/Table';
 import { NewslettersPanel } from './Newsletters';
 
-const COLS = 'grid-cols-[34px_110px_minmax(80px,1fr)_minmax(0,150px)_90px_110px_100px]';
+const COLS = 'grid-cols-[34px_110px_minmax(80px,1fr)_minmax(0,130px)_90px_110px_190px]';
 
 /** Every row is what the server says. A source Munim cannot read says so, and why. */
 export function Connections() {
@@ -34,6 +36,8 @@ export function Connections() {
   const [settingUpX, setSettingUpX] = useState(false);
   const newsletters = useNewsletters();
   const [managing, setManaging] = useState(false);
+  // Disconnecting loses a sign-in or a token that takes real work to give again: it asks first.
+  const [asking, setAsking] = useState<'youtube' | 'x' | null>(null);
   const disconnect = useMutation({
     mutationFn: api.disconnectYouTube,
     onSuccess: (state) => {
@@ -84,7 +88,7 @@ export function Connections() {
           Sign-ins to sources are sealed on the server and never sent to the browser.
         </span>
       </div>
-      <Table label="Connections">
+      <Table label="Connections" className="max-w-1200">
         <TableHeader className={COLS}>
           <Th>
             <span className="sr-only">Code</span>
@@ -125,7 +129,7 @@ export function Connections() {
                 setHackerNews.mutate(!hn?.enabled);
               }}
             >
-              {hn?.enabled ? 'Disconnect' : 'Connect'}
+              {hn?.enabled ? 'Disconnect' : 'Connect'} Hacker News
             </Button>
           </Cell>
         </TableRow>
@@ -156,10 +160,11 @@ export function Connections() {
                 aria-label="Disconnect YouTube"
                 disabled={disconnect.isPending}
                 onClick={() => {
-                  disconnect.mutate();
+                  disconnect.reset();
+                  setAsking('youtube');
                 }}
               >
-                Disconnect
+                Disconnect YouTube
               </Button>
             ) : yt?.configured && yt.redirect_ok ? (
               // A link, not a call: the browser itself goes to Google and comes back.
@@ -168,7 +173,7 @@ export function Connections() {
                 aria-label="Connect YouTube"
                 className={buttonClass({ size: 'md' })}
               >
-                Connect
+                Connect YouTube
               </a>
             ) : (
               <Button
@@ -180,7 +185,7 @@ export function Connections() {
                   setSettingUp(true);
                 }}
               >
-                Set up
+                Set up YouTube
               </Button>
             )}
           </Cell>
@@ -218,7 +223,7 @@ export function Connections() {
           </Cell>
           <Cell className="justify-self-end">
             <Link to="/rss" aria-label="Manage feeds" className={buttonClass({ size: 'md' })}>
-              Manage
+              Manage feeds
             </Link>
           </Cell>
         </TableRow>
@@ -269,7 +274,7 @@ export function Connections() {
                 setManaging(!managing);
               }}
             >
-              {newsletters.data?.set_up ? 'Manage' : 'Set up'}
+              {newsletters.data?.set_up ? 'Manage newsletters' : 'Set up newsletters'}
             </Button>
           </Cell>
         </TableRow>
@@ -309,10 +314,11 @@ export function Connections() {
                 aria-label="Disconnect X"
                 disabled={forgetX.isPending}
                 onClick={() => {
-                  forgetX.mutate(undefined);
+                  forgetX.reset();
+                  setAsking('x');
                 }}
               >
-                Disconnect
+                Disconnect X
               </Button>
             ) : (
               <Button
@@ -324,12 +330,58 @@ export function Connections() {
                   setSettingUpX(true);
                 }}
               >
-                Set up
+                Set up X
               </Button>
             )}
           </Cell>
         </TableRow>
       </Table>
+      {asking === 'youtube' && (
+        <Confirm
+          label="Disconnect YouTube"
+          title="Disconnect YouTube?"
+          action="Disconnect YouTube"
+          busy={disconnect.isPending}
+          error={
+            disconnect.isError && !sessionOver(disconnect.error) ? reason(disconnect.error) : null
+          }
+          onConfirm={() => {
+            disconnect.mutate(undefined, {
+              onSuccess: () => {
+                setAsking(null);
+              },
+            });
+          }}
+          onClose={() => {
+            setAsking(null);
+          }}
+        >
+          Munim stops reading your subscriptions and forgets the sign-in. To connect again you sign
+          in to Google again.
+        </Confirm>
+      )}
+      {asking === 'x' && (
+        <Confirm
+          label="Disconnect X"
+          title="Disconnect X?"
+          action="Disconnect X"
+          busy={forgetX.isPending}
+          error={forgetX.isError && !sessionOver(forgetX.error) ? reason(forgetX.error) : null}
+          onConfirm={() => {
+            forgetX.mutate(undefined, {
+              onSuccess: () => {
+                setAsking(null);
+              },
+            });
+          }}
+          onClose={() => {
+            setAsking(null);
+          }}
+        >
+          Munim forgets the token and stops searching X for your watches. To connect again you paste
+          the token again.
+        </Confirm>
+      )}
       {/* What is not built has no row and no button that cannot be pressed: it is said in words. */}
       <p className="px-16 py-16 text-ui text-mute">
         Calendar, Mail and Budget are planned and not built yet
@@ -373,6 +425,7 @@ function XSetup({
   onClose: () => void;
 }) {
   const [token, setToken] = useState('');
+  const [missing, setMissing] = useState(false);
   const save = useSetXToken();
 
   return (
@@ -393,9 +446,10 @@ function XSetup({
             not sent to an AI model.
           </p>
           <form
-            className="flex gap-8"
+            className="flex flex-col gap-16"
             onSubmit={(e) => {
               e.preventDefault();
+              setMissing(!token.trim());
               if (!token.trim() || save.isPending) return;
               save.mutate(token.trim(), {
                 onSuccess: () => {
@@ -405,28 +459,38 @@ function XSetup({
               });
             }}
           >
-            <Input
-              size="md"
-              type="password"
-              autoComplete="off"
-              className="flex-1"
-              aria-label="X Bearer Token"
-              placeholder="Bearer Token"
-              value={token}
-              onChange={(e) => {
-                setToken(e.target.value);
-              }}
-            />
-            <Button type="submit" size="stretch" disabled={save.isPending}>
-              Save
-            </Button>
-            <Button size="stretch" onClick={onClose}>
-              Cancel
-            </Button>
+            <Field
+              label="Bearer Token"
+              hint="From your app in X\u2019s developer console"
+              error={
+                missing
+                  ? 'Paste the Bearer Token'
+                  : save.isError && !sessionOver(save.error)
+                    ? reason(save.error)
+                    : null
+              }
+            >
+              <Input
+                size="md"
+                type="password"
+                autoComplete="off"
+                aria-label="X Bearer Token"
+                value={token}
+                onChange={(e) => {
+                  setToken(e.target.value);
+                  setMissing(false);
+                }}
+              />
+            </Field>
+            <div className="flex gap-8">
+              <Button type="submit" size="md" disabled={save.isPending}>
+                Save token
+              </Button>
+              <Button size="md" onClick={onClose}>
+                Cancel
+              </Button>
+            </div>
           </form>
-          <div role="alert" className="text-ui text-a3 empty:hidden">
-            {save.isError && !sessionOver(save.error) ? reason(save.error) : null}
-          </div>
         </>
       )}
     </section>
@@ -450,6 +514,7 @@ function YouTubeSetup({
   const queries = useQueryClient();
   const [id, setId] = useState('');
   const [secret, setSecret] = useState('');
+  const [missing, setMissing] = useState(false);
   const save = useMutation({
     mutationFn: api.setYouTubeCredentials,
     onSuccess: (saved) => {
@@ -486,50 +551,59 @@ function YouTubeSetup({
           )}
           {entering ? (
             <form
-              className="flex gap-8"
+              className="flex max-w-420 flex-col gap-16"
               onSubmit={(e) => {
                 e.preventDefault();
+                setMissing(!id.trim() || !secret.trim());
                 if (id.trim() && secret.trim() && !save.isPending) {
                   save.mutate({ client_id: id, client_secret: secret });
                 }
               }}
             >
-              <Input
-                size="md"
-                className="flex-1"
-                aria-label="Client ID"
-                placeholder="Client ID"
-                autoComplete="off"
-                value={id}
-                onChange={(e) => {
-                  setId(e.target.value);
-                }}
-              />
-              <Input
-                size="md"
-                type="password"
-                className="flex-1"
-                aria-label="Client secret"
-                placeholder="Client secret"
-                autoComplete="off"
-                value={secret}
-                onChange={(e) => {
-                  setSecret(e.target.value);
-                }}
-              />
-              <Button type="submit" size="stretch" disabled={save.isPending}>
-                Save
-              </Button>
-              <Button size="stretch" onClick={onClose}>
-                Cancel
-              </Button>
+              <Wrong>
+                {missing
+                  ? 'Paste both the client ID and the client secret'
+                  : save.isError && !sessionOver(save.error)
+                    ? reason(save.error)
+                    : null}
+              </Wrong>
+              <Field label="Client ID">
+                <Input
+                  size="md"
+                  aria-label="Client ID"
+                  autoComplete="off"
+                  value={id}
+                  onChange={(e) => {
+                    setId(e.target.value);
+                    setMissing(false);
+                  }}
+                />
+              </Field>
+              <Field label="Client secret">
+                <Input
+                  size="md"
+                  type="password"
+                  aria-label="Client secret"
+                  autoComplete="off"
+                  value={secret}
+                  onChange={(e) => {
+                    setSecret(e.target.value);
+                    setMissing(false);
+                  }}
+                />
+              </Field>
+              <div className="flex gap-8">
+                <Button type="submit" size="md" disabled={save.isPending}>
+                  Save ID and secret
+                </Button>
+                <Button size="md" onClick={onClose}>
+                  Cancel
+                </Button>
+              </div>
             </form>
           ) : (
             <p className="text-mute">The client ID and secret are saved.</p>
           )}
-          <div role="alert" className="text-ui text-a3 empty:hidden">
-            {save.isError && !sessionOver(save.error) ? reason(save.error) : null}
-          </div>
           <p className="text-ui text-mute">
             While the Google project is in testing, Google ends the sign-in after 7 days and you
             connect again.

@@ -30,7 +30,7 @@ export function Ending({ item }: { item: ItemDetail }) {
               change.mutate({ id: item.id, later: false });
             }}
           >
-            Done, take it off Read later
+            Remove from Read later
           </Button>
         )}
       </div>

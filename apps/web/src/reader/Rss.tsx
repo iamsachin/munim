@@ -6,7 +6,8 @@ import { focusId, useKeys } from '../shell/keys';
 import { Button, buttonClass } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { Input } from '../ui/Input';
-import { Modal } from '../ui/Modal';
+import { Confirm } from '../ui/Confirm';
+import { Field } from '../ui/Field';
 import { PaneEdge, PaneFill, usePane } from '../ui/pane';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { AiToolsButton, AskCard } from './AskCard';
@@ -27,6 +28,7 @@ export function Rss() {
   const ai = useAiTools();
   const [chosen, setChosen] = useState<number | undefined>(undefined);
   const [url, setUrl] = useState('');
+  const [missing, setMissing] = useState(false);
   // Ages are worked out against one moment, so they do not change while the screen is open.
   const [now] = useState(() => Date.now());
 
@@ -152,28 +154,35 @@ export function Rss() {
           className="mt-auto flex flex-col gap-8 px-2 pt-8"
           onSubmit={(e) => {
             e.preventDefault();
+            // The button is always live: pressed with nothing typed, it says what is missing.
+            setMissing(!url.trim());
             if (url.trim() && !add.isPending) add.mutate(url.trim());
           }}
         >
-          <div role="alert" className="text-ui text-a3 empty:hidden">
-            {add.isError && !sessionOver(add.error) ? reason(add.error) : null}
-          </div>
-          <div className="flex gap-8">
+          <Field
+            label="Feed URL"
+            error={
+              missing
+                ? 'Type a feed\u2019s address'
+                : add.isError && !sessionOver(add.error)
+                  ? reason(add.error)
+                  : null
+            }
+          >
             <Input
               size="md"
-              className="flex-1"
               aria-label="Feed URL"
-              placeholder="Feed URL"
               value={url}
               onChange={(e) => {
                 setUrl(e.target.value);
+                setMissing(false);
                 add.reset();
               }}
             />
-            <Button type="submit" size="stretch" disabled={add.isPending}>
-              Add
-            </Button>
-          </div>
+          </Field>
+          <Button type="submit" size="md" disabled={add.isPending}>
+            Add feed
+          </Button>
         </form>
       </div>
 
@@ -255,7 +264,6 @@ export function Rss() {
                     </span>
                   </span>
                   <Button
-                    className="ml-auto"
                     aria-pressed={current.saved_at !== null}
                     onClick={() => {
                       change.mutate({ id: current.id, saved: !current.saved_at });
@@ -273,11 +281,7 @@ export function Rss() {
                     >
                       Open original
                     </a>
-                  ) : (
-                    <Button disabled title="This feed gives no link for it">
-                      Open original
-                    </Button>
-                  )}
+                  ) : null}
                   <AiToolsButton ai={ai} />
                   <PaneFill pane={pane} />
                 </div>
@@ -310,40 +314,21 @@ export function Rss() {
       </div>
 
       {removing && feed && (
-        <Modal
+        <Confirm
           label="Remove feed"
+          title={`Remove ${feed.title}?`}
+          action="Remove feed"
+          busy={remove.isPending}
+          error={remove.isError && !sessionOver(remove.error) ? reason(remove.error) : null}
+          onConfirm={() => {
+            remove.mutate(feed.id);
+          }}
           onClose={() => {
             setRemoving(false);
           }}
         >
-          <div className="flex w-full max-w-420 flex-col gap-16 rounded-8 border border-line bg-panel p-16">
-            <h2 className="text-title font-semibold text-pretty">Remove {feed.title}?</h2>
-            <p className="text-mute">Munim stops following this feed. {removalOf(feed)}</p>
-            <div role="alert" className="text-ui text-a3 empty:hidden">
-              {remove.isError && !sessionOver(remove.error) ? reason(remove.error) : null}
-            </div>
-            <div className="flex justify-end gap-8">
-              <Button
-                size="md"
-                onClick={() => {
-                  setRemoving(false);
-                }}
-              >
-                Cancel
-              </Button>
-              <Button
-                size="md"
-                danger
-                disabled={remove.isPending}
-                onClick={() => {
-                  remove.mutate(feed.id);
-                }}
-              >
-                Remove feed
-              </Button>
-            </div>
-          </div>
-        </Modal>
+          Munim stops following this feed. {removalOf(feed)}
+        </Confirm>
       )}
     </main>
   );
