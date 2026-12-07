@@ -95,7 +95,7 @@ import XCTest
         XCTAssert(app.staticTexts["This morning's digest"].waitForExistence(timeout: 10))
         XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Six new items since yesterday")).firstMatch.exists)
         XCTAssert(app.staticTexts["read state"].waitForExistence(timeout: 10))
-        // What is begun and not finished leads the day.
+        // What is begun and not finished is at the foot of the day.
         XCTAssert(app.buttons.containing(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "How to do great work", "min left")).firstMatch.exists)
         shot("02b-today")
 
