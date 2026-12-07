@@ -178,6 +178,27 @@ export function Today() {
               </div>
             </Section>
           )}
+          {/* What is begun and not finished ends the first column, which is the shorter of the two,
+          the nearest to its end first (owner's requests, 2026-12-06 and 2026-12-08: at the top
+          it stood before the day's own news, and under both columns it left a gap above it). */}
+          {begun.data && begun.data.length > 0 && (
+            <section aria-label="Continue reading" className="flex flex-col gap-8">
+              <SectionLabel>Continue reading</SectionLabel>
+              <div className="grid grid-cols-2 gap-16">
+                {begun.data.map((item) => (
+                  <Link
+                    key={item.id}
+                    to={`/stream?item=${String(item.id)}`}
+                    className="flex min-w-0 flex-col gap-8 rounded-6 border border-line bg-panel p-16 text-ink hover:bg-card"
+                  >
+                    <span className="line-clamp-2 font-semibold text-pretty">{item.title}</span>
+                    <Left item={item} />
+                    <span className="truncate text-meta text-mute">{item.origin}</span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
 
         <div className="flex min-w-0 flex-col gap-16">
@@ -328,29 +349,6 @@ export function Today() {
           </Section>
         </div>
       </div>
-      {/* What is begun and not finished comes last, the nearest to its end on the left (owner's
-          requests, 2026-12-06 and 2026-12-08: at the top it stood before the day's own news). */}
-      {begun.data && begun.data.length > 0 && (
-        <section
-          aria-label="Continue reading"
-          className="flex max-w-1600 flex-col gap-8 px-16 pb-16"
-        >
-          <SectionLabel>Continue reading</SectionLabel>
-          <div className="grid grid-cols-4 gap-16">
-            {begun.data.map((item) => (
-              <Link
-                key={item.id}
-                to={`/stream?item=${String(item.id)}`}
-                className="flex min-w-0 flex-col gap-8 rounded-6 border border-line bg-panel p-16 text-ink hover:bg-card"
-              >
-                <span className="line-clamp-2 font-semibold text-pretty">{item.title}</span>
-                <Left item={item} />
-                <span className="truncate text-meta text-mute">{item.origin}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
     </main>
   );
 }
