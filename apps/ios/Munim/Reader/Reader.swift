@@ -128,6 +128,18 @@ import UIKit
         }
     }
 
+    /// A link's page as it would be kept, to read before deciding (owner's request, 2026-12-07).
+    /// Nothing is kept by looking; keeping it afterwards does not fetch it again.
+    func preview(_ address: String) async throws -> Api.PreviewOut? {
+        guard let api = session.api else { return nil }
+        do {
+            return try await api.readerApiPreviewPage(body: .json(.init(url: address))).ok.body.json
+        } catch {
+            if !session.refused(error) { throw error }
+            return nil
+        }
+    }
+
     /// Folds a reply, with those under it, or opens it again. Shown at once; the server remembers it.
     func fold(item id: Int, reply index: Int, _ folded: Bool) async {
         changes += 1

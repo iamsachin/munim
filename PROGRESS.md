@@ -172,6 +172,7 @@ Left out: automatic summaries, an original-email view, text-to-speech, public li
 ## Code
 
 - [x] Code is coloured by its language, which the server tells from the code, in both apps (approved by the owner, 2026-12-07)
+- [x] A link can be previewed before it is opened or kept: its article in a dialog on the web and in the link sheet on the iPhone, fetched once (approved by the owner, 2026-12-07)
 
 ## Linked pages
 

@@ -2719,7 +2719,7 @@ test('activity: the light theme', async ({ page }) => {
   expect(await axeFailures(page)).toEqual([]);
 });
 
-test('links: pressing any link that leaves Munim asks whether to open it, save it or read it later', async ({
+test('links: pressing any link that leaves Munim asks whether to open it, preview it, save it or read it later', async ({
   page,
   context,
 }) => {
@@ -2727,14 +2727,14 @@ test('links: pressing any link that leaves Munim asks whether to open it, save i
   const worded = page.getByRole('link', { name: 'An earlier note' });
   const menu = page.getByRole('menu', { name: 'Link' });
   await worded.click();
-  // Nothing is opened yet: the three choices are under the link, the first one focused.
-  await expect(menu.getByRole('menuitem')).toHaveText(['Open', 'Save', 'Read later']);
+  // Nothing is opened yet: the four choices are under the link, the first one focused.
+  await expect(menu.getByRole('menuitem')).toHaveText(['Open', 'Preview', 'Save', 'Read later']);
   await expect(menu.getByRole('menuitem', { name: 'Open' })).toBeFocused();
   expect(context.pages()).toHaveLength(1);
   await expect(page).toHaveScreenshot('link-menu-dark.png');
   expect(await axeFailures(page)).toEqual([]);
   await page.keyboard.press('ArrowDown');
-  await expect(menu.getByRole('menuitem', { name: 'Save' })).toBeFocused();
+  await expect(menu.getByRole('menuitem', { name: 'Preview' })).toBeFocused();
   // Escape puts it away and gives the link the focus back; the article stays open.
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
@@ -2786,6 +2786,59 @@ test('links: pressing any link that leaves Munim asks whether to open it, save i
   // With a modifier key the click is the browser's own: no menu.
   await worded.click({ modifiers: ['ControlOrMeta'] });
   await expect(menu).toBeHidden();
+});
+
+test('links: Preview shows the page over the screen, and keeps it without leaving', async ({
+  page,
+}) => {
+  await open(page, '/rss');
+  const worded = page.getByRole('link', { name: 'An earlier note' });
+  const preview = page.getByRole('dialog', { name: 'Preview' });
+  await worded.click();
+  await page.getByRole('menuitem', { name: 'Preview' }).click();
+  await expect(preview.getByRole('heading', { name: 'What a week view is for' })).toBeVisible();
+  await expect(preview.getByText('fieldnotes.example · 1,840 words · 8 min')).toBeVisible();
+  await expect(page).toHaveScreenshot('link-preview-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  // Kept from the preview, which stays open and says so.
+  await preview.getByRole('button', { name: 'Save' }).click();
+  await expect(preview.getByRole('button', { name: 'Saved' })).toBeVisible();
+  await preview.getByRole('button', { name: 'Read later' }).click();
+  await expect(preview.getByRole('button', { name: 'In Read later' })).toBeVisible();
+
+  // A link in the previewed page asks too, in the dialog; Escape puts only the menu away.
+  await preview.getByRole('link', { name: 'the first note' }).click();
+  await expect(preview.getByRole('menuitem')).toHaveText(['Open', 'Preview', 'Save', 'Read later']);
+  await page.keyboard.press('Escape');
+  await expect(preview.getByRole('menuitem')).toHaveCount(0);
+  await expect(preview).toBeVisible();
+
+  // Escape puts the preview away; the link has the cursor again, and the lists have the page.
+  await page.keyboard.press('Escape');
+  await expect(preview).toBeHidden();
+  await expect(worded).toBeFocused();
+  await expect(page.getByRole('link', { name: /^Saved/ })).toContainText('9');
+  await expect(page.getByRole('link', { name: /^Read later/ })).toContainText('6');
+
+  // A page with nothing to show says why, and can still be opened.
+  await worded.evaluate((a: HTMLAnchorElement) => (a.href = 'https://fieldnotes.example/a.pdf'));
+  await worded.click();
+  await page.getByRole('menuitem', { name: 'Preview' }).click();
+  await expect(preview.getByRole('alert')).toHaveText('That address is not a web page.');
+  await expect(preview.getByRole('link', { name: 'Open' })).toBeVisible();
+  await expect(preview.getByRole('button', { name: 'Save' })).toBeHidden();
+  await preview.getByRole('button', { name: 'Close' }).click();
+  await expect(preview).toBeHidden();
+});
+
+test('links: a preview in the light theme', async ({ page }) => {
+  await open(page, '/rss', 'Light');
+  await page.getByRole('link', { name: 'An earlier note' }).click();
+  await page.getByRole('menuitem', { name: 'Preview' }).click();
+  await expect(page.getByRole('heading', { name: 'What a week view is for' })).toBeVisible();
+  await expect(page).toHaveScreenshot('link-preview-light.png');
+  expect(await axeFailures(page)).toEqual([]);
 });
 
 test('links: the menu in the light theme, after a page is saved', async ({ page }) => {

@@ -4,7 +4,7 @@ import re
 import secrets
 from datetime import date, datetime
 from typing import Annotated, Any, Literal
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 from zoneinfo import available_timezones
 
 import httpx
@@ -71,6 +71,10 @@ class PageIn(Schema):
     url: str = Field(max_length=1000)
     # The list the page lands on: Read later, as a pasted address does, or Saved.
     to: Literal["later", "saved"] = "later"
+
+
+class PreviewIn(Schema):
+    url: str = Field(max_length=1000)
 
 
 class FeedOut(Schema):
@@ -293,6 +297,16 @@ class PageOut(Schema):
     site: str
     # Its article, without pictures.
     blocks: list[Block]
+
+
+class PreviewOut(Schema):
+    """A page as it would be kept, to be read before it is kept or not."""
+
+    page: PageOut
+    words: int
+    minutes: int
+    # Where the browser asks Munim for the icon of the page's site.
+    icon: str
 
 
 class ItemDetail(ItemOut):
@@ -528,6 +542,39 @@ def save_page(request: HttpRequest, body: PageIn) -> Status[dict[str, Any]] | St
         # What is saved is kept whole, as when an item is marked saved.
         tasks.keep_pictures.defer(item_id=saved.pk)
     return Status(201, _row(saved))
+
+
+@router.post("/pages/preview", response={200: PreviewOut, 422: Error})
+def preview_page(request: HttpRequest, body: PreviewIn) -> dict[str, Any] | Status[Error]:
+    """A page's article, to read before deciding whether to keep it (owner's request,
+    2026-12-07). It is fetched inside the request and cleaned as a saved page is, and nothing
+    is stored but the page as it was fetched, held for a day so that keeping it does not fetch
+    it again. Its pictures are left out: a picture is only ever served as one of an item's."""
+    try:
+        url = pages.address_of(body.url)
+        fetched = not pages.held(url)
+        page = pages.read(url, hold=True)
+    except feeds.FeedProblem as problem:
+        activity.note(Source.WEB, feeds.with_scheme(body.url), problem=str(problem))
+        return Status(422, Error(detail=str(problem)))
+    if page.pk is None and fetched:
+        activity.note(Source.WEB, f"Preview of {url}")
+    words = [b for b in page.blocks if b["type"] not in ("image", "video")]
+    return {
+        "page": {
+            "href": url,
+            "title": page.title,
+            "site": page.origin,
+            "blocks": code.coloured(words),
+        },
+        "words": len(page.body.split()),
+        "minutes": feeds.minutes(page.body),
+        "icon": (
+            f"/api/items/{page.pk}/icon"
+            if page.pk
+            else f"/api/pages/icon?{urlencode({'url': url})}"
+        ),
+    }
 
 
 class ReplyPatch(Schema):
@@ -815,6 +862,15 @@ def page_icon(request: HttpRequest, item_id: int) -> HttpResponse:
     item = get_object_or_404(Item, pk=item_id, source=Source.WEB)
     site = urlsplit(item.url)
     return _icon(f"{site.scheme}://{site.netloc}/")
+
+
+@router.get("/pages/icon", include_in_schema=False)
+def preview_icon(request: HttpRequest, url: str) -> HttpResponse:
+    """The icon of a previewed page's site. Only of a page that is held from a preview, so
+    this is not a way to have the server ask any site for anything."""
+    if not pages.held(url):
+        return HttpResponse(icons.NONE, status=404, content_type="text/plain")
+    return _icon(links.site_of(url))
 
 
 @router.get("/items/{item_id}/links/{index}/icon", include_in_schema=False)
