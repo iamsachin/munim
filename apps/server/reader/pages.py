@@ -225,7 +225,8 @@ def clean(html: bytes, url: str, leave: frozenset[int] = frozenset()) -> dict[st
     if tree is None:
         raise feeds.FeedProblem(NO_TEXT)
     # What a page says to a browser without JavaScript is not its article either.
-    for unseen in tree.xpath(PIXEL) + tree.xpath("//noscript"):
+    # Nor is a picture with places in it to press: that is the site's menu, drawn.
+    for unseen in tree.xpath(PIXEL) + tree.xpath("//noscript") + tree.xpath("//img[@usemap]"):
         unseen.drop_tree()
     for portrait in tree.xpath(AVATAR):
         portrait.drop_tree()
