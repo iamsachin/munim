@@ -417,6 +417,8 @@ def test_a_footnotes_mark_stays_in_its_sentence() -> None:
     )
     essay = (
         b"<html><head><title>On choosing work</title></head><body><table><tr><td>"
+        # The site's menu, drawn as one picture with places to press: not the article's.
+        b'<img src="/menu.gif" width="69" height="357" usemap="#menu">'
         b"<font size=2 face=verdana>" + opening + b"<br /><br />"
         b"The first step is to decide what to work on, and the work you choose needs three"
         b" qualities that are seldom found together in one field.\n"
