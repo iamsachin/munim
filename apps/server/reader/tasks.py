@@ -166,9 +166,10 @@ def trim_activity(timestamp: int) -> None:
 @app.task(queueing_lock="remove_old", lock="remove_old")
 def remove_old(timestamp: int) -> None:
     """Every day: what was fetched a year ago and never touched is removed (`reader/old.py`),
-    and the pages that were previewed and not kept."""
+    then the pages that were previewed and not kept, and the pictures no item has any more."""
     old.remove()
     pages.forget()
+    images.sweep()
 
 
 @app.periodic(cron="*/5 * * * *")
