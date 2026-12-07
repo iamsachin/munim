@@ -39,12 +39,27 @@ enum Handoff {
 
     /// Puts the sign-in that was kept where this program's calls find it, and says which Munim.
     static func take() -> URL? {
-        guard let kept = read(), let host = kept.server.host() else { return nil }
-        for (name, value) in kept.cookies {
+        guard let kept = read() else { return nil }
+        put(kept) { _ in true }
+        return kept.server
+    }
+
+    /// Puts back what the app itself has lost of its sign-in at this Munim. iOS writes a cookie
+    /// to disk a little after it is set, so an app killed within a moment of signing in came up
+    /// signed out (found 2026-12-06); what is kept here is written at once. Only what is
+    /// missing is put back, and only for the Munim it was kept for.
+    static func restore(for server: URL) {
+        guard let kept = read(), kept.server == server else { return }
+        let held = Set((HTTPCookieStorage.shared.cookies(for: server) ?? []).map(\.name))
+        put(kept) { !held.contains($0) }
+    }
+
+    private static func put(_ kept: Kept, which wanted: (String) -> Bool) {
+        guard let host = kept.server.host() else { return }
+        for (name, value) in kept.cookies where wanted(name) {
             var cookie: [HTTPCookiePropertyKey: Any] = [.name: name, .value: value, .domain: host, .path: "/"]
             if kept.server.scheme == "https" { cookie[.secure] = "TRUE" }
             if let made = HTTPCookie(properties: cookie) { HTTPCookieStorage.shared.setCookie(made) }
         }
-        return kept.server
     }
 }

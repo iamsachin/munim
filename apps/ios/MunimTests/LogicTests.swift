@@ -497,6 +497,30 @@ import UIKit
         Handoff.clear()
         #expect(Handoff.read() == nil)
     }
+
+    /// An app killed a moment after signing in has lost its cookie, and takes it back.
+    @Test func aSignInThatWasNotYetWrittenToDiskIsTakenBackFromTheKeychain() throws {
+        let server = try #require(URL(string: "https://lost.example.com"))
+        let cookies = HTTPCookieStorage.shared
+        func held() -> [String: String] {
+            Dictionary((cookies.cookies(for: server) ?? []).map { ($0.name, $0.value) }) { $1 }
+        }
+        cookies.cookies(for: server)?.forEach(cookies.deleteCookie)
+        Handoff.keep(.init(server: server, cookies: ["sessionid": "kept", "csrftoken": "kept-too"]))
+
+        // Another Munim's sign-in is not put anywhere.
+        Handoff.restore(for: try #require(URL(string: "https://other.example.com")))
+        #expect(held().isEmpty)
+        // What is missing comes back, and what is there is left as it is.
+        cookies.setCookie(try #require(HTTPCookie(properties: [.name: "csrftoken", .value: "newer", .domain: "lost.example.com", .path: "/"])))
+        Handoff.restore(for: server)
+        #expect(held() == ["sessionid": "kept", "csrftoken": "newer"])
+        // Signed out, nothing is kept, so nothing comes back.
+        cookies.cookies(for: server)?.forEach(cookies.deleteCookie)
+        Handoff.clear()
+        Handoff.restore(for: server)
+        #expect(held().isEmpty)
+    }
 }
 
 @Suite struct Wire {

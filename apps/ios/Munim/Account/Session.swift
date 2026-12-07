@@ -34,6 +34,9 @@ import Observation
         // Kept as text, so that a test can name the server on the command line.
         if let server = kept.string(forKey: Self.key).flatMap(URL.init(string:)) {
             self.server = server
+            // Before the first call: a sign-in that iOS had not yet written to disk when the
+            // app was last closed is taken back from the keychain.
+            Handoff.restore(for: server)
             api = client(for: server)
         }
     }
