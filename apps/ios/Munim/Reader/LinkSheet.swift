@@ -91,9 +91,12 @@ struct LinkSheet: View {
                 }
                 .onAppear { here = true }
             }
-            Spacer(minLength: 0)
         }
-        .padding(20)
+        .padding(.horizontal, 20)
+        // In the middle of the card's height, the part under the home bar counted: left at the
+        // top, there was three times the room under the tiles as above them (owner, 2026-12-08).
+        .frame(maxHeight: .infinity)
+        .ignoresSafeArea(edges: .bottom)
     }
 
     /// One of the four: it springs up into place a moment after the one before it, and they go
