@@ -83,6 +83,8 @@ struct MainView: View {
             Tab("Ask", systemImage: "sparkles") { AskView() }
             Tab("Settings", systemImage: "slider.horizontal.3") { SettingsView() }
         }
+        // Under the lines below, so that a link in a previewed page asks as well.
+        .sheet(item: $pressed) { LinkSheet(url: $0.url) }
         // Every link that leaves Munim asks what to do with it (owner's request, 2026-12-04), as
         // in the web app. It is asked here, once, so a link added later asks too.
         .environment(\.openURL, OpenURLAction { url in
@@ -90,7 +92,6 @@ struct MainView: View {
             pressed = Pressed(url: url)
             return .handled
         })
-        .sheet(item: $pressed) { LinkSheet(url: $0.url) }
         .overlay(alignment: .bottom) { UndoBanner() }
     }
 }

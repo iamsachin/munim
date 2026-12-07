@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api, reason, sessionOver } from '../api/client';
 import { StatusDot } from '../ui/atoms';
+import { LinkPreview } from './LinkPreview';
 
 const ITEM =
   'cursor-pointer rounded-5 px-8 py-dn-3 text-left text-mute outline-none hover:bg-card hover:text-ink focus-visible:bg-card focus-visible:text-ink';
@@ -10,12 +11,14 @@ const ITEM =
 /**
  * Every link that leaves Munim asks what to do with it when it is pressed (owner's request,
  * 2026-12-04): wherever it is in the app, in an item's text or beside it. It is one listener
- * for the whole page, so a link added later needs nothing to have its menu. A link to another
+ * for the whole page, so a link added later needs nothing to have its menu. Preview (owner's
+ * request, 2026-12-07) shows the page's article over the screen first. A link to another
  * screen of Munim, a download, a click with a modifier key, and an open item's own "Open
  * original" (`data-direct`; owner's decision, 2026-12-04) are left to the browser.
  */
 export function LinkMenus() {
   const [pressed, setPressed] = useState<HTMLAnchorElement | null>(null);
+  const [previewed, setPreviewed] = useState<string | null>(null);
   useEffect(() => {
     const press = (event: MouseEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey) return;
@@ -34,16 +37,33 @@ export function LinkMenus() {
     };
   }, []);
   return (
-    pressed && (
-      <LinkMenu
-        // A menu of its own for each link pressed, so one link's answer is not shown for another.
-        key={pressed.href}
-        link={pressed}
-        onClose={() => {
-          setPressed(null);
-        }}
-      />
-    )
+    <>
+      {pressed && (
+        <LinkMenu
+          // A menu of its own for each link pressed, so one link's answer is not shown for another.
+          key={pressed.href}
+          link={pressed}
+          onPreview={() => {
+            // The link has the cursor again when the preview is put away.
+            pressed.focus();
+            setPreviewed(pressed.href);
+            setPressed(null);
+          }}
+          onClose={() => {
+            setPressed(null);
+          }}
+        />
+      )}
+      {previewed && (
+        <LinkPreview
+          key={previewed}
+          href={previewed}
+          onClose={() => {
+            setPreviewed(null);
+          }}
+        />
+      )}
+    </>
   );
 }
 
@@ -52,7 +72,15 @@ export function LinkMenus() {
  * it, among the saved or for later. The owner stays where they are, and the menu says what
  * came of it.
  */
-function LinkMenu({ link, onClose }: { link: HTMLAnchorElement; onClose: () => void }) {
+function LinkMenu({
+  link,
+  onPreview,
+  onClose,
+}: {
+  link: HTMLAnchorElement;
+  onPreview: () => void;
+  onClose: () => void;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const queries = useQueryClient();
   const keep = useMutation({
@@ -98,7 +126,7 @@ function LinkMenu({ link, onClose }: { link: HTMLAnchorElement; onClose: () => v
   // Under the link, or above it where there is no room below. It follows the link, so its
   // place is computed, not a design value.
   const at = link.getBoundingClientRect();
-  const above = at.bottom + 130 > window.innerHeight;
+  const above = at.bottom + 160 > window.innerHeight;
   const place = {
     left: Math.max(8, Math.min(at.left, window.innerWidth - 228)),
     top: above ? at.top - 4 : at.bottom + 4,
@@ -110,7 +138,8 @@ function LinkMenu({ link, onClose }: { link: HTMLAnchorElement; onClose: () => v
     </button>
   );
 
-  // Drawn in the part of the page the link is in, so it belongs to the same landmark.
+  // Drawn in the part of the page the link is in, so it belongs to the same landmark; in the
+  // dialog for a link in one (a preview), since nothing outside an open dialog can be pressed.
   return createPortal(
     <div
       ref={box}
@@ -123,6 +152,7 @@ function LinkMenu({ link, onClose }: { link: HTMLAnchorElement; onClose: () => v
             window.open(link.href, '_blank', 'noopener,noreferrer');
             onClose();
           })}
+          {choice('Preview', onPreview)}
           {choice('Save', () => {
             keep.mutate('saved');
           })}
@@ -150,6 +180,6 @@ function LinkMenu({ link, onClose }: { link: HTMLAnchorElement; onClose: () => v
         </div>
       )}
     </div>,
-    link.closest('main, nav, aside, header') ?? document.body,
+    link.closest('dialog, main, nav, aside, header') ?? document.body,
   );
 }

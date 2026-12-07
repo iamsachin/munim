@@ -1169,6 +1169,35 @@ export async function fakeServer(page: Page, start: State = 'open') {
       else folded.delete(`${inItem} ${nth}`);
       return reply(204);
     }
+    if (call === 'POST pages/preview') {
+      const url = String(body.url);
+      if (url.endsWith('.pdf')) return refuse(422, 'That address is not a web page.');
+      return reply(200, {
+        page: {
+          href: url,
+          title: 'What a week view is for',
+          site: new URL(url).hostname,
+          blocks: [
+            {
+              type: 'paragraph',
+              spans: [{ text: 'A week view answers one question.', marks: [] }],
+            },
+            { type: 'heading', level: 2, spans: [{ text: 'What it leaves out', marks: [] }] },
+            {
+              type: 'paragraph',
+              spans: [
+                { text: 'Everything else, as ', marks: [] },
+                { text: 'the first note', marks: [], href: 'https://fieldnotes.example/first' },
+                { text: ' said.', marks: [] },
+              ],
+            },
+          ],
+        },
+        words: 1840,
+        minutes: 8,
+        icon: '/api/pages/icon',
+      });
+    }
     if (call === 'POST pages') {
       const url = String(body.url);
       if (url.endsWith('.pdf')) return refuse(422, 'That address is not a web page.');

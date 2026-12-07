@@ -7,6 +7,7 @@ export type LockMinutes = Schemas['LockSettings']['minutes'];
 export type Feed = Schemas['FeedOut'];
 export type Item = Schemas['ItemOut'];
 export type ItemDetail = Schemas['ItemDetail'];
+export type Preview = Schemas['PreviewOut'];
 export type Tag = Schemas['TagOut'];
 export type ItemPatch = Schemas['ItemPatch'];
 export type Counts = Schemas['Counts'];
@@ -125,6 +126,8 @@ export const api = {
   addFeed: (url: string) => call<Feed>('POST', 'feeds', { url } satisfies Schemas['FeedIn']),
   savePage: (url: string, to: 'later' | 'saved' = 'later') =>
     call<Item>('POST', 'pages', { url, to } satisfies Schemas['PageIn']),
+  previewPage: (url: string) =>
+    call<Preview>('POST', 'pages/preview', { url } satisfies Schemas['PreviewIn']),
   foldReply: (id: number, reply: number, folded: boolean) =>
     call<undefined>('PATCH', `items/${String(id)}/replies/${String(reply)}`, {
       folded,

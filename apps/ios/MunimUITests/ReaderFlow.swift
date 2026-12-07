@@ -258,6 +258,22 @@ import XCTest
         app.swipeUp()
         XCTAssert(app.staticTexts["Language: Python"].waitForExistence(timeout: 5))
         shot("06a-code")
+        // Preview shows a link's page before it is kept or opened, in the same sheet grown tall.
+        // This page is kept already, so it is shown from what is kept and nothing is fetched.
+        let essay = app.links["a longer essay"].firstMatch
+        XCTAssert(essay.waitForExistence(timeout: 5))
+        essay.tap()
+        XCTAssert(app.buttons["Preview"].waitForExistence(timeout: 5))
+        shot("06a-link-choices")
+        app.buttons["Preview"].tap()
+        XCTAssert(app.staticTexts["How to do great work"].waitForExistence(timeout: 10))
+        XCTAssert(words("The first step is to decide").waitForExistence(timeout: 5))
+        shot("06a-preview")
+        // It is on Read later already, so asking for that changes nothing and the bar says so.
+        app.buttons["preview-later"].tap()
+        XCTAssert(app.buttons["In Read later"].waitForExistence(timeout: 10))
+        app.buttons["Done"].tap()
+        XCTAssert(app.buttons["Done"].waitForNonExistence(timeout: 5))
         // The article ends with that it is finished and what is next in Read later.
         app.swipeUp()
         XCTAssert(app.staticTexts["Finished"].waitForExistence(timeout: 5))

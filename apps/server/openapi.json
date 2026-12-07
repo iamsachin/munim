@@ -581,6 +581,36 @@
         "security": [{ "Open": [] }]
       }
     },
+    "/api/pages/preview": {
+      "post": {
+        "operationId": "reader_api_preview_page",
+        "summary": "Preview Page",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/PreviewOut" } }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "A page's article, to read before deciding whether to keep it (owner's request,\n2026-12-07). It is fetched inside the request and cleaned as a saved page is, and nothing\nis stored but the page as it was fetched, held for a day so that keeping it does not fetch\nit again. Its pictures are left out: a picture is only ever served as one of an item's.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/PreviewIn" } }
+          },
+          "required": true
+        },
+        "security": [{ "Open": [] }]
+      }
+    },
     "/api/items/{item_id}/replies/{index}": {
       "patch": {
         "operationId": "reader_api_fold_reply",
@@ -1988,12 +2018,6 @@
         "title": "PageIn",
         "type": "object"
       },
-      "ReplyPatch": {
-        "properties": { "folded": { "title": "Folded", "type": "boolean" } },
-        "required": ["folded"],
-        "title": "ReplyPatch",
-        "type": "object"
-      },
       "Code": {
         "properties": {
           "type": { "const": "code", "title": "Type", "type": "string" },
@@ -2021,6 +2045,181 @@
         },
         "required": ["text", "kind"],
         "title": "CodePart",
+        "type": "object"
+      },
+      "Heading": {
+        "properties": {
+          "type": { "const": "heading", "title": "Type", "type": "string" },
+          "level": { "enum": [2, 3], "title": "Level", "type": "integer" },
+          "spans": {
+            "items": { "$ref": "#/components/schemas/Span" },
+            "title": "Spans",
+            "type": "array"
+          }
+        },
+        "required": ["type", "level", "spans"],
+        "title": "Heading",
+        "type": "object"
+      },
+      "Image": {
+        "properties": {
+          "type": { "const": "image", "title": "Type", "type": "string" },
+          "src": { "title": "Src", "type": "string" },
+          "alt": { "title": "Alt", "type": "string" }
+        },
+        "required": ["type", "src", "alt"],
+        "title": "Image",
+        "type": "object"
+      },
+      "ListBlock": {
+        "properties": {
+          "type": { "const": "list", "title": "Type", "type": "string" },
+          "ordered": { "title": "Ordered", "type": "boolean" },
+          "items": {
+            "items": { "items": { "$ref": "#/components/schemas/Span" }, "type": "array" },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": ["type", "ordered", "items"],
+        "title": "ListBlock",
+        "type": "object"
+      },
+      "PageOut": {
+        "description": "A page a Hacker News post links to, with its article to read under the post.",
+        "properties": {
+          "href": { "title": "Href", "type": "string" },
+          "title": { "title": "Title", "type": "string" },
+          "site": { "title": "Site", "type": "string" },
+          "blocks": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "code": "#/components/schemas/Code",
+                  "heading": "#/components/schemas/Heading",
+                  "image": "#/components/schemas/Image",
+                  "list": "#/components/schemas/ListBlock",
+                  "paragraph": "#/components/schemas/Paragraph",
+                  "quote": "#/components/schemas/Quote",
+                  "table": "#/components/schemas/Table",
+                  "video": "#/components/schemas/Video"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                { "$ref": "#/components/schemas/Paragraph" },
+                { "$ref": "#/components/schemas/Heading" },
+                { "$ref": "#/components/schemas/Quote" },
+                { "$ref": "#/components/schemas/ListBlock" },
+                { "$ref": "#/components/schemas/Table" },
+                { "$ref": "#/components/schemas/Code" },
+                { "$ref": "#/components/schemas/Image" },
+                { "$ref": "#/components/schemas/Video" }
+              ]
+            },
+            "title": "Blocks",
+            "type": "array"
+          }
+        },
+        "required": ["href", "title", "site", "blocks"],
+        "title": "PageOut",
+        "type": "object"
+      },
+      "Paragraph": {
+        "properties": {
+          "type": { "const": "paragraph", "title": "Type", "type": "string" },
+          "spans": {
+            "items": { "$ref": "#/components/schemas/Span" },
+            "title": "Spans",
+            "type": "array"
+          }
+        },
+        "required": ["type", "spans"],
+        "title": "Paragraph",
+        "type": "object"
+      },
+      "PreviewOut": {
+        "description": "A page as it would be kept, to be read before it is kept or not.",
+        "properties": {
+          "page": { "$ref": "#/components/schemas/PageOut" },
+          "words": { "title": "Words", "type": "integer" },
+          "minutes": { "title": "Minutes", "type": "integer" },
+          "icon": { "title": "Icon", "type": "string" }
+        },
+        "required": ["page", "words", "minutes", "icon"],
+        "title": "PreviewOut",
+        "type": "object"
+      },
+      "Quote": {
+        "properties": {
+          "type": { "const": "quote", "title": "Type", "type": "string" },
+          "spans": {
+            "items": { "$ref": "#/components/schemas/Span" },
+            "title": "Spans",
+            "type": "array"
+          }
+        },
+        "required": ["type", "spans"],
+        "title": "Quote",
+        "type": "object"
+      },
+      "Span": {
+        "description": "A run of text with the same look.",
+        "properties": {
+          "text": { "title": "Text", "type": "string" },
+          "marks": {
+            "default": [],
+            "items": { "enum": ["bold", "italic", "code"], "type": "string" },
+            "title": "Marks",
+            "type": "array"
+          },
+          "href": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Href" },
+          "to": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "To" }
+        },
+        "required": ["text"],
+        "title": "Span",
+        "type": "object"
+      },
+      "Table": {
+        "description": "A table of words and numbers. Each cell is a unit of the text, row by row.",
+        "properties": {
+          "type": { "const": "table", "title": "Type", "type": "string" },
+          "head": { "title": "Head", "type": "boolean" },
+          "rows": {
+            "items": {
+              "items": { "items": { "$ref": "#/components/schemas/Span" }, "type": "array" },
+              "type": "array"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": ["type", "head", "rows"],
+        "title": "Table",
+        "type": "object"
+      },
+      "Video": {
+        "description": "A video that can be played where it is, in its source's own player. Until the owner\nplays it only the still is shown, and that comes through Munim like any picture.",
+        "properties": {
+          "type": { "const": "video", "title": "Type", "type": "string" },
+          "src": { "title": "Src", "type": "string" },
+          "alt": { "title": "Alt", "type": "string" },
+          "video": { "pattern": "^[A-Za-z0-9_-]{4,32}$", "title": "Video", "type": "string" }
+        },
+        "required": ["type", "src", "alt", "video"],
+        "title": "Video",
+        "type": "object"
+      },
+      "PreviewIn": {
+        "properties": { "url": { "maxLength": 1000, "title": "Url", "type": "string" } },
+        "required": ["url"],
+        "title": "PreviewIn",
+        "type": "object"
+      },
+      "ReplyPatch": {
+        "properties": { "folded": { "title": "Folded", "type": "boolean" } },
+        "required": ["folded"],
+        "title": "ReplyPatch",
         "type": "object"
       },
       "Comment": {
@@ -2063,20 +2262,6 @@
         "title": "Comment",
         "type": "object"
       },
-      "Heading": {
-        "properties": {
-          "type": { "const": "heading", "title": "Type", "type": "string" },
-          "level": { "enum": [2, 3], "title": "Level", "type": "integer" },
-          "spans": {
-            "items": { "$ref": "#/components/schemas/Span" },
-            "title": "Spans",
-            "type": "array"
-          }
-        },
-        "required": ["type", "level", "spans"],
-        "title": "Heading",
-        "type": "object"
-      },
       "HighlightPlace": {
         "description": "A highlight as the text it is in needs it: where it is, and its words.",
         "properties": {
@@ -2089,16 +2274,6 @@
         },
         "required": ["id", "reply", "unit", "start", "end", "quote"],
         "title": "HighlightPlace",
-        "type": "object"
-      },
-      "Image": {
-        "properties": {
-          "type": { "const": "image", "title": "Type", "type": "string" },
-          "src": { "title": "Src", "type": "string" },
-          "alt": { "title": "Alt", "type": "string" }
-        },
-        "required": ["type", "src", "alt"],
-        "title": "Image",
         "type": "object"
       },
       "ItemDetail": {
@@ -2243,133 +2418,6 @@
         },
         "required": ["href", "title", "icon"],
         "title": "LinkOut",
-        "type": "object"
-      },
-      "ListBlock": {
-        "properties": {
-          "type": { "const": "list", "title": "Type", "type": "string" },
-          "ordered": { "title": "Ordered", "type": "boolean" },
-          "items": {
-            "items": { "items": { "$ref": "#/components/schemas/Span" }, "type": "array" },
-            "title": "Items",
-            "type": "array"
-          }
-        },
-        "required": ["type", "ordered", "items"],
-        "title": "ListBlock",
-        "type": "object"
-      },
-      "PageOut": {
-        "description": "A page a Hacker News post links to, with its article to read under the post.",
-        "properties": {
-          "href": { "title": "Href", "type": "string" },
-          "title": { "title": "Title", "type": "string" },
-          "site": { "title": "Site", "type": "string" },
-          "blocks": {
-            "items": {
-              "discriminator": {
-                "mapping": {
-                  "code": "#/components/schemas/Code",
-                  "heading": "#/components/schemas/Heading",
-                  "image": "#/components/schemas/Image",
-                  "list": "#/components/schemas/ListBlock",
-                  "paragraph": "#/components/schemas/Paragraph",
-                  "quote": "#/components/schemas/Quote",
-                  "table": "#/components/schemas/Table",
-                  "video": "#/components/schemas/Video"
-                },
-                "propertyName": "type"
-              },
-              "oneOf": [
-                { "$ref": "#/components/schemas/Paragraph" },
-                { "$ref": "#/components/schemas/Heading" },
-                { "$ref": "#/components/schemas/Quote" },
-                { "$ref": "#/components/schemas/ListBlock" },
-                { "$ref": "#/components/schemas/Table" },
-                { "$ref": "#/components/schemas/Code" },
-                { "$ref": "#/components/schemas/Image" },
-                { "$ref": "#/components/schemas/Video" }
-              ]
-            },
-            "title": "Blocks",
-            "type": "array"
-          }
-        },
-        "required": ["href", "title", "site", "blocks"],
-        "title": "PageOut",
-        "type": "object"
-      },
-      "Paragraph": {
-        "properties": {
-          "type": { "const": "paragraph", "title": "Type", "type": "string" },
-          "spans": {
-            "items": { "$ref": "#/components/schemas/Span" },
-            "title": "Spans",
-            "type": "array"
-          }
-        },
-        "required": ["type", "spans"],
-        "title": "Paragraph",
-        "type": "object"
-      },
-      "Quote": {
-        "properties": {
-          "type": { "const": "quote", "title": "Type", "type": "string" },
-          "spans": {
-            "items": { "$ref": "#/components/schemas/Span" },
-            "title": "Spans",
-            "type": "array"
-          }
-        },
-        "required": ["type", "spans"],
-        "title": "Quote",
-        "type": "object"
-      },
-      "Span": {
-        "description": "A run of text with the same look.",
-        "properties": {
-          "text": { "title": "Text", "type": "string" },
-          "marks": {
-            "default": [],
-            "items": { "enum": ["bold", "italic", "code"], "type": "string" },
-            "title": "Marks",
-            "type": "array"
-          },
-          "href": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Href" },
-          "to": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "To" }
-        },
-        "required": ["text"],
-        "title": "Span",
-        "type": "object"
-      },
-      "Table": {
-        "description": "A table of words and numbers. Each cell is a unit of the text, row by row.",
-        "properties": {
-          "type": { "const": "table", "title": "Type", "type": "string" },
-          "head": { "title": "Head", "type": "boolean" },
-          "rows": {
-            "items": {
-              "items": { "items": { "$ref": "#/components/schemas/Span" }, "type": "array" },
-              "type": "array"
-            },
-            "title": "Rows",
-            "type": "array"
-          }
-        },
-        "required": ["type", "head", "rows"],
-        "title": "Table",
-        "type": "object"
-      },
-      "Video": {
-        "description": "A video that can be played where it is, in its source's own player. Until the owner\nplays it only the still is shown, and that comes through Munim like any picture.",
-        "properties": {
-          "type": { "const": "video", "title": "Type", "type": "string" },
-          "src": { "title": "Src", "type": "string" },
-          "alt": { "title": "Alt", "type": "string" },
-          "video": { "pattern": "^[A-Za-z0-9_-]{4,32}$", "title": "Video", "type": "string" }
-        },
-        "required": ["type", "src", "alt", "video"],
-        "title": "Video",
         "type": "object"
       },
       "ItemPatch": {

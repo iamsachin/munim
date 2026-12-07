@@ -3,15 +3,18 @@ kept as an item. Only ever the page the owner pasted: nothing here follows a lin
 
 import re
 import secrets
+import time
 import warnings
 from datetime import UTC, datetime
 from html import escape
+from pathlib import Path
 from typing import Any
 from urllib.parse import urldefrag, urljoin, urlsplit
 
+from django.conf import settings
 from django.utils import timezone
 
-from . import blocks, feeds, previews
+from . import blocks, feeds, images, previews
 from .models import Item, Source
 
 with warnings.catch_warnings():
@@ -270,17 +273,61 @@ def clean(html: bytes, url: str, leave: frozenset[int] = frozenset()) -> dict[st
     }
 
 
+# How long a page that was only previewed is held, so that keeping it fetches nothing again.
+HELD_SECONDS = 24 * 60 * 60
+
+
+def _held(url: str) -> Path:
+    # Under images/, so that deleting everything removes these too.
+    return Path(settings.DATA_DIR) / "images" / "previews" / images.name_of(url)
+
+
+def held(url: str) -> bool:
+    """Whether the page at this address was previewed within the day, and is still held."""
+    place = _held(url)
+    return place.exists() and time.time() - place.stat().st_mtime < HELD_SECONDS
+
+
+def forget() -> None:
+    """Drops the previewed pages nobody kept within the day."""
+    for place in (Path(settings.DATA_DIR) / "images" / "previews").glob("*/*"):
+        if time.time() - place.stat().st_mtime >= HELD_SECONDS:
+            place.unlink(missing_ok=True)
+
+
+def _page(url: str, hold: bool) -> bytes:
+    """The page at this address: as it was fetched for a preview, if that is still held, or
+    fetched now, and held if this is a preview."""
+    if held(url):
+        return _held(url).read_bytes()
+    fetched = feeds.download(url, what="page")
+    if fetched is None or "html" not in fetched.content_type:
+        raise feeds.FeedProblem(NOT_A_PAGE)
+    if hold:
+        images.put(_held(url), fetched.content)
+    return fetched.content
+
+
+def address_of(address: str) -> str:
+    """The address a page is known by: with its scheme, without the place in it."""
+    return urldefrag(feeds.with_scheme(address)).url
+
+
+def read(address: str, hold: bool = False) -> Item:
+    """The page as an item: the one already here, which is not fetched again, so its highlights
+    keep their place, or a new one that is not stored yet. `hold` is a preview (owner's request,
+    2026-12-07): the page is shown before it is kept or not, and what was fetched is held for a
+    day, so that keeping it afterwards asks its site for nothing more."""
+    url = address_of(address)
+    item = Item.objects.filter(source=Source.WEB, feed=None, guid=url).first()
+    return item or Item(source=Source.WEB, guid=url, url=url, **clean(_page(url, hold), url))
+
+
 def save(address: str, saved: bool = False) -> Item:
     """The page as an item on the Read later list, or among the saved if `saved`. A page already
-    here is not fetched again, so its highlights keep their place; it is only put on the list."""
-    url = urldefrag(feeds.with_scheme(address)).url
+    here is only put on the list."""
     now = timezone.now()
-    item = Item.objects.filter(source=Source.WEB, feed=None, guid=url).first()
-    if item is None:
-        fetched = feeds.download(url, what="page")
-        if fetched is None or "html" not in fetched.content_type:
-            raise feeds.FeedProblem(NOT_A_PAGE)
-        item = Item(source=Source.WEB, guid=url, url=url, **clean(fetched.content, url))
+    item = read(address)
     if saved:
         item.saved_at = item.saved_at or now
     else:

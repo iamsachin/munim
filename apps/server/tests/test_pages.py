@@ -1,3 +1,5 @@
+import os
+import time
 from typing import Any, cast
 
 import httpx
@@ -6,7 +8,7 @@ from django.test import Client
 from django.utils import timezone
 
 from reader import blocks, pages
-from reader.models import Item
+from reader.models import Activity, Item
 from tests.conftest import post
 
 PAGE = b"""<html><head><title>Keeping a paper notebook - Low Tech Notes</title>
@@ -105,6 +107,75 @@ def test_a_page_can_be_kept_among_the_saved_instead(owner_client: Client, web: A
     assert later["id"] == row["id"] and later["saved_at"] and later["later_at"]
     assert len(served.asked) == 1
     assert post(owner_client, "pages", {"url": "a.example", "to": "shelf"}).status_code == 422
+
+
+def test_a_page_is_previewed_without_being_kept_and_kept_without_being_fetched_again(
+    owner_client: Client, web: Any
+) -> None:
+    served = page()
+    web(served)
+    shown = post(owner_client, "pages/preview", {"url": "lowtech.example/notebook#top"})
+    assert shown.status_code == 200
+    seen = shown.json()["page"]
+    assert (seen["href"], seen["title"]) == (
+        "https://lowtech.example/notebook",
+        "Keeping a paper notebook",
+    )
+    assert (seen["site"], shown.json()["minutes"]) == ("Low Tech Notes", 1)
+    assert shown.json()["words"] > 60
+    # The article as a saved page has it, without its picture: nothing could serve it.
+    kinds = [b["type"] for b in seen["blocks"]]
+    assert kinds == ["paragraph", "heading", "paragraph", "list", "code", "paragraph"]
+    assert Item.objects.count() == 0
+    assert [(line.what, line.found) for line in Activity.objects.all()] == [
+        ("Preview of https://lowtech.example/notebook", 0)
+    ]
+
+    # Looked at again, and then kept: its site is asked once in all.
+    post(owner_client, "pages/preview", {"url": "https://lowtech.example/notebook"})
+    kept = post(owner_client, "pages", {"url": "https://lowtech.example/notebook"})
+    assert kept.status_code == 201 and len(served.asked) == 1
+    opened = owner_client.get(f"/api/items/{kept.json()['id']}").json()
+    assert "image" in [b["type"] for b in opened["blocks"]]
+
+    # A page that is kept is previewed from what is kept, with the icon it has as an item.
+    again = post(owner_client, "pages/preview", {"url": "https://lowtech.example/notebook"})
+    assert again.json()["icon"] == f"/api/items/{kept.json()['id']}/icon"
+    assert len(served.asked) == 1 and Activity.objects.count() == 2
+
+
+def test_a_preview_says_why_a_page_cannot_be_shown(owner_client: Client, web: Any) -> None:
+    web(page(b"<html><body><div id='app'></div><script>start()</script></body></html>"))
+    refused = post(owner_client, "pages/preview", {"url": "https://lowtech.example/app"})
+    assert refused.status_code == 422 and "too little text" in refused.json()["detail"]
+    assert (
+        post(owner_client, "pages/preview", {"url": "http://intranet.example/"}).status_code == 422
+    )
+
+
+def test_a_previewed_page_is_held_for_a_day_and_only_it_has_an_icon(
+    owner_client: Client, web: Any
+) -> None:
+    def site(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/favicon.ico":
+            return httpx.Response(200, content=b"icon", headers={"Content-Type": "image/x-icon"})
+        return httpx.Response(200, content=PAGE, headers={"Content-Type": "text/html"})
+
+    web(site)
+    url = "https://lowtech.example/notebook"
+    # Not a way to have the server ask any site for its icon.
+    assert owner_client.get("/api/pages/icon", {"url": url}).status_code == 404
+    seen = post(owner_client, "pages/preview", {"url": url}).json()
+    assert owner_client.get(seen["icon"]).content == b"icon"
+
+    assert pages.held(url)
+    pages.forget()
+    assert pages.held(url)
+    a_day_ago = time.time() - pages.HELD_SECONDS
+    os.utime(pages._held(url), (a_day_ago, a_day_ago))
+    assert not pages.held(url)
+    pages.forget()
+    assert not pages._held(url).exists()
 
 
 def test_a_page_that_cannot_be_read_is_not_kept(owner_client: Client, web: Any) -> None:

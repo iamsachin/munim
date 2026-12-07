@@ -409,6 +409,29 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/pages/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Preview Page
+     * @description A page's article, to read before deciding whether to keep it (owner's request,
+     *     2026-12-07). It is fetched inside the request and cleaned as a saved page is, and nothing
+     *     is stored but the page as it was fetched, held for a day so that keeping it does not fetch
+     *     it again. Its pictures are left out: a picture is only ever served as one of an item's.
+     */
+    post: operations['reader_api_preview_page'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/items/{item_id}/replies/{index}': {
     parameters: {
       query?: never;
@@ -1318,11 +1341,6 @@ export interface components {
        */
       to: 'later' | 'saved';
     };
-    /** ReplyPatch */
-    ReplyPatch: {
-      /** Folded */
-      folded: boolean;
-    };
     /** Code */
     Code: {
       /**
@@ -1353,6 +1371,161 @@ export interface components {
        */
       kind: 'keyword' | 'string' | 'comment' | 'number' | 'name' | '';
     };
+    /** Heading */
+    Heading: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: 'heading';
+      /**
+       * Level
+       * @enum {integer}
+       */
+      level: 2 | 3;
+      /** Spans */
+      spans: components['schemas']['Span'][];
+    };
+    /** Image */
+    Image: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: 'image';
+      /** Src */
+      src: string;
+      /** Alt */
+      alt: string;
+    };
+    /** ListBlock */
+    ListBlock: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: 'list';
+      /** Ordered */
+      ordered: boolean;
+      /** Items */
+      items: components['schemas']['Span'][][];
+    };
+    /**
+     * PageOut
+     * @description A page a Hacker News post links to, with its article to read under the post.
+     */
+    PageOut: {
+      /** Href */
+      href: string;
+      /** Title */
+      title: string;
+      /** Site */
+      site: string;
+      /** Blocks */
+      blocks: (
+        | components['schemas']['Paragraph']
+        | components['schemas']['Heading']
+        | components['schemas']['Quote']
+        | components['schemas']['ListBlock']
+        | components['schemas']['Table']
+        | components['schemas']['Code']
+        | components['schemas']['Image']
+        | components['schemas']['Video']
+      )[];
+    };
+    /** Paragraph */
+    Paragraph: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: 'paragraph';
+      /** Spans */
+      spans: components['schemas']['Span'][];
+    };
+    /**
+     * PreviewOut
+     * @description A page as it would be kept, to be read before it is kept or not.
+     */
+    PreviewOut: {
+      page: components['schemas']['PageOut'];
+      /** Words */
+      words: number;
+      /** Minutes */
+      minutes: number;
+      /** Icon */
+      icon: string;
+    };
+    /** Quote */
+    Quote: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: 'quote';
+      /** Spans */
+      spans: components['schemas']['Span'][];
+    };
+    /**
+     * Span
+     * @description A run of text with the same look.
+     */
+    Span: {
+      /** Text */
+      text: string;
+      /**
+       * Marks
+       * @default []
+       */
+      marks: ('bold' | 'italic' | 'code')[];
+      /** Href */
+      href?: string | null;
+      /** To */
+      to?: number | null;
+    };
+    /**
+     * Table
+     * @description A table of words and numbers. Each cell is a unit of the text, row by row.
+     */
+    Table: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: 'table';
+      /** Head */
+      head: boolean;
+      /** Rows */
+      rows: components['schemas']['Span'][][][];
+    };
+    /**
+     * Video
+     * @description A video that can be played where it is, in its source's own player. Until the owner
+     *     plays it only the still is shown, and that comes through Munim like any picture.
+     */
+    Video: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: 'video';
+      /** Src */
+      src: string;
+      /** Alt */
+      alt: string;
+      /** Video */
+      video: string;
+    };
+    /** PreviewIn */
+    PreviewIn: {
+      /** Url */
+      url: string;
+    };
+    /** ReplyPatch */
+    ReplyPatch: {
+      /** Folded */
+      folded: boolean;
+    };
     /** Comment */
     Comment: {
       /** Who */
@@ -1375,21 +1548,6 @@ export interface components {
       /** Folded */
       folded: boolean;
     };
-    /** Heading */
-    Heading: {
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: 'heading';
-      /**
-       * Level
-       * @enum {integer}
-       */
-      level: 2 | 3;
-      /** Spans */
-      spans: components['schemas']['Span'][];
-    };
     /**
      * HighlightPlace
      * @description A highlight as the text it is in needs it: where it is, and its words.
@@ -1407,18 +1565,6 @@ export interface components {
       end: number;
       /** Quote */
       quote: string;
-    };
-    /** Image */
-    Image: {
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: 'image';
-      /** Src */
-      src: string;
-      /** Alt */
-      alt: string;
     };
     /**
      * ItemDetail
@@ -1509,111 +1655,6 @@ export interface components {
       title: string;
       /** Icon */
       icon: string;
-    };
-    /** ListBlock */
-    ListBlock: {
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: 'list';
-      /** Ordered */
-      ordered: boolean;
-      /** Items */
-      items: components['schemas']['Span'][][];
-    };
-    /**
-     * PageOut
-     * @description A page a Hacker News post links to, with its article to read under the post.
-     */
-    PageOut: {
-      /** Href */
-      href: string;
-      /** Title */
-      title: string;
-      /** Site */
-      site: string;
-      /** Blocks */
-      blocks: (
-        | components['schemas']['Paragraph']
-        | components['schemas']['Heading']
-        | components['schemas']['Quote']
-        | components['schemas']['ListBlock']
-        | components['schemas']['Table']
-        | components['schemas']['Code']
-        | components['schemas']['Image']
-        | components['schemas']['Video']
-      )[];
-    };
-    /** Paragraph */
-    Paragraph: {
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: 'paragraph';
-      /** Spans */
-      spans: components['schemas']['Span'][];
-    };
-    /** Quote */
-    Quote: {
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: 'quote';
-      /** Spans */
-      spans: components['schemas']['Span'][];
-    };
-    /**
-     * Span
-     * @description A run of text with the same look.
-     */
-    Span: {
-      /** Text */
-      text: string;
-      /**
-       * Marks
-       * @default []
-       */
-      marks: ('bold' | 'italic' | 'code')[];
-      /** Href */
-      href?: string | null;
-      /** To */
-      to?: number | null;
-    };
-    /**
-     * Table
-     * @description A table of words and numbers. Each cell is a unit of the text, row by row.
-     */
-    Table: {
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: 'table';
-      /** Head */
-      head: boolean;
-      /** Rows */
-      rows: components['schemas']['Span'][][][];
-    };
-    /**
-     * Video
-     * @description A video that can be played where it is, in its source's own player. Until the owner
-     *     plays it only the still is shown, and that comes through Munim like any picture.
-     */
-    Video: {
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: 'video';
-      /** Src */
-      src: string;
-      /** Alt */
-      alt: string;
-      /** Video */
-      video: string;
     };
     /**
      * ItemPatch
@@ -2938,6 +2979,39 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ItemOut'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  reader_api_preview_page: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PreviewIn'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PreviewOut'];
         };
       };
       /** @description Unprocessable Content */
