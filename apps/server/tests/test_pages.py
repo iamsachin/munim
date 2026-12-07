@@ -7,8 +7,8 @@ from django.db import connection
 from django.test import Client
 from django.utils import timezone
 
-from reader import blocks, pages
-from reader.models import Activity, Item
+from reader import blocks, links, pages
+from reader.models import Activity, Item, Link
 from tests.conftest import post
 
 PAGE = b"""<html><head><title>Keeping a paper notebook - Low Tech Notes</title>
@@ -31,6 +31,9 @@ had gone, and so did the index at the back.</p>
 <p>None of this needs a battery, which is most of why it has lasted as long as it has for me.</p>
 </article><footer>Copyright Low Tech Notes. <a href="/privacy">Privacy policy</a></footer>
 </body></html>"""
+
+
+PNG = b"\x89PNG\r\n\x1a\n picture"
 
 
 def page(content: bytes = PAGE, kind: str = "text/html; charset=utf-8") -> Any:
@@ -123,9 +126,12 @@ def test_a_page_is_previewed_without_being_kept_and_kept_without_being_fetched_a
     )
     assert (seen["site"], shown.json()["minutes"]) == ("Low Tech Notes", 1)
     assert shown.json()["words"] > 60
-    # The article as a saved page has it, without its picture: nothing could serve it.
+    # The article as a saved page has it. Its picture is asked of Munim, never of its site.
     kinds = [b["type"] for b in seen["blocks"]]
-    assert kinds == ["paragraph", "heading", "paragraph", "list", "code", "paragraph"]
+    assert kinds == ["paragraph", "heading", "paragraph", "list", "code", "image", "paragraph"]
+    assert seen["blocks"][5]["src"] == (
+        "/api/pages/images/0?url=https%3A%2F%2Flowtech.example%2Fnotebook"
+    )
     assert Item.objects.count() == 0
     assert [(line.what, line.found) for line in Activity.objects.all()] == [
         ("Preview of https://lowtech.example/notebook", 0)
@@ -159,14 +165,21 @@ def test_a_previewed_page_is_held_for_a_day_and_only_it_has_an_icon(
     def site(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/favicon.ico":
             return httpx.Response(200, content=b"icon", headers={"Content-Type": "image/x-icon"})
+        if request.url.path == "/desk.jpg":
+            return httpx.Response(200, content=PNG, headers={"Content-Type": "image/png"})
         return httpx.Response(200, content=PAGE, headers={"Content-Type": "text/html"})
 
     web(site)
     url = "https://lowtech.example/notebook"
-    # Not a way to have the server ask any site for its icon.
+    # Not a way to have the server ask any site for its icon, or for anything else.
     assert owner_client.get("/api/pages/icon", {"url": url}).status_code == 404
+    assert owner_client.get("/api/pages/images/0", {"url": url}).status_code == 404
     seen = post(owner_client, "pages/preview", {"url": url}).json()
     assert owner_client.get(seen["icon"]).content == b"icon"
+    # Its one picture is served through Munim; there is no second.
+    picture = owner_client.get(seen["page"]["blocks"][5]["src"])
+    assert (picture.status_code, picture.content) == (200, PNG)
+    assert owner_client.get("/api/pages/images/1", {"url": url}).status_code == 404
 
     assert pages.held(url)
     pages.forget()
@@ -176,6 +189,8 @@ def test_a_previewed_page_is_held_for_a_day_and_only_it_has_an_icon(
     assert not pages.held(url)
     pages.forget()
     assert not pages._held(url).exists()
+    # Its pictures go with it.
+    assert owner_client.get("/api/pages/images/0", {"url": url}).status_code == 404
 
 
 def test_a_page_that_cannot_be_read_is_not_kept(owner_client: Client, web: Any) -> None:
@@ -417,3 +432,28 @@ def test_a_footnotes_mark_stays_in_its_sentence() -> None:
     assert said[2].startswith("That sounds straightforward")
     mark = found[1]["spans"][-2]
     assert (mark["text"], mark["href"]) == ("1", "https://essays.example/work#f1n")
+
+
+def test_a_page_kept_under_a_post_that_links_to_it_is_previewed_without_a_fetch(
+    owner_client: Client, web: Any
+) -> None:
+    served = page()
+    web(served)
+    words = [{"type": "paragraph", "spans": [{"text": "Kept under the post.", "marks": []}]}]
+    Link.objects.create(
+        key=links.key_of("https://lowtech.example/notebook"),
+        url="https://lowtech.example/notebook",
+        title="Keeping a paper notebook",
+        read_at=timezone.now(),
+        blocks=words,
+    )
+    shown = post(owner_client, "pages/preview", {"url": "https://lowtech.example/notebook"})
+    assert shown.status_code == 200 and served.asked == []
+    seen = shown.json()
+    assert (seen["page"]["title"], seen["page"]["site"]) == (
+        "Keeping a paper notebook",
+        "lowtech.example",
+    )
+    assert seen["words"] == 4
+    assert seen["page"]["blocks"][0]["spans"][0]["text"] == "Kept under the post."
+    assert Activity.objects.count() == 0

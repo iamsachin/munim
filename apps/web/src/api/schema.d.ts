@@ -423,7 +423,8 @@ export interface paths {
      * @description A page's article, to read before deciding whether to keep it (owner's request,
      *     2026-12-07). It is fetched inside the request and cleaned as a saved page is, and nothing
      *     is stored but the page as it was fetched, held for a day so that keeping it does not fetch
-     *     it again. Its pictures are left out: a picture is only ever served as one of an item's.
+     *     it again. A page that is kept already, or whose article is kept under a post that links to
+     *     it, is shown from what is kept and not fetched.
      */
     post: operations['reader_api_preview_page'];
     delete?: never;

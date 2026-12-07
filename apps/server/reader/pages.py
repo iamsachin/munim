@@ -6,6 +6,7 @@ import secrets
 import time
 import warnings
 from datetime import UTC, datetime
+from functools import lru_cache
 from html import escape
 from pathlib import Path
 from typing import Any
@@ -28,8 +29,7 @@ from lxml.html import fragment_fromstring, tostring  # type: ignore[import-untyp
 
 NOT_A_PAGE = "That address is not a web page."
 NO_TEXT = (
-    "Munim found too little text on that page to keep. "
-    "It may need JavaScript or a sign-in to show it."
+    "Munim found too little text on that page. It may need JavaScript or a sign-in to show it."
 )
 # Fewer characters than this is a notice ("enable JavaScript", "sign in"), not an article.
 FEWEST = 200
@@ -325,14 +325,34 @@ def address_of(address: str) -> str:
     return urldefrag(feeds.with_scheme(address)).url
 
 
+def kept(url: str) -> Item | None:
+    """The page at this address as the item it was kept as, if it was."""
+    return Item.objects.filter(source=Source.WEB, feed=None, guid=url).first()
+
+
+@lru_cache(maxsize=16)
+def _pictures(url: str, written: float) -> tuple[str, ...]:
+    # By when the page was written, so that one previewed afresh is read afresh.
+    try:
+        found: Any = clean(_held(url).read_bytes(), url)["blocks"]
+    except feeds.FeedProblem:
+        return ()
+    return tuple(str(block["src"]) for block in found if block["type"] in ("image", "video"))
+
+
+def pictures(url: str) -> tuple[str, ...]:
+    """Where the pictures of a previewed page are, in their order. Only of a page that is held:
+    a picture of it is served for as long as the page is, and of no other page."""
+    return _pictures(url, _held(url).stat().st_mtime) if held(url) else ()
+
+
 def read(address: str, hold: bool = False) -> Item:
     """The page as an item: the one already here, which is not fetched again, so its highlights
     keep their place, or a new one that is not stored yet. `hold` is a preview (owner's request,
     2026-12-07): the page is shown before it is kept or not, and what was fetched is held for a
     day, so that keeping it afterwards asks its site for nothing more."""
     url = address_of(address)
-    item = Item.objects.filter(source=Source.WEB, feed=None, guid=url).first()
-    return item or Item(source=Source.WEB, guid=url, url=url, **clean(_page(url, hold), url))
+    return kept(url) or Item(source=Source.WEB, guid=url, url=url, **clean(_page(url, hold), url))
 
 
 def save(address: str, saved: bool = False) -> Item:
