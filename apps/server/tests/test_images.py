@@ -1,3 +1,5 @@
+import os
+import time
 from pathlib import Path
 from typing import Any
 
@@ -5,8 +7,9 @@ import httpx
 import pytest
 from django.test import Client
 
+from reader import icons, images, pages
 from reader.models import Feed, Item
-from reader.tasks import keep_pictures
+from reader.tasks import keep_pictures, remove_old
 
 from .conftest import post
 
@@ -142,3 +145,57 @@ def test_saving_an_item_fetches_its_pictures_even_ones_never_shown(
     keep_pictures(item_id=article.pk)
     assert asked[2:] == ["https://cdn.example/photo.jpg"]
     keep_pictures(item_id=99999)
+
+
+def test_pictures_no_item_has_any_more_are_swept_and_every_other_file_stays(
+    owner_client: Client, article: Item, web: Any
+) -> None:
+    web(serve("image/png"))
+    other = Item.objects.create(
+        guid="two",
+        title="Named for a digest",
+        published_at="2026-11-14T06:00:00Z",
+        preview="https://cdn.example/card.png",
+    )
+    assert owner_client.get(f"/api/items/{article.pk}/images/0").content == PNG
+    assert owner_client.get(f"/api/items/{article.pk}/images/1").content == PNG
+    assert owner_client.get(f"/api/items/{other.pk}/preview").content == PNG
+    # Not pictures, though they are kept beside them: an icon, and a page held from a preview.
+    icon = icons._place("https://site.example/")
+    held = pages._held("https://site.example/page")
+    images.put(icon, PNG)
+    images.put(held, b"<html></html>")
+
+    folder = images._place("x").parents[1]
+
+    def files() -> set[Path]:
+        return {place for place in folder.rglob("*") if place.is_file()}
+
+    def aged() -> None:
+        long_ago = time.time() - 2 * images.SPARED_SECONDS
+        for place in files():
+            os.utime(place, (long_ago, long_ago))
+
+    everything = files()
+    assert len(everything) == 8  # three pictures with their types, the icon, the page
+
+    # However old the files are, what an item names stays.
+    aged()
+    assert images.sweep() == 0 and files() == everything
+
+    # The article loses one picture and the other item goes: their files go, with their types.
+    article.blocks = article.blocks[:2]
+    article.save()
+    other.delete()
+    fresh = images._place("https://cdn.example/just-fetched.png")
+    images.put(fresh, PNG)
+    assert images.sweep() == 4
+    chart = images._place("https://cdn.example/chart.png")
+    assert files() == {chart, chart.with_suffix(".type"), icon, held, fresh}
+    # One written within the day was spared: what it belongs to may be on its way. The daily
+    # task sweeps, and drops the page that was held from a preview a day ago.
+    aged()
+    remove_old(timestamp=0)
+    assert files() == {chart, chart.with_suffix(".type"), icon}
+    # What is left is still served.
+    assert owner_client.get(f"/api/items/{article.pk}/images/0").content == PNG

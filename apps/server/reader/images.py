@@ -7,6 +7,7 @@ first time it is wanted and then served from disk.
 
 import hashlib
 import os
+import time
 import uuid
 from pathlib import Path
 
@@ -91,3 +92,35 @@ def keep(item: Item) -> None:
                 pass
             if kept > MAX_KEPT_BYTES:
                 break
+
+
+# A picture this new is left by the sweep: what it belongs to may still be on its way.
+SPARED_SECONDS = 24 * 60 * 60
+
+
+def sweep() -> int:
+    """Removes the pictures on disk that no item has any more, and says how many files went:
+    those of items that were removed (for their age, with their feed, by the owner) and of
+    pages that were previewed and not kept. Until 2026-12-08 they stayed for ever.
+
+    A picture is spared if any item names it, as one of its own or as the one its page
+    publishes for previews, however old the item. Icons and held previews are in folders of
+    their own and are not looked at.
+    """
+    named: set[str] = set()
+    rows = Item.objects.values_list("blocks", "preview").iterator(chunk_size=500)
+    for found, preview in rows:
+        # The same pictures `source_of` serves.
+        named.update(str(b["src"]) for b in found if b["type"] in ("image", "video"))
+        if preview:
+            named.add(preview)
+    kept = {name_of(src).split("/")[1] for src in named}
+    before = time.time() - SPARED_SECONDS
+    gone = 0
+    # A picture's folder is the first two letters of its hash; nothing else is two letters.
+    for place in (Path(settings.DATA_DIR) / "images").glob("[0-9a-f][0-9a-f]/*"):
+        # Its type is kept beside it under the same name.
+        if place.name.split(".")[0] not in kept and place.stat().st_mtime < before:
+            place.unlink(missing_ok=True)
+            gone += 1
+    return gone
