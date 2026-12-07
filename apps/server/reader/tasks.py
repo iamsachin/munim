@@ -1,8 +1,10 @@
 """Background jobs for the reader. Run by the worker: `manage.py procrastinate worker`."""
 
 from collections.abc import Callable
+from datetime import timedelta
 
 from django.conf import settings
+from django.utils import timezone
 from procrastinate import JobContext
 from procrastinate.contrib.django import app
 from procrastinate.exceptions import UniqueViolation
@@ -182,7 +184,9 @@ async def recover_jobs(context: JobContext, timestamp: int) -> None:
     jobs = context.app.job_manager
     for job in await jobs.get_stalled_jobs():
         try:
-            await jobs.retry_job(job)
+            # Due an hour ago, not "now": now is this server's clock and what is due is told
+            # by the database's, and a job put back a moment ahead of that is passed over.
+            await jobs.retry_job(job, retry_at=timezone.now() - timedelta(hours=1))
         except UniqueViolation:
             # A later run of the same task is already waiting, and will do the same work: the
             # one left behind is cleared out of its way.
