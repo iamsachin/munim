@@ -38,6 +38,25 @@ DATES = {"extensive_search": False, "original_date": True, "outputformat": "%Y-%
 # trafilatura writes a code block as a <pre> inside a <pre>, indented; the outer one would
 # put that indentation into the code.
 OUTER_PRE = re.compile(r"<pre>\s*(?=<pre>)|(?<=</pre>)\s*</pre>")
+# It writes code in the middle of a sentence as a <pre> too, which would stand as a block of
+# its own and cut the sentence in pieces (found 2026-12-07 on a page that names its fields).
+# A paragraph or a list item, what it holds of such code, and the code: one line, no markup.
+IN_A_LINE = re.compile(r"<(p|li)>((?:(?!</?(?:p|li)>).)*)</\1>", re.DOTALL)
+CODE_IN_A_LINE = re.compile(r"<pre>([^<\n]*)</pre>")
+
+
+def _code_in_lines(article: str) -> str:
+    """The article with code that is part of a sentence marked as such, not set out as a block.
+    Code that is the whole of its paragraph is a block, and stays one."""
+
+    def line(found: re.Match[str]) -> str:
+        tag, inside = found.group(1), found.group(2)
+        if not CODE_IN_A_LINE.sub("", inside).strip():
+            return found.group(0)
+        return f"<{tag}>{CODE_IN_A_LINE.sub(r'<code>\1</code>', inside)}</{tag}>"
+
+    return IN_A_LINE.sub(line, article)
+
 
 # A tracking pixel. The extractor drops an image's size, so `from_html` could no longer tell.
 PIXEL = (
@@ -213,7 +232,7 @@ def clean(html: bytes, url: str, leave: frozenset[int] = frozenset()) -> dict[st
     )
     found = []
     lost = set(tables)
-    for block in blocks.from_html(OUTER_PRE.sub("", article or ""), url):
+    for block in blocks.from_html(_code_in_lines(OUTER_PRE.sub("", article or "")), url):
         word = blocks.text_of([block]).strip() if block["type"] == "paragraph" else ""
         if word in tables:
             lost.discard(word)

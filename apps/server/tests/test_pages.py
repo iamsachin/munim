@@ -295,3 +295,28 @@ def test_a_table_in_a_saved_page_stays_a_table_where_it_stood() -> None:
     # Nothing of the made-up word that held its place is left, nor of the site's own table.
     assert "munimtable" not in words and "Privacy" not in words
     assert "Round | Time\n1 | 34 min" in words
+
+
+def test_code_in_the_middle_of_a_sentence_stays_in_the_sentence() -> None:
+    html = b"""<html><head><title>How it works</title></head><body><article>
+    <p>To send an instruction in the middle of a conversation, pass the last turn in
+    <code>previous_interaction_id</code> and place a <code>system_input</code> step directly
+    before <code>user_input</code> in the input array, so that the prefix stays in the cache.</p>
+    <ul><li>Keep <code>system_instruction</code> unchanged across turns.</li>
+    <li>Nothing else.</li></ul>
+    <pre><code>from google import genai
+
+client = genai.Client()</code></pre>
+    <p>That is the whole of it, and the rest of this page says the same thing at more length.</p>
+    </article></body></html>"""
+    found = cast(list[Any], pages.clean(html, "https://docs.example/how")["blocks"])
+    # The sentence is one paragraph, with its three names marked as code where they stand.
+    first = found[0]
+    assert first["type"] == "paragraph"
+    marked = [span["text"] for span in first["spans"] if "code" in span.get("marks", [])]
+    assert marked == ["previous_interaction_id", "system_input", "user_input"]
+    assert "step directly before" in blocks.text_of([first])
+    # So is the one in a list item; and code that stands alone is still a block.
+    assert [block["type"] for block in found] == ["paragraph", "list", "code", "paragraph"]
+    assert "system_instruction" in blocks.text_of([found[1]])
+    assert found[2]["text"].startswith("from google import genai")
