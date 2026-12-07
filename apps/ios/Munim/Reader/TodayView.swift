@@ -15,13 +15,13 @@ struct TodayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     checked
-                    begun
                     digest
                     fresh
                     videos
                     watches
                     later
                     highlights
+                    begun
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
@@ -53,8 +53,9 @@ struct TodayView: View {
 
     private static let unfinished = Reader.Query(show: .started, limit: 4)
 
-    /// What is begun and not finished, the nearest to its end first (owner's request,
-    /// 2026-12-06): it is what is most likely to be wanted next. Nothing begun, nothing shown.
+    /// What is begun and not finished, the nearest to its end first, at the foot of the day
+    /// (owner's requests, 2026-12-06 and 2026-12-08: at the top it stood before the day's own
+    /// news). Nothing begun, nothing shown.
     @ViewBuilder private var begun: some View {
         if let begun = reader.lists[TodayView.unfinished], !begun.isEmpty {
             VStack(alignment: .leading, spacing: 8) {

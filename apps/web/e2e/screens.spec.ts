@@ -3414,7 +3414,7 @@ test('reading flow: a search says where it matched, in the text or in a reply', 
   expect(await axeFailures(page)).toEqual([]);
 });
 
-test('reading flow: what is begun leads Today, and an article ends with what is next', async ({
+test('reading flow: what is begun ends Today, and an article ends with what is next', async ({
   page,
 }) => {
   const server = await open(page, '/today');
@@ -3426,6 +3426,8 @@ test('reading flow: what is begun leads Today, and an article ends with what is 
   // The nearest to its end first.
   await expect(strip.getByRole('link')).toHaveCount(2);
   await expect(strip.getByRole('link').first()).toContainText(pieces[0]?.title ?? '');
+  // It is the last thing on the page, under the day's own news.
+  await strip.scrollIntoViewIfNeeded();
   await expect(page).toHaveScreenshot('today-continue-dark.png');
   expect(await axeFailures(page)).toEqual([]);
 
