@@ -169,6 +169,10 @@ Left out: automatic summaries, an original-email view, text-to-speech, public li
 
 - [x] A long item keeps how far it was read, opens there again on either app, and says how much is left; every item says its words and minutes (approved by the owner, 2026-12-04)
 
+## Code
+
+- [x] Code is coloured by its language, which the server tells from the code, in both apps (approved by the owner, 2026-12-07)
+
 ## Linked pages
 
 - [x] A Hacker News post shows the pages it links to (the first five), each with its article folded under the post, on the web and the iPhone; Ask about the post is given them (owner's request, 2026-12-06)

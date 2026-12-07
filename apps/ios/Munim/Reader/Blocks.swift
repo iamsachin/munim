@@ -8,7 +8,9 @@ enum Block: Hashable {
     case list(ordered: Bool, [[Api.Span]])
     /// Rows of cells, each as wide as the first. `head` says the first row is the columns' headings.
     case table(head: Bool, rows: [[[Api.Span]]])
-    case code(String)
+    /// Its language by name and its parts with what each is, as the server told them from the
+    /// code (`reader/code.py`); neither if the language could not be told.
+    case code(String, lang: String = "", parts: [Api.CodePart] = [])
     case image(src: String, alt: String)
     /// `video` is what the source calls the video, for its own player.
     case video(src: String, alt: String, video: String)
@@ -22,7 +24,7 @@ extension Api.ItemDetail.BlocksPayloadPayload {
         case .quote(let it): .quote(it.spans)
         case .list(let it): .list(ordered: it.ordered, it.items)
         case .table(let it): .table(head: it.head, rows: it.rows)
-        case .code(let it): .code(it.text)
+        case .code(let it): .code(it.text, lang: it.lang ?? "", parts: it.parts ?? [])
         case .image(let it): .image(src: it.src, alt: it.alt)
         case .video(let it): .video(src: it.src, alt: it.alt, video: it.video)
         }
@@ -37,7 +39,7 @@ extension Api.Comment.BlocksPayloadPayload {
         case .quote(let it): .quote(it.spans)
         case .list(let it): .list(ordered: it.ordered, it.items)
         case .table(let it): .table(head: it.head, rows: it.rows)
-        case .code(let it): .code(it.text)
+        case .code(let it): .code(it.text, lang: it.lang ?? "", parts: it.parts ?? [])
         case .image(let it): .image(src: it.src, alt: it.alt)
         case .video(let it): .video(src: it.src, alt: it.alt, video: it.video)
         }
@@ -52,7 +54,7 @@ extension Api.PageOut.BlocksPayloadPayload {
         case .quote(let it): .quote(it.spans)
         case .list(let it): .list(ordered: it.ordered, it.items)
         case .table(let it): .table(head: it.head, rows: it.rows)
-        case .code(let it): .code(it.text)
+        case .code(let it): .code(it.text, lang: it.lang ?? "", parts: it.parts ?? [])
         case .image(let it): .image(src: it.src, alt: it.alt)
         case .video(let it): .video(src: it.src, alt: it.alt, video: it.video)
         }
@@ -215,11 +217,19 @@ struct Blocks: View {
             }
             .clipShape(.rect(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(theme.line))
-        case .code(let code):
+        case .code(let code, let lang, let parts):
             ScrollView(.horizontal) {
-                Text(code).font(.meta(em * 0.8)).textSelection(.enabled).padding(12)
+                // In the typeface for code, so that what is indented lines up, as code in a line is.
+                Text(coloured(code, parts)).font(.mono(em * 0.78)).textSelection(.enabled).padding(12)
             }
             .background(theme.card, in: .rect(cornerRadius: 6))
+            // The language the server took it for, said so that a wrong guess is plain.
+            .overlay(alignment: .topTrailing) {
+                if !lang.isEmpty {
+                    Text(lang).font(.meta(11)).foregroundStyle(theme.mute).padding(.horizontal, 8).padding(.vertical, 5)
+                        .accessibilityLabel("Language: \(lang)")
+                }
+            }
         case .image(let src, let alt):
             // A tap opens the picture large, to look at closely.
             Button {
@@ -232,6 +242,24 @@ struct Blocks: View {
             // Only the still is shown, which came through the owner's Munim, until Play is
             // pressed: that is the owner's own choice to load the source's player.
             Player(video: video, alt: alt, watch: watch) { picture(src, alt: alt) }
+        }
+    }
+
+    /// Code with each part in its colour (owner's request, 2026-12-07; the web's colours, in
+    /// `Blocks.tsx`): keywords, strings, comments, numbers and names. Without parts, as it is.
+    private func coloured(_ code: String, _ parts: [Api.CodePart]) -> AttributedString {
+        guard !parts.isEmpty else { return AttributedString(code) }
+        return parts.reduce(into: AttributedString()) { whole, part in
+            var piece = AttributedString(part.text)
+            switch part.kind {
+            case .keyword: piece.foregroundColor = theme.a4
+            case .string: piece.foregroundColor = theme.ok
+            case .comment: piece.foregroundColor = theme.mute
+            case .number: piece.foregroundColor = theme.accent
+            case .name: piece.foregroundColor = theme.a2
+            default: break
+            }
+            whole.append(piece)
         }
     }
 

@@ -1332,6 +1332,26 @@ export interface components {
       type: 'code';
       /** Text */
       text: string;
+      /**
+       * Lang
+       * @default
+       */
+      lang: string;
+      /**
+       * Parts
+       * @default []
+       */
+      parts: components['schemas']['CodePart'][];
+    };
+    /** CodePart */
+    CodePart: {
+      /** Text */
+      text: string;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: 'keyword' | 'string' | 'comment' | 'number' | 'name' | '';
     };
     /** Comment */
     Comment: {

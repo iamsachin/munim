@@ -3057,10 +3057,39 @@
           "text": {
             "title": "Text",
             "type": "string"
+          },
+          "lang": {
+            "default": "",
+            "title": "Lang",
+            "type": "string"
+          },
+          "parts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CodePart"
+            },
+            "title": "Parts",
+            "type": "array"
           }
         },
         "required": ["type", "text"],
         "title": "Code",
+        "type": "object"
+      },
+      "CodePart": {
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "kind": {
+            "enum": ["keyword", "string", "comment", "number", "name", ""],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": ["text", "kind"],
+        "title": "CodePart",
         "type": "object"
       },
       "Comment": {

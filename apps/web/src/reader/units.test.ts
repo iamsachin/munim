@@ -21,7 +21,7 @@ const place = (unit: number, start: number, quote: string, reply: number | null 
 
 const ARTICLE: Block[] = [
   paragraph('Incremental sync is ', 'fast', ' until it is wrong.'),
-  { type: 'code', text: 'sync --full' },
+  { type: 'code', text: 'sync --full', lang: '', parts: [] },
   { type: 'list', ordered: false, items: [[span('Check weekly')], [span('Keep a log')]] },
   { type: 'image', src: '/x', alt: '' },
   { type: 'quote', spans: [span('Wrong silently.')] },
