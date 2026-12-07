@@ -549,31 +549,43 @@ def preview_page(request: HttpRequest, body: PreviewIn) -> dict[str, Any] | Stat
     """A page's article, to read before deciding whether to keep it (owner's request,
     2026-12-07). It is fetched inside the request and cleaned as a saved page is, and nothing
     is stored but the page as it was fetched, held for a day so that keeping it does not fetch
-    it again. Its pictures are left out: a picture is only ever served as one of an item's."""
+    it again. A page that is kept already, or whose article is kept under a post that links to
+    it, is shown from what is kept and not fetched."""
     try:
         url = pages.address_of(body.url)
-        fetched = not pages.held(url)
-        page = pages.read(url, hold=True)
+        held = pages.held(url)
+        item = pages.kept(url)
+        # As the post has it, which may be with the place in the page it points at.
+        linked = [] if item or held else links.kept_of([feeds.with_scheme(body.url), url])
+        page = None if linked else pages.read(url, hold=True)
     except feeds.FeedProblem as problem:
         activity.note(Source.WEB, feeds.with_scheme(body.url), problem=str(problem))
         return Status(422, Error(detail=str(problem)))
-    if page.pk is None and fetched:
-        activity.note(Source.WEB, f"Preview of {url}")
-    words = [b for b in page.blocks if b["type"] not in ("image", "video")]
+    icon = f"/api/pages/icon?{urlencode({'url': url})}"
+    if page is None:
+        said = blocks.text_of(linked[0]["blocks"])  # type: ignore[arg-type]
+        shown = code.coloured(linked[0]["blocks"])  # type: ignore[arg-type]
+        title, site = linked[0]["title"], linked[0]["site"]
+    elif page.pk:
+        said, shown, title, site = page.body, _shown(page), page.title, page.origin
+        icon = f"/api/items/{page.pk}/icon"
+    else:
+        if not held:
+            activity.note(Source.WEB, f"Preview of {url}")
+        # Its pictures are asked of this server, as an item's are, while the page is held.
+        shown, pictures = [], 0
+        for block in page.blocks:
+            if block["type"] in ("image", "video"):
+                at = urlencode({"url": url})
+                block = {**block, "src": f"/api/pages/images/{pictures}?{at}"}
+                pictures += 1
+            shown.append(block)
+        said, shown, title, site = page.body, code.coloured(shown), page.title, page.origin
     return {
-        "page": {
-            "href": url,
-            "title": page.title,
-            "site": page.origin,
-            "blocks": code.coloured(words),
-        },
-        "words": len(page.body.split()),
-        "minutes": feeds.minutes(page.body),
-        "icon": (
-            f"/api/items/{page.pk}/icon"
-            if page.pk
-            else f"/api/pages/icon?{urlencode({'url': url})}"
-        ),
+        "page": {"href": url, "title": title, "site": site, "blocks": shown},
+        "words": len(said.split()),
+        "minutes": feeds.minutes(said),
+        "icon": icon,
     }
 
 
@@ -866,11 +878,25 @@ def page_icon(request: HttpRequest, item_id: int) -> HttpResponse:
 
 @router.get("/pages/icon", include_in_schema=False)
 def preview_icon(request: HttpRequest, url: str) -> HttpResponse:
-    """The icon of a previewed page's site. Only of a page that is held from a preview, so
-    this is not a way to have the server ask any site for anything."""
-    if not pages.held(url):
+    """The icon of a previewed page's site. Only of a page that is held from a preview, or
+    kept under a post that links to it, so this is not a way to have the server ask any site
+    for anything."""
+    if not (pages.held(url) or links.kept_of([url])):
         return HttpResponse(icons.NONE, status=404, content_type="text/plain")
     return _icon(links.site_of(url))
+
+
+@router.get("/pages/images/{index}", include_in_schema=False)
+def preview_image(request: HttpRequest, index: int, url: str) -> HttpResponse:
+    """One of a previewed page's pictures, fetched through this server and kept on disk. Only
+    a picture of a page that is held from a preview can be asked for."""
+    found = pages.pictures(url)
+    try:
+        if not 0 <= index < len(found):
+            raise images.ImageProblem("There is no such image.")
+        return _image(found[index])
+    except images.ImageProblem as problem:
+        return HttpResponse(str(problem), status=404, content_type="text/plain")
 
 
 @router.get("/items/{item_id}/links/{index}/icon", include_in_schema=False)
