@@ -7,6 +7,8 @@ dist/
 test-results/
 playwright-report/
 .claude/settings.local.json
+# Where an owner's own online install is and how it is reached (see the live-server skill).
+.claude/live.env
 .venv/
 __pycache__/
 .mypy_cache/
