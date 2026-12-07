@@ -99,6 +99,11 @@ import XCTest
         XCTAssert(app.buttons.containing(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "How to do great work", "min left")).firstMatch.exists)
         shot("02b-today")
 
+        // The sign-in outlives the app, even one closed a moment after signing in: iOS has not
+        // written the cookie to disk by then, and the app takes it back from the keychain.
+        app.terminate()
+        app.launch()
+        XCTAssert(app.staticTexts["Today"].waitForExistence(timeout: 20), "the sign-in outlives the app")
     }
 
     /// The Stream: its filters, a discussion and its folds, saving, and search.
@@ -171,8 +176,7 @@ import XCTest
         shot("08-saved")
 
         // The sign-in outlives the app, and the fold was kept by the server: it is still there
-        // when the discussion is read again. (Not tried a moment after signing in: iOS writes a
-        // cookie to disk a little later, and an app killed before then comes up signed out.)
+        // when the discussion is read again.
         app.terminate()
         app.launch()
         XCTAssert(app.staticTexts["Today"].waitForExistence(timeout: 20), "the sign-in outlives the app")
