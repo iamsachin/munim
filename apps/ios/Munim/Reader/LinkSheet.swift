@@ -13,6 +13,20 @@ struct Pressed: Identifiable {
     var id: URL { url }
 }
 
+/// One of the link sheet's four choices: a tile that gives a little when it is pressed.
+private struct Tile: ButtonStyle {
+    @Environment(\.theme) private var theme
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(theme.ink)
+            .background(theme.card, in: .rect(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(theme.line))
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
+    }
+}
+
 /// What can be done with a link (owner's request, 2026-12-04; the web app's link menu): open it,
 /// look at its page first, or have Munim fetch the page and keep it, among the saved or for
 /// later. The owner stays where they are: the sheet says what came of it, and goes away by
@@ -31,13 +45,18 @@ struct LinkSheet: View {
     @State private var shown: Shown?
     @State private var saved = false
     @State private var later = false
+    /// Whether the four choices are in their places: they come in when the sheet does.
+    @State private var here = false
+    @Environment(\.accessibilityReduceMotion) private var calm
+    /// The interface tests ask for nothing to move (see `MunimApp`).
+    private let still = CommandLine.arguments.contains("-munim.still")
 
     var body: some View {
         Group {
             if let shown { preview(shown) } else { choices }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .presentationDetents(shown == nil ? [.height(296)] : [.large])
+        .presentationDetents(shown == nil ? [.height(152)] : [.large])
         .presentationBackground(theme.panel)
     }
 
@@ -46,8 +65,8 @@ struct LinkSheet: View {
     }
 
     private var choices: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            address.padding(.bottom, 4)
+        VStack(alignment: .leading, spacing: 14) {
+            address
             if working {
                 // The page is fetched before the server answers, which can take a few seconds.
                 HStack(spacing: 10) {
@@ -58,19 +77,46 @@ struct LinkSheet: View {
             } else if let came {
                 StatusLine(text: came.says, bad: came.bad).frame(minHeight: 48)
             } else {
-                Button("Open", systemImage: "safari") {
-                    UIApplication.shared.open(url)
-                    dismiss()
+                // Four across, each a picture with its word and wide enough for a thumb (owner's
+                // request, 2026-12-08: stacked one above another they were hard to press).
+                HStack(spacing: 10) {
+                    choice(0, "Open", "safari") {
+                        UIApplication.shared.open(url)
+                        dismiss()
+                    }
+                    choice(1, "Preview", "doc.text.magnifyingglass") { look() }
+                    // Named apart from the Save and Read later of the item behind the sheet.
+                    choice(2, "Save", "bookmark") { keep(saved: true) }.accessibilityIdentifier("link-save")
+                    choice(3, "Read later", "clock") { keep(saved: false) }.accessibilityIdentifier("link-later")
                 }
-                Button("Preview", systemImage: "doc.text.magnifyingglass") { look() }
-                // Named apart from the Save and Read later of the item behind the sheet.
-                Button("Save", systemImage: "bookmark") { keep(saved: true) }.accessibilityIdentifier("link-save")
-                Button("Read later", systemImage: "clock") { keep(saved: false) }.accessibilityIdentifier("link-later")
+                .onAppear { here = true }
             }
             Spacer(minLength: 0)
         }
-        .buttonStyle(MunimButton(quiet: true))
         .padding(20)
+    }
+
+    /// One of the four: it springs up into place a moment after the one before it, and they go
+    /// the same way before what was chosen happens. With Reduce Motion on they only fade.
+    private func choice(_ n: Int, _ name: String, _ picture: String, _ chosen: @escaping () -> Void) -> some View {
+        Button {
+            here = false
+            Task {
+                if !still { try? await Task.sleep(for: .seconds(0.2)) }
+                chosen()
+            }
+        } label: {
+            VStack(spacing: 6) {
+                Image(systemName: picture).font(.sans(22)).frame(height: 26)
+                Text(name).font(.sans(13, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity, minHeight: 76)
+        }
+        .buttonStyle(Tile())
+        .scaleEffect(here || calm ? 1 : 0.6)
+        .offset(y: here || calm ? 0 : 18)
+        .opacity(here ? 1 : 0)
+        .animation(still ? nil : .spring(response: 0.4, dampingFraction: 0.68).delay(Double(n) * 0.045), value: here)
     }
 
     private func preview(_ shown: Shown) -> some View {
