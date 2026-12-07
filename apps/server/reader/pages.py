@@ -48,6 +48,13 @@ IN_A_LINE = re.compile(r"<(p|li)>((?:(?!</?(?:p|li)>).)*)</\1>", re.DOTALL)
 CODE_IN_A_LINE = re.compile(r"<pre>([^<\n]*)</pre>")
 
 
+# A footnote's mark that the extractor left outside the paragraph it stands in, which it does
+# when the page sets the mark in a colour of its own: a link of a character or three, with the
+# words after it up to the next paragraph. It is put back at the paragraph's end, so the mark
+# is not a line by itself (found in a preview, 2026-12-08).
+STRANDED = re.compile(r"</p>\s*(<a\b[^>]*>[^<]{1,3}</a>[^<]*)")
+
+
 def _code_in_lines(article: str) -> str:
     """The article with code that is part of a sentence marked as such, not set out as a block.
     Code that is the whole of its paragraph is a block, and stays one."""
@@ -206,6 +213,11 @@ def _hold_tables(tree: Any, url: str, leave: frozenset[int]) -> dict[str, tuple[
     return held
 
 
+def _written_out(article: str) -> str:
+    """The extractor's article with what it gets wrong put right, before it is made blocks."""
+    return _code_in_lines(STRANDED.sub(r"\1</p>", OUTER_PRE.sub("", article)))
+
+
 def clean(html: bytes, url: str, leave: frozenset[int] = frozenset()) -> dict[str, object]:
     """The page's article as an item's fields, without the site's navigation around it. `leave`
     is the tables of the page not to keep as tables (see below)."""
@@ -235,7 +247,7 @@ def clean(html: bytes, url: str, leave: frozenset[int] = frozenset()) -> dict[st
     )
     found = []
     lost = set(tables)
-    for block in blocks.from_html(_code_in_lines(OUTER_PRE.sub("", article or "")), url):
+    for block in blocks.from_html(_written_out(article or ""), url):
         word = blocks.text_of([block]).strip() if block["type"] == "paragraph" else ""
         if word in tables:
             lost.discard(word)
