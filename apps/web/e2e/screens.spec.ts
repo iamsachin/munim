@@ -95,7 +95,15 @@ const rows = (page: Page) => page.getByRole('table', { name: 'Stream' }).getByRo
 /** Opens a group of the sidebar that is shut until asked for, so that a row in it can be pressed. */
 async function unfold(page: Page, group: 'Sources' | 'Settings') {
   const fold = page.locator('details', { has: page.locator('summary', { hasText: group }) });
-  if ((await fold.getAttribute('open')) === null) await fold.locator('summary').click();
+  // A group shuts by itself when the screen changes. Read a moment too early it still looked
+  // open, was left alone, and then shut (one run in thirty under load, found 2026-12-07). So
+  // it is opened until it is seen open twice, a moment apart.
+  await expect(async () => {
+    if ((await fold.getAttribute('open')) === null) await fold.locator('summary').click();
+    await expect(fold).toHaveAttribute('open', '', { timeout: 1000 });
+    await page.waitForTimeout(100);
+    await expect(fold).toHaveAttribute('open', '', { timeout: 1 });
+  }).toPass();
 }
 
 test('sidebar navigates and marks the current view', async ({ page }) => {

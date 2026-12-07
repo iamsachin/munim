@@ -36,3 +36,17 @@ export function useKeys(keys: Record<string, () => void>, enabled: boolean) {
 export const focusId = (id: string) => {
   document.getElementById(id)?.focus();
 };
+
+/**
+ * Puts the cursor in something a key has just asked to be shown, once it is drawn. It is
+ * looked for at each frame for about a second: one frame was not always enough, and then the
+ * box opened with the cursor left where it was (three runs in forty under load, 2026-12-07).
+ */
+export function focusWhenDrawn(id: string, frames = 60) {
+  const found = document.getElementById(id);
+  if (found) found.focus();
+  else if (frames > 0)
+    requestAnimationFrame(() => {
+      focusWhenDrawn(id, frames - 1);
+    });
+}

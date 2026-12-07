@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 import { api, reason, sessionOver, type Feed } from '../api/client';
 import { useTheme } from '../settings';
-import { focusId, useKeys } from '../shell/keys';
+import { focusWhenDrawn, useKeys } from '../shell/keys';
 import { Button, buttonClass } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { Input } from '../ui/Input';
@@ -100,9 +100,7 @@ export function Rss() {
       a: () => {
         // The AI box may be hidden: it is shown, and its field takes the cursor once drawn.
         ai.show();
-        requestAnimationFrame(() => {
-          focusId('item-ask');
-        });
+        focusWhenDrawn('item-ask');
       },
       f: pane.toggle,
     },

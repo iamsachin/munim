@@ -50,3 +50,12 @@ def web(monkeypatch: pytest.MonkeyPatch) -> Callable[[Handler], None]:
         monkeypatch.setattr("reader.feeds.httpx.Client", client)
 
     return serve
+
+
+@pytest.fixture(autouse=True)
+def quick_hashing(settings: Any) -> None:
+    """Passphrases are hashed quickly in tests. An install hashes one slowly on purpose, and
+    nearly every test sets one: it was three quarters of the suite's minute (measured
+    2026-12-07). What a test proves about a passphrase is that the right one is let in and a
+    wrong one is not, and how often one may be tried; none of that rests on the hash."""
+    settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]

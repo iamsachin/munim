@@ -7,6 +7,9 @@ struct MunimApp: App {
     @State private var look = Look()
 
     init() {
+        // The interface tests ask for nothing to move: a test waits out every transition, and
+        // that was a third of a run (measured 2026-12-07). Only they pass this.
+        if CommandLine.arguments.contains("-munim.still") { UIView.setAnimationsEnabled(false) }
         let session = Session()
         _session = State(initialValue: session)
         _reader = State(initialValue: Reader(session: session))
