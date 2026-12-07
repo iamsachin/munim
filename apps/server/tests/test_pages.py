@@ -391,3 +391,29 @@ client = genai.Client()</code></pre>
     assert [block["type"] for block in found] == ["paragraph", "list", "code", "paragraph"]
     assert "system_instruction" in blocks.text_of([found[1]])
     assert found[2]["text"].startswith("from google import genai")
+
+
+def test_a_footnotes_mark_stays_in_its_sentence() -> None:
+    """A page that sets its footnote marks in a colour of their own had each mark cut out of
+    its paragraph, onto a line by itself."""
+    opening = (
+        b"The way to find out is by working, on anything, for long enough to tell whether it"
+        b" suits you, which is longer than most people give it before they stop."
+    )
+    essay = (
+        b"<html><head><title>On choosing work</title></head><body><table><tr><td>"
+        b"<font size=2 face=verdana>" + opening + b"<br /><br />"
+        b"The first step is to decide what to work on, and the work you choose needs three"
+        b" qualities that are seldom found together in one field.\n"
+        b'<font color=#dddddd>[<a href="#f1n"><font color=#dddddd>1</font></a>]</font>'
+        b"<br /><br />That sounds straightforward, but it is often quite difficult, and most"
+        b" people take years to find out what they are good at and what kinds of work exist."
+        b"</font></td></tr></table></body></html>"
+    )
+    found = cast(list[Any], pages.clean(essay, "https://essays.example/work")["blocks"])
+    said = [blocks.text_of([block]) for block in found]
+    assert len(found) == 3
+    assert said[1].endswith("in one field. [1]")
+    assert said[2].startswith("That sounds straightforward")
+    mark = found[1]["spans"][-2]
+    assert (mark["text"], mark["href"]) == ("1", "https://essays.example/work#f1n")
