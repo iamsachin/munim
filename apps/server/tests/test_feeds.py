@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
+import procrastinate.utils
 import pytest
 from django.db import connection
 from django.test import Client
@@ -395,6 +396,11 @@ def test_a_job_left_behind_by_a_worker_that_died_is_run_again(
     # A worker also queues whatever is due by the clock. This test counts jobs, so for its
     # length nothing is scheduled: it must not depend on the minute it runs in.
     monkeypatch.setattr(app.periodic_registry, "periodic_tasks", {})
+    # The server's clock and the database's are two clocks. With this one half a minute ahead,
+    # a job put back "now" is not due yet when the worker looks for it: this test failed at
+    # random on a Mac whose clock was 20 ms ahead of its Docker's (found 2026-12-08).
+    ahead = procrastinate.utils.utcnow
+    monkeypatch.setattr(procrastinate.utils, "utcnow", lambda: ahead() + timedelta(seconds=30))
     post(client, "setup", {"passphrase": PASSPHRASE})
     web(ok(RSS))
     post(client, "feeds", {"url": "https://lowtech.example/feed"})
