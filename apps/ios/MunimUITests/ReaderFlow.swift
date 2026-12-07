@@ -16,7 +16,7 @@ import XCTest
 
     override func setUp() async throws {
         continueAfterFailure = false
-        app.launchArguments = ["-munim.server", "http://localhost:8001"]
+        app.launchArguments = ["-munim.server", "http://localhost:8001", "-munim.still"]
         app.launch()
     }
 

@@ -15,10 +15,14 @@ cd "$(dirname "$0")"
 xcodegen generate --quiet
 action="${1:-build}"; [ $# -gt 0 ] && shift
 
+# Once the packages are here they are not looked up again: that is ten seconds of every run.
+[ -d build/SourcePackages/checkouts ] && resolved="-skipPackageUpdates -disableAutomaticPackageResolution" || resolved=""
+
 run() {
+  # shellcheck disable=SC2086
   xcodebuild -project Munim.xcodeproj -scheme Munim -derivedDataPath build \
     -destination "${MUNIM_SIMULATOR:-generic/platform=iOS Simulator}" \
-    -skipPackagePluginValidation -skipMacroValidation "$@" 2>&1 |
+    -skipPackagePluginValidation -skipMacroValidation $resolved "$@" 2>&1 |
     grep -E "error:|warning: [^(]|\*\* |Test Case .* (passed|failed)|Executed|✔|✘" | grep -v "appintentsmetadataprocessor\|Schema \"null\"" || true
 }
 
@@ -37,5 +41,7 @@ case "$*" in
   *Fresh*) ;;
   *) (cd ../server && MUNIM_DEBUG=1 MUNIM_DB_NAME=munim_e2e uv run python manage.py shell < ../ios/seed.py > /dev/null) ;;
 esac
+# One simulator, not a clone of it for each test target; no coverage report and no diagnostics
+# gathered afterwards: together about forty seconds of every run (measured 2026-12-07).
 # shellcheck disable=SC2086
-run test $only
+run test -parallel-testing-enabled NO -enableCodeCoverage NO -collect-test-diagnostics never $only

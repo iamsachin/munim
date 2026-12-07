@@ -85,6 +85,12 @@ export function useChangeItem() {
   return useMutation({
     mutationFn: ({ id, ...patch }: ItemPatch & { id: number }) => api.changeItem(id, patch),
     onSuccess: (item, { saved, later }) => {
+      // An answer about the open item that was on its way is older than this change. Only a
+      // refresh of an item already here is given up: its first load is what draws it.
+      void queries.cancelQueries({
+        queryKey: ['item', item.id],
+        predicate: (query) => query.state.data !== undefined,
+      });
       queries.setQueriesData<Item[]>({ queryKey: ['items'] }, (rows) =>
         rows?.map((row) => (row.id === item.id ? item : row)),
       );
@@ -216,11 +222,22 @@ export function useAiTools() {
   // It changes only when the owner changes it, which is said below: never asked again by itself.
   const state = useQuery({ queryKey: ['ai-tools'], queryFn: api.aiTools, staleTime: Infinity });
   const set = useMutation({
+    mutationKey: ['ai-tools'],
     mutationFn: api.setAiTools,
-    onMutate: (shown) => {
+    onMutate: async (shown) => {
+      // An answer still on its way was asked for before this change, and says what was so
+      // before it: it is given up, or it would hide the box again for a moment, and the box
+      // would come back without the cursor (two runs in forty under load, 2026-12-07).
+      await queries.cancelQueries({ queryKey: ['ai-tools'] });
       queries.setQueryData(['ai-tools'], { shown });
     },
-    onSettled: () => queries.invalidateQueries({ queryKey: ['ai-tools'] }),
+    // Asked for again only once nothing else is changing it: the answer to an earlier change
+    // must not overwrite a later one.
+    onSettled: () => {
+      if (queries.isMutating({ mutationKey: ['ai-tools'] }) === 1) {
+        return queries.invalidateQueries({ queryKey: ['ai-tools'] });
+      }
+    },
   });
   // Until the server has said, it is hidden: the box does not flash up and go.
   const shown = state.data?.shown ?? false;

@@ -10,7 +10,7 @@ import {
 import { Navigate, useParams, useSearchParams } from 'react-router';
 import type { Item } from '../api/client';
 import { useTheme } from '../settings';
-import { focusId, useKeys } from '../shell/keys';
+import { focusWhenDrawn, useKeys } from '../shell/keys';
 import { ScreenHeader } from '../shell/ScreenHeader';
 import { Found, Kbd, MediaThumb, SaveDot, SourceTag, SOURCES, type Source } from '../ui/atoms';
 import { Button, buttonClass } from '../ui/Button';
@@ -203,9 +203,7 @@ export function Stream() {
       a: () => {
         // The AI box may be hidden: it is shown, and its field takes the cursor once drawn.
         ai.show();
-        requestAnimationFrame(() => {
-          focusId('item-ask');
-        });
+        focusWhenDrawn('item-ask');
       },
       f: pane.toggle,
     },

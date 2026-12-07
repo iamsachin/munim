@@ -6,6 +6,9 @@ const SERVER = 'http://127.0.0.1:8001';
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
+  // Most of this machine's cores, not the half Playwright takes by default: the tests are
+  // many and short, and the gate runs beside the server's tests.
+  workers: process.env.CI ? undefined : '80%',
   forbidOnly: !!process.env.CI,
   reporter: 'list',
   use: { baseURL: `http://localhost:${String(PORT)}` },
