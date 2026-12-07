@@ -13,6 +13,17 @@ const starts = (lengths: readonly number[]) =>
 const firstUnits = (blocks: readonly Block[]) => starts(blocks.map(unitCount));
 const startsOf = (spans: readonly Span[]) => starts(spans.map((span) => span.text.length));
 
+// What each part of a piece of code is drawn in (owner's request, 2026-12-07). The server says
+// what each part is (`reader/code.py`); the iPhone has the same colours (`Blocks.swift`).
+const CODE = {
+  keyword: 'text-a4',
+  string: 'text-ok',
+  comment: 'text-mute italic',
+  number: 'text-accent',
+  name: 'text-a2',
+  '': undefined,
+};
+
 // An article's line: the owner's size, line spacing and width (`theme.ts`), the design's by default.
 const READ = 'max-w-(--read-width) text-item leading-item text-pretty';
 
@@ -201,9 +212,23 @@ export function Blocks({
                 // Code scrolls sideways rather than wrapping, so the keyboard must be able to reach it.
                 // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
                 tabIndex={0}
-                className="overflow-x-auto rounded-5 border border-line bg-card p-8 font-mono text-sm leading-read"
+                className="relative overflow-x-auto rounded-5 border border-line bg-card p-8 font-mono text-sm leading-read"
               >
-                {block.text}
+                {/* The language the server took it for, said so that a wrong guess is plain. */}
+                {block.lang && (
+                  <span className="float-right ml-8 font-sans text-label text-mute select-none">
+                    {block.lang}
+                  </span>
+                )}
+                {/* Its parts in their colours, when the server could tell the language; the
+                    same text either way. */}
+                {block.parts.length
+                  ? block.parts.map((part, n) => (
+                      <span key={n} className={CODE[part.kind]}>
+                        {part.text}
+                      </span>
+                    ))
+                  : block.text}
               </pre>
             );
           case 'image':

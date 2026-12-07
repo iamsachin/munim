@@ -3116,6 +3116,27 @@ test('tags: the tag screen in the light theme', async ({ page }) => {
   expect(await axeFailures(page)).toEqual([]);
 });
 
+test('code: a piece of code says its language and is coloured by its parts', async ({ page }) => {
+  for (const theme of ['Dark', 'Light']) {
+    const server = await open(page, '/stream', theme);
+    server.hasCode(FAKE_ITEMS[0]?.id ?? 0);
+    await page.goto(`/stream?item=${String(FAKE_ITEMS[0]?.id ?? 0)}`);
+    const code = page.getByRole('complementary', { name: 'Thread' }).locator('pre');
+    await expect(code.getByText('Python', { exact: true })).toBeVisible();
+    // The words are the code's own, whatever their colours.
+    await expect(code).toContainText('def ask(turn, retries=3):');
+    const colour = (text: string) =>
+      code.getByText(text, { exact: true }).evaluate((el) => getComputedStyle(el).color);
+    // A keyword, a string, a number and a comment are each told apart from plain code.
+    const plain = await code.evaluate((el) => getComputedStyle(el).color);
+    for (const part of ['def', '"api_version"', '42', '# One question, tried again if it fails.']) {
+      expect(await colour(part)).not.toBe(plain);
+    }
+    await expect(page).toHaveScreenshot(`stream-code-${theme.toLowerCase()}.png`);
+    expect(await axeFailures(page)).toEqual([]);
+  }
+});
+
 test('linked pages: a Hacker News post shows the page it links to, folded, under its own text', async ({
   page,
 }) => {

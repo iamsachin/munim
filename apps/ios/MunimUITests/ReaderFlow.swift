@@ -250,6 +250,10 @@ import XCTest
         XCTAssert(words("34 min").waitForExistence(timeout: 5))
         XCTAssert(words("Time lost").exists)
         shot("06a-table")
+        // Code says the language the server took it for, and is coloured by its parts.
+        app.swipeUp()
+        XCTAssert(app.staticTexts["Language: Python"].waitForExistence(timeout: 5))
+        shot("06a-code")
         // The article ends with that it is finished and what is next in Read later.
         app.swipeUp()
         XCTAssert(app.staticTexts["Finished"].waitForExistence(timeout: 5))

@@ -53,6 +53,41 @@ const text = (value: string, extra: object = {}) => ({
 });
 const paragraph = (value: string) => ({ type: 'paragraph', spans: [text(value)] });
 
+// A piece of Python as the real server sends it (`reader/code.py`), with a part of every kind.
+const PYTHON = {
+  type: 'code',
+  text: 'from google import genai\n\nclient = genai.Client(http_options={"api_version": "v1beta"})\n\ndef ask(turn, retries=3):\n    # One question, tried again if it fails.\n    if turn is None:\n        return 42\n    return client.send(turn)\n',
+  lang: 'Python',
+  parts: [
+    { text: 'from', kind: 'keyword' },
+    { text: ' google ', kind: '' },
+    { text: 'import', kind: 'keyword' },
+    { text: ' genai\n\nclient = genai.Client(http_options={', kind: '' },
+    { text: '"api_version"', kind: 'string' },
+    { text: ': ', kind: '' },
+    { text: '"v1beta"', kind: 'string' },
+    { text: '})\n\n', kind: '' },
+    { text: 'def', kind: 'keyword' },
+    { text: ' ', kind: '' },
+    { text: 'ask', kind: 'name' },
+    { text: '(turn, retries=', kind: '' },
+    { text: '3', kind: 'number' },
+    { text: '):\n    ', kind: '' },
+    { text: '# One question, tried again if it fails.', kind: 'comment' },
+    { text: '\n    ', kind: '' },
+    { text: 'if', kind: 'keyword' },
+    { text: ' turn is ', kind: '' },
+    { text: 'None', kind: 'keyword' },
+    { text: ':\n        ', kind: '' },
+    { text: 'return', kind: 'keyword' },
+    { text: ' ', kind: '' },
+    { text: '42', kind: 'number' },
+    { text: '\n    ', kind: '' },
+    { text: 'return', kind: 'keyword' },
+    { text: ' client.send(turn)\n', kind: '' },
+  ],
+};
+
 // A bare address in the sample article, and what the pages it links to are called.
 const NOTES = 'https://fieldnotes.example/calendar/working-notes';
 const EARLIER = 'https://fieldnotes.example/earlier';
@@ -143,7 +178,20 @@ const richBlocks = (id: number) => [
     type: 'paragraph',
     spans: [text('Set '), text('view: next', { marks: ['code'] }), text(' and remove the rest:')],
   },
-  { type: 'code', text: 'calendar:\n  view: next\n  show_month: false' },
+  {
+    type: 'code',
+    text: 'calendar:\n  view: next\n  show_month: false',
+    // As the server sends it: the language it took the code for, and its parts.
+    lang: 'YAML',
+    parts: [
+      { text: 'calendar', kind: 'name' },
+      { text: ':\n  ', kind: '' },
+      { text: 'view', kind: 'name' },
+      { text: ': next\n  ', kind: '' },
+      { text: 'show_month', kind: 'name' },
+      { text: ': false', kind: '' },
+    ],
+  },
   { type: 'image', src: `/api/items/${String(id)}/images/1`, alt: 'The month view it replaces' },
 ];
 
@@ -590,6 +638,8 @@ export async function fakeServer(page: Page, start: State = 'open') {
   // The video whose description is long and whose transcript follows it, if a test asked.
   let described: number | undefined;
   let paged: number | undefined;
+  // The item whose text has a piece of Python in it, if a test asked for one.
+  let coded: number | undefined;
   // The post whose linked page is still being fetched, if a test said so.
   let fetching: number | undefined;
   // The owner's tags, by the number of the item or the highlight that has them.
@@ -1311,6 +1361,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
                 },
               ]
             : []),
+          ...(item.id === coded ? [PYTHON] : []),
           ...(fetched.has(item.id) ? describedBlocks.slice(2) : []),
         ],
         comments: item.comments.map(({ text: said, ...comment }, n) => ({
@@ -1435,6 +1486,10 @@ export async function fakeServer(page: Page, start: State = 'open') {
       transcripts.set(id, state);
     },
     /** A video has a long description (two blocks of it) and a transcript after it. */
+    /** An item's text has a piece of code in it, coloured as the server colours Python. */
+    hasCode(id: number) {
+      coded = id;
+    },
     /** A post's linked page is still being fetched. */
     isFetchingLinkedPage(id: number | undefined) {
       fetching = id;

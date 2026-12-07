@@ -100,7 +100,9 @@ item(
     # A table of words, wider than a phone.
     "<table><thead><tr><th>Month</th><th>What broke</th><th>Time lost</th><th>Fixed by</th></tr></thead>"
     "<tbody><tr><td>March</td><td>Two feeds moved without a redirect</td><td>34 min</td><td>New addresses</td></tr>"
-    "<tr><td>July</td><td>A publisher sent summaries only</td><td>9 min</td><td>Nothing: left as it is</td></tr></tbody></table>",
+    "<tr><td>July</td><td>A publisher sent summaries only</td><td>9 min</td><td>Nothing: left as it is</td></tr></tbody></table>"
+    # A piece of code in a language that can be told, which is coloured by its parts.
+    "<pre>import feedparser\n\ndef newest(url, most=5):\n    # The feed's latest entries.\n    feed = feedparser.parse(url)\n    return feed.entries[:most] if feed else None\n</pre>",
     4,
     url="https://lowtech.example/a-year",
     origin="Low Tech Notes",

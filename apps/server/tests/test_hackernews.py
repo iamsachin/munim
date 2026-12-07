@@ -142,7 +142,8 @@ def test_the_front_page_arrives_with_points_text_and_discussion(
         "x.example/a",
     ]
     assert len(first["blocks"]) == 1
-    assert code["blocks"] == [{"type": "code", "text": "munim export"}]
+    # Too little to tell a language from: it is sent as it is, with no language and no parts.
+    assert code["blocks"] == [{"type": "code", "text": "munim export", "lang": "", "parts": []}]
     assert first["meta"].endswith(("m", "h", "d"))
 
     text = owner_client.get(f"/api/items/{ask['id']}").json()

@@ -24,6 +24,7 @@ from reader import (
     activity,
     ask,
     blocks,
+    code,
     feeds,
     icons,
     images,
@@ -177,9 +178,22 @@ class Table(Schema):
     rows: list[list[list[Span]]]
 
 
+class CodePart(Schema):
+    text: str
+    # What it is, for its colour: a keyword, a string, a comment, a number, a name (of a
+    # function, a class, a tag), or nothing in particular.
+    kind: Literal["keyword", "string", "comment", "number", "name", ""]
+
+
 class Code(Schema):
     type: Literal["code"]
     text: str
+    # The language it is written in, by its own name ("Python"), told from the code itself
+    # when the item is sent (`reader/code.py`); empty if it cannot be told.
+    lang: str = ""
+    # The same text cut into its parts, in order, for colouring. Empty if the language is not
+    # known: then the text is drawn as it is.
+    parts: list[CodePart] = []
 
 
 class Image(Schema):
@@ -633,7 +647,10 @@ def get_item(request: HttpRequest, item_id: int, q: str = "") -> ItemDetail:
                 for n, href in enumerate(hrefs)
             ],
             "links_pending": pending,
-            "pages": links.kept_of(pages),
+            "pages": [
+                {**page, "blocks": code.coloured(page["blocks"])}  # type: ignore[arg-type]
+                for page in links.kept_of(pages)
+            ],
             "pages_pending": len(set(links.unread(hrefs, pages)) & set(pages)),
             **_row(item),
             "url": item.url,
@@ -667,7 +684,9 @@ def _comments(item: Item) -> list[dict[str, Any]]:
             "meta": _age(datetime.fromisoformat(comment["at"]), now),
             "depth": comment["depth"],
             # Images reach the browser only through this server, and replies have none.
-            "blocks": [block for block in comment["blocks"] if block["type"] != "image"],
+            "blocks": code.coloured(
+                [block for block in comment["blocks"] if block["type"] != "image"]
+            ),
         }
         for comment in item.comments
     ]
@@ -731,7 +750,7 @@ def _shown(item: Item) -> list[dict[str, Any]]:
             block = {**block, "src": f"/api/items/{item.pk}/images/{images}"}
             images += 1
         shown.append(block)
-    return shown
+    return code.coloured(shown)
 
 
 @router.get("/items/{item_id}/images/{index}", include_in_schema=False)
