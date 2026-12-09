@@ -26,6 +26,7 @@ import { onlyLinksTo } from './links';
 import { Tags } from './Tags';
 import { TextSettings, TextSettingsButton } from './TextSettings';
 import { Blocks } from './Blocks';
+import { ContentsButton, ContentsCard, useContents } from './Contents';
 import { EMPTY, X_REPLIES } from './copy';
 import { foldsOf, linesOf } from './folds';
 import { MarkControls, SelectBox, useMarking } from './Marking';
@@ -704,6 +705,8 @@ function Thread({
   const ai = useAiTools();
   // The card that sets the text, closed until asked for.
   const [setting, setSetting] = useState(false);
+  // The item's headings to move by, if it has enough of them.
+  const contents = useContents(item.data?.contents ?? [], scroller);
   // How each reply is drawn. One a search matched in, or a citation points at, is never hidden.
   const folds = useMemo(() => {
     const replies = item.data?.comments ?? [];
@@ -789,6 +792,7 @@ function Thread({
               setSetting((shown) => !shown);
             }}
           />
+          <ContentsButton contents={contents} />
           <PaneFill pane={pane} />
         </div>
       </div>
@@ -802,6 +806,7 @@ function Thread({
 
       {ai.shown && <AskCard what={isArticle ? 'article' : 'thread'} item={it.id} />}
       {setting && <TextSettings />}
+      <ContentsCard contents={contents} />
 
       {matches.count > 0 && (
         <div className="flex items-center gap-8 text-meta text-mute">

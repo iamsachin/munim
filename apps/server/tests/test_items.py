@@ -478,3 +478,31 @@ def test_many_items_are_marked_read_at_once_and_that_is_taken_back(stream: Clien
     # Taking it back leaves what was read before as it was.
     mark(ids=done, read=False)
     assert titles(stream, "?show=unread") == ["Encryption"]
+
+
+def test_an_opened_item_lists_its_headings_to_move_by(owner_client: Client) -> None:
+    def keep(guid: str, html: str) -> dict[str, Any]:
+        from reader.blocks import from_html, text_of
+
+        text = from_html(html)
+        item = Item.objects.create(
+            source="WEB", guid=guid, title=guid, blocks=text, body=text_of(text), published_at=BASE
+        )
+        return dict(owner_client.get(f"/api/items/{item.pk}").json())
+
+    long = keep(
+        "long",
+        "<p>Before anything.</p><h2>Why</h2><p>Because.</p><ul><li>One</li><li>Two</li></ul>"
+        "<h3>A  detail</h3><p>Small.</p><h2></h2><h2>How</h2><p>Like so, at some length.</p>",
+    )
+    # Each by the unit it is (a list's items are units too), under its chapter or not, and
+    # how far down it is by the letters before it. A heading with no words is not one.
+    assert [(h["text"], h["sub"], h["unit"]) for h in long["contents"]] == [
+        ("Why", False, 1),
+        ("A detail", True, 5),
+        ("How", False, 7),
+    ]
+    places = [h["at"] for h in long["contents"]]
+    assert places == sorted(places) and 0 < places[0] < places[-1] < 1
+    # Two headings are seen at a glance, and have no list.
+    assert keep("short", "<h2>One</h2><p>A.</p><h2>Two</h2><p>B.</p>")["contents"] == []

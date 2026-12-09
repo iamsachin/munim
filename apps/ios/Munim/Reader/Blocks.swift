@@ -169,6 +169,10 @@ struct Blocks: View {
         case .heading(let level, let spans):
             // Clearly larger than the text, and nearer to what it heads than to what came before.
             text(spans, unit, size: level <= 2 ? em * 1.35 : em * 1.15, heading: true)
+                // Where it is on the screen, said as the text moves, for the item's own text.
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top in
+                    if reply == nil { actions?.heading(unit, top) }
+                }
                 .padding(.top, em * 1.1)
                 .padding(.bottom, -em * 0.35)
                 .accessibilityAddTraits(.isHeader)

@@ -1715,6 +1715,20 @@ export interface components {
       folded: boolean;
     };
     /**
+     * ContentsLine
+     * @description One line of an item's contents: a heading of its own text.
+     */
+    ContentsLine: {
+      /** Text */
+      text: string;
+      /** Sub */
+      sub: boolean;
+      /** Unit */
+      unit: number;
+      /** At */
+      at: number;
+    };
+    /**
      * HighlightPlace
      * @description A highlight as the text it is in needs it: where it is, and its words.
      */
@@ -1807,6 +1821,8 @@ export interface components {
       pages: components['schemas']['PageOut'][];
       /** Pages Pending */
       pages_pending: number;
+      /** Contents */
+      contents: components['schemas']['ContentsLine'][];
       /** Described */
       described: number;
       /** Transcript */

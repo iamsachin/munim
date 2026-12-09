@@ -2459,6 +2459,18 @@
         "title": "Comment",
         "type": "object"
       },
+      "ContentsLine": {
+        "description": "One line of an item's contents: a heading of its own text.",
+        "properties": {
+          "text": { "title": "Text", "type": "string" },
+          "sub": { "title": "Sub", "type": "boolean" },
+          "unit": { "title": "Unit", "type": "integer" },
+          "at": { "title": "At", "type": "number" }
+        },
+        "required": ["text", "sub", "unit", "at"],
+        "title": "ContentsLine",
+        "type": "object"
+      },
       "HighlightPlace": {
         "description": "A highlight as the text it is in needs it: where it is, and its words.",
         "properties": {
@@ -2565,6 +2577,11 @@
             "type": "array"
           },
           "pages_pending": { "title": "Pages Pending", "type": "integer" },
+          "contents": {
+            "items": { "$ref": "#/components/schemas/ContentsLine" },
+            "title": "Contents",
+            "type": "array"
+          },
           "described": { "title": "Described", "type": "integer" },
           "transcript": {
             "anyOf": [
@@ -2602,6 +2619,7 @@
           "links_pending",
           "pages",
           "pages_pending",
+          "contents",
           "described",
           "transcript"
         ],

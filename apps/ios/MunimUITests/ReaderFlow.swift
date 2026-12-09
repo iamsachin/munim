@@ -457,6 +457,15 @@ import XCTest
         sleep(2)
         XCTAssertFalse(app.staticTexts["How to do great work"].isHittable, "its title is above, out of sight")
         shot("09d-progress")
+        // Its headings are a list to move by: pressing one puts the list away and leads there.
+        app.buttons["Contents"].tap()
+        let chapter = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Finishing")).firstMatch
+        XCTAssert(chapter.waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["3 headings"].exists)
+        shot("09d2-contents")
+        chapter.tap()
+        XCTAssert(chapter.waitForNonExistence(timeout: 5))
+        XCTAssert(words("Part 31.").waitForExistence(timeout: 10))
         // Removed at once, with nothing asked; Undo brings it back, and left alone it is gone for good.
         app.buttons["Remove from Munim"].tap()
         XCTAssert(app.staticTexts["Page removed"].waitForExistence(timeout: 5))

@@ -351,6 +351,18 @@ class PreviewOut(Schema):
     icon: str
 
 
+class ContentsLine(Schema):
+    """One line of an item's contents: a heading of its own text."""
+
+    text: str
+    # Under the heading before it, as a section within a chapter is.
+    sub: bool
+    # The unit of the item's text it is, which is where pressing it leads.
+    unit: int
+    # How far down the text it is, from 0 to 1.
+    at: float
+
+
 class ItemDetail(ItemOut):
     """An item opened: its own page's address, its text as blocks, and its replies."""
 
@@ -374,6 +386,8 @@ class ItemDetail(ItemOut):
     # being filled, so that the owner knows something is coming (owner's request, 2026-12-07).
     # A page that was looked at and has no article is not counted: nothing will come of it.
     pages_pending: int
+    # The headings of its text, to move by, if it has enough of them to need a list. Else empty.
+    contents: list[ContentsLine]
     # For a video with a long description: how many of the blocks after its player are that
     # description. The apps show four lines of it until asked for the rest, so that what was
     # said in the video (its transcript, which follows) is not pages below. Otherwise 0.
@@ -830,6 +844,7 @@ def get_item(request: HttpRequest, item_id: int, q: str = "") -> ItemDetail:
             **_row(item),
             "url": item.url,
             "blocks": _shown(item),
+            "contents": _contents(item),
             "described": _described(item),
             "transcript": _transcript(item),
             "comments": _comments(item),
@@ -900,6 +915,33 @@ def ask_for_transcript(request: HttpRequest, item_id: int) -> ItemDetail | Statu
 # A description of more than this is shown folded: lines as its writer broke them, or letters.
 FOLD_LINES = 4
 FOLD_LETTERS = 320
+
+
+# Fewer headings than this are seen at a glance: a list of them would only be in the way.
+FEWEST_HEADINGS = 3
+
+
+def _contents(item: Item) -> list[dict[str, Any]]:
+    """An item's own headings, to move by (owner's request, mocked and approved 2026-12-10, both
+    apps): each with the unit it is, so that pressing it leads where a link within the page
+    does, and how far down the text it is, by the letters before it. The smallest level found
+    is the chapters'; anything under it is a section. Nothing is stored: it is read from the
+    blocks when an item is opened, so a page cleaned better needs no migration."""
+    found, units, letters = [], 0, 0
+    for block in item.blocks:
+        runs = blocks.runs_of(block)
+        words = " ".join(blocks.text_of([block]).split()) if block["type"] == "heading" else ""
+        if words:
+            found.append((words, block.get("level") or 2, units, letters))
+        units += len(runs)
+        letters += sum(len(span["text"]) for run in runs for span in run)
+    if len(found) < FEWEST_HEADINGS:
+        return []
+    top = min(level for _, level, _, _ in found)
+    return [
+        {"text": words[:200], "sub": level > top, "unit": unit, "at": round(before / letters, 3)}
+        for words, level, unit, before in found
+    ]
 
 
 def _described(item: Item) -> int:

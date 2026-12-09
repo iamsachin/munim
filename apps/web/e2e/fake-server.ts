@@ -53,6 +53,31 @@ const text = (value: string, extra: object = {}) => ({
 });
 const paragraph = (value: string) => ({ type: 'paragraph', spans: [text(value)] });
 
+// A long text under headings, and its contents as the server would say them: each heading by
+// the unit it is, and how far down the text it stands.
+const LONG =
+  'I started the year with 130 feeds and a habit of opening the reader whenever I was bored. By March the unread count had become a second inbox. What fixed it was not a feature. I stopped polling every fifteen minutes, moved to twice a day, and deleted any feed I had skipped ten times in a row.';
+const CHAPTERS = [
+  { text: 'Why I left the hosted readers', sub: false },
+  { text: 'What wore me down', sub: true },
+  { text: 'The server I ended up with', sub: false },
+  { text: 'A year of upkeep', sub: false },
+];
+const chapteredBlocks = [
+  paragraph(LONG),
+  ...CHAPTERS.flatMap((chapter) => [
+    { type: 'heading', level: chapter.sub ? 3 : 2, spans: [text(chapter.text)] },
+    paragraph(LONG),
+    paragraph(LONG),
+    paragraph(LONG),
+  ]),
+];
+const CONTENTS = CHAPTERS.map((chapter, n) => ({
+  ...chapter,
+  unit: 1 + n * 4,
+  at: Math.round(((1 + n * 3) / 13) * 1000) / 1000,
+}));
+
 // A piece of Python as the real server sends it (`reader/code.py`), with a part of every kind.
 const PYTHON = {
   type: 'code',
@@ -640,6 +665,8 @@ export async function fakeServer(page: Page, start: State = 'open') {
   let paged: number | undefined;
   // The item whose text has a piece of Python in it, if a test asked for one.
   let coded: number | undefined;
+  // An item whose text is long and has headings: enough of them for a list to move by.
+  let chaptered: number | undefined;
   // The post whose linked page is still being fetched, if a test said so.
   let fetching: number | undefined;
   // The owner's tags, by the number of the item or the highlight that has them.
@@ -1446,13 +1473,15 @@ export async function fakeServer(page: Page, start: State = 'open') {
             : []),
           ...(item.id === described
             ? describedBlocks
-            : item.id === tabled
-              ? tabledBlocks
-              : item.id === footnoted
-                ? footnotedBlocks
-                : item.title === RICH_TITLE
-                  ? richBlocks(item.id)
-                  : item.paragraphs.map(paragraph)),
+            : item.id === chaptered
+              ? chapteredBlocks
+              : item.id === tabled
+                ? tabledBlocks
+                : item.id === footnoted
+                  ? footnotedBlocks
+                  : item.title === RICH_TITLE
+                    ? richBlocks(item.id)
+                    : item.paragraphs.map(paragraph)),
           // A post with a linked page links to it in its own text, as a Hacker News story does.
           ...(item.id === paged || item.id === fetching
             ? [
@@ -1510,6 +1539,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
               ]
             : [],
         pages_pending: item.id === fetching ? 1 : 0,
+        contents: item.id === chaptered ? CONTENTS : [],
         described: item.id === described ? 2 : 0,
         // A video's transcript: as a test said or as asking for it left it. Otherwise it is
         // taken to be there already, so that every other video's screen is as it was.
@@ -1599,6 +1629,10 @@ export async function fakeServer(page: Page, start: State = 'open') {
       transcripts.set(id, state);
     },
     /** A video has a long description (two blocks of it) and a transcript after it. */
+    /** An item's text is long, under four headings, one of them a section of the first. */
+    hasChapters(id: number) {
+      chaptered = id;
+    },
     /** An item's text has a piece of code in it, coloured as the server colours Python. */
     hasCode(id: number) {
       coded = id;
