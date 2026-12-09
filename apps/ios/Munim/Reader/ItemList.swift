@@ -163,6 +163,15 @@ struct ItemRow: View {
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                 }
+                else if !item.opening.isEmpty {
+                    // How an email, an article or a saved page begins (owner's request,
+                    // 2026-12-09): a title alone did not say whether to open it.
+                    Text(item.opening)
+                        .font(.sans(13.5, relativeTo: .footnote))
+                        .foregroundStyle(theme.mute)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                }
                 HStack(spacing: 6) {
                     if begun {
                         // A long item that was begun: how much of it is read, as a short bar.

@@ -10,6 +10,7 @@ import io
 import logging
 import re
 from datetime import datetime
+from email.header import decode_header, make_header
 from email.utils import parseaddr
 from typing import Any
 
@@ -172,6 +173,18 @@ def _one_click(mail: _Mail) -> str:
     return found.group(1)[:1000] if offered and signed and found else ""
 
 
+def name_of(mail: _Mail, sender: Sender) -> str:
+    """What the newsletter calls itself: the name in this email's own From line. One address
+    sends several (TLDR, TLDR AI), and Resend's list of emails gives the address alone (found
+    2026-12-09, when every email of the owner's was named by its address)."""
+    written = next((str(v) for k, v in mail.headers.items() if k.lower() == "from"), mail.sender)
+    try:
+        written = str(make_header(decode_header(written)))
+    except (LookupError, ValueError):
+        pass  # Encoded in a way nobody knows: it is read as it came.
+    return (parseaddr(written.replace("\x00", ""))[0] or sender.name)[:300]
+
+
 def _store(client: httpx.Client, listed: _Listed) -> None:
     name, address = parseaddr(listed.sender.replace("\x00", ""))
     if not address:
@@ -193,7 +206,7 @@ def _store(client: httpx.Client, listed: _Listed) -> None:
         title=(mail.subject or "No subject")[:500],
         blocks=found,
         body=blocks.text_of(found),
-        origin=sender.name,
+        origin=name_of(mail, sender),
         published_at=mail.created_at,
     )
     # Now, not when it is read: a picture fetched on opening tells the sender when that was.

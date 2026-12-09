@@ -347,7 +347,10 @@ export function Stream() {
                       />
                     )}
                     <span
-                      className={cx('flex min-w-0 flex-1 flex-col', item.match && 'gap-2 py-4')}
+                      className={cx(
+                        'flex min-w-0 flex-1 flex-col',
+                        (item.match ?? item.opening) && 'gap-2 py-4',
+                      )}
                     >
                       <RowButton
                         onClick={() => {
@@ -357,7 +360,14 @@ export function Stream() {
                       >
                         {item.title}{' '}
                         <span className="pl-8 text-meta font-normal text-mute">
-                          {[item.origin, item.sub].filter(Boolean).join(' · ')}
+                          {[
+                            item.origin,
+                            item.sub,
+                            // What is read says how long it takes, unless it says what is left.
+                            item.opening && !started(item) && `${String(item.minutes)} min`,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </span>
                       </RowButton>
                       {/* In a search: the words round the match, when the title has none. */}
@@ -368,6 +378,11 @@ export function Stream() {
                           <Found>{item.match.text.slice(item.match.start, item.match.end)}</Found>
                           {item.match.text.slice(item.match.end)}
                         </span>
+                      )}
+                      {/* How an email, an article or a saved page begins (owner's request,
+                          2026-12-09): a title alone did not say whether to open it. */}
+                      {!item.match && item.opening && (
+                        <span className="truncate text-note text-mute">{item.opening}</span>
                       )}
                     </span>
                     {/* A long item that was begun says how much of it is left. */}

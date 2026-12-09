@@ -84,6 +84,25 @@ def paths(state: dict[str, Any]) -> list[str]:
 
 
 @pytest.mark.django_db
+def test_an_email_is_named_by_its_own_from_line(resend: dict[str, Any]) -> None:
+    # Resend lists an email by its address alone; the name is in the email's own headers. One
+    # address sends several newsletters, each under its own name.
+    dan = "dan@tldr.example"
+    resend["inbox"] += [
+        mail("b1", dan, "One", headers={"from": f'"TLDR AI" <{dan}>'}),
+        mail("b2", dan, "Two", headers={"From": f"=?UTF-8?B?VExEUiBEw6l2?= <{dan}>"}),
+        mail("b3", dan, "Three", headers={"from": f"=?no-such-charset?B?VExEUg==?= <{dan}>"}),
+        mail("b4", dan, "Four"),
+    ]
+    newsletters.collect()
+    named = dict(Item.objects.values_list("title", "origin"))
+    assert (named["One"], named["Two"]) == ("TLDR AI", "TLDR Dév")
+    # A name nobody can read, or none at all: the sender's, which is its address here.
+    assert named["Four"] == dan and Item.objects.filter(title="Three").exists()
+    assert Sender.objects.get(address=dan).emails == 4
+
+
+@pytest.mark.django_db
 def test_emails_become_items_and_are_collected_once(resend: dict[str, Any]) -> None:
     resend["inbox"] += [
         mail("a1", "Low Tech Weekly <hello@lowtech.example>", "On paper", headers=ONE_CLICK),
