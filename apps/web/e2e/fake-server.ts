@@ -651,6 +651,62 @@ export async function fakeServer(page: Page, start: State = 'open') {
   ];
   // The item whose text has a table in it, if a test asked for one.
   let tabled: number | undefined;
+  // Sites worth following: none, until a test says pages were saved from two. One names a feed
+  // and one does not.
+  let suggesting = false;
+  const passed = new Set<string>();
+  const followed = new Set<string>();
+  const suggested = () =>
+    (suggesting
+      ? [
+          {
+            host: 'essays.example',
+            pages: [
+              { id: 2, title: 'How to do great work', at: ago(2 * 24 * HOUR) },
+              { id: 2, title: 'The bus ticket theory of genius', at: ago(9 * 24 * HOUR) },
+            ],
+          },
+          {
+            host: 'tornpaper.example',
+            pages: [{ id: 2, title: 'Writing a parser by hand', at: ago(26 * HOUR) }],
+          },
+        ]
+      : []
+    ).filter((site) => !passed.has(site.host) && !followed.has(site.host));
+  const FOUND_SITES = [
+    {
+      host: 'pg.example',
+      stories: 9,
+      points: 4120,
+      top: [
+        {
+          title: 'How Postgres chooses which index to use',
+          url: 'https://pg.example/index-choice',
+          points: 612,
+          at: ago(90 * 24 * HOUR),
+        },
+        {
+          title: 'What changes for vacuum',
+          url: 'https://pg.example/vacuum',
+          points: 488,
+          at: ago(150 * 24 * HOUR),
+        },
+      ],
+    },
+    {
+      host: 'queue.example',
+      stories: 1,
+      points: 901,
+      top: [
+        {
+          title: 'Soft deletion probably is not worth it',
+          url: 'https://queue.example/soft-deletion',
+          points: 901,
+          at: ago(60 * 24 * HOUR),
+        },
+      ],
+    },
+  ];
   // Whether what is read says how it begins, as the server has it do. Off until a test asks:
   // the screens were approved with rows one line tall.
   let openings = false;
@@ -1126,10 +1182,26 @@ export async function fakeServer(page: Page, start: State = 'open') {
       items.splice(0, items.length, ...stay);
       return reply(204);
     }
+    if (call === 'GET suggestions') return reply(200, suggested());
+    if (call === 'PUT suggestions/passed') {
+      if (body.passed) passed.add(String(body.host));
+      else passed.delete(String(body.host));
+      return reply(200, suggested());
+    }
+    if (call === 'POST suggestions/search') {
+      // Any topic finds the same two sites; "nothing" finds none, and "broken" is refused.
+      if (body.q === 'broken')
+        return refuse(422, 'Hacker News sent something Munim could not read.');
+      return reply(200, body.q === 'nothing' ? [] : FOUND_SITES);
+    }
     if (call === 'POST feeds') {
       const url = String(body.url);
       if (feeds.some((f) => f.url === url)) return refuse(409, 'That feed is already here.');
-      if (!url.endsWith('.xml')) return refuse(422, 'That address is not an RSS or Atom feed.');
+      // A site's own address is followed by the feed its page names, if it names one.
+      const named = url === 'https://essays.example' || url === 'https://pg.example';
+      if (!url.endsWith('.xml') && !named)
+        return refuse(422, 'That address is not an RSS or Atom feed.');
+      if (named) followed.add(new URL(url).hostname);
       const id = 100 + feeds.length;
       feeds.push({
         id,
@@ -1532,6 +1604,10 @@ export async function fakeServer(page: Page, start: State = 'open') {
     arrives(title: string, source = items[0]?.source ?? 'HN') {
       const first = items[0];
       if (first) items.unshift({ ...first, id: 9000 + items.length, title, hoursAgo: 0, source });
+    },
+    /** Pages were saved from two sites that are not followed, so both are suggested. */
+    hasSuggestions() {
+      suggesting = true;
     },
     /** What is read says how it begins in its row, as the real server's does. */
     hasOpenings() {

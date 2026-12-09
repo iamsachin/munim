@@ -24,6 +24,7 @@ from reader.models import (
     Highlight,
     Item,
     Link,
+    PassedSite,
     Sender,
     Tag,
     Watch,
@@ -45,6 +46,7 @@ asks.json         what you asked, what was answered, and the items each answer c
 digests.json      the digests written for you, and the items each names
 watches.json      your watches, and the items that matched each
 senders.json      who your newsletters come from, and which of them you blocked
+passed-sites.json the sites you asked not to be suggested for following again
 activity.json     what Munim fetched in the last thirty days, a line for each run
 settings.json     the settings kept on the server
 ai-usage.json     each call made to an AI model: when, by which feature, its tokens and cost
@@ -204,6 +206,11 @@ def export() -> IO[bytes]:
         )
         _rows(
             archive,
+            "passed-sites.json",
+            ({"host": site.host, "at": site.at} for site in PassedSite.objects.iterator()),
+        )
+        _rows(
+            archive,
             "activity.json",
             (
                 {
@@ -233,6 +240,7 @@ def delete_all() -> None:
         Digest.objects.all().delete()
         Watch.objects.all().delete()
         Sender.objects.all().delete()
+        PassedSite.objects.all().delete()
         # It names the feeds, the watches and the pages saved.
         Activity.objects.all().delete()
         # Not the owner's own, but it says what they read: the titles of pages they met.

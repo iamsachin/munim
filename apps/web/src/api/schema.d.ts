@@ -387,6 +387,68 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/suggestions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Suggestions
+     * @description Sites worth following, from the pages the owner saved. Nothing is fetched for it.
+     */
+    get: operations['reader_api_list_suggestions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/suggestions/passed': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Pass Suggestion
+     * @description Never suggests a site again, or takes that back. Answers with the list as it now is.
+     */
+    put: operations['reader_api_pass_suggestion'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/suggestions/search': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Search Suggestions
+     * @description The sites Hacker News discussed for a topic this year. It asks Hacker News' search once,
+     *     inside the request, because the owner pressed Enter; it leaves its line in the activity
+     *     log, and nothing of what it finds is kept.
+     */
+    post: operations['reader_api_search_suggestions'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/pages': {
     parameters: {
       query?: never;
@@ -1292,6 +1354,71 @@ export interface components {
     FeedIn: {
       /** Url */
       url: string;
+    };
+    /** SuggestedPage */
+    SuggestedPage: {
+      /** Id */
+      id: number;
+      /** Title */
+      title: string;
+      /**
+       * At
+       * Format: date-time
+       */
+      at: string;
+    };
+    /**
+     * SuggestionOut
+     * @description A site the owner saved pages from and does not follow.
+     */
+    SuggestionOut: {
+      /** Host */
+      host: string;
+      /** Pages */
+      pages: components['schemas']['SuggestedPage'][];
+    };
+    /** PassedIn */
+    PassedIn: {
+      /** Host */
+      host: string;
+      /**
+       * Passed
+       * @default true
+       */
+      passed: boolean;
+    };
+    /**
+     * FoundSite
+     * @description A site Hacker News discussed for a topic in the past year.
+     */
+    FoundSite: {
+      /** Host */
+      host: string;
+      /** Stories */
+      stories: number;
+      /** Points */
+      points: number;
+      /** Top */
+      top: components['schemas']['FoundStory'][];
+    };
+    /** FoundStory */
+    FoundStory: {
+      /** Title */
+      title: string;
+      /** Url */
+      url: string;
+      /** Points */
+      points: number;
+      /**
+       * At
+       * Format: date-time
+       */
+      at: string;
+    };
+    /** TopicIn */
+    TopicIn: {
+      /** Q */
+      q: string;
     };
     /**
      * Found
@@ -3009,6 +3136,83 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+    };
+  };
+  reader_api_list_suggestions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SuggestionOut'][];
+        };
+      };
+    };
+  };
+  reader_api_pass_suggestion: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PassedIn'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SuggestionOut'][];
+        };
+      };
+    };
+  };
+  reader_api_search_suggestions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TopicIn'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FoundSite'][];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
       };
     };
   };

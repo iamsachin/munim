@@ -871,6 +871,126 @@
         ]
       }
     },
+    "/api/suggestions": {
+      "get": {
+        "operationId": "reader_api_list_suggestions",
+        "summary": "List Suggestions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SuggestionOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Sites worth following, from the pages the owner saved. Nothing is fetched for it.",
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/suggestions/passed": {
+      "put": {
+        "operationId": "reader_api_pass_suggestion",
+        "summary": "Pass Suggestion",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SuggestionOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Never suggests a site again, or takes that back. Answers with the list as it now is.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/suggestions/search": {
+      "post": {
+        "operationId": "reader_api_search_suggestions",
+        "summary": "Search Suggestions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FoundSite"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "The sites Hacker News discussed for a topic this year. It asks Hacker News' search once,\ninside the request, because the owner pressed Enter; it leaves its line in the activity\nlog, and nothing of what it finds is kept.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TopicIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
     "/api/pages": {
       "post": {
         "operationId": "reader_api_save_page",
@@ -2974,6 +3094,125 @@
         },
         "required": ["url"],
         "title": "FeedIn",
+        "type": "object"
+      },
+      "SuggestedPage": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          }
+        },
+        "required": ["id", "title", "at"],
+        "title": "SuggestedPage",
+        "type": "object"
+      },
+      "SuggestionOut": {
+        "description": "A site the owner saved pages from and does not follow.",
+        "properties": {
+          "host": {
+            "title": "Host",
+            "type": "string"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestedPage"
+            },
+            "title": "Pages",
+            "type": "array"
+          }
+        },
+        "required": ["host", "pages"],
+        "title": "SuggestionOut",
+        "type": "object"
+      },
+      "PassedIn": {
+        "properties": {
+          "host": {
+            "maxLength": 253,
+            "title": "Host",
+            "type": "string"
+          },
+          "passed": {
+            "default": true,
+            "title": "Passed",
+            "type": "boolean"
+          }
+        },
+        "required": ["host"],
+        "title": "PassedIn",
+        "type": "object"
+      },
+      "FoundSite": {
+        "description": "A site Hacker News discussed for a topic in the past year.",
+        "properties": {
+          "host": {
+            "title": "Host",
+            "type": "string"
+          },
+          "stories": {
+            "title": "Stories",
+            "type": "integer"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "top": {
+            "items": {
+              "$ref": "#/components/schemas/FoundStory"
+            },
+            "title": "Top",
+            "type": "array"
+          }
+        },
+        "required": ["host", "stories", "points", "top"],
+        "title": "FoundSite",
+        "type": "object"
+      },
+      "FoundStory": {
+        "properties": {
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          }
+        },
+        "required": ["title", "url", "points", "at"],
+        "title": "FoundStory",
+        "type": "object"
+      },
+      "TopicIn": {
+        "properties": {
+          "q": {
+            "maxLength": 100,
+            "title": "Q",
+            "type": "string"
+          }
+        },
+        "required": ["q"],
+        "title": "TopicIn",
         "type": "object"
       },
       "Found": {

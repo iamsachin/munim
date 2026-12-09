@@ -397,6 +397,16 @@ class Activity(models.Model):
         return f"{self.source} {self.what}"
 
 
+class PassedSite(models.Model):
+    """A site the owner said not to suggest following again (reader/suggest.py)."""
+
+    host = models.CharField(max_length=253, unique=True)
+    at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return self.host
+
+
 class Sender(models.Model):
     """Who a newsletter comes from, known by the address it is sent from. Mail from a blocked
     sender is not kept."""

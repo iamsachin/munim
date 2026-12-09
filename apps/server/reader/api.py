@@ -33,6 +33,7 @@ from reader import (
     pages,
     previews,
     search,
+    suggest,
     tags,
     tasks,
     watches,
@@ -65,6 +66,48 @@ class Error(Schema):
 
 class FeedIn(Schema):
     url: str = Field(max_length=1000)
+
+
+class SuggestedPage(Schema):
+    id: int
+    title: str
+    # When it was saved.
+    at: datetime
+
+
+class SuggestionOut(Schema):
+    """A site the owner saved pages from and does not follow."""
+
+    host: str
+    # The pages that led to it, the latest first.
+    pages: list[SuggestedPage]
+
+
+class TopicIn(Schema):
+    q: str = Field(max_length=100)
+
+
+class FoundStory(Schema):
+    title: str
+    url: str
+    points: int
+    at: datetime
+
+
+class FoundSite(Schema):
+    """A site Hacker News discussed for a topic in the past year."""
+
+    host: str
+    # How many of its stories matched, and the points they were given together.
+    stories: int
+    points: int
+    # Its most discussed, the first few.
+    top: list[FoundStory]
+
+
+class PassedIn(Schema):
+    host: str = Field(max_length=253)
+    passed: bool = True
 
 
 class PageIn(Schema):
@@ -524,6 +567,38 @@ def remove_feed(request: HttpRequest, feed_id: int) -> Status[None]:
             item.save(update_fields=["feed", "origin", "guid"])
         feed.delete()
     return Status(204, None)
+
+
+@router.get("/suggestions", response=list[SuggestionOut])
+def list_suggestions(request: HttpRequest) -> list[dict[str, Any]]:
+    """Sites worth following, from the pages the owner saved. Nothing is fetched for it."""
+    return suggest.suggested()
+
+
+@router.put("/suggestions/passed", response=list[SuggestionOut])
+def pass_suggestion(request: HttpRequest, body: PassedIn) -> list[dict[str, Any]]:
+    """Never suggests a site again, or takes that back. Answers with the list as it now is."""
+    suggest.pass_over(body.host, body.passed)
+    return suggest.suggested()
+
+
+@router.post("/suggestions/search", response={200: list[FoundSite], 422: Error})
+def search_suggestions(request: HttpRequest, body: TopicIn) -> list[dict[str, Any]] | Status[Error]:
+    """The sites Hacker News discussed for a topic this year. It asks Hacker News' search once,
+    inside the request, because the owner pressed Enter; it leaves its line in the activity
+    log, and nothing of what it finds is kept."""
+    topic = " ".join(body.q.split())
+    if not topic:
+        return Status(422, Error(detail="Type a topic to search for."))
+    what = f"Sites about {topic}"
+    try:
+        found = suggest.search(topic)
+    except feeds.FeedProblem as problem:
+        activity.note(Source.HACKER_NEWS, what, problem=str(problem))
+        return Status(422, Error(detail=str(problem)))
+    # In words: the log's own count is of new items, and a search keeps none.
+    activity.note(Source.HACKER_NEWS, f"{what}: {len(found)} found")
+    return found
 
 
 @router.post("/feeds", response={201: FeedOut, 409: Error, 422: Error})

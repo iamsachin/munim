@@ -408,6 +408,18 @@ import XCTest
         let broken = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "The Slow Server")).firstMatch
         XCTAssert(broken.label.contains("Could not refresh this feed. The address answers 404."))
         shot("08g-feeds")
+        // A site a page was saved from is suggested for following. Passed over, it goes, and
+        // Undo brings it back.
+        XCTAssert(app.staticTexts["Suggested"].waitForExistence(timeout: 10))
+        let follow = app.buttons["Follow essays.example"]
+        XCTAssert(follow.waitForExistence(timeout: 10))
+        XCTAssert(app.textFields["Search by topic"].exists)
+        app.buttons["Not interested in essays.example"].tap()
+        XCTAssert(app.staticTexts["essays.example will not be suggested again."].waitForExistence(timeout: 10))
+        XCTAssert(follow.waitForNonExistence(timeout: 10))
+        app.buttons["Undo"].tap()
+        XCTAssert(follow.waitForExistence(timeout: 10))
+        shot("08g2-suggested")
         feed.tap()
         XCTAssert(row("A year of running").waitForExistence(timeout: 10))
         app.navigationBars.buttons.firstMatch.tap()
