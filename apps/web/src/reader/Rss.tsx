@@ -207,7 +207,7 @@ export function Rss() {
       {site && (
         <SitePane
           // A new site starts afresh: what the last one's Follow said is not this one's.
-          key={site.host}
+          key={site.key}
           site={site}
           sites={sites}
           className={pane.filled ? undefined : 'col-span-2'}

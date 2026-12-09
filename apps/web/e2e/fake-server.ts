@@ -675,36 +675,18 @@ export async function fakeServer(page: Page, start: State = 'open') {
     ).filter((site) => !passed.has(site.host) && !followed.has(site.host));
   const FOUND_SITES = [
     {
-      host: 'pg.example',
-      stories: 9,
-      points: 4120,
-      top: [
-        {
-          title: 'How Postgres chooses which index to use',
-          url: 'https://pg.example/index-choice',
-          points: 612,
-          at: ago(90 * 24 * HOUR),
-        },
-        {
-          title: 'What changes for vacuum',
-          url: 'https://pg.example/vacuum',
-          points: 488,
-          at: ago(150 * 24 * HOUR),
-        },
-      ],
+      feed: 'https://skift.example/feed.xml',
+      title: 'Skift',
+      host: 'skift.example',
+      about: 'Travel news, airline news, hotel news and tourism news.',
+      followers: 35953,
     },
     {
-      host: 'queue.example',
-      stories: 1,
-      points: 901,
-      top: [
-        {
-          title: 'Soft deletion probably is not worth it',
-          url: 'https://queue.example/soft-deletion',
-          points: 901,
-          at: ago(60 * 24 * HOUR),
-        },
-      ],
+      feed: 'https://trek.example/rss.xml',
+      title: 'Trekking and Photography in the Himalaya',
+      host: 'trek.example',
+      about: '',
+      followers: 87,
     },
   ];
   // Whether what is read says how it begins, as the server has it do. Off until a test asks:
@@ -1189,16 +1171,15 @@ export async function fakeServer(page: Page, start: State = 'open') {
       return reply(200, suggested());
     }
     if (call === 'POST suggestions/search') {
-      // Any topic finds the same two sites; "nothing" finds none, and "broken" is refused.
-      if (body.q === 'broken')
-        return refuse(422, 'Hacker News sent something Munim could not read.');
+      // Any topic finds the same two feeds; "nothing" finds none, and "broken" is refused.
+      if (body.q === 'broken') return refuse(422, 'Feedly sent something Munim could not read.');
       return reply(200, body.q === 'nothing' ? [] : FOUND_SITES);
     }
     if (call === 'POST feeds') {
       const url = String(body.url);
       if (feeds.some((f) => f.url === url)) return refuse(409, 'That feed is already here.');
       // A site's own address is followed by the feed its page names, if it names one.
-      const named = url === 'https://essays.example' || url === 'https://pg.example';
+      const named = url === 'https://essays.example';
       if (!url.endsWith('.xml') && !named)
         return refuse(422, 'That address is not an RSS or Atom feed.');
       if (named) followed.add(new URL(url).hostname);

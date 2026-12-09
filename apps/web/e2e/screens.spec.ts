@@ -187,7 +187,7 @@ test('suggested feeds: sites pages were saved from are followed or passed over',
   const server = await open(page, '/rss');
   const sites = page.getByRole('navigation', { name: 'Sites to follow' });
   // With no page saved from a site that is not followed, nothing is suggested.
-  await expect(page.getByLabel('Find sites by topic')).toBeVisible();
+  await expect(page.getByLabel('Find feeds by topic')).toBeVisible();
   await expect(sites).toHaveCount(0);
 
   server.hasSuggestions();
@@ -226,34 +226,38 @@ test('suggested feeds: sites pages were saved from are followed or passed over',
   await expect(sites.getByRole('button')).toHaveText([/^tornpaper\.example/]);
 });
 
-test('suggested feeds: a topic is searched, and a site it finds is followed', async ({ page }) => {
+test('suggested feeds: a topic is searched, and a feed it finds is followed', async ({ page }) => {
   await open(page, '/rss');
-  const topic = page.getByLabel('Find sites by topic');
+  const topic = page.getByLabel('Find feeds by topic');
   const sites = page.getByRole('navigation', { name: 'Sites to follow' });
   // The button is live: pressed with nothing typed, it asks nobody and says what is missing.
-  await page.getByRole('button', { name: 'Find sites' }).click();
+  await page.getByRole('button', { name: 'Find feeds' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Type a topic' })).toBeVisible();
 
-  await topic.fill('postgres');
+  await topic.fill('travel');
   await topic.press('Enter');
-  await expect(sites).toContainText('Sites about “postgres”');
+  await expect(sites).toContainText('Feeds about “travel”');
+  await expect(sites.getByRole('button', { name: /^Skift/ })).toHaveText(/36K$/);
   const pane = page.getByRole('region', { name: 'Site to follow' });
-  await expect(pane.getByRole('heading')).toHaveText(['pg.example', 'Its most discussed stories']);
-  await expect(pane).toContainText('Found by your search: 9 stories with 4,120 points');
+  await expect(pane.getByRole('heading')).toHaveText('Skift');
+  await expect(pane).toContainText('skift.example');
+  await expect(pane).toContainText('where 35,953 readers follow it.');
+  await expect(pane).toContainText('Travel news, airline news, hotel news and tourism news.');
   // An answer to one search is not a standing list: nothing in it is passed over.
   await expect(pane.getByRole('button', { name: 'Not interested' })).toHaveCount(0);
   await expect(page).toHaveScreenshot('rss-topic-dark.png');
   expect(await axeFailures(page)).toEqual([]);
 
+  // Followed by the feed's own address, it is one of the feeds and no longer in the answer.
   await pane.getByRole('button', { name: 'Follow feed' }).click();
   await expect(page.getByRole('button', { name: /^Example Feed/ })).toBeVisible();
-  await expect(sites.getByRole('button', { name: /^pg\.example/ })).toHaveCount(0);
-  await expect(sites.getByRole('button', { name: /^queue\.example/ })).toBeVisible();
+  await expect(sites.getByRole('button', { name: /^Skift/ })).toHaveCount(0);
+  await expect(sites.getByRole('button', { name: /^Trekking and Photography/ })).toBeVisible();
 
   // A topic nothing was found for says so; a search that fails says why; Back leaves it.
   await topic.fill('nothing');
   await topic.press('Enter');
-  await expect(sites).toContainText('No site was found for this topic.');
+  await expect(sites).toContainText('No feed was found for this topic.');
   await topic.fill('broken');
   await topic.press('Enter');
   await expect(page.getByRole('alert').filter({ hasText: 'could not read' })).toBeVisible();

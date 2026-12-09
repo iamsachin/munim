@@ -10,7 +10,7 @@ struct FeedsView: View {
     @State private var removing: Api.FeedOut?
     @FocusState private var typing: Bool
     /// Sites that could be followed (owner's request, approved 2026-12-10): the ones pages were
-    /// saved from, and, once a topic is searched, the ones Hacker News discussed for it.
+    /// saved from, and, once a topic is searched, the feeds about it in Feedly's directory.
     @State private var suggested: [Api.SuggestionOut] = []
     @State private var found: [Api.FoundSite]?
     @State private var topic = ""
@@ -57,19 +57,19 @@ struct FeedsView: View {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 80).listRowSeparator(.hidden).listRowBackground(theme.bg)
             }
 
-            // Its words say what the owner gets, sites to follow, and only then where from: as
-            // "Search by topic" with no button it read as a search of Hacker News (2026-12-10).
-            Field(label: "Find sites by topic", hint: "Lists sites to follow that wrote about it: the ones Hacker News discussed most this year.", wrong: topicRefused) {
+            // Its words say what the owner gets, feeds to follow, and only then where from: as
+            // "Search by topic" with no button it read as a search of where it asked (2026-12-10).
+            Field(label: "Find feeds by topic", hint: "Lists feeds about it to follow, from Feedly’s directory of feeds.", wrong: topicRefused) {
                 HStack(spacing: 8) {
-                    TextField("A topic, like postgres", text: $topic)
+                    TextField("A topic, like travel", text: $topic)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .submitLabel(.search)
                         .focused($typingTopic)
                         .onSubmit(search)
                         .modifier(MunimField(focused: typingTopic))
-                        .accessibilityLabel("Find sites by topic")
-                    Button(searching ? "Finding…" : "Find sites", action: search)
+                        .accessibilityLabel("Find feeds by topic")
+                    Button(searching ? "Finding…" : "Find feeds", action: search)
                         .buttonStyle(MunimButton())
                         .frame(width: 112)
                         .disabled(searching)
@@ -90,18 +90,20 @@ struct FeedsView: View {
                     .foregroundStyle(theme.accent)
                     .frame(minHeight: 44)
                     .buttonStyle(.plain)
-                    SectionLabel("Sites about “\(searched)”")
-                    if found.isEmpty { Quiet("No site was found for this topic.") }
+                    SectionLabel("Feeds about “\(searched)”")
+                    if found.isEmpty { Quiet("No feed was found for this topic.") }
                 }
                 .listRowSeparator(.hidden)
                 .listRowBackground(theme.bg)
-                ForEach(found, id: \.host) { site in
-                    siteRow(site.host, why: "\(site.stories) \(site.stories == 1 ? "story" : "stories") · \(site.points.formatted()) \(site.points == 1 ? "point" : "points")", passable: false)
+                ForEach(found, id: \.feed) { feed in
+                    // Followed by the feed's own address, which the directory gave.
+                    siteRow(feed.title, follows: feed.feed, why: [feed.host, feed.followers > 0 ? "\(feed.followers.formatted()) \(feed.followers == 1 ? "reader" : "readers") on Feedly" : ""].filter { !$0.isEmpty }.joined(separator: " · "), passable: false)
                 }
             } else if !suggested.isEmpty {
                 SectionLabel("Suggested").listRowSeparator(.hidden).listRowBackground(theme.bg)
                 ForEach(suggested, id: \.host) { site in
-                    siteRow(site.host, why: "\(site.pages.count) \(site.pages.count == 1 ? "page" : "pages") saved", passable: true)
+                    // Followed by the site's own address: the server adds the feed its page names.
+                    siteRow(site.host, follows: "https://\(site.host)", why: "\(site.pages.count) \(site.pages.count == 1 ? "page" : "pages") saved", passable: true)
                 }
             }
         }
@@ -160,18 +162,18 @@ struct FeedsView: View {
 
     /// A site that could be followed: its name, why it is listed or why it could not be
     /// followed, Follow, and for a suggestion the way to have it never suggested again.
-    private func siteRow(_ host: String, why: String, passable: Bool) -> some View {
+    private func siteRow(_ name: String, follows: String, why: String, passable: Bool) -> some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(host).font(.sans(16, .semibold)).foregroundStyle(theme.ink).lineLimit(1)
-                if let reason = noFeed[host] {
+                Text(name).font(.sans(16, .semibold)).foregroundStyle(theme.ink).lineLimit(1)
+                if let reason = noFeed[follows] {
                     Text(reason).font(.sans(13, relativeTo: .footnote)).foregroundStyle(theme.a3).lineLimit(2)
                 } else {
                     Text(why).font(.meta(12)).foregroundStyle(theme.mute).lineLimit(1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button(following == host ? "Following…" : "Follow") { follow(host) }
+            Button(following == follows ? "Following…" : "Follow") { follow(name, at: follows) }
                 .font(.sans(14, .semibold, relativeTo: .subheadline))
                 .foregroundStyle(theme.onAccent)
                 .padding(.horizontal, 14)
@@ -180,20 +182,20 @@ struct FeedsView: View {
                 .frame(minHeight: 44)
                 .contentShape(.rect)
                 .disabled(following != nil)
-                .accessibilityLabel("Follow \(host)")
+                .accessibilityLabel("Follow \(name)")
             if passable {
-                Button { pass(host) } label: {
+                Button { pass(name) } label: {
                     Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(theme.mute).frame(width: 44, height: 44).contentShape(.rect)
                 }
-                .accessibilityLabel("Not interested in \(host)")
+                .accessibilityLabel("Not interested in \(name)")
             }
         }
         .buttonStyle(.plain)
         .listRowBackground(theme.bg)
         .listRowSeparatorTint(Theme.rule)
         .contextMenu {
-            Button("Follow feed", systemImage: "plus") { follow(host) }
-            if passable { Button("Not interested", systemImage: "xmark") { pass(host) } }
+            Button("Follow feed", systemImage: "plus") { follow(name, at: follows) }
+            if passable { Button("Not interested", systemImage: "xmark") { pass(name) } }
         }
     }
 
@@ -201,12 +203,12 @@ struct FeedsView: View {
         await reader.call { suggested = try await $0.readerApiListSuggestions().ok.body.json }
     }
 
-    /// Asks Hacker News' search once, because the owner pressed the key for it.
+    /// Asks Feedly's directory of feeds once, because the owner asked.
     private func search() {
         let asked = topic.split(separator: " ").joined(separator: " ")
         guard !searching else { return }
         guard !asked.isEmpty else {
-            topicRefused = "Type a topic to find sites for"
+            topicRefused = "Type a topic to find feeds for"
             return
         }
         searching = true
@@ -221,19 +223,20 @@ struct FeedsView: View {
         }
     }
 
-    /// Follows a site by its own address: the server adds the feed the site names, if it names one.
-    private func follow(_ host: String) {
+    /// Follows what an address leads to: a feed, or a site, of which the server adds the feed
+    /// its page names, if it names one.
+    private func follow(_ name: String, at address: String) {
         guard following == nil else { return }
-        following = host
+        following = address
         Task {
             do {
-                try await reader.addFeed("https://\(host)")
-                noFeed[host] = nil
-                found?.removeAll { $0.host == host }
-                reader.say("Following \(host).")
+                try await reader.addFeed(address)
+                noFeed[address] = nil
+                found?.removeAll { $0.feed == address }
+                reader.say("Following \(name).")
                 await loadSuggested()
             } catch {
-                noFeed[host] = reason(error)
+                noFeed[address] = reason(error)
             }
             following = nil
         }

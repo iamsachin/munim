@@ -130,7 +130,7 @@ export const api = {
   suggestions: () => call<Suggestion[]>('GET', 'suggestions'),
   /** Never suggests a site again, or takes that back. Answers with the list as it now is. */
   passSite: (body: Schemas['PassedIn']) => call<Suggestion[]>('PUT', 'suggestions/passed', body),
-  /** The sites Hacker News discussed for a topic this year: one request to its search. */
+  /** The feeds about a topic that Feedly's directory lists: one request to it. */
   searchSites: (q: string) =>
     call<FoundSite[]>('POST', 'suggestions/search', { q } satisfies Schemas['TopicIn']),
   savePage: (url: string, to: 'later' | 'saved' = 'later') =>

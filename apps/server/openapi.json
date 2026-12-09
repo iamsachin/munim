@@ -630,7 +630,7 @@
             }
           }
         },
-        "description": "The sites Hacker News discussed for a topic this year. It asks Hacker News' search once,\ninside the request, because the owner pressed Enter; it leaves its line in the activity\nlog, and nothing of what it finds is kept.",
+        "description": "The feeds about a topic that Feedly's directory lists. It asks that directory once,\ninside the request, because the owner asked; it leaves its line in the activity log, and\nnothing of what it finds is kept.",
         "tags": ["reader"],
         "requestBody": {
           "content": {
@@ -2088,30 +2088,16 @@
         "type": "object"
       },
       "FoundSite": {
-        "description": "A site Hacker News discussed for a topic in the past year.",
+        "description": "A feed about a topic, as Feedly's directory of feeds lists it.",
         "properties": {
-          "host": { "title": "Host", "type": "string" },
-          "stories": { "title": "Stories", "type": "integer" },
-          "points": { "title": "Points", "type": "integer" },
-          "top": {
-            "items": { "$ref": "#/components/schemas/FoundStory" },
-            "title": "Top",
-            "type": "array"
-          }
-        },
-        "required": ["host", "stories", "points", "top"],
-        "title": "FoundSite",
-        "type": "object"
-      },
-      "FoundStory": {
-        "properties": {
+          "feed": { "title": "Feed", "type": "string" },
           "title": { "title": "Title", "type": "string" },
-          "url": { "title": "Url", "type": "string" },
-          "points": { "title": "Points", "type": "integer" },
-          "at": { "format": "date-time", "title": "At", "type": "string" }
+          "host": { "title": "Host", "type": "string" },
+          "about": { "title": "About", "type": "string" },
+          "followers": { "title": "Followers", "type": "integer" }
         },
-        "required": ["title", "url", "points", "at"],
-        "title": "FoundStory",
+        "required": ["feed", "title", "host", "about", "followers"],
+        "title": "FoundSite",
         "type": "object"
       },
       "TopicIn": {
