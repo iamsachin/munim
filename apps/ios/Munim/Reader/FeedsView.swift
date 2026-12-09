@@ -21,6 +21,8 @@ struct FeedsView: View {
     @State private var following: String?
     @State private var noFeed: [String: String] = [:]
     @FocusState private var typingTopic: Bool
+    /// The site whose reasons are open in a sheet.
+    @State private var shown: Site?
 
     var body: some View {
         List {
@@ -97,13 +99,15 @@ struct FeedsView: View {
                 .listRowBackground(theme.bg)
                 ForEach(found, id: \.feed) { feed in
                     // Followed by the feed's own address, which the directory gave.
-                    siteRow(feed.title, follows: feed.feed, why: [feed.host, feed.followers > 0 ? "\(feed.followers.formatted()) \(feed.followers == 1 ? "reader" : "readers") on Feedly" : ""].filter { !$0.isEmpty }.joined(separator: " · "), passable: false)
+                    let readers = "\(feed.followers.formatted()) \(feed.followers == 1 ? "reader follows" : "readers follow")"
+                    siteRow(Site(name: feed.title, host: feed.host, follows: feed.feed, why: [feed.host, feed.followers > 0 ? "\(feed.followers.formatted()) \(feed.followers == 1 ? "reader" : "readers") on Feedly" : ""].filter { !$0.isEmpty }.joined(separator: " · "), reason: "Found by your search in Feedly’s directory of feeds, where \(readers) it.", about: feed.about, led: [], passable: false))
                 }
             } else if !suggested.isEmpty {
                 SectionLabel("Suggested").listRowSeparator(.hidden).listRowBackground(theme.bg)
                 ForEach(suggested, id: \.host) { site in
                     // Followed by the site's own address: the server adds the feed its page names.
-                    siteRow(site.host, follows: "https://\(site.host)", why: "\(site.pages.count) \(site.pages.count == 1 ? "page" : "pages") saved", passable: true)
+                    let saved = "\(site.pages.count) \(site.pages.count == 1 ? "page" : "pages") saved"
+                    siteRow(Site(name: site.host, host: site.host, follows: "https://\(site.host)", why: saved, reason: "Suggested because of \(saved).", about: "", led: site.pages.map(\.title), passable: true))
                 }
             }
         }
@@ -115,6 +119,16 @@ struct FeedsView: View {
         .refreshable {
             await reader.loadFeeds()
             await loadSuggested()
+        }
+        .sheet(item: $shown) { site in
+            SiteSheet(site: site, refused: noFeed[site.follows]) {
+                shown = nil
+                follow(site.name, at: site.follows)
+            } pass: {
+                shown = nil
+                pass(site.name)
+            }
+            .presentationDetents([.medium, .large])
         }
         .task {
             await reader.loadFeeds()
@@ -162,17 +176,23 @@ struct FeedsView: View {
 
     /// A site that could be followed: its name, why it is listed or why it could not be
     /// followed, Follow, and for a suggestion the way to have it never suggested again.
-    private func siteRow(_ name: String, follows: String, why: String, passable: Bool) -> some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(name).font(.sans(16, .semibold)).foregroundStyle(theme.ink).lineLimit(1)
-                if let reason = noFeed[follows] {
-                    Text(reason).font(.sans(13, relativeTo: .footnote)).foregroundStyle(theme.a3).lineLimit(2)
-                } else {
-                    Text(why).font(.meta(12)).foregroundStyle(theme.mute).lineLimit(1)
+    private func siteRow(_ site: Site) -> some View {
+        let name = site.name, follows = site.follows, passable = site.passable
+        return HStack(spacing: 8) {
+            // Its name leads to why it is listed and what led to it, as the web's pane says.
+            Button { shown = site } label: {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(name).font(.sans(16, .semibold)).foregroundStyle(theme.ink).lineLimit(1)
+                    if let reason = noFeed[follows] {
+                        Text(reason).font(.sans(13, relativeTo: .footnote)).foregroundStyle(theme.a3).lineLimit(2)
+                    } else {
+                        Text(site.why).font(.meta(12)).foregroundStyle(theme.mute).lineLimit(1)
+                    }
                 }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(.rect)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityHint("Why it is listed")
             Button(following == follows ? "Following…" : "Follow") { follow(name, at: follows) }
                 .font(.sans(14, .semibold, relativeTo: .subheadline))
                 .foregroundStyle(theme.onAccent)
@@ -271,5 +291,63 @@ struct FeedsView: View {
             }
             busy = false
         }
+    }
+}
+
+/// A site that could be followed, as its row and its sheet say it.
+struct Site: Identifiable {
+    let name: String
+    let host: String
+    /// What the add-a-feed call is given: the site's own address, or a found feed's.
+    let follows: String
+    /// Why it is listed: a few words for its row, and a sentence for its sheet.
+    let why: String
+    let reason: String
+    /// What a found feed says of itself. Often nothing.
+    let about: String
+    /// The pages saved from it, which led to its being suggested.
+    let led: [String]
+    /// A suggestion can be passed over for good; an answer to one search cannot.
+    let passable: Bool
+    var id: String { follows }
+}
+
+/// Why a site is listed and what led to it, with the two things to do about it: the iPhone's
+/// form of the pane the web shows a chosen site in (owner's request, 2026-12-10).
+private struct SiteSheet: View {
+    @Environment(\.theme) private var theme
+    let site: Site
+    /// Why it could not be followed, if that was tried.
+    let refused: String?
+    let follow: () -> Void
+    let pass: () -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(site.name).font(.sans(20, .semibold)).foregroundStyle(theme.ink)
+                    if site.name != site.host { Text(site.host).font(.meta(13)).foregroundStyle(theme.mute) }
+                }
+                Text("\(site.reason) Munim has not asked this site for anything yet.").font(.sans(15)).foregroundStyle(theme.mute)
+                if !site.about.isEmpty { Text(site.about).font(.sans(16)).foregroundStyle(theme.ink) }
+                if let refused { Text(refused).font(.sans(14)).foregroundStyle(theme.a3) }
+                HStack(spacing: 8) {
+                    Button("Follow feed", action: follow).buttonStyle(MunimButton())
+                    if site.passable { Button("Not interested", action: pass).buttonStyle(MunimButton(quiet: true)) }
+                }
+                if !site.led.isEmpty {
+                    SectionLabel("What led here")
+                    ForEach(Array(site.led.enumerated()), id: \.offset) { _, title in
+                        Text(title).font(.sans(16)).foregroundStyle(theme.ink)
+                        Rectangle().fill(theme.line).frame(height: 1)
+                    }
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 28)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(theme.bg)
     }
 }
