@@ -62,6 +62,8 @@ def test_the_stream_lists_items_newest_first(stream: Client) -> None:
         "title": "Sync protocols, the boring kind",
         "origin": "Wire Notes",
         "sub": "",
+        # What is read says how it begins, for the line under its title.
+        "opening": "First paragraph. Second paragraph.",
         "replies": 0,
         "published_at": "2026-11-14T11:00:00Z",
         "words": first["words"],
@@ -77,6 +79,11 @@ def test_the_stream_lists_items_newest_first(stream: Client) -> None:
         "icon": first["icon"],
     }
     assert first["icon"].startswith("/api/feeds/")
+    # A post has its replies to say, and a video its still: neither has the line.
+    Item.objects.create(
+        source="HN", guid="hn-9", title="Ask HN", body="A long question.", published_at=BASE
+    )
+    assert stream.get("/api/items?source=HN").json()[0]["opening"] == ""
 
 
 def test_an_opened_item_has_its_text_and_address(stream: Client) -> None:

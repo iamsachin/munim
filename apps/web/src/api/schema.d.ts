@@ -1317,6 +1317,8 @@ export interface components {
       minutes: number;
       /** Progress */
       progress: number;
+      /** Opening */
+      opening: string;
       match?: components['schemas']['Found'] | null;
       /** Unread */
       unread: boolean;
@@ -1600,6 +1602,8 @@ export interface components {
       minutes: number;
       /** Progress */
       progress: number;
+      /** Opening */
+      opening: string;
       match?: components['schemas']['Found'] | null;
       /** Unread */
       unread: boolean;

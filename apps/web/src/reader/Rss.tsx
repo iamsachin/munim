@@ -236,6 +236,7 @@ export function Rss() {
               {started(a) ? <Left item={a} /> : `${String(a.minutes)} min`}
             </span>
             <span className={cx('block', a.unread && 'font-semibold')}>{a.title}</span>
+            {a.opening && <span className="line-clamp-2 text-note text-mute">{a.opening}</span>}
           </button>
         ))}
       </div>

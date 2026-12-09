@@ -124,6 +124,9 @@ class ItemOut(Schema):
     minutes: int
     # How far the owner has read, from 0 to 1 of the way down.
     progress: float
+    # The first words of its own text, for the line under its title in a list: of what is
+    # read (an email, a feed's article, a saved page). Empty for every other source.
+    opening: str
     # In a search: the words round where it matched in the item's text or in a reply, when
     # the title does not show the match. Null otherwise.
     match: Found | None = None
@@ -417,6 +420,11 @@ def _picture(item: Item) -> str | None:
     return f"/api/items/{item.pk}/images/0" if next(pictures, None) else None
 
 
+# What is read and has no discussion: a row of these says how its text begins (owner's request,
+# 2026-12-09). A post's row has its replies to say, and a video its still.
+_READ = (Source.NEWSLETTER, Source.RSS, Source.WEB)
+
+
 def _row(item: Item) -> dict[str, Any]:
     return {
         "icon": icons.address_of(item),
@@ -426,6 +434,7 @@ def _row(item: Item) -> dict[str, Any]:
         # A feed article follows its feed's title, so a renamed feed renames its articles.
         "origin": item.feed.title if item.feed else item.origin,
         "sub": item.sub,
+        "opening": _opening(item) if item.source in _READ else "",
         "replies": item.replies,
         "published_at": item.published_at,
         # A discussion is read too: its replies count towards the length and the time.

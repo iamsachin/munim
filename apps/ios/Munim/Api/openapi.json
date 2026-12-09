@@ -3016,6 +3016,10 @@
             "title": "Progress",
             "type": "number"
           },
+          "opening": {
+            "title": "Opening",
+            "type": "string"
+          },
           "match": {
             "$ref": "#/components/schemas/Found"
           },
@@ -3059,6 +3063,7 @@
           "words",
           "minutes",
           "progress",
+          "opening",
           "unread"
         ],
         "title": "ItemOut",
@@ -3583,6 +3588,10 @@
             "title": "Progress",
             "type": "number"
           },
+          "opening": {
+            "title": "Opening",
+            "type": "string"
+          },
           "match": {
             "$ref": "#/components/schemas/Found"
           },
@@ -3730,6 +3739,7 @@
           "words",
           "minutes",
           "progress",
+          "opening",
           "unread",
           "url",
           "blocks",

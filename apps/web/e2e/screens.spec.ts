@@ -136,6 +136,32 @@ test('sidebar: newsletters have a row in sight once an email has arrived', async
   expect(await axeFailures(page)).toEqual([]);
 });
 
+test('rows: what is read says how it begins and how long it takes', async ({ page }) => {
+  const server = await open(page, '/stream');
+  server.hasOpenings();
+  await page.reload();
+  const list = page.getByRole('table', { name: 'Stream' });
+  // A feed's article has the line and its minutes; a post, which has replies to say, does not.
+  const lines = list.locator('span.text-note');
+  await expect(lines.first()).toBeVisible();
+  const article = list
+    .getByRole('row')
+    .filter({ has: page.locator('span.text-note') })
+    .first();
+  await expect(article).toContainText(/\d+ min/);
+  const post = list.getByRole('row', { name: /What finally got you/ });
+  await expect(post.locator('span.text-note')).toHaveCount(0);
+  await expect(page).toHaveScreenshot('stream-openings-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  // A feed's own list says it too.
+  await page.goto('/rss');
+  await expect(page.getByRole('heading', { level: 2 })).toBeVisible();
+  await expect(page.locator('button span.text-note').first()).toBeVisible();
+  await expect(page).toHaveScreenshot('rss-openings-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+});
+
 test('an unknown address, or an unknown stream source, goes to Today', async ({ page }) => {
   await open(page, '/no-such-page');
   await expect(page).toHaveURL(/\/today$/);

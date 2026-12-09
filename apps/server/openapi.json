@@ -1970,6 +1970,7 @@
           "words": { "title": "Words", "type": "integer" },
           "minutes": { "title": "Minutes", "type": "integer" },
           "progress": { "title": "Progress", "type": "number" },
+          "opening": { "title": "Opening", "type": "string" },
           "match": { "anyOf": [{ "$ref": "#/components/schemas/Found" }, { "type": "null" }] },
           "unread": { "title": "Unread", "type": "boolean" },
           "saved_at": {
@@ -1999,6 +2000,7 @@
           "words",
           "minutes",
           "progress",
+          "opening",
           "unread",
           "saved_at",
           "later_at",
@@ -2294,6 +2296,7 @@
           "words": { "title": "Words", "type": "integer" },
           "minutes": { "title": "Minutes", "type": "integer" },
           "progress": { "title": "Progress", "type": "number" },
+          "opening": { "title": "Opening", "type": "string" },
           "match": { "anyOf": [{ "$ref": "#/components/schemas/Found" }, { "type": "null" }] },
           "unread": { "title": "Unread", "type": "boolean" },
           "saved_at": {
@@ -2388,6 +2391,7 @@
           "words",
           "minutes",
           "progress",
+          "opening",
           "unread",
           "saved_at",
           "later_at",

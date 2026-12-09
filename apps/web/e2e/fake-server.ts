@@ -651,12 +651,17 @@ export async function fakeServer(page: Page, start: State = 'open') {
   ];
   // The item whose text has a table in it, if a test asked for one.
   let tabled: number | undefined;
+  // Whether what is read says how it begins, as the server has it do. Off until a test asks:
+  // the screens were approved with rows one line tall.
+  let openings = false;
+  const READ = ['NL', 'RSS', 'WEB'];
   const row = (item: Stored) => ({
     id: item.id,
     source: item.source,
     title: item.title,
     origin: item.origin,
     sub: item.sub,
+    opening: (openings && READ.includes(item.source) && item.paragraphs[0]) || '',
     replies: item.replies,
     published_at: ago(item.hoursAgo * HOUR),
     // About 230 words to the minute, as the server reckons it.
@@ -1509,6 +1514,10 @@ export async function fakeServer(page: Page, start: State = 'open') {
     arrives(title: string, source = items[0]?.source ?? 'HN') {
       const first = items[0];
       if (first) items.unshift({ ...first, id: 9000 + items.length, title, hoursAgo: 0, source });
+    },
+    /** What is read says how it begins in its row, as the real server's does. */
+    hasOpenings() {
+      openings = true;
     },
     /** Where a video's transcript stands when it is opened. */
     transcriptIs(id: number, state: 'kept' | 'missing' | 'asked' | 'empty' | 'failed') {
