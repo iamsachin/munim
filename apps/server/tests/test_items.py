@@ -450,3 +450,31 @@ def test_a_list_does_not_read_the_replies_it_does_not_show(stream: Client) -> No
     rows = next(q["sql"] for q in asked if 'FROM "reader_item"' in q["sql"] and "LIMIT" in q["sql"])
     assert '"reader_item"."title"' in rows
     assert '"reader_item"."comments"' not in rows and '"reader_item"."search"' not in rows
+
+
+def test_many_items_are_marked_read_at_once_and_that_is_taken_back(stream: Client) -> None:
+    def mark(**body: Any) -> list[int]:
+        response = stream.post("/api/items/read", body, "application/json")
+        assert response.status_code == 200
+        return list(response.json()["ids"])
+
+    sync, encryption, reading = (the(stream, word) for word in ("Sync", "Encryption", "Reading"))
+    change(stream, reading, read=True)
+
+    # The ones named: what was read already is not counted, so it is not taken back either.
+    assert mark(ids=[sync["id"], reading["id"]]) == [sync["id"]]
+    assert titles(stream, "?show=unread") == ["Encryption"]
+    assert mark(ids=[sync["id"]], read=False) == [sync["id"]]
+    assert titles(stream, "?show=unread") == ["Sync", "Encryption"]
+
+    # A whole list: one feed's, and no other's.
+    wire = Feed.objects.get(title="Wire Notes")
+    assert mark(feed=wire.pk) == [sync["id"]]
+    assert titles(stream, "?show=unread") == ["Encryption"]
+    # Everything, whatever the list has shown.
+    done = mark()
+    assert done == [encryption["id"]] and titles(stream, "?show=unread") == []
+    assert mark(source="HN") == []
+    # Taking it back leaves what was read before as it was.
+    mark(ids=done, read=False)
+    assert titles(stream, "?show=unread") == ["Encryption"]

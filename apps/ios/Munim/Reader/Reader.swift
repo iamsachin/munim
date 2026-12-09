@@ -250,6 +250,55 @@ import UIKit
         }
     }
 
+    /// Says what was just done, for ten seconds, with a way to take it back if there is one.
+    /// Unlike a removal, what it speaks of is done already: Undo asks for the opposite.
+    func say(_ says: String, undo: (() -> Void)? = nil) {
+        sendWaiting()
+        removed = Removed(says: says, undo: undo.map { undo in { [weak self] in
+            self?.removed = nil
+            undo()
+        } })
+        UIAccessibility.post(notification: .announcement, argument: says)
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(10))
+            if self?.removed?.says == says { self?.removed = nil }
+        }
+    }
+
+    /// Marks many items read at once (owner's request, 2026-12-09): the ones named, or with
+    /// none named the whole of a list on the server, the items it has not shown included. It is
+    /// done at once and can be taken back for ten seconds; taking it back names what it
+    /// changed, so what was read before stays read.
+    func markRead(ids: [Int]? = nil, of list: Query = Query()) async {
+        await call(or: { self.say("Not marked. \($0)") }) { api in
+            let changed = try await self.mark(api, Api.ReadIn(ids: ids, source: list.source.flatMap(Api.ReadIn.SourcePayload.init(rawValue:)), feed: list.feed, tag: list.tag, read: true))
+            guard !changed.isEmpty else { return self.say("Nothing here was unread.") }
+            self.say("Marked \(changed.count) \(changed.count == 1 ? "item" : "items") as read.") { [weak self] in
+                Task {
+                    await self?.call { _ = try await self?.mark($0, Api.ReadIn(ids: changed, read: false)) }
+                    await self?.loadCounts()
+                }
+            }
+        }
+        await loadCounts()
+    }
+
+    /// Asks the server, and writes what it changed into the lists and the items held.
+    private func mark(_ api: Client, _ body: Api.ReadIn) async throws -> [Int] {
+        let changed = try await api.readerApiMarkRead(body: .json(body)).ok.body.json.ids
+        let ids = Set(changed), unread = body.read == false
+        for query in lists.keys {
+            lists[query] = lists[query]?.map { row in
+                var row = row
+                if ids.contains(row.id) { row.unread = unread }
+                return row
+            }
+        }
+        for id in changed { items[id]?.unread = unread }
+        changes += 1
+        return changed
+    }
+
     private func sendWaiting() {
         guard let send = waiting else { return }
         waiting = nil

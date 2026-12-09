@@ -76,6 +76,30 @@ export function removeLater(says: string, keys: readonly string[], run: () => Pr
   tell();
 }
 
+/**
+ * Says what was just done, for ten seconds, with a way to take it back if there is one. Unlike
+ * a removal, what it speaks of is done already: Undo asks for the opposite.
+ */
+export function say(says: string, undo?: () => void) {
+  waiting?.();
+  const mine: Said = {
+    says,
+    undo:
+      undo &&
+      (() => {
+        if (said === mine) said = undefined;
+        tell();
+        undo();
+      }),
+  };
+  said = mine;
+  tell();
+  setTimeout(() => {
+    if (said === mine) said = undefined;
+    tell();
+  }, WAIT_MS);
+}
+
 // Leaving sends what is waiting on its way. (Unit tests load this file with no window.)
 if (typeof window !== 'undefined') window.addEventListener('pagehide', () => waiting?.());
 

@@ -356,6 +356,22 @@ class ItemPatch(Schema):
     progress: float | None = Field(default=None, ge=0, le=1)
 
 
+class ReadIn(Schema):
+    """Which items to mark read, or unread. With `ids`, those. Without, every item of a list
+    that is not yet so: a source's, a feed's, a tag's, or with none of them everything."""
+
+    ids: list[int] | None = None
+    source: SourceCode | None = None
+    feed: int | None = None
+    tag: str | None = None
+    read: bool = True
+
+
+class ReadOut(Schema):
+    # The items that were changed, which is what taking it back names.
+    ids: list[int]
+
+
 class ConnectionOut(Schema):
     """A source that is switched on as a whole."""
 
@@ -618,6 +634,26 @@ def fold_reply(request: HttpRequest, item_id: int, index: int, body: ReplyPatch)
     item.folded = [k for k in item.folded if k in here] + ([key] if body.folded else [])
     item.save(update_fields=["folded"])
     return Status(204, None)
+
+
+@router.post("/items/read", response=ReadOut)
+def mark_read(request: HttpRequest, body: ReadIn) -> ReadOut:
+    """Marks many items read at once: the ones named, or a whole list, the items it has not
+    shown yet included. It says which it changed, so that naming those with `read` false takes
+    exactly this back and nothing the owner had read before. (It stands before the routes for
+    one item, whose address would otherwise take "read" for an item's number.)"""
+    items = Item.objects.filter(read_at__isnull=body.read)
+    if body.ids is not None:
+        items = items.filter(pk__in=body.ids)
+    if body.source is not None:
+        items = items.filter(source=body.source)
+    if body.feed is not None:
+        items = items.filter(feed_id=body.feed)
+    if body.tag is not None:
+        items = items.filter(tags__name=body.tag)
+    ids = list(items.values_list("pk", flat=True))
+    Item.objects.filter(pk__in=ids).update(read_at=timezone.now() if body.read else None)
+    return ReadOut(ids=ids)
 
 
 @router.delete("/items/{item_id}", response={204: None})

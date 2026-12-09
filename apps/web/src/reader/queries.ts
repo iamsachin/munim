@@ -109,6 +109,21 @@ export function useChangeItem() {
 }
 
 /**
+ * Marks many items read at once, or takes that back. Which rows changed is the server's to
+ * say, so the lists and the counts are asked for again.
+ */
+export function useMarkRead() {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: api.markRead,
+    onSuccess: () =>
+      Promise.all(
+        ['items', 'counts', 'feeds'].map((key) => queries.invalidateQueries({ queryKey: [key] })),
+      ),
+  });
+}
+
+/**
  * Notes how far down an item the owner has read. Written into the lists and the open item that
  * hold it, as any change to an item is; nothing else could have changed, so nothing is asked for.
  */

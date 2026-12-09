@@ -144,6 +144,8 @@ export const api = {
   item: (id: number, q = '') =>
     call<ItemDetail>('GET', `items/${String(id)}${q && `?q=${encodeURIComponent(q)}`}`),
   changeItem: (id: number, patch: ItemPatch) => call<Item>('PATCH', `items/${String(id)}`, patch),
+  /** Marks many items read (or unread): the ones named, or a whole list. Says which changed. */
+  markRead: (body: Schemas['ReadIn']) => call<Schemas['ReadOut']>('POST', 'items/read', body),
   counts: () => call<Counts>('GET', 'counts'),
   tags: () => call<Tag[]>('GET', 'tags'),
   /** Sets all of an item's tags: one left out is removed. */

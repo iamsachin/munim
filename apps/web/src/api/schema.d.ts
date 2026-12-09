@@ -457,6 +457,29 @@ export interface paths {
     patch: operations['reader_api_fold_reply'];
     trace?: never;
   };
+  '/api/items/read': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mark Read
+     * @description Marks many items read at once: the ones named, or a whole list, the items it has not
+     *     shown yet included. It says which it changed, so that naming those with `read` false takes
+     *     exactly this back and nothing the owner had read before. (It stands before the routes for
+     *     one item, whose address would otherwise take "read" for an item's number.)
+     */
+    post: operations['reader_api_mark_read'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/items/{item_id}': {
     parameters: {
       query?: never;
@@ -1528,6 +1551,31 @@ export interface components {
     ReplyPatch: {
       /** Folded */
       folded: boolean;
+    };
+    /** ReadOut */
+    ReadOut: {
+      /** Ids */
+      ids: number[];
+    };
+    /**
+     * ReadIn
+     * @description Which items to mark read, or unread. With `ids`, those. Without, every item of a list
+     *     that is not yet so: a source's, a feed's, a tag's, or with none of them everything.
+     */
+    ReadIn: {
+      /** Ids */
+      ids?: number[] | null;
+      /** Source */
+      source?: ('X' | 'HN' | 'YT' | 'RSS' | 'WEB' | 'NL') | null;
+      /** Feed */
+      feed?: number | null;
+      /** Tag */
+      tag?: string | null;
+      /**
+       * Read
+       * @default true
+       */
+      read: boolean;
     };
     /** Comment */
     Comment: {
@@ -3052,6 +3100,30 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+    };
+  };
+  reader_api_mark_read: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReadIn'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReadOut'];
+        };
       };
     };
   };

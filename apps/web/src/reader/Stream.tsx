@@ -28,6 +28,7 @@ import { TextSettings, TextSettingsButton } from './TextSettings';
 import { Blocks } from './Blocks';
 import { EMPTY, X_REPLIES } from './copy';
 import { foldsOf, linesOf } from './folds';
+import { MarkControls, SelectBox, useMarking } from './Marking';
 import { RemovePage } from './RemovePage';
 import { Left, LeftNow, lengthOf, ProgressLine, started, useProgress } from './progress';
 import { marksFor, unitsOf, type Cited } from './units';
@@ -48,6 +49,9 @@ import {
 
 // The first column is the source's icon, with room before it for the dot of an unread row.
 const COLS = 'grid-cols-[32px_minmax(0,1fr)_56px_36px_16px]';
+// A list of newsletters alone has no envelope on every row (owner's request, 2026-12-09): it
+// said nothing the screen's name had not. Its first column is only the room an unread dot has.
+const BARE = 'grid-cols-[0px_minmax(0,1fr)_56px_36px_16px]';
 // How many items a list asks for at a time, as the server gives them.
 const PAGE = 200;
 const FILTERS = ['All', 'Unread', 'Saved', 'Video'] as const;
@@ -134,6 +138,16 @@ export function Stream() {
       (filter !== 'Video' || item.media === 'Video') &&
       (filter !== 'Unread' || item.unread || keptOpen.has(item.id)),
   );
+  // Mark all reaches the whole list on the server, unless a search or a filter of this
+  // screen's own has narrowed the rows: then it means the rows.
+  const marking = useMarking(
+    { source },
+    rows,
+    asked !== '' || filter === 'Saved' || filter === 'Video',
+  );
+  // Without icons, unless rows are being selected: the box to tick stands where the icon would.
+  const bare = source === 'NL' && !marking.selected;
+  const cols = bare ? BARE : COLS;
   // The server gave as many as were asked for, so there may be older ones.
   const older = items.isSuccess && all.length >= limit;
   const tail = (
@@ -206,6 +220,11 @@ export function Stream() {
         focusWhenDrawn('item-ask');
       },
       f: pane.toggle,
+      x: () => {
+        if (current && !cards) marking.toggle(current.id);
+      },
+      // Only while rows are being selected: Esc is otherwise left to whatever is open.
+      ...(marking.selected && { r: marking.markSelected, Escape: marking.stop }),
     },
     theme.shortcuts === 'On',
   );
@@ -233,19 +252,22 @@ export function Stream() {
       {/* Expanded, the pane has the area to itself; j and k still move through the list. */}
       <main className={cx('flex min-h-0 min-w-0 flex-col', pane.filled && 'hidden')}>
         <ScreenHeader title={source ? SOURCES[source].name : 'Stream'}>
-          {FILTERS.map((f) => (
-            <Chip
-              key={f}
-              on={filter === f}
-              onClick={() => {
-                setFilter(f);
-                setKeptOpen(new Set());
-              }}
-            >
-              {f}
-            </Chip>
-          ))}
-          {source === 'YT' && (
+          {marking.selected && <MarkControls marking={marking} keys />}
+          {!marking.selected &&
+            FILTERS.map((f) => (
+              <Chip
+                key={f}
+                on={filter === f}
+                onClick={() => {
+                  setFilter(f);
+                  setKeptOpen(new Set());
+                }}
+              >
+                {f}
+              </Chip>
+            ))}
+          {!marking.selected && <MarkControls marking={marking} keys select={!cards} />}
+          {!marking.selected && source === 'YT' && (
             <div role="group" aria-label="View" className="ml-auto flex gap-8">
               {VIEWS.map((v) => (
                 <Chip
@@ -265,15 +287,17 @@ export function Stream() {
               ))}
             </div>
           )}
-          <Input
-            aria-label="Search the stream"
-            placeholder="Search the stream"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-            }}
-            className={cx('max-w-220 flex-[1_1_100px]', source !== 'YT' && 'ml-auto')}
-          />
+          {!marking.selected && (
+            <Input
+              aria-label="Search the stream"
+              placeholder="Search the stream"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+              }}
+              className={cx('max-w-220 flex-[1_1_100px]', source !== 'YT' && 'ml-auto')}
+            />
+          )}
         </ScreenHeader>
         {cards ? (
           <div
@@ -308,7 +332,7 @@ export function Stream() {
           </div>
         ) : (
           <Table label="Stream" className="flex min-h-0 flex-1 flex-col">
-            <TableHeader className={COLS}>
+            <TableHeader className={cols}>
               <Th>
                 <span className="sr-only">Source</span>
               </Th>
@@ -325,7 +349,7 @@ export function Stream() {
                 <TableRow
                   key={item.id}
                   selected={item.id === current?.id}
-                  className={cx(COLS, 'min-h-44 items-center')}
+                  className={cx(cols, 'min-h-44 items-center')}
                 >
                   <Cell className="relative pl-8">
                     {item.unread && (
@@ -334,7 +358,11 @@ export function Stream() {
                         className="absolute top-1/2 -left-5 size-5 -translate-y-1/2 rounded-pill bg-accent"
                       />
                     )}
-                    <SourceTag src={item.source} icon={item.icon} />
+                    {marking.selected ? (
+                      <SelectBox item={item} marking={marking} />
+                    ) : (
+                      !bare && <SourceTag src={item.source} icon={item.icon} />
+                    )}
                   </Cell>
                   <Cell className="flex min-w-0 items-center gap-8">
                     {item.media && (

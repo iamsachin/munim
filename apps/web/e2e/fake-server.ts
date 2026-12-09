@@ -1174,6 +1174,24 @@ export async function fakeServer(page: Page, start: State = 'open') {
       else folded.delete(`${inItem} ${nth}`);
       return reply(204);
     }
+    if (call === 'POST items/read') {
+      // Many at once: the ones named, or a whole list. It says which it changed.
+      const { ids, source, feed, read } = body as {
+        ids?: number[];
+        source?: string;
+        feed?: number;
+        read: boolean;
+      };
+      const marked = items.filter(
+        (item) =>
+          item.unread === read &&
+          (!ids || ids.includes(item.id)) &&
+          (!source || item.source === source) &&
+          (feed == null || item.feed === feed),
+      );
+      for (const item of marked) item.unread = !read;
+      return reply(200, { ids: marked.map((item) => item.id) });
+    }
     if (call === 'POST pages/preview') {
       const url = String(body.url);
       if (url.endsWith('.pdf')) return refuse(422, 'That address is not a web page.');
