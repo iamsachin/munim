@@ -29,6 +29,7 @@ def test_sites_of_saved_pages_are_suggested_unless_followed_or_passed(
     page("https://essays.example/b", "B")
     page("https://wire.example/post", "Already followed")
     page("https://blog.example/x", "Followed by its site")
+    page("https://x.com/someone/status/1", "A post, from where everything is posted")
     Feed.objects.create(url="https://wire.example/feed", title="Wire")
     Feed.objects.create(
         url="https://feeds.example/blog.xml", title="Blog", site_url="https://www.blog.example/"

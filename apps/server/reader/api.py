@@ -589,7 +589,7 @@ def search_suggestions(request: HttpRequest, body: TopicIn) -> list[dict[str, An
     log, and nothing of what it finds is kept."""
     topic = " ".join(body.q.split())
     if not topic:
-        return Status(422, Error(detail="Type a topic to search for."))
+        return Status(422, Error(detail="Type a topic to find sites for."))
     what = f"Sites about {topic}"
     try:
         found = suggest.search(topic)

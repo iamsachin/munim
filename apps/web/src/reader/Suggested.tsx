@@ -109,7 +109,7 @@ export function SiteList({ sites }: { sites: Sites }) {
   return (
     <nav aria-label="Sites to follow" className="flex flex-col gap-2 pt-16">
       <SectionLabel as="h2" className="px-8 pb-4">
-        {sites.topic ? `Sites Hacker News discussed for “${sites.topic}” this year` : 'Suggested'}
+        {sites.topic ? `Sites about “${sites.topic}”` : 'Suggested'}
       </SectionLabel>
       {sites.topic && (
         <button
@@ -144,7 +144,11 @@ export function SiteList({ sites }: { sites: Sites }) {
   );
 }
 
-/** The field that searches a topic. Enter asks; pressed with nothing typed, it says so. */
+/**
+ * The field that finds sites by a topic. Its words say what the owner gets, sites to follow,
+ * and only then where from: as "Search by topic" with a hint about Hacker News and no button,
+ * it read as a search of Hacker News (owner's question, 2026-12-10).
+ */
 export function TopicSearch({ sites }: { sites: Sites }) {
   const [typed, setTyped] = useState('');
   const [missing, setMissing] = useState(false);
@@ -159,14 +163,14 @@ export function TopicSearch({ sites }: { sites: Sites }) {
       }}
     >
       <Field
-        label="Search by topic"
-        hint="Enter asks Hacker News’ search once for this year’s stories about it."
-        error={missing ? 'Type a topic to search for' : sites.problem}
+        label="Find sites by topic"
+        hint="Lists sites to follow that wrote about it: the ones Hacker News discussed most this year."
+        error={missing ? 'Type a topic to find sites for' : sites.problem}
       >
         <Input
           size="md"
-          aria-label="Search by topic"
-          placeholder="Sites about…"
+          aria-label="Find sites by topic"
+          placeholder="A topic, like postgres"
           value={typed}
           onChange={(e) => {
             setTyped(e.target.value);
@@ -174,6 +178,9 @@ export function TopicSearch({ sites }: { sites: Sites }) {
           }}
         />
       </Field>
+      <Button type="submit" size="md" disabled={sites.searching}>
+        {sites.searching ? 'Finding…' : 'Find sites'}
+      </Button>
     </form>
   );
 }

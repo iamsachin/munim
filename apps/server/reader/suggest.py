@@ -51,7 +51,9 @@ def _followed() -> set[str]:
 def suggested() -> list[dict[str, Any]]:
     """The sites the owner saved pages from and neither follows nor passed over: the one with
     the most pages first and, among equals, the one saved from most lately."""
-    out = _followed() | set(PassedSite.objects.values_list("host", flat=True))
+    # Nor the places everything is posted to: a page saved from one is no reason to follow it,
+    # and it has no feed (the owner's list began with a post of X's).
+    out = _followed() | EVERYONES | set(PassedSite.objects.values_list("host", flat=True))
     sites: dict[str, list[dict[str, Any]]] = defaultdict(list)
     pages = Item.objects.filter(source=Source.WEB).order_by("-added_at", "-pk")
     for pk, title, url, added in pages.values_list("pk", "title", "url", "added_at"):

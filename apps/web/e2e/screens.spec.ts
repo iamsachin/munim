@@ -187,7 +187,7 @@ test('suggested feeds: sites pages were saved from are followed or passed over',
   const server = await open(page, '/rss');
   const sites = page.getByRole('navigation', { name: 'Sites to follow' });
   // With no page saved from a site that is not followed, nothing is suggested.
-  await expect(page.getByLabel('Search by topic')).toBeVisible();
+  await expect(page.getByLabel('Find sites by topic')).toBeVisible();
   await expect(sites).toHaveCount(0);
 
   server.hasSuggestions();
@@ -228,15 +228,15 @@ test('suggested feeds: sites pages were saved from are followed or passed over',
 
 test('suggested feeds: a topic is searched, and a site it finds is followed', async ({ page }) => {
   await open(page, '/rss');
-  const topic = page.getByLabel('Search by topic');
+  const topic = page.getByLabel('Find sites by topic');
   const sites = page.getByRole('navigation', { name: 'Sites to follow' });
-  // Enter with nothing typed asks nobody and says what is missing.
-  await topic.press('Enter');
+  // The button is live: pressed with nothing typed, it asks nobody and says what is missing.
+  await page.getByRole('button', { name: 'Find sites' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Type a topic' })).toBeVisible();
 
   await topic.fill('postgres');
   await topic.press('Enter');
-  await expect(sites).toContainText('Sites Hacker News discussed for “postgres” this year');
+  await expect(sites).toContainText('Sites about “postgres”');
   const pane = page.getByRole('region', { name: 'Site to follow' });
   await expect(pane.getByRole('heading')).toHaveText(['pg.example', 'Its most discussed stories']);
   await expect(pane).toContainText('Found by your search: 9 stories with 4,120 points');

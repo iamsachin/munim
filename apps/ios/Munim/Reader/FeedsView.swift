@@ -57,15 +57,23 @@ struct FeedsView: View {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 80).listRowSeparator(.hidden).listRowBackground(theme.bg)
             }
 
-            Field(label: "Search by topic", hint: "Asks Hacker News’ search once for this year’s stories about it.", wrong: topicRefused) {
-                TextField("Sites about…", text: $topic)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.search)
-                    .focused($typingTopic)
-                    .onSubmit(search)
-                    .modifier(MunimField(focused: typingTopic))
-                    .accessibilityLabel("Search by topic")
+            // Its words say what the owner gets, sites to follow, and only then where from: as
+            // "Search by topic" with no button it read as a search of Hacker News (2026-12-10).
+            Field(label: "Find sites by topic", hint: "Lists sites to follow that wrote about it: the ones Hacker News discussed most this year.", wrong: topicRefused) {
+                HStack(spacing: 8) {
+                    TextField("A topic, like postgres", text: $topic)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.search)
+                        .focused($typingTopic)
+                        .onSubmit(search)
+                        .modifier(MunimField(focused: typingTopic))
+                        .accessibilityLabel("Find sites by topic")
+                    Button(searching ? "Finding…" : "Find sites", action: search)
+                        .buttonStyle(MunimButton())
+                        .frame(width: 112)
+                        .disabled(searching)
+                }
             }
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: 20, leading: 16, bottom: 4, trailing: 16))
@@ -82,7 +90,7 @@ struct FeedsView: View {
                     .foregroundStyle(theme.accent)
                     .frame(minHeight: 44)
                     .buttonStyle(.plain)
-                    SectionLabel("Sites Hacker News discussed for “\(searched)” this year")
+                    SectionLabel("Sites about “\(searched)”")
                     if found.isEmpty { Quiet("No site was found for this topic.") }
                 }
                 .listRowSeparator(.hidden)
@@ -198,7 +206,7 @@ struct FeedsView: View {
         let asked = topic.split(separator: " ").joined(separator: " ")
         guard !searching else { return }
         guard !asked.isEmpty else {
-            topicRefused = "Type a topic to search for"
+            topicRefused = "Type a topic to find sites for"
             return
         }
         searching = true
