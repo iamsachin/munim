@@ -162,6 +162,111 @@ test('rows: what is read says how it begins and how long it takes', async ({ pag
   expect(await axeFailures(page)).toEqual([]);
 });
 
+test('newsletters: their own list has no envelope on every row', async ({ page }) => {
+  const server = await open(page, '/stream/nl');
+  server.arrives('A year on paper', 'NL');
+  server.hasOpenings();
+  await page.reload();
+  const row = page.getByRole('row', { name: /A year on paper/ });
+  await expect(row).toBeVisible();
+  await expect(row.getByTitle('Newsletters')).toHaveCount(0);
+  await expect(page).toHaveScreenshot('newsletters-rows-dark.png');
+  // While rows are being selected, the box to tick stands where the icon would.
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  await expect(row.getByRole('checkbox')).toBeVisible();
+  // Every other list keeps its icons.
+  await page.goto('/stream');
+  await expect(
+    page.getByRole('row', { name: /A year on paper/ }).getByTitle('Newsletters'),
+  ).toBeVisible();
+});
+
+test('marking: a whole list is marked read at once, and that is taken back', async ({ page }) => {
+  await open(page, '/stream/hn');
+  const list = page.getByRole('table', { name: 'Stream' });
+  const unread = page.getByRole('button', { name: 'Unread', exact: true });
+  await unread.click();
+  const rows = list.getByRole('row').filter({ has: page.getByRole('button') });
+  const before = await rows.count();
+  expect(before).toBeGreaterThan(1);
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await expect(page).toHaveScreenshot('stream-marking-dark.png');
+
+  await page.getByRole('button', { name: 'Mark all as read' }).click();
+  const said = page.getByRole('status').filter({ hasText: 'as read' });
+  await expect(said).toContainText(`Marked ${String(before)} items as read.`);
+  await unread.click();
+  await expect(rows).toHaveCount(0);
+  // Only Hacker News: the other sources keep theirs.
+  await page.getByRole('link', { name: /^Stream/ }).click();
+  await page.getByRole('button', { name: 'Unread', exact: true }).click();
+  await expect(rows.first()).toBeVisible();
+
+  // Taken back: exactly what it changed is unread again.
+  await said.getByRole('button', { name: 'Undo' }).click();
+  await page.goto('/stream/hn');
+  await page.getByRole('button', { name: 'Unread', exact: true }).click();
+  await expect(rows).toHaveCount(before);
+  // With nothing unread it says so, and offers nothing to take back.
+  await page.getByRole('button', { name: 'Mark all as read' }).click();
+  await page.getByRole('button', { name: 'Mark all as read' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Nothing here' })).toBeVisible();
+});
+
+test('marking: several rows are selected and marked read, by pointer and by key', async ({
+  page,
+}) => {
+  await open(page, '/stream');
+  const list = page.getByRole('table', { name: 'Stream' });
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  const boxes = list.getByRole('checkbox');
+  await boxes.nth(1).check();
+  await boxes.nth(2).check();
+  await expect(page.getByText('2 selected')).toBeVisible();
+  await expect(page).toHaveScreenshot('stream-selecting-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Select all' }).click();
+  await expect(boxes.first()).toBeChecked();
+  await boxes.first().uncheck();
+  await page.getByRole('button', { name: 'Mark as read' }).click();
+  // Marking ends the selecting, and says how many were unread among them.
+  await expect(
+    page.getByRole('status').filter({ hasText: /Marked \d+ items? as read/ }),
+  ).toBeVisible();
+  await expect(boxes).toHaveCount(0);
+
+  // By key: x selects the row the cursor is on, r marks, Esc leaves.
+  await page.keyboard.press('x');
+  await expect(page.getByText('1 selected')).toBeVisible();
+  // A form's button is live: pressed with nothing selected, it says what is missing.
+  await page.keyboard.press('x');
+  await page.getByRole('button', { name: 'Mark as read' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Select an item' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Select', exact: true })).toBeVisible();
+});
+
+test('marking: a feed has an Unread filter, Mark all as read and selecting', async ({ page }) => {
+  await open(page, '/rss');
+  await page.getByRole('button', { name: /^Low Tech Notes/ }).click();
+  const articles = page.getByRole('button', { name: /min/ }).filter({ hasText: /\d+[hd] ·/ });
+  await expect(articles).toHaveCount(2);
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  const boxes = page.getByRole('checkbox');
+  await boxes.first().click();
+  await expect(boxes.first()).toBeChecked();
+  await expect(page).toHaveScreenshot('rss-selecting-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  await page.getByRole('button', { name: 'Mark all as read' }).click();
+  await expect(page.getByRole('status').filter({ hasText: /as read|Nothing here/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Unread', exact: true }).click();
+  // Nothing is left to list, and the screen says a filter is why.
+  await expect(articles).toHaveCount(0);
+  await expect(page.getByText('Nothing matches this filter.')).toBeVisible();
+});
+
 test('an unknown address, or an unknown stream source, goes to Today', async ({ page }) => {
   await open(page, '/no-such-page');
   await expect(page).toHaveURL(/\/today$/);

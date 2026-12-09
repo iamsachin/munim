@@ -369,6 +369,26 @@ import XCTest
         shelf("Newsletters").tap()
         XCTAssert(row("A year on paper").waitForExistence(timeout: 10))
         shot("07a-newsletters")
+        // Several are marked read at once. One is selected and marked, and that is taken back.
+        let email = row("A year on paper")
+        app.buttons["Select"].tap()
+        email.tap()
+        XCTAssert(app.staticTexts["1 selected"].waitForExistence(timeout: 5))
+        shot("07b-selecting")
+        app.buttons["Mark as read"].tap()
+        XCTAssert(app.staticTexts["Marked 1 item as read."].waitForExistence(timeout: 10))
+        XCTAssertFalse((email.value as? String ?? "").contains("Unread"))
+        app.buttons["Undo"].tap()
+        XCTAssert(app.staticTexts["Marked 1 item as read."].waitForNonExistence(timeout: 5))
+        // The whole list at once, which the Unread filter then shows as empty; taken back too.
+        app.buttons["Mark all as read"].tap()
+        XCTAssert(app.staticTexts["Marked 1 item as read."].waitForExistence(timeout: 10))
+        app.buttons["Unread"].tap()
+        XCTAssert(app.staticTexts["Nothing matches this filter."].waitForExistence(timeout: 5))
+        shot("07c-marked")
+        app.buttons["Undo"].tap()
+        XCTAssert(email.waitForExistence(timeout: 10))
+        XCTAssert((email.value as? String ?? "").contains("Unread"))
 
         // Tags: each in use, with how much is under it, and what that is.
         shelf("Tags").tap()

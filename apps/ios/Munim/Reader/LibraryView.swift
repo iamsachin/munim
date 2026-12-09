@@ -21,7 +21,7 @@ struct LibraryView: View {
                 switch shown {
                 case .later: ShelfView(later: true) { open(Opened(id: $0.id)) }
                 case .saved: ShelfView(later: false) { open(Opened(id: $0.id)) }
-                case .newsletters: ItemList(query: Reader.Query(source: "NL"), empty: Empty.newsletters, open: { open(Opened(id: $0.id)) }) { EmptyView() }
+                case .newsletters: ItemList(query: Reader.Query(source: "NL"), empty: Empty.newsletters, open: { open(Opened(id: $0.id)) }, marking: true, unreadChip: true) { EmptyView() }
                 case .highlights: HighlightsView(open: open) { path.append($0) }
                 case .tags: TagsView { path.append($0) }
                 case .watches: WatchesView(open: open)

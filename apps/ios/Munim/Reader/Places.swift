@@ -34,7 +34,7 @@ extension View {
             case .tags: TagsView(go: go)
             case .tagged(let name): TaggedView(name: name, open: open)
             case .feed(let id, let title):
-                ItemList(query: Reader.Query(feed: id), empty: Empty.articles, open: { open(Opened(id: $0.id)) }) { EmptyView() }
+                ItemList(query: Reader.Query(feed: id), empty: Empty.articles, open: { open(Opened(id: $0.id)) }, marking: true, unreadChip: true) { EmptyView() }
                     .navigationTitle(title)
                     .navigationBarTitleDisplayMode(.inline)
             case .source(let code):

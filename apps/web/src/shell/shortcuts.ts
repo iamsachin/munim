@@ -39,6 +39,8 @@ export const HELP: { title: string; rows: { keys: string[]; what: string }[] }[]
       { keys: ['f'], what: 'Expand the reading pane, or show the list' },
       { keys: ['s'], what: 'Save or unsave (Stream)' },
       { keys: ['l'], what: 'Read later (Stream)' },
+      { keys: ['x'], what: 'Select it, to mark several read (Stream)' },
+      { keys: ['r'], what: 'Mark the selected as read (Stream)' },
     ],
   },
   {

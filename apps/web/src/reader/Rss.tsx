@@ -4,6 +4,7 @@ import { api, reason, sessionOver, type Feed } from '../api/client';
 import { useTheme } from '../settings';
 import { focusWhenDrawn, useKeys } from '../shell/keys';
 import { Button, buttonClass } from '../ui/Button';
+import { Chip } from '../ui/Chip';
 import { cx } from '../ui/cx';
 import { Input } from '../ui/Input';
 import { Confirm } from '../ui/Confirm';
@@ -16,6 +17,7 @@ import { Blocks } from './Blocks';
 import { Tags } from './Tags';
 import { Ending } from './Ending';
 import { EMPTY, removalOf } from './copy';
+import { MarkControls, useMarking } from './Marking';
 import { Left, LeftNow, lengthOf, ProgressLine, started, useProgress } from './progress';
 import { age, useAiTools, useChangeItem, useFeeds, useItem, useItems, useTagItem } from './queries';
 import { marksFor } from './units';
@@ -40,7 +42,12 @@ export function Rss() {
   // Until one is chosen, the first feed and its newest article are shown.
   const feed = feeds.data?.find((f) => f.id === chosenFeed) ?? feeds.data?.[0];
   const articles = useItems({ feed: feed?.id }, feed !== undefined);
-  const current = articles.data?.find((a) => a.id === chosen) ?? articles.data?.[0];
+  // Only the unread, if asked: the article that is open stays listed, or opening one would
+  // take it from under the owner's eyes.
+  const [onlyUnread, setOnlyUnread] = useState(false);
+  const listed = (articles.data ?? []).filter((a) => !onlyUnread || a.unread || a.id === chosen);
+  const current = listed.find((a) => a.id === chosen) ?? listed[0];
+  const marking = useMarking({ feed: feed?.id }, listed, false);
   const article = useItem(current?.id);
   // A long article is opened where it was left, on whichever device that was.
   const reading = useRef<HTMLElement>(null);
@@ -81,12 +88,11 @@ export function Rss() {
   /** Opens an article and marks it read. Only a deliberate choice does this. */
   const open = (id: number) => {
     setChosen(id);
-    if (articles.data?.find((a) => a.id === id)?.unread) change.mutate({ id, read: true });
+    if (listed.find((a) => a.id === id)?.unread) change.mutate({ id, read: true });
   };
   const move = (step: number) => {
-    const list = articles.data ?? [];
-    const at = list.findIndex((a) => a.id === current?.id);
-    const next = list[at < 0 ? 0 : Math.min(list.length - 1, Math.max(0, at + step))];
+    const at = listed.findIndex((a) => a.id === current?.id);
+    const next = listed[at < 0 ? 0 : Math.min(listed.length - 1, Math.max(0, at + step))];
     if (next) open(next.id);
   };
   useKeys(
@@ -208,6 +214,21 @@ export function Rss() {
             </Button>
           </div>
         )}
+        {feed && (
+          <div className="flex flex-wrap items-center gap-8 border-b border-rule px-16 py-dn-4">
+            {marking.selected === null && (
+              <Chip
+                on={onlyUnread}
+                onClick={() => {
+                  setOnlyUnread(!onlyUnread);
+                }}
+              >
+                Unread
+              </Chip>
+            )}
+            <MarkControls marking={marking} />
+          </div>
+        )}
         {feed?.problem && (
           <p role="status" className="border-b border-rule px-16 py-8 text-note text-a3">
             Could not refresh this feed. {feed.problem}
@@ -218,20 +239,39 @@ export function Rss() {
           <ErrorState what="the articles" onRetry={() => void articles.refetch()} />
         )}
         {articles.data?.length === 0 && <EmptyState>{EMPTY.articles}</EmptyState>}
-        {articles.data?.map((a) => (
+        {articles.data && articles.data.length > 0 && listed.length === 0 && (
+          <EmptyState>{EMPTY.filter}</EmptyState>
+        )}
+        {listed.map((a) => (
           <button
             key={a.id}
             type="button"
+            // While articles are being selected a row is a box to tick, and says whether it is.
+            role={marking.selected ? 'checkbox' : undefined}
+            aria-checked={marking.selected ? marking.selected.has(a.id) : undefined}
             aria-current={a.id === current?.id || undefined}
             onClick={() => {
-              open(a.id);
+              if (marking.selected) marking.toggle(a.id);
+              else open(a.id);
             }}
             className={cx(
               'block w-full cursor-pointer border-b border-rule px-16 py-dn-6 text-left hover:bg-card',
               a.id === current?.id && 'row-bar bg-card',
+              marking.selected?.has(a.id) && 'bg-card',
             )}
           >
             <span className="flex items-center gap-8 text-code text-mute">
+              {marking.selected && (
+                <span
+                  aria-hidden="true"
+                  className={cx(
+                    'grid size-16 place-items-center rounded-4 border text-code leading-none',
+                    marking.selected.has(a.id) ? 'border-accent bg-accent text-bg' : 'border-dim',
+                  )}
+                >
+                  {marking.selected.has(a.id) && '✓'}
+                </span>
+              )}
               {age(a.published_at, now)} ·{' '}
               {started(a) ? <Left item={a} /> : `${String(a.minutes)} min`}
             </span>

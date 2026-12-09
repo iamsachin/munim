@@ -216,7 +216,12 @@ test('a fresh install, from set-up to the admin, against the real server', async
       );
 
       await page.getByRole('button', { name: /Reading in the evening/ }).click();
-      await expect(page.getByText('A short case for reading once a day.')).toBeVisible();
+      await expect(page.locator('article').getByText('A short case for reading')).toBeVisible();
+      // Its row says how it begins too, so the text alone does not show the server has
+      // answered: the row is no longer bold once it has marked the article read.
+      await expect(
+        page.getByRole('button', { name: /Reading in the evening/ }).locator('.font-semibold'),
+      ).toHaveCount(0);
 
       // Stored on the server: still there after a reload, with the site that served it gone.
       site.close();
@@ -246,6 +251,8 @@ test('a fresh install, from set-up to the admin, against the real server', async
       await expect(marks).toHaveText(['with ', '130 feeds']);
 
       await page.getByRole('link', { name: /^Highlights/ }).click();
+      // Waited for: the feed's own list says how the article begins, in the same words.
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Highlights');
       await expect(page.getByText('with 130 feeds')).toBeVisible();
       await expect(
         page.getByText('A year of running my own feed reader · Low Tech Notes'),

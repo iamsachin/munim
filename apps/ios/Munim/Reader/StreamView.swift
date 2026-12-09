@@ -25,7 +25,9 @@ struct StreamView: View {
                 open: { item in
                     if filter == .unread { keptOpen.insert(item.id) }
                     path.append(Opened(id: item.id))
-                }
+                },
+                marking: true,
+                narrowed: filter == .video
             ) {
                 EmptyView()
             }

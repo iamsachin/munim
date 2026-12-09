@@ -1011,6 +1011,42 @@
         ]
       }
     },
+    "/api/items/read": {
+      "post": {
+        "operationId": "reader_api_mark_read",
+        "summary": "Mark Read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Marks many items read at once: the ones named, or a whole list, the items it has not\nshown yet included. It says which it changed, so that naming those with `read` false takes\nexactly this back and nothing the owner had read before. (It stands before the routes for\none item, whose address would otherwise take \"read\" for an item's number.)",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
     "/api/items/{item_id}": {
       "delete": {
         "operationId": "reader_api_remove_page",
@@ -3434,6 +3470,52 @@
         },
         "required": ["folded"],
         "title": "ReplyPatch",
+        "type": "object"
+      },
+      "ReadOut": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": ["ids"],
+        "title": "ReadOut",
+        "type": "object"
+      },
+      "ReadIn": {
+        "description": "Which items to mark read, or unread. With `ids`, those. Without, every item of a list\nthat is not yet so: a source's, a feed's, a tag's, or with none of them everything.",
+        "properties": {
+          "ids": {
+            "title": "Ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "enum": ["X", "HN", "YT", "RSS", "WEB", "NL"],
+            "type": "string"
+          },
+          "feed": {
+            "title": "Feed",
+            "type": "integer"
+          },
+          "tag": {
+            "title": "Tag",
+            "type": "string"
+          },
+          "read": {
+            "default": true,
+            "title": "Read",
+            "type": "boolean"
+          }
+        },
+        "title": "ReadIn",
         "type": "object"
       },
       "Comment": {

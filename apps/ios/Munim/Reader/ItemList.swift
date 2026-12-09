@@ -11,7 +11,17 @@ struct ItemList<Header: View>: View {
     /// What to say when there is nothing to list.
     let empty: String
     let open: (Api.ItemOut) -> Void
+    /// Whether many can be marked read here: all of the list, or the ones selected in it
+    /// (owner's request, 2026-12-09). `unreadChip` adds the filter for a list whose screen has
+    /// none of its own; `narrowed` says the screen's own filter hides some of the list, so
+    /// that "all" means the rows.
+    var marking = false
+    var unreadChip = false
+    var narrowed = false
     @ViewBuilder var header: Header
+    /// The rows ticked while selecting; nil when nothing is being selected.
+    @State private var selected: Set<Int>?
+    @State private var onlyUnread = false
     /// How many have been asked for, and the list as it was before more were.
     @State private var limit = Reader.page
     @State private var before: Reader.Query?
@@ -24,9 +34,15 @@ struct ItemList<Header: View>: View {
                 .listRowBackground(theme.bg)
             // While older ones are on their way, the list it had stays on screen.
             if let all = reader.lists[asked] ?? before.flatMap({ reader.lists[$0] }) {
-                let rows = all.filter(keep)
+                let rows = all.filter { keep($0) && (!onlyUnread || $0.unread) }
+                if marking, !all.isEmpty {
+                    tools(rows)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                        .listRowBackground(theme.bg)
+                }
                 if rows.isEmpty {
-                    quiet(Text(empty))
+                    quiet(Text(onlyUnread && !all.isEmpty ? Empty.filter : empty))
                 } else {
                     ForEach(rows) { item in
                         row(item)
@@ -87,11 +103,63 @@ struct ItemList<Header: View>: View {
             .listRowBackground(theme.bg)
     }
 
+    /// Above the rows: the Unread filter where the screen has none, Mark all as read and
+    /// Select; and while rows are being selected, how many are and what to do with them.
+    private func tools(_ rows: [Api.ItemOut]) -> some View {
+        HStack(spacing: 8) {
+            if let selected {
+                let chosen = rows.filter { selected.contains($0.id) }.map(\.id)
+                Text("\(chosen.count) selected").font(.meta(13)).foregroundStyle(theme.mute)
+                Spacer(minLength: 0)
+                tool("Select all") { self.selected = Set(rows.map(\.id)) }
+                tool("Mark as read", strong: true) {
+                    // Live with nothing selected: it says what is missing.
+                    guard !chosen.isEmpty else { return reader.say("Select an item to mark first.") }
+                    self.selected = nil
+                    Task { await reader.markRead(ids: chosen) }
+                }
+                tool("Done") { self.selected = nil }
+            } else {
+                if unreadChip { Chip(title: "Unread", on: onlyUnread) { onlyUnread.toggle() } }
+                Spacer(minLength: 0)
+                tool("Mark all as read") {
+                    // A search or a filter shows only some of the list: all then means the rows.
+                    let some = narrowed || query.show != .all || !query.search.isEmpty
+                    Task { await reader.markRead(ids: some ? rows.map(\.id) : nil, of: query) }
+                }
+                tool("Select") { selected = [] }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// A button of the strip: drawn small, with 44 pt to take the touch.
+    private func tool(_ name: String, strong: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(name)
+                .font(.sans(14, .semibold, relativeTo: .subheadline))
+                .foregroundStyle(strong ? theme.onAccent : theme.ink)
+                .padding(.horizontal, 10)
+                .frame(minHeight: 32)
+                .background(strong ? theme.accent : .clear, in: .rect(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(strong ? theme.accent : theme.dim))
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+        }
+    }
+
     private func row(_ item: Api.ItemOut) -> some View {
         Button {
-            open(item)
+            // While selecting, a touch ticks the row and opens nothing.
+            if selected != nil {
+                if selected?.remove(item.id) == nil { selected?.insert(item.id) }
+            } else {
+                open(item)
+            }
         } label: {
-            ItemRow(item: item)
+            // A list of newsletters alone has no envelope on every row (owner's request,
+            // 2026-12-09): it said nothing the screen's name had not.
+            ItemRow(item: item, ticked: selected.map { $0.contains(item.id) }, icon: query.source != "NL")
         }
         // Room at the left for the dot of an unread row, 8 pt clear of the icon.
         .listRowInsets(EdgeInsets(top: theme.rowPadding, leading: 22, bottom: theme.rowPadding, trailing: 16))
@@ -137,12 +205,24 @@ struct ItemRow: View {
     @Environment(\.theme) private var theme
     @Environment(Session.self) private var session
     let item: Api.ItemOut
+    /// While rows are being selected: whether this one is. Its box stands where its icon was.
+    var ticked: Bool?
+    /// Whether its source's icon is drawn: not where every row's would be the same.
+    var icon = true
 
     var body: some View {
         // The source's icon is large and in the middle of the row's height (owner's request,
         // 2026-12-06); the rest is set on the title's first line.
         HStack(alignment: .center, spacing: 10) {
-            SourceTag(source: item.source.rawValue, icon: item.icon, size: 28).frame(width: 32, alignment: .leading)
+            if let ticked {
+                Image(systemName: ticked ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 24))
+                    .foregroundStyle(ticked ? theme.accent : theme.dim)
+                    .frame(width: 32, alignment: .leading)
+                    .accessibilityHidden(true)
+            } else if icon {
+                SourceTag(source: item.source.rawValue, icon: item.icon, size: 28).frame(width: 32, alignment: .leading)
+            }
             HStack(alignment: .firstTextBaseline, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
                 // What is read steps back, and what is not has a dot in the margin (owner's
@@ -209,7 +289,7 @@ struct ItemRow: View {
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
-        .accessibilityValue(item.unread ? "Unread" : "")
+        .accessibilityValue([ticked == true ? "Selected" : "", item.unread ? "Unread" : ""].filter { !$0.isEmpty }.joined(separator: ", "))
     }
 
     /// Begun and not finished: it says how much is left in place of how long it is.
