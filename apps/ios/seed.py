@@ -148,7 +148,12 @@ item(
     "How to do great work",
     # Long, and half read: its place is kept, and it is opened there again.
     "<p>The first step is to decide what to work on. The work you choose needs to have three qualities.</p>"
-    + "".join(f"<p>Part {n}. Curiosity is the best guide: follow what you find most interesting, and keep going past the point where others stop, because the frontier is nearer than it looks from far away.</p>" for n in range(1, 45)),
+    # Under three headings, which is enough for a list of them to move by.
+    + "".join(
+        {11: "<h2>Choosing what to work on</h2>", 21: "<h2>Keeping going</h2>", 31: "<h2>Finishing</h2>"}.get(n, "")
+        + f"<p>Part {n}. Curiosity is the best guide: follow what you find most interesting, and keep going past the point where others stop, because the frontier is nearer than it looks from far away.</p>"
+        for n in range(1, 45)
+    ),
     26,
     url="https://essays.example/great-work",
     origin="essays.example",

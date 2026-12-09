@@ -172,7 +172,14 @@ private struct GetTranscript: View {
 
 /// The way to move an item's screen to a place in its text, set once the screen can scroll.
 @MainActor final class Jumper {
+    /// Where each heading of the item's text is on the screen, by its unit. Written as the
+    /// text moves and read only when the contents are opened: it is no part of the screen's
+    /// state, so scrolling draws nothing again.
+    var headings: [Int: CGFloat] = [:]
     var to: ((UnitPlace) -> Void)?
+    /// The same, with the place brought to the top: a heading chosen from the contents is the
+    /// start of what is read next, where a footnote is read in the middle of what was.
+    var top: ((UnitPlace) -> Void)?
 }
 
 /// The line under an item's title: what kind it is, how long, how much is left of one that was
@@ -205,6 +212,8 @@ struct ItemView: View {
     @State private var problem: String?
     /// Whether the sheet that sets the text is up.
     @State private var setting = false
+    /// Whether the list of the item's headings is up.
+    @State private var listing = false
     /// The highlight whose note is open.
     @State private var editing: Editing?
     @State private var shownFocus = false
@@ -239,6 +248,18 @@ struct ItemView: View {
                 .presentationDetents([.height(430)])
                 .presentationBackgroundInteraction(.enabled)
         }
+        // The item's headings: pressing one puts the list away and moves there.
+        .sheet(isPresented: $listing) {
+            if let item = reader.items[id] {
+                // The heading being read is the last one that has come up to the top of the
+                // text: within a few lines of the bar, or gone above it.
+                ContentsSheet(lines: item.contents, here: item.contents.lastIndex { (jumper.headings[$0.unit] ?? .infinity) < 220 }) { unit in
+                    listing = false
+                    jumper.top?(UnitPlace(reply: nil, unit: unit))
+                }
+                .presentationDetents([.medium, .large])
+            }
+        }
     }
 
     private func load() async {
@@ -271,7 +292,8 @@ struct ItemView: View {
                 Task { await reader.highlight(item: id, reply: reply, unit: unit, start: start, end: end, quote: quote) }
             },
             open: { editing = Editing(id: $0) },
-            jump: { [jumper] unit in jumper.to?(UnitPlace(reply: nil, unit: unit)) }
+            jump: { [jumper] unit in jumper.to?(UnitPlace(reply: nil, unit: unit)) },
+            heading: { [jumper] unit, top in jumper.headings[unit] = top }
         )
         // A reply that a search matched in, a citation points at, or the highlight opened at is
         // in, is never hidden by a fold.
@@ -391,6 +413,7 @@ struct ItemView: View {
             }
             .onAppear {
                 jumper.to = { place in withAnimation { scroll.scrollTo(place, anchor: .center) } }
+                jumper.top = { place in withAnimation { scroll.scrollTo(place, anchor: .top) } }
             }
             .task(id: item.id) {
                 // Once: brought to the highlight it was opened at, or to what the search found.
@@ -468,6 +491,12 @@ struct ItemView: View {
                 HStack(spacing: 8) {
                     SourceTag(source: item.source.rawValue, icon: item.icon, size: 16)
                     Text(item.origin).font(.sans(16, .semibold)).lineLimit(1)
+                }
+            }
+            // The item's headings to move by, for an item with enough of them.
+            if !item.contents.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Contents", systemImage: "list.bullet") { listing = true }
                 }
             }
             // How the text is set: its font, size, line spacing and width. "Aa" is how an iPhone

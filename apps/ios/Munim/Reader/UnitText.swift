@@ -158,6 +158,9 @@ struct TextActions {
     var open: (_ highlight: Int) -> Void
     /// A link to another place in the same text was pressed: the unit it leads to.
     var jump: (_ unit: Int) -> Void = { _ in }
+    /// A heading of the item's own text is at this height of the screen, as the text moves:
+    /// its unit, and its top. For the contents to say which heading is being read.
+    var heading: (_ unit: Int, _ top: CGFloat) -> Void = { _, _ in }
 }
 
 /// How a link to another place in the same text is carried through the text view: as an

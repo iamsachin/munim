@@ -14,6 +14,7 @@ import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { AiToolsButton, AskCard } from './AskCard';
 import { TextSettings, TextSettingsButton } from './TextSettings';
 import { Blocks } from './Blocks';
+import { ContentsButton, ContentsCard, useContents } from './Contents';
 import { Tags } from './Tags';
 import { Ending } from './Ending';
 import { EMPTY, removalOf } from './copy';
@@ -52,6 +53,8 @@ export function Rss() {
   const article = useItem(current?.id);
   // A long article is opened where it was left, on whichever device that was.
   const reading = useRef<HTMLElement>(null);
+  // Its headings to move by, if it has enough of them.
+  const contents = useContents(article.data?.contents ?? [], reading);
   const read = useProgress(reading, article.data);
   const marks = useMemo(
     () => (article.data ? marksFor([article.data.blocks], article.data.highlights, [])[0] : []),
@@ -360,6 +363,7 @@ export function Rss() {
                       setSetting((shown) => !shown);
                     }}
                   />
+                  <ContentsButton contents={contents} />
                   <PaneFill pane={pane} />
                 </div>
               </div>
@@ -374,6 +378,7 @@ export function Rss() {
               />
               {ai.shown && <AskCard what="article" item={current.id} />}
               {setting && <TextSettings />}
+              <ContentsCard contents={contents} />
               {article.isPending && <LoadingRows what="the article" rows={4} />}
               {article.isError && (
                 <ErrorState what="the article" onRetry={() => void article.refetch()} />

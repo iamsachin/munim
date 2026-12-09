@@ -3411,6 +3411,45 @@ test('tags: the tag screen in the light theme', async ({ page }) => {
   expect(await axeFailures(page)).toEqual([]);
 });
 
+test('contents: a long item lists its headings, marks the one being read, and moves to one', async ({
+  page,
+}) => {
+  const id = FAKE_ITEMS[0]?.id ?? 0;
+  const server = await open(page, '/stream');
+  const thread = page.getByRole('complementary', { name: 'Thread' });
+  // An item with too few headings has no such button.
+  await expect(thread.getByRole('button', { name: 'Text' })).toBeVisible();
+  await expect(thread.getByRole('button', { name: 'Contents' })).toHaveCount(0);
+
+  server.hasChapters(id);
+  await page.goto(`/stream?item=${String(id)}`);
+  const heading = (name: string) => thread.getByRole('heading', { name });
+  await expect(heading('A year of upkeep')).toBeVisible();
+  await thread.getByRole('button', { name: 'Contents' }).click();
+  const list = thread.getByRole('navigation', { name: 'Contents' });
+  await expect(list.getByRole('button')).toHaveText([
+    /^Why I left the hosted readers8%$/,
+    /^What wore me down31%$/,
+    /^The server I ended up with54%$/,
+    /^A year of upkeep77%$/,
+  ]);
+  // At the top, the reader is in none of them yet.
+  await expect(list.locator('[aria-current]')).toHaveCount(0);
+  await expect(page).toHaveScreenshot('contents-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  // Pressing one moves there and puts the list away.
+  await list.getByRole('button', { name: /^The server I ended up with/ }).click();
+  await expect(list).toHaveCount(0);
+  await expect(heading('The server I ended up with')).toBeInViewport();
+  await expect(heading('Why I left the hosted readers')).not.toBeInViewport();
+  // Opened again by its key, it marks the heading the reader is now in.
+  await page.keyboard.press('c');
+  await expect(list.locator('[aria-current]')).toHaveText(/^The server I ended up with/);
+  await page.keyboard.press('c');
+  await expect(list).toHaveCount(0);
+});
+
 test('code: a piece of code says its language and is coloured by its parts', async ({ page }) => {
   for (const theme of ['Dark', 'Light']) {
     const server = await open(page, '/stream', theme);

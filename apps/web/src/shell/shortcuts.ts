@@ -37,6 +37,7 @@ export const HELP: { title: string; rows: { keys: string[]; what: string }[] }[]
       { keys: ['a'], what: 'Ask about it' },
       { keys: ['h'], what: 'Highlight selected text' },
       { keys: ['f'], what: 'Expand the reading pane, or show the list' },
+      { keys: ['c'], what: 'Contents of a long item (Stream, RSS)' },
       { keys: ['s'], what: 'Save or unsave (Stream)' },
       { keys: ['l'], what: 'Read later (Stream)' },
       { keys: ['x'], what: 'Select it, to mark several read (Stream)' },
