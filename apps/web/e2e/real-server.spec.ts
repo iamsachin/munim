@@ -198,8 +198,12 @@ test('a fresh install, from set-up to the admin, against the real server', async
       await expect(heading(page, 'A year of running my own feed reader')).toBeVisible();
       await expect(page.getByRole('link', { name: /^RSS/ })).toHaveText(/2$/);
       // The feed's HTML arrives as blocks of text: its script and its handlers never run.
-      await expect(page.getByText('I started the year with 130 feeds.')).toBeVisible();
-      await expect(page.getByText('By March it was a second inbox.')).toBeVisible();
+      // In the article itself: its row in the list says how it begins, in the same words,
+      // and a check that either satisfies passed or failed by which was drawn first (found
+      // 2026-12-10, one full run in three).
+      const text = page.locator('article');
+      await expect(text.getByText('I started the year with 130 feeds.')).toBeVisible();
+      await expect(text.getByText('By March it was a second inbox.')).toBeVisible();
       // Its image comes through Munim's server, never straight from the site that published it.
       const picture = page.getByRole('img', { name: 'The reader on a small screen' });
       await expect(picture).toHaveAttribute('src', /^\/api\/items\/\d+\/images\/0$/);

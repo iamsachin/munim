@@ -87,22 +87,18 @@ class TopicIn(Schema):
     q: str = Field(max_length=100)
 
 
-class FoundStory(Schema):
-    title: str
-    url: str
-    points: int
-    at: datetime
-
-
 class FoundSite(Schema):
-    """A site Hacker News discussed for a topic in the past year."""
+    """A feed about a topic, as Feedly's directory of feeds lists it."""
 
+    # The feed's own address, which following it asks for.
+    feed: str
+    title: str
+    # The site it is of.
     host: str
-    # How many of its stories matched, and the points they were given together.
-    stories: int
-    points: int
-    # Its most discussed, the first few.
-    top: list[FoundStory]
+    # What it says of itself. Often empty.
+    about: str
+    # How many follow it in that directory.
+    followers: int
 
 
 class PassedIn(Schema):
@@ -584,20 +580,20 @@ def pass_suggestion(request: HttpRequest, body: PassedIn) -> list[dict[str, Any]
 
 @router.post("/suggestions/search", response={200: list[FoundSite], 422: Error})
 def search_suggestions(request: HttpRequest, body: TopicIn) -> list[dict[str, Any]] | Status[Error]:
-    """The sites Hacker News discussed for a topic this year. It asks Hacker News' search once,
-    inside the request, because the owner pressed Enter; it leaves its line in the activity
-    log, and nothing of what it finds is kept."""
+    """The feeds about a topic that Feedly's directory lists. It asks that directory once,
+    inside the request, because the owner asked; it leaves its line in the activity log, and
+    nothing of what it finds is kept."""
     topic = " ".join(body.q.split())
     if not topic:
-        return Status(422, Error(detail="Type a topic to find sites for."))
-    what = f"Sites about {topic}"
+        return Status(422, Error(detail="Type a topic to find feeds for."))
+    what = f"Feeds about {topic}"
     try:
         found = suggest.search(topic)
     except feeds.FeedProblem as problem:
-        activity.note(Source.HACKER_NEWS, what, problem=str(problem))
+        activity.note(Source.RSS, what, problem=str(problem))
         return Status(422, Error(detail=str(problem)))
     # In words: the log's own count is of new items, and a search keeps none.
-    activity.note(Source.HACKER_NEWS, f"{what}: {len(found)} found")
+    activity.note(Source.RSS, f"{what}: {len(found)} found")
     return found
 
 

@@ -2,29 +2,28 @@
 
 Two ways to find one, and neither follows anything by itself. Suggested: the sites of the pages
 the owner saved by their address and does not follow yet, counted from what Munim already holds,
-so making the list asks nobody anything. Search: a topic the owner types is asked of Hacker
-News' search once, for the year's stories about it, and the sites they are on are listed, the
-most discussed first. Following a site is the add-a-feed call with the site's own address.
+so making the list asks nobody anything. Search: a topic the owner types is asked once of
+Feedly's directory of feeds, which lists the feeds about it. Following is the add-a-feed call:
+with a suggested site's own address, or with the address of a feed the search found.
+
+The search first asked Hacker News' search for stories about the topic and listed the sites
+they were on. That found sites one story of which happened to hold the word: "travel" gave a
+news site for a story about an airline (the owner's finding, 2026-12-10). A directory of feeds
+answers what was asked: which feeds are about this.
 """
 
 from collections import defaultdict
-from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import quote, urlsplit
 
-from django.utils import timezone
 from pydantic import BaseModel, ValidationError
 
 from reader import feeds
 from reader.models import Feed, Item, PassedSite, Source
 
-SEARCH = (
-    "https://hn.algolia.com/api/v1/search?tags=story&hitsPerPage=200"
-    "&query={}&numericFilters=created_at_i%3E{}"
-)
-# How many sites a search lists, and how many of each site's stories.
-MOST_SITES = 12
-MOST_STORIES = 3
+SEARCH = "https://cloud.feedly.com/v3/search/feeds?count=20&query={}"
+# How many feeds a search lists.
+MOST_FEEDS = 12
 # Where everything is posted: nobody follows the whole of one of these for a topic.
 EVERYONES = frozenset(
     "github.com gist.github.com youtube.com youtu.be twitter.com x.com en.wikipedia.org "
@@ -66,54 +65,51 @@ def suggested() -> list[dict[str, Any]]:
     ]
 
 
-class _Hit(BaseModel):
+class _Found(BaseModel):
+    """One feed of the directory's answer, as far as Munim uses it."""
+
+    feedId: str = ""  # noqa: N815  the directory's own spelling
     title: str | None = None
-    url: str | None = None
-    points: int | None = None
-    created_at_i: int | None = None
+    website: str | None = None
+    description: str | None = None
+    subscribers: int | None = None
 
 
-class _Hits(BaseModel):
-    hits: list[_Hit] = []
+class _Answer(BaseModel):
+    results: list[_Found] = []
+
+
+def _same(address: str) -> str:
+    """An address without what does not tell two feeds apart: its scheme, "www", a last slash."""
+    return address.lower().split("://", 1)[-1].removeprefix("www.").rstrip("/")
 
 
 def search(topic: str) -> list[dict[str, Any]]:
-    """The sites Hacker News discussed for a topic in the past year, by the points their
-    stories were given. One request, made because the owner asked."""
-    since = int((timezone.now() - timedelta(days=365)).timestamp())
-    got = feeds.download(SEARCH.format(quote(topic, safe=""), since), what="search")
+    """The feeds about a topic that Feedly's directory lists, in the order it gives them, which
+    is by how many follow each there. One request, made because the owner asked. Each comes
+    with its own address, so following one asks its site for exactly that feed."""
+    got = feeds.download(SEARCH.format(quote(topic, safe="")), what="search")
     try:
-        found = _Hits.model_validate_json(got.content if got else b"{}")
+        answer = _Answer.model_validate_json(got.content if got else b"{}")
     except ValidationError:
-        raise feeds.FeedProblem("Hacker News sent something Munim could not read.") from None
-    out = _followed() | EVERYONES
-    sites: dict[str, list[_Hit]] = defaultdict(list)
-    for hit in found.hits:
-        host = site_of(hit.url or "")
-        if host and host not in out and hit.title:
-            sites[host].append(hit)
-
-    def points(hits: list[_Hit]) -> int:
-        return sum(hit.points or 0 for hit in hits)
-
-    ranked = sorted(sites.items(), key=lambda site: -points(site[1]))[:MOST_SITES]
-    return [
-        {
-            "host": host,
-            "stories": len(hits),
-            "points": points(hits),
-            "top": [
-                {
-                    "title": hit.title,
-                    "url": hit.url,
-                    "points": hit.points or 0,
-                    "at": datetime.fromtimestamp(hit.created_at_i or 0, UTC),
-                }
-                for hit in sorted(hits, key=lambda hit: -(hit.points or 0))[:MOST_STORIES]
-            ],
-        }
-        for host, hits in ranked
-    ]
+        raise feeds.FeedProblem("Feedly sent something Munim could not read.") from None
+    followed = {_same(address) for address in Feed.objects.values_list("url", flat=True)}
+    found = []
+    for one in answer.results:
+        address = one.feedId.removeprefix("feed/")
+        if not address.startswith(("http://", "https://")) or _same(address) in followed:
+            continue
+        host = site_of(one.website or address)
+        found.append(
+            {
+                "feed": address[:1000],
+                "title": " ".join((one.title or host).split())[:300],
+                "host": host,
+                "about": " ".join((one.description or "").split())[:500],
+                "followers": one.subscribers or 0,
+            }
+        )
+    return found[:MOST_FEEDS]
 
 
 def pass_over(host: str, passed: bool) -> None:

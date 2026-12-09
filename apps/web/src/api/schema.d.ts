@@ -438,9 +438,9 @@ export interface paths {
     put?: never;
     /**
      * Search Suggestions
-     * @description The sites Hacker News discussed for a topic this year. It asks Hacker News' search once,
-     *     inside the request, because the owner pressed Enter; it leaves its line in the activity
-     *     log, and nothing of what it finds is kept.
+     * @description The feeds about a topic that Feedly's directory lists. It asks that directory once,
+     *     inside the request, because the owner asked; it leaves its line in the activity log, and
+     *     nothing of what it finds is kept.
      */
     post: operations['reader_api_search_suggestions'];
     delete?: never;
@@ -1389,31 +1389,19 @@ export interface components {
     };
     /**
      * FoundSite
-     * @description A site Hacker News discussed for a topic in the past year.
+     * @description A feed about a topic, as Feedly's directory of feeds lists it.
      */
     FoundSite: {
-      /** Host */
-      host: string;
-      /** Stories */
-      stories: number;
-      /** Points */
-      points: number;
-      /** Top */
-      top: components['schemas']['FoundStory'][];
-    };
-    /** FoundStory */
-    FoundStory: {
+      /** Feed */
+      feed: string;
       /** Title */
       title: string;
-      /** Url */
-      url: string;
-      /** Points */
-      points: number;
-      /**
-       * At
-       * Format: date-time
-       */
-      at: string;
+      /** Host */
+      host: string;
+      /** About */
+      about: string;
+      /** Followers */
+      followers: number;
     };
     /** TopicIn */
     TopicIn: {

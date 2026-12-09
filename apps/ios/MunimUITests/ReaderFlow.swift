@@ -413,8 +413,8 @@ import XCTest
         XCTAssert(app.staticTexts["Suggested"].waitForExistence(timeout: 10))
         let follow = app.buttons["Follow essays.example"]
         XCTAssert(follow.waitForExistence(timeout: 10))
-        XCTAssert(app.textFields["Find sites by topic"].exists)
-        XCTAssert(app.buttons["Find sites"].exists)
+        XCTAssert(app.textFields["Find feeds by topic"].exists)
+        XCTAssert(app.buttons["Find feeds"].exists)
         app.buttons["Not interested in essays.example"].tap()
         XCTAssert(app.staticTexts["essays.example will not be suggested again."].waitForExistence(timeout: 10))
         XCTAssert(follow.waitForNonExistence(timeout: 10))
