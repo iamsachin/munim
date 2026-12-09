@@ -92,7 +92,9 @@ struct ShelfView: View {
         ItemList(
             query: Reader.Query(show: later ? .later : .saved),
             empty: later ? "Nothing to read later." : "Nothing saved yet.",
-            open: open
+            open: open,
+            // Several can be marked read here too; "all" is what the list holds.
+            marking: true
         ) {
             if later {
                 Field(label: "Page address", hint: "Munim fetches that one page and keeps its article. It never follows a link from it or goes round a paywall.", wrong: refused) {

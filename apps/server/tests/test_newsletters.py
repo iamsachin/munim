@@ -97,9 +97,11 @@ def test_an_email_is_named_by_its_own_from_line(resend: dict[str, Any]) -> None:
     newsletters.collect()
     named = dict(Item.objects.values_list("title", "origin"))
     assert (named["One"], named["Two"]) == ("TLDR AI", "TLDR Dév")
-    # A name nobody can read, or none at all: the sender's, which is its address here.
-    assert named["Four"] == dan and Item.objects.filter(title="Three").exists()
-    assert Sender.objects.get(address=dan).emails == 4
+    # A name nobody can read, or none at all: the last one that could be, which is also what
+    # the sender is called from then on.
+    assert named["Three"] == named["Four"] == "TLDR Dév"
+    sender = Sender.objects.get(address=dan)
+    assert (sender.name, sender.emails) == ("TLDR Dév", 4)
 
 
 @pytest.mark.django_db

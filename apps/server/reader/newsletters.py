@@ -181,7 +181,7 @@ def name_of(mail: _Mail, sender: Sender) -> str:
     try:
         written = str(make_header(decode_header(written)))
     except (LookupError, ValueError):
-        pass  # Encoded in a way nobody knows: it is read as it came.
+        return sender.name  # Encoded in a way nobody knows: the last name that could be read.
     return (parseaddr(written.replace("\x00", ""))[0] or sender.name)[:300]
 
 
@@ -211,6 +211,9 @@ def _store(client: httpx.Client, listed: _Listed) -> None:
     )
     # Now, not when it is read: a picture fetched on opening tells the sender when that was.
     images.keep(item)
+    # The sender is called what its latest email calls itself. Resend's list gave only the
+    # address, so on Connections a sender stood under its address twice.
+    sender.name = item.origin
     sender.emails += 1
     sender.last_at = mail.created_at
     sender.unsubscribe = _one_click(mail)
