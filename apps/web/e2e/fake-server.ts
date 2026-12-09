@@ -1506,9 +1506,9 @@ export async function fakeServer(page: Page, start: State = 'open') {
       }
     },
     /** A new item arrives at the top of the stream, as one does when a source is checked. */
-    arrives(title: string) {
+    arrives(title: string, source = items[0]?.source ?? 'HN') {
       const first = items[0];
-      if (first) items.unshift({ ...first, id: 9000 + items.length, title, hoursAgo: 0 });
+      if (first) items.unshift({ ...first, id: 9000 + items.length, title, hoursAgo: 0, source });
     },
     /** Where a video's transcript stands when it is opened. */
     transcriptIs(id: number, state: 'kept' | 'missing' | 'asked' | 'empty' | 'failed') {
