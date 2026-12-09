@@ -3,6 +3,8 @@ import type { components } from './schema';
 type Schemas = components['schemas'];
 export type SessionState = Schemas['SessionOut']['state'];
 export type Device = Schemas['DeviceOut'];
+export type Suggestion = Schemas['SuggestionOut'];
+export type FoundSite = Schemas['FoundSite'];
 export type LockMinutes = Schemas['LockSettings']['minutes'];
 export type Feed = Schemas['FeedOut'];
 export type Item = Schemas['ItemOut'];
@@ -124,6 +126,13 @@ export const api = {
   security: () => call<Schemas['SecurityOut']>('GET', 'security'),
   feeds: () => call<Feed[]>('GET', 'feeds'),
   addFeed: (url: string) => call<Feed>('POST', 'feeds', { url } satisfies Schemas['FeedIn']),
+  /** Sites the owner saved pages from and does not follow. Nothing is fetched for it. */
+  suggestions: () => call<Suggestion[]>('GET', 'suggestions'),
+  /** Never suggests a site again, or takes that back. Answers with the list as it now is. */
+  passSite: (body: Schemas['PassedIn']) => call<Suggestion[]>('PUT', 'suggestions/passed', body),
+  /** The sites Hacker News discussed for a topic this year: one request to its search. */
+  searchSites: (q: string) =>
+    call<FoundSite[]>('POST', 'suggestions/search', { q } satisfies Schemas['TopicIn']),
   savePage: (url: string, to: 'later' | 'saved' = 'later') =>
     call<Item>('POST', 'pages', { url, to } satisfies Schemas['PageIn']),
   previewPage: (url: string) =>

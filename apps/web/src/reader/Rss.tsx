@@ -18,6 +18,7 @@ import { Tags } from './Tags';
 import { Ending } from './Ending';
 import { EMPTY, removalOf } from './copy';
 import { MarkControls, useMarking } from './Marking';
+import { SiteList, SitePane, TopicSearch, useSites } from './Suggested';
 import { Left, LeftNow, lengthOf, ProgressLine, started, useProgress } from './progress';
 import { age, useAiTools, useChangeItem, useFeeds, useItem, useItems, useTagItem } from './queries';
 import { marksFor } from './units';
@@ -57,6 +58,9 @@ export function Rss() {
     [article.data],
   );
 
+  // Sites that could be followed. One chosen takes the room of the articles and the article.
+  const sites = useSites();
+  const site = sites.chosen;
   // Removing a feed deletes articles, so it is asked about first.
   const [removing, setRemoving] = useState(false);
   const remove = useMutation({
@@ -142,8 +146,9 @@ export function Rss() {
             <button
               key={f.id}
               type="button"
-              aria-current={f.id === feed?.id || undefined}
+              aria-current={(!site && f.id === feed?.id) || undefined}
               onClick={() => {
+                sites.choose(undefined);
                 setChosenFeed(f.id);
                 setChosen(undefined);
                 // A complaint about the last address typed has nothing to do with this feed.
@@ -151,16 +156,20 @@ export function Rss() {
               }}
               className={cx(
                 'flex cursor-pointer justify-between gap-8 rounded-5 px-8 py-dn-3 text-left hover:bg-card',
-                f.id === feed?.id ? 'bg-card text-ink' : 'text-mute',
+                !site && f.id === feed?.id ? 'bg-card text-ink' : 'text-mute',
               )}
             >
               <span className="truncate">{f.title}</span>
               <span className="text-meta text-mute">{f.articles || ''}</span>
             </button>
           ))}
+          <SiteList sites={sites} />
+        </div>
+        <div className="mt-auto">
+          <TopicSearch sites={sites} />
         </div>
         <form
-          className="mt-auto flex flex-col gap-8 px-2 pt-8"
+          className="flex flex-col gap-8 px-2 pt-8"
           onSubmit={(e) => {
             e.preventDefault();
             // The button is always live: pressed with nothing typed, it says what is missing.
@@ -195,7 +204,25 @@ export function Rss() {
         </form>
       </div>
 
-      <div className={cx('min-h-0 overflow-y-auto border-r border-line', pane.filled && 'hidden')}>
+      {site && (
+        <SitePane
+          // A new site starts afresh: what the last one's Follow said is not this one's.
+          key={site.host}
+          site={site}
+          sites={sites}
+          className={pane.filled ? undefined : 'col-span-2'}
+          onFollowed={(followed) => {
+            setChosenFeed(followed.id);
+            setChosen(undefined);
+          }}
+        />
+      )}
+      <div
+        className={cx(
+          'min-h-0 overflow-y-auto border-r border-line',
+          (pane.filled || site) && 'hidden',
+        )}
+      >
         {feed && (
           <div className="flex items-center gap-8 border-b border-rule px-16 py-dn-4">
             <span className="text-meta text-mute">
@@ -282,7 +309,7 @@ export function Rss() {
       </div>
 
       {/* The line that says how far it has been read stays at the top while the text moves. */}
-      <div className="relative flex min-h-0 min-w-0 flex-col">
+      <div className={cx('relative flex min-h-0 min-w-0 flex-col', site && 'hidden')}>
         {read !== null && <ProgressLine place={read} className="absolute inset-x-0 top-0 z-1" />}
         <article
           ref={reading}

@@ -181,6 +181,86 @@ test('newsletters: their own list has no envelope on every row', async ({ page }
   ).toBeVisible();
 });
 
+test('suggested feeds: sites pages were saved from are followed or passed over', async ({
+  page,
+}) => {
+  const server = await open(page, '/rss');
+  const sites = page.getByRole('navigation', { name: 'Sites to follow' });
+  // With no page saved from a site that is not followed, nothing is suggested.
+  await expect(page.getByLabel('Search by topic')).toBeVisible();
+  await expect(sites).toHaveCount(0);
+
+  server.hasSuggestions();
+  await page.reload();
+  await expect(sites.getByRole('button')).toHaveText([/^essays\.example/, /^tornpaper\.example/]);
+  await sites.getByRole('button', { name: /^essays\.example/ }).click();
+  const pane = page.getByRole('region', { name: 'Site to follow' });
+  await expect(pane).toContainText('Suggested because of 2 pages saved.');
+  await expect(pane).toContainText('Munim has not asked this site for anything yet.');
+  await expect(pane.getByRole('link', { name: 'How to do great work' })).toBeVisible();
+  await expect(page).toHaveScreenshot('rss-suggested-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  // A site with no feed says so, and stays; passed over, it goes, and Undo brings it back.
+  await sites.getByRole('button', { name: /^tornpaper\.example/ }).click();
+  await pane.getByRole('button', { name: 'Follow feed' }).click();
+  await expect(pane.getByRole('alert')).toHaveText('That address is not an RSS or Atom feed.');
+  await pane.getByRole('button', { name: 'Not interested' }).click();
+  const said = page.getByRole('status').filter({ hasText: 'will not be suggested again' });
+  await expect(said).toBeVisible();
+  await expect(sites.getByRole('button')).toHaveCount(1);
+  await said.getByRole('button', { name: 'Undo' }).click();
+  await expect(sites.getByRole('button')).toHaveCount(2);
+
+  // Followed, it is one of the feeds and no longer a suggestion.
+  await sites.getByRole('button', { name: /^essays\.example/ }).click();
+  await pane.getByRole('button', { name: 'Follow feed' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Following Example Feed.' }),
+  ).toBeVisible();
+  await expect(pane).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Example Feed/ })).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+  await expect(sites.getByRole('button')).toHaveText([/^tornpaper\.example/]);
+});
+
+test('suggested feeds: a topic is searched, and a site it finds is followed', async ({ page }) => {
+  await open(page, '/rss');
+  const topic = page.getByLabel('Search by topic');
+  const sites = page.getByRole('navigation', { name: 'Sites to follow' });
+  // Enter with nothing typed asks nobody and says what is missing.
+  await topic.press('Enter');
+  await expect(page.getByRole('alert').filter({ hasText: 'Type a topic' })).toBeVisible();
+
+  await topic.fill('postgres');
+  await topic.press('Enter');
+  await expect(sites).toContainText('Sites Hacker News discussed for “postgres” this year');
+  const pane = page.getByRole('region', { name: 'Site to follow' });
+  await expect(pane.getByRole('heading')).toHaveText(['pg.example', 'Its most discussed stories']);
+  await expect(pane).toContainText('Found by your search: 9 stories with 4,120 points');
+  // An answer to one search is not a standing list: nothing in it is passed over.
+  await expect(pane.getByRole('button', { name: 'Not interested' })).toHaveCount(0);
+  await expect(page).toHaveScreenshot('rss-topic-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  await pane.getByRole('button', { name: 'Follow feed' }).click();
+  await expect(page.getByRole('button', { name: /^Example Feed/ })).toBeVisible();
+  await expect(sites.getByRole('button', { name: /^pg\.example/ })).toHaveCount(0);
+  await expect(sites.getByRole('button', { name: /^queue\.example/ })).toBeVisible();
+
+  // A topic nothing was found for says so; a search that fails says why; Back leaves it.
+  await topic.fill('nothing');
+  await topic.press('Enter');
+  await expect(sites).toContainText('No site was found for this topic.');
+  await topic.fill('broken');
+  await topic.press('Enter');
+  await expect(page.getByRole('alert').filter({ hasText: 'could not read' })).toBeVisible();
+  await sites.getByRole('button', { name: 'Back to suggested' }).click();
+  await expect(sites).toHaveCount(0);
+});
+
 test('marking: a whole list is marked read at once, and that is taken back', async ({ page }) => {
   await open(page, '/stream/hn');
   const list = page.getByRole('table', { name: 'Stream' });
