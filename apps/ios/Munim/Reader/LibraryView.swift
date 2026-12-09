@@ -5,7 +5,7 @@ struct LibraryView: View {
     /// The Library's lists. Each is one touch from the tab, and one from any other (owner's
     /// request, 2026-12-06: as a menu of rows, everything was two or three touches away).
     enum Shelf: String, CaseIterable {
-        case later = "Read later", saved = "Saved", highlights = "Highlights", tags = "Tags", watches = "Watches", feeds = "Feeds", digest = "Digest"
+        case later = "Read later", saved = "Saved", newsletters = "Newsletters", highlights = "Highlights", tags = "Tags", watches = "Watches", feeds = "Feeds", digest = "Digest"
     }
 
     @Environment(Reader.self) private var reader
@@ -21,6 +21,7 @@ struct LibraryView: View {
                 switch shown {
                 case .later: ShelfView(later: true) { open(Opened(id: $0.id)) }
                 case .saved: ShelfView(later: false) { open(Opened(id: $0.id)) }
+                case .newsletters: ItemList(query: Reader.Query(source: "NL"), empty: Empty.newsletters, open: { open(Opened(id: $0.id)) }) { EmptyView() }
                 case .highlights: HighlightsView(open: open) { path.append($0) }
                 case .tags: TagsView { path.append($0) }
                 case .watches: WatchesView(open: open)
@@ -35,7 +36,7 @@ struct LibraryView: View {
             } below: {
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {
-                        ForEach(Shelf.allCases, id: \.self) { shelf in
+                        ForEach(Shelf.allCases.filter(offered), id: \.self) { shelf in
                             Chip(title: [shelf.rawValue, count(shelf).map(String.init)].compactMap { $0 }.joined(separator: " "), on: shown == shelf) { shown = shelf }
                         }
                     }
@@ -53,11 +54,19 @@ struct LibraryView: View {
         }
     }
 
+    /// Newsletters have a chip once an email has arrived: an install that collects none has
+    /// nothing to list (owner's request, 2026-12-09, when they could be found only in the
+    /// Stream's menu of sources).
+    private func offered(_ shelf: Shelf) -> Bool {
+        shelf != .newsletters || shown == .newsletters || (count(.newsletters) ?? 0) > 0
+    }
+
     /// How many a list holds, said on its chip. The digest is one thing, and has no count.
     private func count(_ shelf: Shelf) -> Int? {
         switch shelf {
         case .later: reader.counts?.later
         case .saved: reader.counts?.saved
+        case .newsletters: reader.counts?.sources.additionalProperties["NL"]
         case .highlights: reader.counts?.highlights
         case .tags: reader.tags?.count
         case .watches: reader.counts?.watches

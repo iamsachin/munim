@@ -117,6 +117,25 @@ test('sidebar navigates and marks the current view', async ({ page }) => {
   await expect(page).toHaveTitle('Saved · Munim');
 });
 
+test('sidebar: newsletters have a row in sight once an email has arrived', async ({ page }) => {
+  const server = await open(page, '/today');
+  const read = page.getByRole('navigation', { name: 'Read', exact: true });
+  // An install that collects none has no row for them.
+  await expect(read.getByRole('link', { name: /^Saved/ })).toBeVisible();
+  await expect(read.getByRole('link', { name: /^Newsletters/ })).toHaveCount(0);
+
+  server.arrives('A year on paper', 'NL');
+  await page.clock.runFor(61_000);
+  const row = read.getByRole('link', { name: /^Newsletters/ });
+  await expect(row).toHaveText(/1$/);
+  await expect(read).toHaveScreenshot('sidebar-newsletters-dark.png');
+  await row.click();
+  await expect(page).toHaveURL(/\/stream\/nl$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Newsletters');
+  await expect(page.getByRole('row', { name: /A year on paper/ })).toBeVisible();
+  expect(await axeFailures(page)).toEqual([]);
+});
+
 test('an unknown address, or an unknown stream source, goes to Today', async ({ page }) => {
   await open(page, '/no-such-page');
   await expect(page).toHaveURL(/\/today$/);

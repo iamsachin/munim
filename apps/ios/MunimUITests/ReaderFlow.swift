@@ -365,6 +365,10 @@ import XCTest
         shot("07-library")
         shelf("Saved").tap()
         XCTAssert(row("Show HN").waitForExistence(timeout: 10))
+        // Newsletters are a list of their own, since an email has arrived.
+        shelf("Newsletters").tap()
+        XCTAssert(row("A year on paper").waitForExistence(timeout: 10))
+        shot("07a-newsletters")
 
         // Tags: each in use, with how much is under it, and what that is.
         shelf("Tags").tap()

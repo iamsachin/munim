@@ -95,6 +95,11 @@ export function Sidebar({ onCommands }: { onCommands: () => void }) {
           <NavRow name="Stream" count={counts?.stream} to="/stream" />
           <NavRow name="Read later" count={counts?.later} to="/later" />
           <NavRow name="Saved" count={counts?.saved} to="/saved" />
+          {/* In plain sight once an email has arrived: under Sources, which is shut until
+              asked for, the owner could not find them (2026-12-09). */}
+          {(counts?.sources.NL ?? 0) > 0 && (
+            <NavRow name="Newsletters" count={counts?.sources.NL} to="/stream/nl" />
+          )}
           <NavRow name="Highlights" count={counts?.highlights} to="/highlights" />
         </Group>
         <Group label="Made for you">
