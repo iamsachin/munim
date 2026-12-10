@@ -552,7 +552,10 @@ export interface paths {
     /**
      * Get Item
      * @description One item. With `q`, the search it was opened from, it also says which of its words
-     *     matched, so they can be marked where they are.
+     *     matched, so they can be marked where they are. With `keeping`, it is being fetched to be
+     *     kept on a phone for reading with no connection, not opened by the owner: nothing is looked
+     *     up on its account, since the pages a post links to are fetched only once the owner opens
+     *     the post.
      */
     get: operations['reader_api_get_item'];
     put?: never;
@@ -3339,6 +3342,7 @@ export interface operations {
     parameters: {
       query?: {
         q?: string;
+        keeping?: boolean;
       };
       header?: never;
       path: {

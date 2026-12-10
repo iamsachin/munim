@@ -33,6 +33,7 @@ struct SettingsView: View {
                     NavigationLink("AI") { AiView() }
                     NavigationLink("Activity") { ActivityView() }
                     NavigationLink("Security and data") { SecurityView() }
+                    NavigationLink("Offline reading") { OfflineView() }
                 } header: {
                     SectionLabel("Sources, AI and security")
                 }

@@ -18,6 +18,16 @@ func refusal(_ error: any Error) -> Refused? {
     (error as? Refused) ?? ((error as? ClientError)?.underlyingError as? Refused)
 }
 
+/// Whether a call failed because the server could not be reached at all, as with no connection:
+/// it answered nothing, where a refusal is an answer.
+func unreached(_ error: any Error) -> Bool {
+    refusal(error) == nil
+}
+
+/// The interface tests' way of having no connection: every call fails as one would with none.
+/// Only they pass this, when they start the app.
+let pretendsNoConnection = CommandLine.arguments.contains("-munim.offline")
+
 /// What to show for a failed call: the server's reason, or that it could not be reached.
 func reason(_ error: any Error) -> String {
     refusal(error)?.detail ?? "Could not reach the server."
@@ -39,6 +49,7 @@ struct Gate: ClientMiddleware {
         operationID: String,
         next: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
     ) async throws -> (HTTPResponse, HTTPBody?) {
+        if pretendsNoConnection { throw URLError(.notConnectedToInternet) }
         var request = request
         request.headerFields[.origin] = origin(of: baseURL)
         request.headerFields[.userAgent] = userAgent

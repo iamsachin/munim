@@ -806,15 +806,18 @@ def list_items(
 
 
 @router.get("/items/{item_id}", response=ItemDetail)
-def get_item(request: HttpRequest, item_id: int, q: str = "") -> ItemDetail:
+def get_item(request: HttpRequest, item_id: int, q: str = "", keeping: bool = False) -> ItemDetail:
     """One item. With `q`, the search it was opened from, it also says which of its words
-    matched, so they can be marked where they are."""
+    matched, so they can be marked where they are. With `keeping`, it is being fetched to be
+    kept on a phone for reading with no connection, not opened by the owner: nothing is looked
+    up on its account, since the pages a post links to are fetched only once the owner opens
+    the post."""
     item = get_object_or_404(Item.objects.select_related("feed"), pk=item_id)
     hrefs = links.hrefs_of(item)
     titles = links.titles_of(hrefs)
     pages = links.pages_of(item)
     pending = bool(links.unread(hrefs, pages))
-    if pending:
+    if pending and not keeping:
         # The worker looks them up, a few at a time; one job for an item at a time. In a
         # transaction of its own: if one is already queued the insert fails, and that must not
         # spoil the request's.

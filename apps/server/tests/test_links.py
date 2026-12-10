@@ -3,6 +3,7 @@ from typing import Any
 
 import httpx
 import pytest
+from django.db import connection
 from django.test import Client
 from django.utils import timezone
 
@@ -93,6 +94,24 @@ def test_a_page_is_called_by_its_title_or_by_what_it_would_be_shared_as() -> Non
     assert links.title_in(b"<title>a &lt;b&gt; c</title>") == "a <b> c"
     assert len(links.title_in(b"<title>" + b"x" * 500 + b"</title>")) == 200
     assert links.title_in(b"<p>No title here</p>") == ""
+
+
+def test_an_item_fetched_to_be_kept_on_a_phone_has_nothing_looked_up_for_it(
+    owner_client: Client, story: Item
+) -> None:
+    def queued() -> int:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "select count(*) from procrastinate_jobs where task_name like '%read_links'"
+            )
+            return int(cursor.fetchone()[0])
+
+    # Kept for reading with no connection: its links are told, and nobody is asked about them.
+    kept = owner_client.get(f"/api/items/{story.pk}?keeping=true").json()
+    assert kept["links_pending"] is True and queued() == 0
+    # Opened by the owner, they are looked up.
+    owner_client.get(f"/api/items/{story.pk}")
+    assert queued() == 1
 
 
 def test_an_opened_item_lists_its_links_and_the_worker_looks_up_their_titles(

@@ -21,6 +21,10 @@ import Observation
         // The share extension saves as the owner only while this app is signed in.
         didSet { handOver() }
     }
+    /// The server cannot be reached, and what is on screen is what this iPhone keeps (owner's
+    /// request, 2026-12-10). Whether the session is still open there cannot be asked: it was
+    /// when last heard of, which is what lets the kept items be read.
+    private(set) var offline = false
     private(set) var server: URL?
     private(set) var api: Client?
     /// How this install signs its owner in: by passphrase, by a mailed code, or by a code in its log.
@@ -49,10 +53,23 @@ import Observation
         }
         do {
             took(try await api.accountApiSession().ok.body.json)
+            offline = false
         } catch {
             // A session that was open stays on screen: what is already loaded can still be read.
-            if place != .open { place = .unreachable(reason(error)) }
+            // One that was open when the app was last used is taken to be still, with no server
+            // to ask, so that what this iPhone keeps can be read.
+            if place == .open || (unreached(error) && Kept.on && Kept.standard.about.open) {
+                offline = unreached(error)
+                place = .open
+            } else {
+                place = .unreachable(reason(error))
+            }
         }
+    }
+
+    /// A call could not reach the server, or one has again: said by whatever made the call.
+    func reached(_ did: Bool) {
+        if place == .open, offline == did { offline = !did }
     }
 
     /// Finds the Munim at the address typed, and remembers it if one answers.
@@ -116,11 +133,16 @@ import Observation
     private func handOver() {
         switch place {
         case .open, .locked:
+            // What is kept can be read with no connection only after a session that was open.
+            Kept.standard.about.open = place == .open
             guard let server else { return }
             let cookies = HTTPCookieStorage.shared.cookies(for: server) ?? []
             Handoff.keep(.init(server: server, cookies: Dictionary(cookies.map { ($0.name, $0.value) }) { $1 }))
         case .signedOut, .setup, .noServer:
             Handoff.clear()
+            // Nothing of the owner's reading outlives their sign-in on this iPhone.
+            Kept.standard.clear()
+            offline = false
         case .starting, .unreachable:
             // Not known: what was left stays as it was.
             break
