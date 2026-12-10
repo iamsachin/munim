@@ -204,6 +204,7 @@ struct ItemList<Header: View>: View {
 struct ItemRow: View {
     @Environment(\.theme) private var theme
     @Environment(Session.self) private var session
+    @Environment(Reader.self) private var reader
     let item: Api.ItemOut
     /// While rows are being selected: whether this one is. Its box stands where its icon was.
     var ticked: Bool?
@@ -260,6 +261,15 @@ struct ItemRow: View {
                             .accessibilityHidden(true)
                     }
                     Text(facts).font(.meta(12)).foregroundStyle(theme.mute).lineLimit(1)
+                    // Kept whole on this iPhone, so it opens with no connection.
+                    if reader.onPhone.contains(item.id) {
+                        HStack(spacing: 3) {
+                            Image(systemName: "checkmark").font(.system(size: 9, weight: .bold))
+                            Text("On this iPhone").font(.meta(12)).lineLimit(1)
+                        }
+                        .foregroundStyle(theme.ok)
+                        .layoutPriority(1)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

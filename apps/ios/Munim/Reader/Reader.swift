@@ -44,19 +44,114 @@ import UIKit
     /// Whether X is set up, which a watch needs before it can be looked for there.
     var x: Api.XOut?
 
-    private let session: Session
+    /// The items this iPhone keeps whole, to be read with no connection: a row says so.
+    private(set) var onPhone: Set<Int> = []
 
-    init(session: Session) {
+    private let session: Session
+    /// What this iPhone keeps (see `Kept`). A test gives it a folder of its own.
+    let store: Kept
+
+    init(session: Session, store: Kept = .standard) {
         self.session = session
+        self.store = store
+        onPhone = Kept.on ? store.items : []
+    }
+
+    /// Whether a list is one of the two this iPhone keeps: Read later or Saved, whole.
+    private func keptList(_ query: Query) -> Bool? {
+        guard query.source == nil, query.feed == nil, query.tag == nil, query.search.isEmpty else { return nil }
+        return query.show == .later ? true : query.show == .saved ? false : nil
     }
 
     func load(_ query: Query) async {
-        await call(or: { self.problems[query] = $0 }) { api in
+        guard let api = session.api else { return }
+        do {
             let source = query.source.flatMap(Operations.ReaderApiListItems.Input.Query.SourcePayload.init(rawValue:))
             let asked = Operations.ReaderApiListItems.Input.Query(show: query.show, source: source, feed: query.feed, tag: query.tag, q: query.search, limit: query.limit)
             // What was just removed and can still be brought back stays out, whatever the server says.
-            self.lists[query] = try await api.readerApiListItems(query: asked).ok.body.json.filter { !self.hiddenItems.contains($0.id) }
-            self.problems[query] = nil
+            let rows = try await api.readerApiListItems(query: asked).ok.body.json.filter { !self.hiddenItems.contains($0.id) }
+            lists[query] = rows
+            problems[query] = nil
+            session.reached(true)
+            if Kept.on, let later = keptList(query) { store.keep(rows, later: later) }
+        } catch {
+            if session.refused(error) { return }
+            // With no connection, Read later and Saved are what this iPhone keeps of them.
+            if unreached(error), Kept.on, let later = keptList(query), let rows = store.list(later: later) {
+                session.reached(false)
+                lists[query] = rows
+                problems[query] = nil
+            } else {
+                problems[query] = unreached(error) && session.offline ? Reader.needsConnection : reason(error)
+            }
+        }
+    }
+
+    nonisolated static let needsConnection = "This needs a connection."
+
+    /// Brings what this iPhone keeps up to date: sends what was done with no connection, reads
+    /// the two lists, and fetches whole each item it does not yet hold. Each is fetched as
+    /// something to keep, not as opened by the owner, so the server looks nothing up for it.
+    func keepUp() async {
+        guard Kept.on, !keepingUp, let api = session.api else { return }
+        keepingUp = true
+        defer { keepingUp = false }
+        await sendWhatWaited()
+        await load(Query(show: .later))
+        await load(Query(show: .saved))
+        guard !session.offline else { return }
+        let wanted = store.wanted
+        for id in wanted.subtracting(store.items) {
+            guard let whole = try? await api.readerApiGetItem(path: .init(itemId: id), query: .init(keeping: true)).ok.body.json else { return }
+            store.keep(whole)
+            onPhone.insert(id)
+        }
+        store.drop(except: wanted)
+        onPhone = store.items
+        store.about.synced = .now
+    }
+
+    @ObservationIgnored private var keepingUp = false
+
+    /// Sends what the owner did with no connection: what was read, and how far.
+    private func sendWhatWaited() async {
+        guard let api = session.api else { return }
+        for change in store.waiting {
+            do {
+                let patch = Api.ItemPatch(read: change.read, progress: change.progress)
+                took(try await api.readerApiChangeItem(path: .init(itemId: change.id), body: .json(patch)).ok.body.json)
+                store.sent(change.id)
+            } catch {
+                // Still no connection: it goes on waiting. Refused (the item is gone): it never can be sent.
+                if unreached(error) { return }
+                store.sent(change.id)
+            }
+        }
+    }
+
+    /// Does with no connection what can wait to be sent: an item is marked read or its place is
+    /// noted on this iPhone, and the server is told once it can be reached.
+    private func whenOnline(_ change: Kept.Change) {
+        store.wait(change)
+        for (query, rows) in lists {
+            guard let at = rows.firstIndex(where: { $0.id == change.id }) else { continue }
+            if let read = change.read { lists[query]?[at].unread = !read }
+            if let progress = change.progress { lists[query]?[at].progress = progress }
+            store.took(lists[query]![at])
+        }
+        if let read = change.read { items[change.id]?.unread = !read }
+        if let progress = change.progress { items[change.id]?.progress = progress }
+        changes += 1
+    }
+
+    /// Stops keeping items on this iPhone and removes what is kept, or starts again.
+    func keep(_ on: Bool) async {
+        Kept.on = on
+        if on {
+            await keepUp()
+        } else {
+            store.clear()
+            onPhone = []
         }
     }
 
@@ -76,8 +171,18 @@ import UIKit
             } else {
                 items[id] = fresh
             }
+            session.reached(true)
+            // The copy this iPhone keeps is the item as it was last seen.
+            if onPhone.contains(id), let now = items[id] { store.keep(now) }
         } catch {
-            if !session.refused(error) { throw error }
+            if session.refused(error) { return }
+            // With no connection an item this iPhone keeps is read from here.
+            if unreached(error), Kept.on, let kept = items[id] ?? store.item(id) {
+                session.reached(false)
+                items[id] = kept
+            } else {
+                throw error
+            }
         }
     }
 
@@ -99,10 +204,20 @@ import UIKit
 
     /// Marks an item read or unread, saved or not, to read later or not.
     func change(_ id: Int, read: Bool? = nil, saved: Bool? = nil, later: Bool? = nil) async {
-        await call { api in
+        guard let api = session.api else { return }
+        do {
             let patch = Api.ItemPatch(read: read, saved: saved, later: later)
-            let now = try await api.readerApiChangeItem(path: .init(itemId: id), body: .json(patch)).ok.body.json
-            self.took(now)
+            took(try await api.readerApiChangeItem(path: .init(itemId: id), body: .json(patch)).ok.body.json)
+        } catch {
+            if session.refused(error) { return }
+            guard unreached(error), session.offline else { return }
+            // With no connection, reading can wait to be told; keeping and queueing cannot.
+            if saved == nil, later == nil, let read {
+                whenOnline(.init(id: id, read: read))
+            } else {
+                say(Reader.needsConnection)
+            }
+            return
         }
         await loadCounts()
     }
@@ -110,9 +225,11 @@ import UIKit
     /// Notes how far down an item the owner has read. Nothing else can have changed, so nothing
     /// is asked for again.
     func note(_ id: Int, progress: Double) async {
-        await call { api in
-            let now = try await api.readerApiChangeItem(path: .init(itemId: id), body: .json(.init(progress: progress))).ok.body.json
-            self.took(now)
+        guard let api = session.api else { return }
+        do {
+            took(try await api.readerApiChangeItem(path: .init(itemId: id), body: .json(.init(progress: progress))).ok.body.json)
+        } catch {
+            if !session.refused(error), unreached(error), session.offline { whenOnline(.init(id: id, progress: progress)) }
         }
     }
 
@@ -370,6 +487,7 @@ import UIKit
             }
         }
         changes += 1
+        if Kept.on { store.took(item) }
         items[item.id]?.unread = item.unread
         items[item.id]?.savedAt = item.savedAt
         items[item.id]?.laterAt = item.laterAt
@@ -412,8 +530,11 @@ import UIKit
         guard let api = session.api else { return }
         do {
             try await work(api)
+            session.reached(true)
         } catch {
-            if !session.refused(error) { failed(reason(error)) }
+            if session.refused(error) { return }
+            // With no connection, what was asked for is said to need one, not to have failed.
+            failed(unreached(error) && session.offline ? Reader.needsConnection : reason(error))
         }
     }
 }

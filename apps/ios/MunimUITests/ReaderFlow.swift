@@ -298,7 +298,11 @@ import XCTest
         XCTAssert(app.buttons["Show less"].waitForExistence(timeout: 5))
         XCTAssert(words("Chapters, sponsors and the music").isHittable)
         shot("06b-described")
-        // The line may lie under the bar of buttons now: its left end is clear of it.
+        // The line stands at the foot of the screen, where a touch is not taken (since tags came
+        // to stand under the title it is a row lower): the text is brought up a little first.
+        // It may then lie under the bar of buttons: its left end is clear of it.
+        let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+        middle.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
         app.buttons["Show less"].coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.5)).tap()
         XCTAssert(app.buttons["Show more"].waitForExistence(timeout: 5))
         // Play puts the source's own player where the still was; nothing is loaded from it before.
@@ -487,8 +491,72 @@ import XCTest
         XCTAssert(app.staticTexts["Page removed"].waitForNonExistence(timeout: 15))
     }
 
+    /// Offline: what this iPhone keeps is read with no connection, and what was read then is
+    /// sent once there is one. The app is started again as if with none (`-munim.offline`).
+    func test7Offline() {
+        open()
+        library()
+        shelf("Saved").tap()
+        let post = row("Show HN")
+        XCTAssert(post.waitForExistence(timeout: 10))
+        // Kept whole a moment after the app opens: its row says so.
+        let kept = expectation(for: NSPredicate(format: "label CONTAINS %@", "On this iPhone"), evaluatedWith: post)
+        wait(for: [kept], timeout: 30)
+        shot("12-kept")
+        // Settings says what is kept, and how much room it takes.
+        app.tabBars.buttons["Settings"].tap()
+        app.buttons["Offline reading"].tap()
+        XCTAssert(app.staticTexts["Items kept"].waitForExistence(timeout: 10))
+        XCTAssert(app.switches.firstMatch.value as? String == "1")
+        shot("12a-offline-settings")
+
+        // With no connection the app still opens, says so, and lists what it keeps.
+        app.terminate()
+        app.launchArguments.append("-munim.offline")
+        app.launch()
+        XCTAssert(app.staticTexts["Today"].waitForExistence(timeout: 20))
+        let line = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "No connection. Showing what is kept on this iPhone.")).firstMatch
+        XCTAssert(line.waitForExistence(timeout: 10))
+        library()
+        XCTAssert(post.waitForExistence(timeout: 10))
+        shot("12b-no-connection")
+        // A kept item opens, text and discussion.
+        post.tap()
+        XCTAssert(words("I built this over two years.").waitForExistence(timeout: 10))
+        shot("12c-read-offline")
+        app.navigationBars.buttons.firstMatch.tap()
+        // Marked unread with no connection: done here at once, and told to the server later.
+        XCTAssertFalse((post.value as? String ?? "").contains("Unread"))
+        post.swipeRight()
+        app.buttons["Unread"].tap()
+        let unread = expectation(for: NSPredicate(format: "value CONTAINS %@", "Unread"), evaluatedWith: post)
+        wait(for: [unread], timeout: 10)
+        // What cannot wait says that it needs a connection.
+        post.swipeLeft()
+        app.buttons["Unsave"].tap()
+        XCTAssert(app.staticTexts["This needs a connection."].waitForExistence(timeout: 5))
+        XCTAssert(post.exists)
+
+        // Back with a connection: the line goes, and the server has what was done meanwhile.
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-munim.offline" }
+        app.launch()
+        XCTAssert(app.staticTexts["Today"].waitForExistence(timeout: 20))
+        XCTAssertFalse(line.exists)
+        app.tabBars.buttons["Stream"].tap()
+        let streamed = row("Show HN")
+        XCTAssert(streamed.waitForExistence(timeout: 10))
+        let told = expectation(for: NSPredicate(format: "value CONTAINS %@", "Unread"), evaluatedWith: streamed)
+        wait(for: [told], timeout: 15)
+        // Left as the seed has it, for the parts after this one.
+        streamed.swipeRight()
+        app.buttons["Read"].tap()
+        let read = expectation(for: NSPredicate(format: "NOT (value CONTAINS %@)", "Unread"), evaluatedWith: streamed)
+        wait(for: [read], timeout: 10)
+    }
+
     /// Ask: conversations, an answer's citations, a follow-up, and a conversation removed.
-    func test7Ask() {
+    func test8Ask() {
         open()
         // A reply is folded first: a citation that points into it must show it all the same.
         app.tabBars.buttons["Stream"].tap()
@@ -536,7 +604,7 @@ import XCTest
 
     /// Settings: devices, connections, AI, the activity log, security and data, the look, and
     /// everything deleted at the end.
-    func test8Settings() {
+    func test9Settings() {
         open()
         // The look, and the way out.
         app.tabBars.buttons["Settings"].tap()

@@ -527,9 +527,9 @@ import UIKit
     /// What the server really sends for an item: nulls where nothing is set, and a block of each kind.
     @Test func anItemIsReadWithItsNulls() throws {
         let sent = """
-        {"id": 7, "tags": ["rust"], "source": "HN", "title": "A title", "origin": "ana", "sub": "3 points", "replies": 1,
+        {"id": 7, "tags": ["rust"], "source": "HN", "title": "A title", "origin": "ana", "sub": "3 points", "opening": "", "replies": 1,
          "published_at": "2026-12-03T22:46:45.123456Z", "words": 420, "minutes": 2, "progress": 0.25, "unread": true, "saved_at": null,
-         "later_at": "2026-12-03T22:46:45Z", "media": null, "thumb": null, "icon": null, "url": "https://a.example",
+         "later_at": "2026-12-03T22:46:45Z", "media": null, "thumb": null, "icon": null, "url": "https://a.example", "contents": [],
          "blocks": [{"type": "paragraph", "spans": [{"text": "Hello", "marks": ["bold"], "href": null}]},
                     {"type": "list", "ordered": false, "items": [[{"text": "one"}]]},
                     {"type": "heading", "level": 2, "spans": []}, {"type": "code", "text": "x"}],
@@ -598,5 +598,49 @@ import UIKit
     @Test func aTagHasOneOfFourColoursAlwaysTheSameForTheSameName() {
         #expect(["a", "b", "c", "d"].map(tagTone) == [1, 2, 3, 0])
         #expect(tagTone("rust") == tagTone("rust"))
+    }
+}
+
+@Suite struct KeptOnThisIPhone {
+    /// In a folder with a space in its name, as the app's own is ("Application Support").
+    private func store() -> Kept {
+        Kept(folder: URL.temporaryDirectory.appending(path: "kept here \(UUID().uuidString)"))
+    }
+
+    @Test func theItemsKeptAreToldFromTheirFilesAndTheStaleOnesDropped() throws {
+        let kept = store()
+        let items = kept.folder.appending(path: "items")
+        try FileManager.default.createDirectory(at: items, withIntermediateDirectories: true)
+        for id in [7, 12, 30] { try Data("{}".utf8).write(to: items.appending(path: "\(id).json")) }
+        #expect(kept.items == [7, 12, 30])
+        // What is in neither list any more is removed.
+        kept.drop(except: [12, 99])
+        #expect(kept.items == [12])
+        kept.clear()
+    }
+
+    @Test func whatWaitsIsOneLineForAnItemWithItsLatestMarkAndPlace() {
+        let kept = store()
+        kept.wait(.init(id: 3, read: true))
+        kept.wait(.init(id: 3, progress: 0.4))
+        kept.wait(.init(id: 5, progress: 0.1))
+        kept.wait(.init(id: 3, progress: 0.6))
+        #expect(kept.waiting == [.init(id: 3, read: true, progress: 0.6), .init(id: 5, progress: 0.1)])
+        // A later mark takes the earlier one's place; what was sent waits no more.
+        kept.wait(.init(id: 3, read: false))
+        kept.sent(5)
+        #expect(kept.waiting == [.init(id: 3, read: false, progress: 0.6)])
+        kept.clear()
+    }
+
+    @Test func nothingIsLeftOnceItIsCleared() {
+        let kept = store()
+        #expect(kept.about == Kept.About() && kept.items.isEmpty && kept.list(later: true) == nil)
+        kept.about.open = true
+        kept.wait(.init(id: 1, read: true))
+        #expect(kept.about.open && kept.size > 0)
+        // The owner signed out: with no session that was open, nothing is read with no connection.
+        kept.clear()
+        #expect(kept.about == Kept.About() && kept.waiting.isEmpty && kept.size == 0)
     }
 }

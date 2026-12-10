@@ -17,7 +17,7 @@ You need a Mac with the current Xcode and [XcodeGen](https://github.com/yonaskol
 ## Tests
 
 - `MunimTests`: the logic, with nothing running.
-- `MunimUITests`: the whole app against a real server, in eight parts (sign-in, the Stream, an article, a video, highlights, the Library, Ask, Settings). Start the disposable server, then run them; the script puts the server's data back to `seed.py` first:
+- `MunimUITests`: the whole app against a real server, in nine parts (sign-in, the Stream, an article, a video, highlights, the Library, reading with no connection, Ask, Settings). Start the disposable server, then run them; the script puts the server's data back to `seed.py` first:
 
   ```sh
   pnpm db && pnpm test-stack:server        # in one terminal, from the repository root

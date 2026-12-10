@@ -73,9 +73,37 @@ struct RootView: View {
 /// The reader's five tabs, which is as many as an iPhone shows. Search is in the Stream's header.
 struct MainView: View {
     @Environment(Session.self) private var session
+    @Environment(Reader.self) private var reader
+    @Environment(\.theme) private var theme
     @State private var pressed: Pressed?
 
     var body: some View {
+        // With no connection, a line above every tab says so. It stands over the tabs, not in
+        // them: a tab's own header is set against the top of what it is given.
+        VStack(spacing: 0) {
+            if session.offline {
+                HStack(spacing: 6) {
+                    Image(systemName: "wifi.slash")
+                    Text("No connection. Showing what is kept on this iPhone.")
+                }
+                .font(.sans(13, .semibold, relativeTo: .footnote))
+                .foregroundStyle(theme.ink)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                .background(theme.card.ignoresSafeArea(edges: .top))
+                .accessibilityElement(children: .combine)
+            }
+            tabs
+        }
+        // What this iPhone keeps is brought up to date when the app opens, and again when a
+        // connection comes back, which is also when what was read meanwhile is sent.
+        .task { await reader.keepUp() }
+        .onChange(of: session.offline) {
+            if !session.offline { Task { await reader.keepUp() } }
+        }
+    }
+
+    private var tabs: some View {
         TabView {
             Tab("Today", systemImage: "sun.max") { TodayView() }
             Tab("Stream", systemImage: "list.bullet") { StreamView() }

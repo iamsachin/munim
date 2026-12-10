@@ -787,6 +787,12 @@
             "name": "q",
             "schema": { "default": "", "title": "Q", "type": "string" },
             "required": false
+          },
+          {
+            "in": "query",
+            "name": "keeping",
+            "schema": { "default": false, "title": "Keeping", "type": "boolean" },
+            "required": false
           }
         ],
         "responses": {
@@ -797,7 +803,7 @@
             }
           }
         },
-        "description": "One item. With `q`, the search it was opened from, it also says which of its words\nmatched, so they can be marked where they are.",
+        "description": "One item. With `q`, the search it was opened from, it also says which of its words\nmatched, so they can be marked where they are. With `keeping`, it is being fetched to be\nkept on a phone for reading with no connection, not opened by the owner: nothing is looked\nup on its account, since the pages a post links to are fetched only once the owner opens\nthe post.",
         "tags": ["reader"],
         "security": [{ "Open": [] }]
       },
