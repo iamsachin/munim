@@ -1153,6 +1153,70 @@ export interface paths {
     patch: operations['reader_api_switch_watch'];
     trace?: never;
   };
+  '/api/mutes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Mutes
+     * @description What is muted, and what that hid of the past week.
+     */
+    get: operations['reader_api_list_mutes'];
+    put?: never;
+    /**
+     * Add Mute
+     * @description Hides, from now on and of what is already here, what a mute matches.
+     */
+    post: operations['reader_api_add_mute'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/mutes/trial': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Try Mute
+     * @description What a mute would have hidden of the past week, before it is made.
+     */
+    get: operations['reader_api_try_mute'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/mutes/{mute_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Remove Mute
+     * @description Unmutes: everything it hid is back.
+     */
+    delete: operations['reader_api_remove_mute'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/counts': {
     parameters: {
       query?: never;
@@ -1577,6 +1641,16 @@ export interface components {
       thumb: string | null;
       /** Icon */
       icon: string | null;
+      /**
+       * By
+       * @default
+       */
+      by: string;
+      /**
+       * Site
+       * @default
+       */
+      site: string;
     };
     /** PageIn */
     PageIn: {
@@ -1901,6 +1975,16 @@ export interface components {
       thumb: string | null;
       /** Icon */
       icon: string | null;
+      /**
+       * By
+       * @default
+       */
+      by: string;
+      /**
+       * Site
+       * @default
+       */
+      site: string;
       /** Url */
       url: string;
       /** Blocks */
@@ -1960,6 +2044,8 @@ export interface components {
       later?: boolean | null;
       /** Progress */
       progress?: number | null;
+      /** Unmuted */
+      unmuted?: boolean | null;
     };
     /**
      * HighlightOut
@@ -2414,6 +2500,63 @@ export interface components {
       on?: boolean | null;
       /** On X */
       on_x?: boolean | null;
+    };
+    /**
+     * HiddenOut
+     * @description An item a mute hides.
+     */
+    HiddenOut: {
+      /** Id */
+      id: number;
+      /**
+       * Source
+       * @enum {string}
+       */
+      source: 'X' | 'HN' | 'YT' | 'RSS' | 'WEB' | 'NL';
+      /** Title */
+      title: string;
+      /** Icon */
+      icon: string | null;
+      /** By */
+      by: string;
+    };
+    /** MuteOut */
+    MuteOut: {
+      /** Id */
+      id: number;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: 'word' | 'site' | 'person';
+      /** Name */
+      name: string;
+      /** Week */
+      week: number;
+    };
+    /** MutesOut */
+    MutesOut: {
+      /** Mutes */
+      mutes: components['schemas']['MuteOut'][];
+      /** Week */
+      week: number;
+      /** Lately */
+      lately: components['schemas']['HiddenOut'][];
+    };
+    /** MuteIn */
+    MuteIn: {
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: 'word' | 'site' | 'person';
+      /** Name */
+      name: string;
+    };
+    /** TrialOut */
+    TrialOut: {
+      /** Week */
+      week: number;
     };
     /** Counts */
     Counts: {
@@ -4411,6 +4554,120 @@ export interface operations {
         content: {
           'application/json': components['schemas']['Error'];
         };
+      };
+    };
+  };
+  reader_api_list_mutes: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MutesOut'];
+        };
+      };
+    };
+  };
+  reader_api_add_mute: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MuteIn'];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MuteOut'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  reader_api_try_mute: {
+    parameters: {
+      query: {
+        kind: 'word' | 'site' | 'person';
+        name: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TrialOut'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  reader_api_remove_mute: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        mute_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
     };
   };

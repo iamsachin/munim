@@ -1,5 +1,6 @@
 import { useHidden } from '../shell/Undo';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import {
   api,
   type Ask,
@@ -597,4 +598,18 @@ export function conversations(asks: readonly Ask[]): Ask[][] {
     latest.set(group, n);
   });
   return [...latest.keys()].sort((a, b) => (latest.get(b) ?? 0) - (latest.get(a) ?? 0));
+}
+
+/** `value`, once it has stopped changing for `ms`: a search is not sent at every letter. */
+export function useSettled<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const waiting = setTimeout(() => {
+      setSettled(value);
+    }, ms);
+    return () => {
+      clearTimeout(waiting);
+    };
+  }, [value, ms]);
+  return settled;
 }

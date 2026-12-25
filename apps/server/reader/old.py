@@ -52,6 +52,7 @@ def remove() -> int:
             tags=None,
             asks=None,
             matches=None,
+            unmuted=False,
         )
         .exclude(progress__gt=STARTED, progress__lt=FINISHED)
         .exclude(pk__in=_named())

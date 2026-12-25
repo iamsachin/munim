@@ -2673,6 +2673,173 @@
         ]
       }
     },
+    "/api/mutes": {
+      "get": {
+        "operationId": "reader_api_list_mutes",
+        "summary": "List Mutes",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MutesOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "What is muted, and what that hid of the past week.",
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "reader_api_add_mute",
+        "summary": "Add Mute",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MuteOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Hides, from now on and of what is already here, what a mute matches.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MuteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/mutes/trial": {
+      "get": {
+        "operationId": "reader_api_try_mute",
+        "summary": "Try Mute",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "enum": ["word", "site", "person"],
+              "title": "Kind",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "schema": {
+              "maxLength": 300,
+              "minLength": 1,
+              "title": "Name",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "What a mute would have hidden of the past week, before it is made.",
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/mutes/{mute_id}": {
+      "delete": {
+        "operationId": "reader_api_remove_mute",
+        "summary": "Remove Mute",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mute_id",
+            "schema": {
+              "title": "Mute Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "description": "Unmutes: everything it hid is back.",
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
     "/api/counts": {
       "get": {
         "operationId": "reader_api_counts",
@@ -3559,6 +3726,16 @@
           "icon": {
             "title": "Icon",
             "type": "string"
+          },
+          "by": {
+            "default": "",
+            "title": "By",
+            "type": "string"
+          },
+          "site": {
+            "default": "",
+            "title": "Site",
+            "type": "string"
           }
         },
         "required": [
@@ -4202,6 +4379,16 @@
             "title": "Icon",
             "type": "string"
           },
+          "by": {
+            "default": "",
+            "title": "By",
+            "type": "string"
+          },
+          "site": {
+            "default": "",
+            "title": "Site",
+            "type": "string"
+          },
           "url": {
             "title": "Url",
             "type": "string"
@@ -4383,6 +4570,10 @@
             "maximum": 1,
             "minimum": 0,
             "type": "number"
+          },
+          "unmuted": {
+            "title": "Unmuted",
+            "type": "boolean"
           }
         },
         "title": "ItemPatch",
@@ -5249,6 +5440,113 @@
           }
         },
         "title": "WatchSwitch",
+        "type": "object"
+      },
+      "HiddenOut": {
+        "description": "An item a mute hides.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "source": {
+            "enum": ["X", "HN", "YT", "RSS", "WEB", "NL"],
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          }
+        },
+        "required": ["id", "source", "title", "by"],
+        "title": "HiddenOut",
+        "type": "object"
+      },
+      "MuteOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": ["word", "site", "person"],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "week": {
+            "title": "Week",
+            "type": "integer"
+          }
+        },
+        "required": ["id", "kind", "name", "week"],
+        "title": "MuteOut",
+        "type": "object"
+      },
+      "MutesOut": {
+        "properties": {
+          "mutes": {
+            "items": {
+              "$ref": "#/components/schemas/MuteOut"
+            },
+            "title": "Mutes",
+            "type": "array"
+          },
+          "week": {
+            "title": "Week",
+            "type": "integer"
+          },
+          "lately": {
+            "items": {
+              "$ref": "#/components/schemas/HiddenOut"
+            },
+            "title": "Lately",
+            "type": "array"
+          }
+        },
+        "required": ["mutes", "week", "lately"],
+        "title": "MutesOut",
+        "type": "object"
+      },
+      "MuteIn": {
+        "properties": {
+          "kind": {
+            "enum": ["word", "site", "person"],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": ["kind", "name"],
+        "title": "MuteIn",
+        "type": "object"
+      },
+      "TrialOut": {
+        "properties": {
+          "week": {
+            "title": "Week",
+            "type": "integer"
+          }
+        },
+        "required": ["week"],
+        "title": "TrialOut",
         "type": "object"
       },
       "Counts": {

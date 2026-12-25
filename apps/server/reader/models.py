@@ -3,7 +3,7 @@ from typing import Any
 from django.contrib.postgres.indexes import GinIndex
 from django.contrib.postgres.search import SearchVector, SearchVectorField
 from django.db import models
-from django.db.models.functions import Left
+from django.db.models.functions import Left, Lower
 from django.utils import timezone
 
 from reader import blocks
@@ -126,6 +126,9 @@ class Item(models.Model):
     # Its own identifier at the source, so a re-fetch updates it and does not add it again.
     guid = models.CharField(max_length=1000)
     url = models.URLField(max_length=1000, blank=True)
+    # The page it is about: its own, except that a Hacker News story is about the page it links
+    # to and not its discussion. `save()` keeps it, for every source but that one.
+    leads_to = models.URLField(max_length=1000, blank=True, editable=False)
     title = models.CharField(max_length=500)
     # The text as blocks (see reader/blocks.py), which is what is shown.
     blocks = models.JSONField(default=list, blank=True)
@@ -137,6 +140,8 @@ class Item(models.Model):
     added_at = models.DateTimeField(default=timezone.now, editable=False)
     # Where it came from, for sources that are not feeds: "612 points", a subreddit, a channel.
     origin = models.CharField(max_length=300, blank=True)
+    # Who posted it, where `origin` says something else (Hacker News).
+    by = models.CharField(max_length=300, blank=True)
     # A second line beside that, such as "video 18:24". Often empty.
     sub = models.CharField(max_length=100, blank=True)
     # What it mainly is, if not text: "Video" or "Image".
@@ -162,6 +167,8 @@ class Item(models.Model):
     read_at = models.DateTimeField(null=True, blank=True)
     saved_at = models.DateTimeField(null=True, blank=True)
     later_at = models.DateTimeField(null=True, blank=True)
+    # The owner asked to see it although something they muted matches it (`reader/mutes.py`).
+    unmuted = models.BooleanField(default=False)
     # The words of the title, the text and the replies, kept by Postgres itself whenever any
     # of them changes. A word in the title counts for more than one in the text, and that for
     # more than one in a reply.
@@ -203,6 +210,11 @@ class Item(models.Model):
             reply["who"] = str(reply["who"]).replace("\x00", "")
         # Nothing has to remember this: whatever writes the replies, their words follow.
         self.said = "\n".join(blocks.text_of(reply["blocks"]) for reply in self.comments)
+        if self.source != Source.HACKER_NEWS:
+            self.leads_to = self.url
+            # An update of some fields (a feed's article fetched again) that writes the address.
+            if "url" in (kwargs.get("update_fields") or ()):
+                kwargs["update_fields"] = {*kwargs["update_fields"], "leads_to"}
         super().save(*args, **kwargs)
 
 
@@ -412,6 +424,28 @@ class PassedSite(models.Model):
 
     def __str__(self) -> str:
         return self.host
+
+
+class Mute(models.Model):
+    """Something the owner never wants to see (`reader/mutes.py`)."""
+
+    class Kind(models.TextChoices):
+        WORD = "word", "Word or phrase"
+        SITE = "site", "Site"
+        PERSON = "person", "Person"
+
+    kind = models.CharField(max_length=6, choices=Kind.choices)
+    name = models.CharField(max_length=300)
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-at", "-id"]
+        constraints = [
+            models.UniqueConstraint(Lower("name"), "kind", name="one_mute_for_one_thing")
+        ]
+
+    def __str__(self) -> str:
+        return self.name
 
 
 class Sender(models.Model):

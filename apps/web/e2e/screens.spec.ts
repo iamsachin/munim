@@ -3928,3 +3928,71 @@ test('sidebar: Settings says when a source has a problem', async ({ page }) => {
   await expect(page).toHaveScreenshot('sidebar-problem-dark.png');
   expect(await axeFailures(page)).toEqual([]);
 });
+
+test('muting: words are tried first, hide what they match, and can be taken back', async ({
+  page,
+}) => {
+  await open(page, '/muted');
+  await expect(page.getByText('Nothing is muted.')).toBeVisible();
+  // Pressed with nothing typed, the button says what is missing.
+  await page.getByRole('button', { name: 'Mute', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Type what to hide first.');
+  await page.getByLabel('Hide titles with').fill('passkeys');
+  const hidden = FAKE_ITEMS.filter(
+    (item) => /passkeys/i.test(item.title) && !item.saved && !item.later && item.source !== 'WEB',
+  );
+  await expect(page.getByText(/This would have hidden \d+ items? last week/)).toBeVisible();
+  await page.getByRole('button', { name: 'Mute', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Unmute passkeys' })).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: 'Hidden by passkeys' })).toHaveCount(
+    hidden.length,
+  );
+  await expect(page.getByRole('status').filter({ hasText: 'Muted passkeys.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText('Nothing is muted.')).toBeVisible();
+
+  // A site's address has to be one.
+  await page.getByRole('button', { name: 'Site', exact: true }).click();
+  await page.getByLabel('Hide everything from').fill('paper');
+  await expect(page.getByText('such as example.com.')).toBeVisible();
+});
+
+for (const theme of ['Dark', 'Light']) {
+  test(`muted: ${theme.toLowerCase()}`, async ({ page }) => {
+    await open(page, '/muted', theme);
+    for (const [kind, label, name] of [
+      ['Word or phrase', 'Hide titles with', 'the'],
+      ['Site', 'Hide everything from', 'paper.example'],
+    ] as const) {
+      await page.getByRole('button', { name: kind, exact: true }).click();
+      await page.getByLabel(label).fill(name);
+      await page.getByRole('button', { name: 'Mute', exact: true }).click();
+      await expect(page.getByRole('button', { name: `Unmute ${name}` })).toBeVisible();
+    }
+    // The notice of what was done comes and goes: it is not part of the picture.
+    await expect(page).toHaveScreenshot(`muted-${theme.toLowerCase()}.png`, {
+      mask: [page.getByRole('status').filter({ hasText: 'Undo' })],
+    });
+    expect(await axeFailures(page)).toEqual([]);
+  });
+}
+
+test('muting from an open item: who posted it goes from the list, and Undo brings it back', async ({
+  page,
+}) => {
+  await open(page, '/stream/x');
+  const rows = page.getByRole('table').getByRole('row');
+  const before = await rows.count();
+  const thread = page.getByRole('complementary', { name: 'Thread' });
+  await thread.getByRole('button', { name: 'Mute', exact: true }).click();
+  const card = page.getByRole('region', { name: 'Mute' });
+  await expect(card).toBeVisible();
+  await expect(card).toHaveScreenshot('mute-card.png');
+  await card.getByRole('button', { name: 'Mute words' }).click();
+  await expect(card.getByRole('alert')).toContainText('Type a word or phrase to mute.');
+  await card.getByRole('button', { name: /^Posts by/ }).click();
+  await expect(card).toHaveCount(0);
+  await expect.poll(() => rows.count()).toBeLessThan(before);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(rows).toHaveCount(before);
+});

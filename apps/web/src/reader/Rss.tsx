@@ -22,6 +22,7 @@ import { Tags } from './Tags';
 import { Ending } from './Ending';
 import { EMPTY, removalOf } from './copy';
 import { MarkControls, useMarking } from './Marking';
+import { MuteButton, MuteCard } from './Muting';
 import { SiteList, SitePane, TopicSearch, useSites } from './Suggested';
 import { Left, LeftNow, lengthOf, ProgressLine, started, useProgress } from './progress';
 import {
@@ -54,6 +55,7 @@ export function Rss() {
   const tag = useTagItem();
   // The card that sets the text, closed until asked for.
   const [setting, setSetting] = useState(false);
+  const [muting, setMuting] = useState(false);
   const [chosen, setChosen] = useState<number | undefined>(undefined);
   const [url, setUrl] = useState('');
   const [missing, setMissing] = useState(false);
@@ -395,6 +397,7 @@ export function Rss() {
                       Open original
                     </a>
                   ) : null}
+                  <MuteButton item={current} shown={muting} show={setMuting} />
                   <AiToolsButton ai={ai} />
                   <TextSettingsButton
                     shown={setting}
@@ -416,6 +419,7 @@ export function Rss() {
                 }}
               />
               {ai.shown && <AskCard what="article" item={current.id} />}
+              {muting && <MuteCard key={current.id} item={current} show={setMuting} />}
               {setting && <TextSettings />}
               <ContentsCard contents={contents} />
               {article.isPending && <LoadingRows what="the article" rows={4} />}

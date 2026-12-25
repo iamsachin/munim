@@ -26,6 +26,8 @@ export type Ask = Schemas['AskOut'];
 export type Digest = Schemas['DigestOut'];
 export type Digests = Schemas['DigestsOut'];
 export type Watches = Schemas['WatchesOut'];
+export type Mutes = Schemas['MutesOut'];
+export type MuteIn = Schemas['MuteIn'];
 /** The sources being looked at now. */
 export type Checks = Schemas['ChecksOut'];
 export type X = Schemas['XOut'];
@@ -159,6 +161,12 @@ export const api = {
   /** Marks many items read (or unread): the ones named, or a whole list. Says which changed. */
   markRead: (body: Schemas['ReadIn']) => call<Schemas['ReadOut']>('POST', 'items/read', body),
   counts: () => call<Counts>('GET', 'counts'),
+  mutes: () => call<Mutes>('GET', 'mutes'),
+  /** How many items of the past week a mute would have hidden. */
+  tryMute: ({ kind, name }: MuteIn) =>
+    call<Schemas['TrialOut']>('GET', `mutes/trial?kind=${kind}&name=${encodeURIComponent(name)}`),
+  addMute: (mute: MuteIn) => call<Schemas['MuteOut']>('POST', 'mutes', mute),
+  removeMute: (id: number) => call<undefined>('DELETE', `mutes/${String(id)}`),
   tags: () => call<Tag[]>('GET', 'tags'),
   /** Sets all of an item's tags: one left out is removed. */
   tagItem: ({ id, tags }: { id: number; tags: string[] }) =>

@@ -23,6 +23,7 @@ struct ItemList<Header: View>: View {
     /// The rows ticked while selecting; nil when nothing is being selected.
     @State private var selected: Set<Int>?
     @State private var onlyUnread = false
+    @State private var muting = false
     /// How many have been asked for, and the list as it was before more were.
     @State private var limit = Reader.page
     @State private var before: Reader.Query?
@@ -86,6 +87,7 @@ struct ItemList<Header: View>: View {
             }
         }
         .onChange(of: query) { limit = query.limit }
+        .sheet(isPresented: $muting) { MuteSheet() }
     }
 
     /// The list as it is asked for now: the one given, with as many as have been asked for.
@@ -180,6 +182,7 @@ struct ItemList<Header: View>: View {
             save(item)
             later(item)
             read(item)
+            MuteMenu(item: item) { muting = true }
         }
     }
 

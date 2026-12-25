@@ -14,7 +14,7 @@ from account.models import Preferences
 from ai import providers, spend
 from ai.models import Feature, Provider, usable
 from munim import vault
-from reader import ask
+from reader import ask, mutes
 from reader.models import KEPT_FROM_AI, Digest, Item, Source
 
 # When one is written, on the owner's own clock: daily at this hour, and the weekly one on
@@ -100,9 +100,9 @@ def chosen(digest: Digest) -> list[Item]:
     # X's content is never sent to an AI provider (CLAUDE.md, Sources).
     items = Item.objects.exclude(source__in=KEPT_FROM_AI).select_related("feed")
     return list(
-        items.filter(published_at__gte=since, published_at__lte=now).order_by("-published_at")[
-            : MOST_ITEMS[Digest.Kind(kind)]
-        ]
+        mutes.visible(items)
+        .filter(published_at__gte=since, published_at__lte=now)
+        .order_by("-published_at")[: MOST_ITEMS[Digest.Kind(kind)]]
     )
 
 

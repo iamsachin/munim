@@ -126,6 +126,16 @@ import XCTest
         XCTAssertFalse(row("A year of running").exists)
         app.buttons["All"].tap()
 
+        // A long press mutes who posted a video; Undo brings it back.
+        row("Building a home server").press(forDuration: 1)
+        let mute = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mute ")).firstMatch
+        XCTAssert(mute.waitForExistence(timeout: 5))
+        shot("03c-mute-menu")
+        mute.tap()
+        XCTAssert(row("Building a home server").waitForNonExistence(timeout: 10))
+        app.buttons["Undo"].tap()
+        XCTAssert(row("Building a home server").waitForExistence(timeout: 10))
+
         // A post whose linked page has not been fetched yet says that it is coming.
         row("Show HN").tap()
         XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Fetching the linked page")).firstMatch.waitForExistence(timeout: 10))
@@ -647,6 +657,29 @@ import XCTest
         waitForExpectations(timeout: 10)
         XCTAssert(app.staticTexts["Munim app on iPhone"].exists)
         XCTAssertFalse(app.buttons["Sign out all other devices"].exists)
+        // Muted: a word is tried, hides what it matches, and Undo and Unmute bring it back.
+        let says = { (some: String) in self.app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", some)).firstMatch }
+        app.swipeDown()
+        app.buttons["Muted"].tap()
+        XCTAssert(app.staticTexts["Nothing is muted."].waitForExistence(timeout: 10))
+        app.buttons["Mute something"].tap()
+        let word = app.textFields["Hide titles with"]
+        XCTAssert(word.waitForExistence(timeout: 5))
+        app.buttons["Mute"].tap()
+        XCTAssert(says("Type what to hide first.").waitForExistence(timeout: 5))
+        word.tap()
+        word.typeText("home server")
+        XCTAssert(says("This would have hidden 1 item last week.").waitForExistence(timeout: 10))
+        shot("11a-mute")
+        app.buttons["Mute"].tap()
+        let unmute = app.buttons["Unmute home server"]
+        XCTAssert(unmute.waitForExistence(timeout: 10))
+        XCTAssert(says("Hidden by home server").waitForExistence(timeout: 5))
+        shot("11b-muted")
+        app.buttons["Undo"].tap()
+        XCTAssert(unmute.waitForNonExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+
         // Connections: a source switched on, a token kept and forgotten, and how newsletters are set up.
         app.swipeDown()
         app.buttons["Connections"].tap()

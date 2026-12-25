@@ -38,6 +38,7 @@ import { Described } from './Described';
 import { Ending } from './Ending';
 import { GetTranscript } from './GetTranscript';
 import { MediaPreview } from './MediaPreview';
+import { MuteButton, MuteCard } from './Muting';
 import {
   age,
   PAGE,
@@ -47,6 +48,7 @@ import {
   useFoldReply,
   useItem,
   useItems,
+  useSettled,
   useTagItem,
 } from './queries';
 
@@ -498,20 +500,6 @@ const VIEWS = ['Cards', 'List'] as const;
 type View = (typeof VIEWS)[number];
 const VIEW_KEY = 'munim.youtube-view';
 /** The view chosen last time in this browser. Anything else found there means the default. */
-/** `value`, once it has stopped changing for `ms`: a search is not sent at every letter. */
-function useSettled<T>(value: T, ms: number): T {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const waiting = setTimeout(() => {
-      setSettled(value);
-    }, ms);
-    return () => {
-      clearTimeout(waiting);
-    };
-  }, [value, ms]);
-  return settled;
-}
-
 function storedView(): View {
   try {
     return localStorage.getItem(VIEW_KEY) === 'List' ? 'List' : 'Cards';
@@ -693,6 +681,7 @@ function Thread({
   const ai = useAiTools();
   // The card that sets the text, closed until asked for.
   const [setting, setSetting] = useState(false);
+  const [muting, setMuting] = useState(false);
   // The item's headings to move by, if it has enough of them.
   const contents = useContents(item.data?.contents ?? [], scroller);
   // How each reply is drawn. One a search matched in, or a citation points at, is never hidden.
@@ -784,6 +773,7 @@ function Thread({
               <Kbd aria-hidden="true">U</Kbd>
             </Button>
           )}
+          <MuteButton item={it} shown={muting} show={setMuting} />
           <AiToolsButton ai={ai} />
           <TextSettingsButton
             shown={setting}
@@ -804,6 +794,7 @@ function Thread({
       />
 
       {ai.shown && <AskCard what={isArticle ? 'article' : 'thread'} item={it.id} />}
+      {muting && <MuteCard key={it.id} item={it} show={setMuting} />}
       {setting && <TextSettings />}
       <ContentsCard contents={contents} />
 
