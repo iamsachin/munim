@@ -342,6 +342,7 @@ struct ItemView: View {
                     ItemFacts(sub: item.sub, words: item.words, minutes: item.minutes, video: video, published: item.publishedAt, place: kept ? reading : nil)
                     // Its tags, each leading to everything under it, and the way to change them.
                     TagRow(tags: item.tags) { names in Task { await reader.tag(item: id, names) } }
+                    if let also = item.also, !also.isEmpty { AlsoIn(also: also) }
                     let text = item.blocks.map(\.block)
                     if item.described == 0 {
                         Blocks(blocks: text, links: links, watch: URL(string: item.url), without: Set(item.pages.map(\.href)), marks: marks[0], actions: actions)

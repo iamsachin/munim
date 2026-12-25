@@ -79,6 +79,10 @@ export function useAskForTranscript() {
 export const useCounts = () =>
   useQuery({ queryKey: ['counts'], queryFn: api.counts, refetchInterval: ASK_AGAIN_MS });
 
+/** An item as a change answers it, in place of what is held. That answer does not say where
+ * else the item's story is, so what was known of it stays. */
+const told = <T extends Item>(was: T, item: Item): T => ({ ...was, ...item, also: was.also });
+
 /**
  * Marks an item read, saved or queued. The row as the server now has it goes straight into
  * every list that holds it and into the open item, so nothing is asked for that is already
@@ -94,7 +98,13 @@ export function useChangeItem() {
     onMutate: ({ id, read }) => {
       if (read === undefined || read === null) return;
       queries.setQueriesData<Item[]>({ queryKey: ['items'] }, (rows) =>
-        rows?.map((row) => (row.id === id ? { ...row, unread: !read } : row)),
+        rows?.map((row) =>
+          // Read once: opening a copy of a story reads the row that stands for it.
+          row.id === id ||
+          (read && row.also?.some((place) => place.id === id && place.source !== 'NL'))
+            ? { ...row, unread: !read }
+            : row,
+        ),
       );
     },
     onError: () => queries.invalidateQueries({ queryKey: ['items'] }),
@@ -106,11 +116,11 @@ export function useChangeItem() {
         predicate: (query) => query.state.data !== undefined,
       });
       queries.setQueriesData<Item[]>({ queryKey: ['items'] }, (rows) =>
-        rows?.map((row) => (row.id === item.id ? item : row)),
+        rows?.map((row) => (row.id === item.id ? told(row, item) : row)),
       );
       queries.setQueriesData<ItemDetail>(
         { queryKey: ['item', item.id] },
-        (open) => open && { ...open, ...item },
+        (open) => open && told(open, item),
       );
       const moved = saved !== undefined || later !== undefined;
       return Promise.all(
@@ -148,11 +158,11 @@ export function useNoteProgress() {
       api.changeItem(id, { progress }),
     onSuccess: (item) => {
       queries.setQueriesData<Item[]>({ queryKey: ['items'] }, (rows) =>
-        rows?.map((row) => (row.id === item.id ? item : row)),
+        rows?.map((row) => (row.id === item.id ? told(row, item) : row)),
       );
       queries.setQueriesData<ItemDetail>(
         { queryKey: ['item', item.id] },
-        (open) => open && { ...open, ...item },
+        (open) => open && told(open, item),
       );
     },
   });
@@ -215,7 +225,7 @@ export function useTagItem() {
     onSuccess: (item) => {
       queries.setQueriesData<ItemDetail>(
         { queryKey: ['item', item.id] },
-        (open) => open && { ...open, ...item },
+        (open) => open && told(open, item),
       );
       return Promise.all(
         ['tags', 'items', 'feeds'].map((key) => queries.invalidateQueries({ queryKey: [key] })),

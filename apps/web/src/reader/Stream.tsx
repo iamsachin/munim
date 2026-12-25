@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useEffect,
   useEffectEvent,
   useMemo,
@@ -32,6 +33,7 @@ import { EMPTY, X_REPLIES } from './copy';
 import { foldsOf, linesOf } from './folds';
 import { MarkControls, SelectBox, useMarking } from './Marking';
 import { RemovePage } from './RemovePage';
+import { AlsoButton, AlsoIn, AlsoRows } from './Story';
 import { Left, LeftNow, lengthOf, ProgressLine, started, useProgress } from './progress';
 import { marksFor, unitsOf, type Cited } from './units';
 import { Described } from './Described';
@@ -86,6 +88,10 @@ export function Stream() {
   const reply = address.get('reply');
   const cited = quote ? { quote, reply: reply === null ? null : Number(reply) } : undefined;
   const [chosen, setChosen] = useState(linked);
+  // An item opened from another's "Also in": it has no row of its own to be found by.
+  const [elsewhere, setElsewhere] = useState<number>();
+  // The stories whose other places are shown.
+  const [unfolded, setUnfolded] = useState<ReadonlySet<number>>(new Set());
   // The item shown large. `play` starts its video at once: choosing a card is choosing to watch.
   const [zoom, setZoom] = useState<{ id: number; play: boolean } | null>(null);
   // YouTube is looked at as much as read, so its page opens as cards of stills. The choice
@@ -165,7 +171,7 @@ export function Stream() {
   );
   // The open item is the one chosen, if it is in the list on screen; otherwise the first row.
   // An item linked to is open even if it is not listed: it may be too old to be.
-  const unlisted = chosen !== undefined && chosen === linked;
+  const unlisted = chosen !== undefined && (chosen === linked || chosen === elsewhere);
   const current = rows.find((item) => item.id === chosen) ?? (unlisted ? undefined : rows[0]);
   const openId = current?.id ?? (unlisted ? chosen : undefined);
   const zoomed = rows.find((item) => item.id === zoom?.id);
@@ -179,8 +185,23 @@ export function Stream() {
     if (filter === 'Unread') setKeptOpen((kept) => new Set(kept).add(id));
     if (rows.find((item) => item.id === id)?.unread) change.mutate({ id, read: true });
   };
+  /** Opens another of the places a story is in. */
+  const openPlace = (id: number) => {
+    setElsewhere(id);
+    if (rows.some((item) => item.id === id)) {
+      open(id);
+      return;
+    }
+    setChosen(id);
+    const row = rows.find((item) => item.also?.some((place) => place.id === id));
+    if (filter === 'Unread' && row) setKeptOpen((kept) => new Set(kept).add(row.id));
+    change.mutate({ id, read: true });
+  };
   const move = (step: number) => {
-    const at = rows.findIndex((item) => item.id === current?.id);
+    // From one of a story's other places, the way on is from the story's row.
+    const at = rows.findIndex(
+      (item) => item.id === openId || (!current && item.also?.some((p) => p.id === openId)),
+    );
     const next = rows[at < 0 ? 0 : Math.min(rows.length - 1, Math.max(0, at + step))];
     if (next) open(next.id);
   };
@@ -333,89 +354,110 @@ export function Stream() {
             <TableBody className="min-h-0 flex-1 overflow-y-auto">
               {arrived}
               {rows.map((item) => (
-                <TableRow
-                  key={item.id}
-                  selected={item.id === current?.id}
-                  className={cx(cols, 'min-h-44 items-center')}
-                >
-                  <Cell className="relative pl-8">
-                    {item.unread && (
+                <Fragment key={item.id}>
+                  <TableRow
+                    selected={item.id === current?.id}
+                    className={cx(cols, 'min-h-44 items-center')}
+                  >
+                    <Cell className="relative pl-8">
+                      {item.unread && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute top-1/2 -left-5 size-5 -translate-y-1/2 rounded-pill bg-accent"
+                        />
+                      )}
+                      {marking.selected ? (
+                        <SelectBox item={item} marking={marking} />
+                      ) : (
+                        !bare && <SourceTag src={item.source} icon={item.icon} />
+                      )}
+                    </Cell>
+                    <Cell className="flex min-w-0 items-center gap-8">
+                      {item.media && (
+                        <MediaThumb
+                          kind={item.media}
+                          src={item.thumb}
+                          onClick={() => {
+                            setZoom({ id: item.id, play: false });
+                          }}
+                        />
+                      )}
                       <span
-                        aria-hidden="true"
-                        className="absolute top-1/2 -left-5 size-5 -translate-y-1/2 rounded-pill bg-accent"
-                      />
-                    )}
-                    {marking.selected ? (
-                      <SelectBox item={item} marking={marking} />
-                    ) : (
-                      !bare && <SourceTag src={item.source} icon={item.icon} />
-                    )}
-                  </Cell>
-                  <Cell className="flex min-w-0 items-center gap-8">
-                    {item.media && (
-                      <MediaThumb
-                        kind={item.media}
-                        src={item.thumb}
-                        onClick={() => {
-                          setZoom({ id: item.id, play: false });
-                        }}
-                      />
-                    )}
-                    <span
-                      className={cx(
-                        'flex min-w-0 flex-1 flex-col',
-                        (item.match ?? item.opening) && 'gap-2 py-4',
-                      )}
-                    >
-                      <RowButton
-                        onClick={() => {
-                          open(item.id);
-                        }}
-                        className={cx('min-w-0 truncate', item.unread && 'font-semibold')}
+                        className={cx(
+                          'flex min-w-0 flex-1 flex-col',
+                          (item.match || item.opening || !!item.also?.length) && 'gap-2 py-4',
+                        )}
                       >
-                        {item.title}{' '}
-                        <span className="pl-8 text-meta font-normal text-mute">
-                          {[
-                            item.origin,
-                            item.sub,
-                            // What is read says how long it takes, unless it says what is left.
-                            item.opening && !started(item) && `${String(item.minutes)} min`,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </span>
-                      </RowButton>
-                      {/* In a search: the words round the match, when the title has none. */}
-                      {item.match && (
-                        <span className="truncate text-note text-mute">
-                          {item.match.reply && 'In a reply: '}
-                          {item.match.text.slice(0, item.match.start)}
-                          <Found>{item.match.text.slice(item.match.start, item.match.end)}</Found>
-                          {item.match.text.slice(item.match.end)}
-                        </span>
-                      )}
-                      {/* How an email, an article or a saved page begins (owner's request,
+                        <RowButton
+                          onClick={() => {
+                            open(item.id);
+                          }}
+                          className={cx('min-w-0 truncate', item.unread && 'font-semibold')}
+                        >
+                          {item.title}{' '}
+                          <span className="pl-8 text-meta font-normal text-mute">
+                            {[
+                              item.origin,
+                              item.sub,
+                              // What is read says how long it takes, unless it says what is left.
+                              item.opening && !started(item) && `${String(item.minutes)} min`,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        </RowButton>
+                        {/* In a search: the words round the match, when the title has none. */}
+                        {item.match && (
+                          <span className="truncate text-note text-mute">
+                            {item.match.reply && 'In a reply: '}
+                            {item.match.text.slice(0, item.match.start)}
+                            <Found>{item.match.text.slice(item.match.start, item.match.end)}</Found>
+                            {item.match.text.slice(item.match.end)}
+                          </span>
+                        )}
+                        {/* How an email, an article or a saved page begins (owner's request,
                           2026-12-09): a title alone did not say whether to open it. */}
-                      {!item.match && item.opening && (
-                        <span className="truncate text-note text-mute">{item.opening}</span>
-                      )}
-                    </span>
-                    {/* A long item that was begun says how much of it is left. */}
-                    {started(item) && <Left item={item} />}
-                  </Cell>
-                  <Cell className="text-right text-meta text-mute">{item.replies || ''}</Cell>
-                  <Cell className="text-right text-meta text-mute">
-                    {age(item.published_at, now)}
-                  </Cell>
-                  <Cell>
-                    <SaveDot
-                      saved={item.saved_at !== null}
-                      onToggle={() => {
-                        change.mutate({ id: item.id, saved: !item.saved_at });
-                      }}
+                        {!item.match && item.opening && (
+                          <span className="truncate text-note text-mute">{item.opening}</span>
+                        )}
+                        <AlsoButton
+                          item={item}
+                          open={unfolded.has(item.id)}
+                          onToggle={() => {
+                            setUnfolded((was) => {
+                              const next = new Set(was);
+                              if (!next.delete(item.id)) next.add(item.id);
+                              return next;
+                            });
+                          }}
+                        />
+                      </span>
+                      {/* A long item that was begun says how much of it is left. */}
+                      {started(item) && <Left item={item} />}
+                    </Cell>
+                    <Cell className="text-right text-meta text-mute">{item.replies || ''}</Cell>
+                    <Cell className="text-right text-meta text-mute">
+                      {age(item.published_at, now)}
+                    </Cell>
+                    <Cell>
+                      <SaveDot
+                        saved={item.saved_at !== null}
+                        onToggle={() => {
+                          change.mutate({ id: item.id, saved: !item.saved_at });
+                        }}
+                      />
+                    </Cell>
+                  </TableRow>
+                  {unfolded.has(item.id) && (
+                    <AlsoRows
+                      item={item}
+                      current={openId}
+                      now={now}
+                      className={cols}
+                      onOpen={openPlace}
                     />
-                  </Cell>
-                </TableRow>
+                  )}
+                </Fragment>
               ))}
               {items.isPending && (
                 <div role="row">
@@ -473,6 +515,7 @@ export function Stream() {
           cited={openId === linked ? cited : undefined}
           pane={pane}
           screen={source ? SOURCES[source].name : 'Stream'}
+          onOpen={openPlace}
         />
       ) : (
         <aside aria-label="Thread" className="border-l border-line bg-panel" />
@@ -639,6 +682,7 @@ function Thread({
   cited,
   pane,
   screen,
+  onOpen,
 }: {
   id: number;
   /** As its row says, which knows first; an item in no list says it itself. */
@@ -650,6 +694,8 @@ function Thread({
   pane: Pane;
   /** The screen's name, which is its heading while the list is put away. */
   screen: string;
+  /** Opens another of the places its story is in. */
+  onOpen: (id: number) => void;
 }) {
   const item = useItem(id, q);
   const scroller = useRef<HTMLDivElement>(null);
@@ -825,6 +871,7 @@ function Thread({
 
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
+          <AlsoIn also={it.also} onOpen={onOpen} />
           <div ref={text} className="flex flex-col">
             {/* An article is read here, in the reading size the RSS screen uses. */}
             {/* A post that is nothing but a link to a page shown below has no text to draw. */}

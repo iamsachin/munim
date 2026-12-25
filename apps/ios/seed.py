@@ -140,7 +140,9 @@ item(
     Source.NEWSLETTER,
     "<sample-88@lowtech.example>",
     "A year on paper",
-    "<p>For a year I have kept every note on paper, and it has changed how much I write down.</p>",
+    "<p>For a year I have kept every note on paper, and it has changed how much I write down.</p>"
+    # As newsletters link: through an address that counts the press, with the page's own in it.
+    '<p>Also worth a read: <a href="https://count.example/CL0/https:%2F%2Flowtech.example%2Fa-year%3Futm_source=weekly/1/abc">a year of feeds</a>.</p>',
     6,
     origin="Low Tech Weekly",
 )

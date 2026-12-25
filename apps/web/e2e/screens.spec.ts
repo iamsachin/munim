@@ -4120,3 +4120,45 @@ test('muting from an open item: who posted it goes from the list, and Undo bring
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(rows).toHaveCount(before);
 });
+
+test('one story: it takes one row in the Stream, unfolds, and each place opens', async ({
+  page,
+}) => {
+  const server = await open(page, '/stream');
+  const pick = (source: string, n = 0) => {
+    const item = FAKE_ITEMS.filter((one) => one.source === source)[n];
+    if (!item) throw new Error(`expected a sample from ${source}`);
+    return item;
+  };
+  const [lead, copy, other] = [pick('HN'), pick('RSS'), pick('RSS', 2)];
+  server.oneStory(lead.id, copy.id, other.id);
+  await page.reload();
+  const table = page.getByRole('table', { name: 'Stream' });
+  const thread = page.getByRole('complementary', { name: 'Thread' });
+  await expect(table.getByText(lead.title)).toBeVisible();
+  await expect(table.getByText(copy.title)).toHaveCount(0);
+
+  const also = table.getByRole('button', { name: 'Also in 2 other places' });
+  await also.click();
+  await expect(also).toHaveAttribute('aria-expanded', 'true');
+  await expect(table.getByText(copy.title)).toBeVisible();
+  await expect(page).toHaveScreenshot('one-story-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  // A place opens in the pane, which says where else the story is, and the story is read.
+  await table.getByRole('button', { name: new RegExp(copy.title.slice(0, 20)) }).click();
+  await expect(thread.getByRole('heading', { level: 2 })).toHaveText(copy.title);
+  const places = thread.getByRole('region', { name: 'Also in' });
+  await expect(places.getByRole('button')).toHaveCount(2);
+  await expect(places).toContainText('Hacker News');
+  await expect(
+    table.getByRole('button', { name: new RegExp(lead.title.slice(0, 20)) }),
+  ).not.toHaveClass(/font-semibold/);
+  await places.getByRole('button', { name: /Hacker News/ }).click();
+  await expect(thread.getByRole('heading', { level: 2 })).toHaveText(lead.title);
+
+  // One source shows everything it has.
+  await page.goto('/stream/rss');
+  await expect(table.getByText(copy.title)).toBeVisible();
+  await expect(table.getByRole('button', { name: /^Also in/ })).toHaveCount(0);
+});

@@ -3,6 +3,7 @@
 import math
 import re
 import secrets
+from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 from typing import Annotated, Any, Literal
 from urllib.parse import urlencode, urlsplit
@@ -40,6 +41,7 @@ from reader import (
     pages,
     previews,
     search,
+    stories,
     suggest,
     tags,
     tasks,
@@ -152,6 +154,18 @@ class Found(Schema):
     reply: bool
 
 
+class AlsoOut(Schema):
+    """Another place the same story is in: a copy of it, or a newsletter that links to it."""
+
+    id: int
+    source: SourceCode
+    title: str
+    origin: str
+    icon: str | None
+    published_at: datetime
+    minutes: int
+
+
 class ItemOut(Schema):
     """An item as a row in a list."""
 
@@ -192,6 +206,10 @@ class ItemOut(Schema):
     # an iPhone kept before there were mutes can still be read there.
     by: str = ""
     site: str = ""
+    # The other places its story is in (`stories.py`). Said of an open item and in the Stream,
+    # where those have no row of their own; null where it was not looked for, as in the answer
+    # to a change.
+    also: list[AlsoOut] | None = None
 
 
 class Span(Schema):
@@ -542,6 +560,23 @@ def _row(item: Item) -> dict[str, Any]:
     }
 
 
+def _also(ids: Iterable[int]) -> dict[int, dict[str, Any]]:
+    """These items as the other places of a story, by their number."""
+    items = Item.objects.filter(pk__in=ids).select_related("feed")
+    return {
+        item.pk: {
+            "id": item.pk,
+            "source": item.source,
+            "title": item.title,
+            "origin": item.feed.title if item.feed else item.origin,
+            "icon": icons.address_of(item),
+            "published_at": item.published_at,
+            "minutes": feeds.minutes(f"{item.body} {item.said}"),
+        }
+        for item in items.defer("comments", "search", "folded", "blocks")
+    }
+
+
 # An article the owner has done something with. These outlive their feed.
 _KEPT = (
     Q(saved_at__isnull=False)
@@ -751,7 +786,8 @@ def mark_read(request: HttpRequest, body: ReadIn) -> ReadOut:
     one item, whose address would otherwise take "read" for an item's number.)"""
     items = Item.objects.filter(read_at__isnull=body.read)
     if body.ids is not None:
-        items = items.filter(pk__in=body.ids)
+        # A row stands for its story. Taking it back names each item, so it adds none.
+        items = items.filter(pk__in=stories.with_copies(body.ids) if body.read else body.ids)
     if body.source is not None:
         items = items.filter(source=body.source)
     if body.feed is not None:
@@ -823,7 +859,21 @@ def list_items(
         if anywhere is not None and not mutes.visible(found).exists():
             found = items.filter(anywhere)
         items = found
-    rows = mutes.visible(items)[: max(1, min(limit, MOST_ITEMS))]
+    limit = max(1, min(limit, MOST_ITEMS))
+    if show in ("all", "unread") and source is None and feed is None and tag is None and not q:
+        # The Stream and Today: each story once. One source, feed or tag shows all it has, and
+        # so does a search.
+        places = stories.folded(mutes.visible(items), limit)
+        also = _also(pk for others in places.values() for pk in others)
+        held = items.in_bulk(places)
+        return [
+            ItemOut.model_validate(
+                {**_row(held[pk]), "also": [also[one] for one in others if one in also]}
+            )
+            for pk, others in places.items()
+            if pk in held
+        ]
+    rows = mutes.visible(items)[:limit]
     # A search says where it matched, for a row whose title does not show it.
     return [
         ItemOut.model_validate({**_row(item), "match": search.snippet(item, q)}) for item in rows
@@ -851,6 +901,8 @@ def get_item(request: HttpRequest, item_id: int, q: str = "", keeping: bool = Fa
                 tasks.read_links.configure(queueing_lock=f"links-{item.pk}").defer(item_id=item.pk)
         except AlreadyEnqueued:
             pass
+    others = stories.others(item)
+    also = _also(others)
     # Validated on the way out: what is stored was written by our own converter, and this
     # checks that it still has the shape the app expects.
     return ItemDetail.model_validate(
@@ -870,6 +922,7 @@ def get_item(request: HttpRequest, item_id: int, q: str = "", keeping: bool = Fa
             ],
             "pages_pending": len(set(links.unread(hrefs, pages)) & set(pages)),
             **_row(item),
+            "also": [also[one] for one in others if one in also],
             "url": item.url,
             "blocks": _shown(item),
             "contents": _contents(item),
@@ -1129,6 +1182,10 @@ def change_item(request: HttpRequest, item_id: int, body: ItemPatch) -> ItemOut:
         changed.append("unmuted")
     # Only the marks: a discussion's row is hundreds of kilobytes to write back whole.
     item.save(update_fields=changed)
+    if body.read and "read_at" in changed:
+        # Read once: the copies of its story are read with it.
+        copies = stories.with_copies([item.pk])
+        Item.objects.filter(pk__in=copies, read_at=None).update(read_at=now)
     return ItemOut(**_row(item))
 
 

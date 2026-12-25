@@ -755,6 +755,28 @@ export async function fakeServer(page: Page, start: State = 'open') {
     by: ['X', 'YT', 'NL'].includes(item.source) ? item.origin : item.source === 'HN' ? 'ann' : '',
     site: ['RSS', 'HN'].includes(item.source) ? 'paper.example' : '',
   });
+  // The story a test says is in several places: its items, the one that leads first. A
+  // newsletter among them only mentions it, and keeps its row.
+  let story: number[] = [];
+  const storied = () => story.flatMap((id) => items.find((item) => item.id === id) ?? []);
+  const copies = () =>
+    storied()
+      .slice(1)
+      .filter((item) => item.source !== 'NL');
+  const places = (id: number) =>
+    story.includes(id) && items.find((item) => item.id === id)?.source !== 'NL'
+      ? storied()
+          .filter((item) => item.id !== id)
+          .map((item) => ({
+            id: item.id,
+            source: item.source,
+            title: item.title,
+            origin: item.origin,
+            icon: iconOf(item.source, item.feed),
+            published_at: ago(item.hoursAgo * HOUR),
+            minutes: item.minutes,
+          }))
+      : [];
   // What is muted. Here a mute hides by a title's words or by who posted, which is enough to
   // see a list change; the server's own rules have their tests there.
   let mutes: { id: number; kind: string; name: string }[] = [];
@@ -1563,9 +1585,19 @@ export async function fakeServer(page: Page, start: State = 'open') {
         wanted.sort((a, b) => (progress.get(b.id) ?? 0) - (progress.get(a.id) ?? 0));
       }
       const most = Number(query.get('limit') ?? 200);
+      // The Stream and Today: each story once.
+      const stream =
+        show === 'all' && !q && !['source', 'feed', 'tag'].some((name) => query.get(name));
       return reply(
         200,
-        wanted.slice(0, most).map((item) => ({ ...row(item), match: inText(item) })),
+        wanted
+          .filter((item) => !stream || !copies().includes(item))
+          .slice(0, most)
+          .map((item) => ({
+            ...row(item),
+            match: inText(item),
+            also: stream ? places(item.id) : null,
+          })),
       );
     }
     if (call === 'GET mutes') {
@@ -1694,6 +1726,10 @@ export async function fakeServer(page: Page, start: State = 'open') {
       }
       if (oneItem[1] === 'PATCH') {
         if (typeof body.read === 'boolean') item.unread = !body.read;
+        // Read once: a story's copies are read with it.
+        if (body.read && item.source !== 'NL' && story.includes(item.id)) {
+          for (const one of storied()) if (one.source !== 'NL') one.unread = false;
+        }
         if (body.unmuted === true) unmuted.add(item.id);
         if (body.unmuted === false) unmuted.delete(item.id);
         if (typeof body.progress === 'number') progress.set(item.id, body.progress);
@@ -1768,6 +1804,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
                 ]
               : [],
         links_pending: false,
+        also: places(item.id),
         pages:
           item.id === paged
             ? [
@@ -1919,6 +1956,10 @@ export async function fakeServer(page: Page, start: State = 'open') {
      * within the page, as the server sends them (`to` is the unit each leads to). */
     hasFootnote(id: number) {
       footnoted = id;
+    },
+    /** These items are one story, the first leading it. */
+    oneStory(...ids: number[]) {
+      story = ids;
     },
     /** The owner has read this far down an item, from 0 to 1. */
     readSoFar(id: number, at: number) {
