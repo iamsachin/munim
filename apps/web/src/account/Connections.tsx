@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { api, reason, sessionOver, sourceIcon, type YouTube } from '../api/client';
+import { api, reason, sessionOver, sourceIcon, type Checks, type YouTube } from '../api/client';
 import {
   age,
   useFeeds,
@@ -12,6 +12,7 @@ import {
   useSetXToken,
   useX,
 } from '../reader/queries';
+import { say } from '../shell/Undo';
 import { SectionLabel, SourceTag, StatusDot } from '../ui/atoms';
 import { Button, buttonClass } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
@@ -20,7 +21,62 @@ import { Input } from '../ui/Input';
 import { Cell, Table, TableHeader, TableRow, Th } from '../ui/Table';
 import { NewslettersPanel } from './Newsletters';
 
-const COLS = 'grid-cols-[34px_110px_minmax(80px,1fr)_minmax(0,130px)_90px_110px_190px]';
+const COLS = 'grid-cols-[34px_104px_minmax(64px,1fr)_minmax(0,130px)_84px_104px_156px]';
+
+type Checked = Checks['checking'][number];
+/** What each source's own state is kept under, to be read again once it has been checked. */
+const READ_AGAIN: Record<Checked, string[]> = {
+  HN: ['hacker-news'],
+  YT: ['youtube'],
+  RSS: ['feeds'],
+  NL: ['newsletters'],
+};
+
+/**
+ * When a source was last checked, and a way to have it checked now (once in five minutes, which
+ * the server sees to). X has none: it charges for each search.
+ */
+function Synced({ source, name, ago }: { source: Checked; name: string; ago: string }) {
+  const queries = useQueryClient();
+  const checks = useQuery({
+    queryKey: ['checks'],
+    queryFn: api.checks,
+    // Looked at again while one is under way, so that its end is seen.
+    refetchInterval: (query) => (query.state.data?.checking.length ? 2000 : false),
+  });
+  const check = useMutation({
+    mutationFn: () => api.checkSource(source),
+    onSuccess: (now) => {
+      queries.setQueryData(['checks'], now);
+    },
+    onError: (error) => {
+      if (!sessionOver(error)) say(reason(error));
+    },
+  });
+  const checking = checks.data?.checking.includes(source) ?? false;
+  const was = useRef(false);
+  useEffect(() => {
+    if (was.current && !checking) {
+      for (const key of [...READ_AGAIN[source], 'items', 'counts', 'activity'])
+        void queries.invalidateQueries({ queryKey: [key] });
+    }
+    was.current = checking;
+  }, [checking, queries, source]);
+  return (
+    <span className="flex flex-col items-start gap-4">
+      <span role="status">{checking ? 'Checking' : ago}</span>
+      <Button
+        aria-label={`Check now: ${name}`}
+        disabled={checking || check.isPending}
+        onClick={() => {
+          check.mutate();
+        }}
+      >
+        Check now
+      </Button>
+    </span>
+  );
+}
 
 /** Every row is what the server says. A source Munim cannot read says so, and why. */
 export function Connections() {
@@ -110,7 +166,9 @@ export function Connections() {
           <Cell className="font-semibold">Hacker News</Cell>
           <Cell className="text-sm text-mute">Front page</Cell>
           <Cell className="text-note text-mute">Read</Cell>
-          <Cell className="text-meta text-mute">{hn?.enabled ? ago(hn.synced_at) : ''}</Cell>
+          <Cell className="text-meta text-mute">
+            {hn?.enabled && <Synced source="HN" name="Hacker News" ago={ago(hn.synced_at)} />}
+          </Cell>
           <Cell
             className="flex items-center gap-8 text-note"
             title={hnTrouble === 'Not syncing' ? hn?.problem : undefined}
@@ -143,7 +201,9 @@ export function Connections() {
             {yt?.connected ? yt.account : yt?.configured ? 'Ready to connect' : 'Not set up'}
           </Cell>
           <Cell className="text-note text-mute">Read</Cell>
-          <Cell className="text-meta text-mute">{yt?.connected ? ago(yt.synced_at) : ''}</Cell>
+          <Cell className="text-meta text-mute">
+            {yt?.connected && <Synced source="YT" name="YouTube" ago={ago(yt.synced_at)} />}
+          </Cell>
           <Cell
             className="flex items-center gap-8 text-note"
             title={ytTrouble === 'Not syncing' ? yt?.problem : undefined}
@@ -201,7 +261,9 @@ export function Connections() {
             {feeds.data ? `${String(count)} ${count === 1 ? 'feed' : 'feeds'}` : ''}
           </Cell>
           <Cell className="text-note text-mute">Read</Cell>
-          <Cell className="text-meta text-mute">{ago(fetched)}</Cell>
+          <Cell className="text-meta text-mute">
+            {count > 0 && <Synced source="RSS" name="RSS" ago={ago(fetched)} />}
+          </Cell>
           <Cell
             className="flex items-center gap-8 text-note"
             title={
@@ -239,7 +301,9 @@ export function Connections() {
           </Cell>
           <Cell className="text-note text-mute">Receives mail</Cell>
           <Cell className="text-meta text-mute">
-            {newsletters.data?.set_up ? ago(newsletters.data.synced_at) : ''}
+            {newsletters.data?.set_up && (
+              <Synced source="NL" name="Newsletters" ago={ago(newsletters.data.synced_at)} />
+            )}
           </Cell>
           <Cell
             className="flex items-center gap-8 text-note"

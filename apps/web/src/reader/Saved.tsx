@@ -4,16 +4,18 @@ import { useState } from 'react';
 import { ScreenHeader } from '../shell/ScreenHeader';
 import { SourceTag } from '../ui/atoms';
 import { Chip } from '../ui/Chip';
+import { Older, useOlder } from '../ui/Older';
 import { ErrorState, LoadingRows } from '../ui/States';
 import { Cell, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
 import { EMPTY } from './copy';
-import { age, heldOf, kindOf, KINDS, useItems, type Kind } from './queries';
+import { age, heldOf, kindOf, KINDS, PAGE, useItems, type Kind } from './queries';
 
 const COLS = 'grid-cols-[56px_24px_minmax(0,1fr)_120px_160px_64px]';
 const META = 'text-meta text-mute';
 
 export function Saved() {
-  const items = useItems({ show: 'saved' });
+  const older = useOlder(PAGE);
+  const items = useItems({ show: 'saved', limit: older.ask });
   const [kind, setKind] = useState<Kind | 'All'>('All');
   const [now] = useState(() => Date.now());
   const rows = (items.data ?? []).filter((item) => kind === 'All' || kindOf(item) === kind);
@@ -93,6 +95,7 @@ export function Saved() {
               </Cell>
             </div>
           )}
+          <Older older={older} held={items.data?.length} busy={items.isFetching} />
         </TableBody>
       </Table>
     </main>

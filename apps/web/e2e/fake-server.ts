@@ -276,6 +276,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
     answer:
       'Three items touch on it. On Hacker News the consensus is to cache aggressively and poll less often [1]. Wire Notes argues that a sync protocol should be boring, because the clever ones lose data [2]. Wire Talks shows conflict-free sync in a twelve-minute video [3].',
     problem: '',
+    named: '',
     cites: [
       HN_THREAD,
       {
@@ -369,6 +370,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
     on: true,
     on_x: false,
     week,
+    total: week * 3,
     last: hoursAgo === null ? null : ago(hoursAgo * 3_600_000),
     problem: '',
     matched,
@@ -380,29 +382,29 @@ export async function fakeServer(page: Page, start: State = 'open') {
     watching(4, 'kiln', 'keyword', 4, 8, [6]),
     watching(5, 'Actual Budget', 'keyword', 0, null, []),
   ];
+  const matchesOfWatch = (watch: (typeof watches)[number]) =>
+    watch.matched.flatMap((id) => {
+      const item = FAKE_ITEMS.find((one) => one.id === id);
+      return item
+        ? [
+            {
+              watch: watch.name,
+              judged: watch.kind === 'topic',
+              item_id: item.id,
+              source: item.source,
+              title: item.title,
+              icon: iconOf(item.source, item.feed),
+              published_at: ago(item.hoursAgo * 3_600_000),
+            },
+          ]
+        : [];
+    });
   const watchesTold = () => ({
     // The server tells more than a watch needs here (which items matched); that is harmless.
     watches,
     matches: watches
       .filter((watch) => watch.on)
-      .flatMap((watch) =>
-        watch.matched.flatMap((id) => {
-          const item = FAKE_ITEMS.find((one) => one.id === id);
-          return item
-            ? [
-                {
-                  watch: watch.name,
-                  judged: watch.kind === 'topic',
-                  item_id: item.id,
-                  source: item.source,
-                  title: item.title,
-                  icon: iconOf(item.source, item.feed),
-                  published_at: ago(item.hoursAgo * 3_600_000),
-                },
-              ]
-            : [];
-        }),
-      )
+      .flatMap(matchesOfWatch)
       .sort((a, b) => b.published_at.localeCompare(a.published_at)),
   });
   // X has no token until one is pasted in.
@@ -475,6 +477,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
         },
       ],
       problem: '',
+      again: false,
       written_at: ago(3 * 3_600_000),
     },
     weekly: {
@@ -489,9 +492,17 @@ export async function fakeServer(page: Page, start: State = 'open') {
         },
       ],
       problem: '',
+      again: false,
       written_at: ago(3 * 3_600_000),
     },
   } as Pick<Digests, 'daily' | 'weekly'>;
+  // Earlier digests by kind and day: none until a test asks for them.
+  const earlier = new Map<string, NonNullable<Digests['daily']>>();
+  // How many sources the sidebar says have a problem, if a test said.
+  let problems = 0;
+  // When the owner last had each source checked, and the ones being checked.
+  const checkedNow = new Set<string>();
+  let checking: string[] = [];
   // Spend, with the design's sample figures: prices for the two models in use, a limit, and
   // what each feature used this month and last.
   let aiLimit: number | null = 10;
@@ -1011,13 +1022,26 @@ export async function fakeServer(page: Page, start: State = 'open') {
       watches = [...watches, watching(id, name, String(body.kind), 0, null, [])];
       return reply(201, watchesTold());
     }
+    const [, matchesOf] = /^GET watches\/(\d+)\/matches$/.exec(call) ?? [];
+    if (matchesOf) {
+      const watch = watches.find((one) => one.id === Number(matchesOf));
+      if (!watch) return refuse(404, 'Not Found');
+      const most = Number(new URL(request.url()).searchParams.get('limit') ?? 20);
+      return reply(200, matchesOfWatch(watch).slice(0, most));
+    }
     const [, watchVerb, watchId] = /^(PATCH|DELETE) watches\/(\d+)$/.exec(call) ?? [];
     if (watchVerb === 'PATCH') {
+      if (
+        body.name != null &&
+        watches.some((w) => w.id !== Number(watchId) && w.name === body.name)
+      )
+        return refuse(422, 'There is already a watch for that.');
       // What is left out stays as it is.
       watches = watches.map((watch) =>
         watch.id === Number(watchId)
           ? {
               ...watch,
+              name: typeof body.name === 'string' ? body.name : watch.name,
               on: body.on == null ? watch.on : Boolean(body.on),
               on_x: body.on_x == null ? watch.on_x : Boolean(body.on_x),
             }
@@ -1029,13 +1053,44 @@ export async function fakeServer(page: Page, start: State = 'open') {
       watches = watches.filter((watch) => watch.id !== Number(watchId));
       return reply(200, watchesTold());
     }
-    if (call === 'GET digests') return reply(200, { on: digestsOn, ...digests });
+    const [, digestKind, digestDay, digestAgain] =
+      /^(?:GET|POST) digests\/(daily|weekly)\/([\d-]+)(\/again)?$/.exec(call) ?? [];
+    if (digestKind && digestDay) {
+      const now = digests[digestKind as 'daily' | 'weekly'];
+      const one = now?.day === digestDay ? now : earlier.get(`${digestKind} ${digestDay}`);
+      if (!one) return refuse(404, 'Not Found');
+      const waiting = { ...one, problem: '', again: false };
+      // Tried again, it is being written in this answer and is there by the next.
+      if (digestAgain) {
+        earlier.set(`${digestKind} ${digestDay}`, {
+          ...waiting,
+          lead: 'Written on the second try.',
+        });
+        return reply(200, waiting);
+      }
+      return reply(200, one);
+    }
+    const digestsTold = () => ({
+      on: digestsOn,
+      ...digests,
+      ...Object.fromEntries(
+        (['daily', 'weekly'] as const).map((kind) => [
+          `${kind}_days`,
+          [
+            ...(digests[kind] ? [digests[kind].day] : []),
+            ...[...earlier.keys()].filter((k) => k.startsWith(kind)).map((k) => k.split(' ')[1]),
+          ],
+        ]),
+      ),
+    });
+    if (call === 'GET digests') return reply(200, digestsTold());
     if (call === 'PUT digests/on') {
       digestsOn = Boolean(body.on);
-      return reply(200, { on: digestsOn, ...digests });
+      return reply(200, digestsTold());
     }
     if (call === 'GET asks') {
-      const told = asks.map((asked) => ({ ...asked }));
+      const most = Number(new URL(request.url()).searchParams.get('limit') ?? 50);
+      const told = asks.slice(-most).map((asked) => ({ ...asked }));
       // What is waiting moves on between two looks, as while the worker writes: first part
       // of the answer is there, then all of it with what it cites.
       const start = 'The stand-in server has no model.';
@@ -1097,6 +1152,11 @@ export async function fakeServer(page: Page, start: State = 'open') {
         question: String(body.question),
         // A follow-up is asked of what the question it follows was.
         scope: earlier?.scope ?? String(body.scope),
+        named:
+          earlier?.named ??
+          (body.scope === 'tag'
+            ? String(body.tag)
+            : (feeds.find((f) => f.id === body.feed_id)?.title ?? '')),
         follows: earlier?.id ?? null,
         about: earlier
           ? earlier.about
@@ -1139,13 +1199,15 @@ export async function fakeServer(page: Page, start: State = 'open') {
       const lines = activity === 'empty' ? [] : logged;
       return reply(
         200,
-        lines.filter(
-          (line) =>
-            show === 'all' ||
-            (show === 'problems' && line.problem !== '') ||
-            (show === 'x' && line.source === 'X') ||
-            (show === 'ai' && line.source === 'AI'),
-        ),
+        lines
+          .filter(
+            (line) =>
+              show === 'all' ||
+              (show === 'problems' && line.problem !== '') ||
+              (show === 'x' && line.source === 'X') ||
+              (show === 'ai' && line.source === 'AI'),
+          )
+          .slice(0, Number(new URL(request.url()).searchParams.get('limit') ?? 300)),
       );
     }
     if (call === 'GET ai/usage') {
@@ -1175,6 +1237,20 @@ export async function fakeServer(page: Page, start: State = 'open') {
     if (call === 'DELETE sources/youtube') {
       youtube = { ...youtube, connected: false, account: '', synced_at: null, problem: '' };
       return reply(200, youtube);
+    }
+    if (call === 'GET sources/checks') {
+      // What was being checked is done by the next look.
+      const now = checking;
+      checking = [];
+      return reply(200, { checking: now });
+    }
+    const [, toCheck] = /^POST sources\/(HN|YT|RSS|NL)\/check$/.exec(call) ?? [];
+    if (toCheck) {
+      if (checkedNow.has(toCheck))
+        return refuse(429, 'Checked a moment ago. It can be checked again in 5 min.');
+      checkedNow.add(toCheck);
+      checking = [toCheck];
+      return reply(200, { checking });
     }
     if (call === 'GET sources/hacker-news') return reply(200, hackerNews);
     if (call === 'PUT sources/hacker-news') {
@@ -1414,6 +1490,13 @@ export async function fakeServer(page: Page, start: State = 'open') {
         highlights: highlights.length,
         watches: watches.reduce((n, watch) => n + (watch.on ? watch.week : 0), 0),
         sources,
+        fresh: Object.fromEntries(
+          Object.keys(sources).map((code) => [
+            code,
+            items.filter((item) => item.source === code && item.hoursAgo < 24).length,
+          ]),
+        ),
+        problems,
       });
     }
     const [, iconLink] = /^GET items\/\d+\/links\/(\d+)\/icon$/.exec(call) ?? [];
@@ -1611,6 +1694,13 @@ export async function fakeServer(page: Page, start: State = 'open') {
         });
       }
     },
+    /** Those older items are all saved, on Read later and tagged "old". */
+    keepsOlder() {
+      for (const item of items.filter((one) => one.id >= 5000)) {
+        item.savedAt = item.laterAt = ago(item.hoursAgo * HOUR);
+        itemTags.set(item.id, ['old']);
+      }
+    },
     /** A new item arrives at the top of the stream, as one does when a source is checked. */
     arrives(title: string, source = items[0]?.source ?? 'HN') {
       const first = items[0];
@@ -1666,6 +1756,29 @@ export async function fakeServer(page: Page, start: State = 'open') {
     /** The owner has read this far down an item, from 0 to 1. */
     readSoFar(id: number, at: number) {
       progress.set(id, at);
+    },
+    /** Digests of the nine days before today; the one of two days ago could not be written. */
+    hasEarlierDigests() {
+      for (let n = 1; n < 10; n++) {
+        const failed = n === 2;
+        earlier.set(`daily ${day(n)}`, {
+          kind: 'daily',
+          day: day(n),
+          lead: failed ? '' : `What came in ${String(n)} days ago.`,
+          sections: [],
+          problem: failed ? 'The model did not answer.' : '',
+          again: failed,
+          written_at: ago(n * 24 * HOUR),
+        });
+      }
+    },
+    /** Some sources' latest look went wrong. */
+    hasProblems(count: number) {
+      problems = count;
+    },
+    /** The activity log is this many lines longer. */
+    hasLongLog(count: number) {
+      for (let n = 0; n < count; n++) logged.push(line(100 + n, 'RSS', '12 feeds', 0));
     },
     /** The activity log with nothing in it yet, or one that cannot be read. */
     activityIs(now: 'logged' | 'empty' | 'failing') {

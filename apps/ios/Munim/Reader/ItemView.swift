@@ -202,6 +202,19 @@ private struct ItemFacts: View {
     }
 }
 
+/// An open item, and the way to the ones before and after it in the list it was opened from
+/// (owner's request, approved 2026-12-25). Each is a screen of its own, in the same place: going
+/// back leads to the list, however many were read.
+struct ItemPager: View {
+    @State private var opened: Opened
+
+    init(opened: Opened) { _opened = State(initialValue: opened) }
+
+    var body: some View {
+        ItemView(opened: opened) { opened = $0 }.id(opened.id)
+    }
+}
+
 /// An item open to read: its text, then its whole discussion.
 struct ItemView: View {
     @Environment(Reader.self) private var reader
@@ -209,6 +222,7 @@ struct ItemView: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     let opened: Opened
+    let go: (Opened) -> Void
     @State private var problem: String?
     /// Whether the sheet that sets the text is up.
     @State private var setting = false
@@ -241,6 +255,14 @@ struct ItemView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(.hidden, for: .tabBar)
         .task(load)
+        .toolbar {
+            if opened.among.count > 1 {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    step("Previous item", "chevron.up", -1)
+                    step("Next item", "chevron.down", 1)
+                }
+            }
+        }
         .sheet(item: $editing) { NoteSheet(id: $0.id) }
         // Low, and the item behind it still moves: each choice is seen at once in the text above.
         .sheet(isPresented: $setting) {
@@ -260,6 +282,11 @@ struct ItemView: View {
                 .presentationDetents([.medium, .large])
             }
         }
+    }
+
+    private func step(_ name: String, _ picture: String, _ by: Int) -> some View {
+        let next = opened.step(by)
+        return Button(name, systemImage: picture) { if let next { go(next) } }.disabled(next == nil)
     }
 
     private func load() async {

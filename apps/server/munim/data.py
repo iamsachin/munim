@@ -149,6 +149,7 @@ def export() -> IO[bytes]:
                 {
                     "question": a.question,
                     "scope": a.get_scope_display(),
+                    "named": a.named,
                     "answer": a.answer or a.problem,
                     "cites": [cite["title"] for cite in a.cites],
                     "asked_at": a.asked_at,

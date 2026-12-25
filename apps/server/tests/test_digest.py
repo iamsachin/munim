@@ -1,5 +1,5 @@
 import json
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -9,6 +9,7 @@ from account.models import Preferences
 from ai.models import FeatureModel, Usage
 from reader import digest
 from reader.models import Digest, Item
+from reader.tasks import write_digest
 
 # The stand-in for both providers, an accepted key, and a few items: as the Ask tests have them.
 from tests.test_ask import library, model, ready  # noqa: F401
@@ -173,7 +174,13 @@ def test_a_digest_that_waited_on_the_owner_is_written_once_they_have_put_it_righ
 
 
 def test_digest_is_switched_on_with_the_browsers_time_zone(owner_client: Client) -> None:
-    assert owner_client.get("/api/digests").json() == {"on": False, "daily": None, "weekly": None}
+    assert owner_client.get("/api/digests").json() == {
+        "on": False,
+        "daily": None,
+        "weekly": None,
+        "daily_days": [],
+        "weekly_days": [],
+    }
     address = "/api/digests/on"
     bad = owner_client.put(address, {"on": True, "time_zone": "../etc"}, "application/json")
     assert bad.status_code == 422
@@ -209,3 +216,47 @@ def test_an_items_opening_is_its_own_first_words(db: None) -> None:
     link = Item(title="NixOS 26.11", body="https://nixos.org/blog/announcements/2026/nixos-2611/")
     assert _opening(link) == ""
     assert _opening(Item(title="T", body="See https://a.example/x for more.")) == "See for more."
+
+
+def test_earlier_digests_are_listed_by_day_and_can_be_opened(owner_client: Client) -> None:
+    for day in (12, 13, 14):
+        Digest.objects.create(kind="daily", day=date(2026, 11, day), lead=f"The {day}th.")
+    Digest.objects.create(kind="weekly", day=date(2026, 11, 8), lead="A week.")
+    told = owner_client.get("/api/digests").json()
+    assert told["daily"]["lead"] == "The 14th."
+    assert told["daily_days"] == ["2026-11-14", "2026-11-13", "2026-11-12"]
+    assert told["weekly_days"] == ["2026-11-08"]
+    assert owner_client.get("/api/digests/daily/2026-11-12").json()["lead"] == "The 12th."
+    assert owner_client.get("/api/digests/daily/2026-11-08").status_code == 404
+
+
+def test_a_digest_that_failed_is_tried_again_only_when_asked_and_about_its_own_day(
+    owner_client: Client,
+    library: dict[str, Item],  # noqa: F811
+    model: Any,  # noqa: F811
+) -> None:
+    ready()
+    FeatureModel.objects.create(feature="digest", provider="openai", model="gpt-example")
+    then = library["sync"].published_at + timedelta(hours=1)
+    failed = Digest.objects.create(kind="daily", day=then.date(), problem="It did not answer.")
+    Digest.objects.filter(pk=failed.pk).update(written_at=then)
+    # A later one that was written does not take its items.
+    Digest.objects.create(kind="daily", day=then.date() + timedelta(days=1), lead="Later.")
+
+    address = f"/api/digests/daily/{then.date()}/again"
+    told = owner_client.post(address)
+    assert (told.status_code, told.json()["problem"], told.json()["lead"]) == (200, "", "")
+    assert told.json()["again"] is False
+    # Pressed twice, it is one call; and nothing is called inside the request.
+    assert owner_client.post(address).status_code == 409
+    assert model.seen == []
+    model.said = json.dumps(WRITTEN)
+    write_digest(failed.pk)
+    write_digest(failed.pk)
+    assert len(model.seen) == 1
+    # What came in by then, not what has come in since.
+    sent = model.seen[0][2]["input"]
+    assert "boring sync" in sent and "offline archive" not in sent
+    failed.refresh_from_db()
+    assert (failed.lead, failed.written_at) == ("Two things came in.", then)
+    assert owner_client.post(address).status_code == 409

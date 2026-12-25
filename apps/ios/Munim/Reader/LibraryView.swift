@@ -19,9 +19,9 @@ struct LibraryView: View {
         NavigationStack(path: $path) {
             Group {
                 switch shown {
-                case .later: ShelfView(later: true) { open(Opened(id: $0.id)) }
-                case .saved: ShelfView(later: false) { open(Opened(id: $0.id)) }
-                case .newsletters: ItemList(query: Reader.Query(source: "NL"), empty: Empty.newsletters, open: { open(Opened(id: $0.id)) }, marking: true, unreadChip: true) { EmptyView() }
+                case .later: ShelfView(later: true, open: open)
+                case .saved: ShelfView(later: false, open: open)
+                case .newsletters: ItemList(query: Reader.Query(source: "NL"), empty: Empty.newsletters, open: open, marking: true, unreadChip: true) { EmptyView() }
                 case .highlights: HighlightsView(open: open) { path.append($0) }
                 case .tags: TagsView { path.append($0) }
                 case .watches: WatchesView(open: open)
@@ -81,7 +81,7 @@ struct ShelfView: View {
     @Environment(Reader.self) private var reader
     @Environment(\.theme) private var theme
     let later: Bool
-    let open: (Api.ItemOut) -> Void
+    let open: (Opened) -> Void
 
     @State private var address = ""
     @State private var busy = false
@@ -96,6 +96,9 @@ struct ShelfView: View {
             // Several can be marked read here too; "all" is what the list holds.
             marking: true
         ) {
+            if later, let length {
+                Text(length).font(.meta(12.5)).foregroundStyle(theme.mute)
+            }
             if later {
                 Field(label: "Page address", hint: "Munim fetches that one page and keeps its article. It never follows a link from it or goes round a paywall.", wrong: refused) {
                     HStack(spacing: 8) {
@@ -123,6 +126,11 @@ struct ShelfView: View {
         }
         .navigationTitle(later ? "Read later" : "Saved")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// How much there is to read in all.
+    private var length: String? {
+        reader.lists[Reader.Query(show: .later)].flatMap { $0.isEmpty ? nil : readingTotal($0.map(\.minutes)) }
     }
 
     private func save() {

@@ -1270,7 +1270,14 @@
       "get": {
         "operationId": "reader_api_list_asks",
         "summary": "List Asks",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": { "default": 50, "title": "Limit", "type": "integer" },
+            "required": false
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -1285,7 +1292,7 @@
             }
           }
         },
-        "description": "The questions asked, oldest first, as a conversation reads.",
+        "description": "The latest questions asked, oldest first, as a conversation reads. A list exactly\n`limit` long may have older ones, which a larger `limit` asks for.",
         "tags": ["reader"],
         "security": [{ "Open": [] }]
       },
@@ -1373,6 +1380,123 @@
           },
           "required": true
         },
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/digests/{kind}/{day}": {
+      "get": {
+        "operationId": "reader_api_get_digest",
+        "summary": "Get Digest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "schema": { "enum": ["daily", "weekly"], "title": "Kind", "type": "string" },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "day",
+            "schema": { "format": "date", "title": "Day", "type": "string" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/DigestOut" } }
+            }
+          }
+        },
+        "description": "One digest, of whichever day.",
+        "tags": ["reader"],
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/digests/{kind}/{day}/again": {
+      "post": {
+        "operationId": "reader_api_write_digest_again",
+        "summary": "Write Digest Again",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "schema": { "enum": ["daily", "weekly"], "title": "Kind", "type": "string" },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "day",
+            "schema": { "format": "date", "title": "Day", "type": "string" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/DigestOut" } }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Has the worker try once more to write a digest that could not be written. It asks the\nmodel again, so only the owner's own asking does this.",
+        "tags": ["reader"],
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/sources/checks": {
+      "get": {
+        "operationId": "reader_api_list_checks",
+        "summary": "List Checks",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ChecksOut" } }
+            }
+          }
+        },
+        "description": "Which sources are being looked at now.",
+        "tags": ["reader"],
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/sources/{source}/check": {
+      "post": {
+        "operationId": "reader_api_check_source",
+        "summary": "Check Source",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source",
+            "schema": { "enum": ["HN", "YT", "RSS", "NL"], "title": "Source", "type": "string" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ChecksOut" } }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Has the worker look at a source now, not at its next time. Once in five minutes each,\nso that nobody's server is asked over and over. X is not among them: it charges.",
+        "tags": ["reader"],
         "security": [{ "Open": [] }]
       }
     },
@@ -1550,6 +1674,43 @@
         "security": [{ "Open": [] }]
       }
     },
+    "/api/watches/{watch_id}/matches": {
+      "get": {
+        "operationId": "reader_api_list_matches",
+        "summary": "List Matches",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "watch_id",
+            "schema": { "title": "Watch Id", "type": "integer" },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": { "default": 20, "title": "Limit", "type": "integer" },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": { "$ref": "#/components/schemas/MatchOut" },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Everything one watch has found, newest item first, whether or not it is on. A list\nexactly `limit` long may have more.",
+        "tags": ["reader"],
+        "security": [{ "Open": [] }]
+      }
+    },
     "/api/watches/{watch_id}": {
       "patch": {
         "operationId": "reader_api_switch_watch",
@@ -1576,7 +1737,7 @@
             }
           }
         },
-        "description": "Switches a watch on or off, or on or off for X. Off, it looks at nothing and its\nmatches are not shown.",
+        "description": "Changes a watch's words, or switches it on or off, or on or off for X. Off, it looks\nat nothing and its matches are not among the latest. New words are looked for at once.",
         "tags": ["reader"],
         "requestBody": {
           "content": {
@@ -1643,6 +1804,12 @@
               "type": "string"
             },
             "required": false
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": { "default": 300, "title": "Limit", "type": "integer" },
+            "required": false
           }
         ],
         "responses": {
@@ -1659,7 +1826,7 @@
             }
           }
         },
-        "description": "What Munim fetched in the last thirty days, newest first: every run of a source, every\nsearch of X, every page saved and every call to a model. `show` narrows it to what went\nwrong, to X, or to the calls to a model.",
+        "description": "What Munim fetched in the last thirty days, newest first: every run of a source, every\nsearch of X, every page saved and every call to a model. `show` narrows it to what went\nwrong, to X, or to the calls to a model. A list exactly `limit` long may have more.",
         "tags": ["reader"],
         "security": [{ "Open": [] }]
       }
@@ -2819,10 +2986,11 @@
           "id": { "title": "Id", "type": "integer" },
           "question": { "title": "Question", "type": "string" },
           "scope": {
-            "enum": ["everything", "saved", "week", "item"],
+            "enum": ["everything", "saved", "week", "item", "tag", "feed"],
             "title": "Scope",
             "type": "string"
           },
+          "named": { "title": "Named", "type": "string" },
           "follows": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Follows" },
           "about": { "anyOf": [{ "$ref": "#/components/schemas/Cite" }, { "type": "null" }] },
           "status": {
@@ -2843,6 +3011,7 @@
           "id",
           "question",
           "scope",
+          "named",
           "follows",
           "about",
           "status",
@@ -2878,11 +3047,16 @@
         "properties": {
           "question": { "maxLength": 2000, "minLength": 1, "title": "Question", "type": "string" },
           "scope": {
-            "enum": ["everything", "saved", "week", "item"],
+            "enum": ["everything", "saved", "week", "item", "tag", "feed"],
             "title": "Scope",
             "type": "string"
           },
           "item_id": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Item Id" },
+          "tag": {
+            "anyOf": [{ "maxLength": 300, "type": "string" }, { "type": "null" }],
+            "title": "Tag"
+          },
+          "feed_id": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Feed Id" },
           "follows": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Follows" }
         },
         "required": ["question", "scope"],
@@ -2925,9 +3099,10 @@
             "type": "array"
           },
           "problem": { "title": "Problem", "type": "string" },
+          "again": { "title": "Again", "type": "boolean" },
           "written_at": { "format": "date-time", "title": "Written At", "type": "string" }
         },
-        "required": ["kind", "day", "lead", "sections", "problem", "written_at"],
+        "required": ["kind", "day", "lead", "sections", "problem", "again", "written_at"],
         "title": "DigestOut",
         "type": "object"
       },
@@ -2950,9 +3125,19 @@
         "properties": {
           "on": { "title": "On", "type": "boolean" },
           "daily": { "anyOf": [{ "$ref": "#/components/schemas/DigestOut" }, { "type": "null" }] },
-          "weekly": { "anyOf": [{ "$ref": "#/components/schemas/DigestOut" }, { "type": "null" }] }
+          "weekly": { "anyOf": [{ "$ref": "#/components/schemas/DigestOut" }, { "type": "null" }] },
+          "daily_days": {
+            "items": { "format": "date", "type": "string" },
+            "title": "Daily Days",
+            "type": "array"
+          },
+          "weekly_days": {
+            "items": { "format": "date", "type": "string" },
+            "title": "Weekly Days",
+            "type": "array"
+          }
         },
-        "required": ["on", "daily", "weekly"],
+        "required": ["on", "daily", "weekly", "daily_days", "weekly_days"],
         "title": "DigestsOut",
         "type": "object"
       },
@@ -2963,6 +3148,18 @@
         },
         "required": ["on", "time_zone"],
         "title": "DigestSwitch",
+        "type": "object"
+      },
+      "ChecksOut": {
+        "properties": {
+          "checking": {
+            "items": { "enum": ["HN", "YT", "RSS", "NL"], "type": "string" },
+            "title": "Checking",
+            "type": "array"
+          }
+        },
+        "required": ["checking"],
+        "title": "ChecksOut",
         "type": "object"
       },
       "XOut": {
@@ -3070,13 +3267,14 @@
           "on": { "title": "On", "type": "boolean" },
           "on_x": { "title": "On X", "type": "boolean" },
           "week": { "title": "Week", "type": "integer" },
+          "total": { "title": "Total", "type": "integer" },
           "last": {
             "anyOf": [{ "format": "date-time", "type": "string" }, { "type": "null" }],
             "title": "Last"
           },
           "problem": { "title": "Problem", "type": "string" }
         },
-        "required": ["id", "name", "kind", "on", "on_x", "week", "last", "problem"],
+        "required": ["id", "name", "kind", "on", "on_x", "week", "total", "last", "problem"],
         "title": "WatchOut",
         "type": "object"
       },
@@ -3109,6 +3307,10 @@
       "WatchSwitch": {
         "description": "What to change. Anything left out stays as it is.",
         "properties": {
+          "name": {
+            "anyOf": [{ "maxLength": 100, "type": "string" }, { "type": "null" }],
+            "title": "Name"
+          },
           "on": { "anyOf": [{ "type": "boolean" }, { "type": "null" }], "title": "On" },
           "on_x": { "anyOf": [{ "type": "boolean" }, { "type": "null" }], "title": "On X" }
         },
@@ -3126,9 +3328,24 @@
             "additionalProperties": { "type": "integer" },
             "title": "Sources",
             "type": "object"
-          }
+          },
+          "fresh": {
+            "additionalProperties": { "type": "integer" },
+            "title": "Fresh",
+            "type": "object"
+          },
+          "problems": { "title": "Problems", "type": "integer" }
         },
-        "required": ["stream", "later", "saved", "highlights", "watches", "sources"],
+        "required": [
+          "stream",
+          "later",
+          "saved",
+          "highlights",
+          "watches",
+          "sources",
+          "fresh",
+          "problems"
+        ],
         "title": "Counts",
         "type": "object"
       },

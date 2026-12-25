@@ -12,14 +12,22 @@ import {
   StatusDot,
   type Source,
 } from '../ui/atoms';
-import { buttonClass } from '../ui/Button';
+import { Button, buttonClass } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { Cited } from './Cited';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { EMPTY, lastChecked } from './copy';
 import { itemPlace } from './links';
 import { Left, started } from './progress';
-import { age, useCounts, useDigests, useHighlights, useItems, useWatches } from './queries';
+import {
+  age,
+  useChangeItem,
+  useCounts,
+  useDigests,
+  useHighlights,
+  useItems,
+  useWatches,
+} from './queries';
 
 const SOURCE_ORDER: Source[] = ['X', 'HN', 'YT', 'RSS', 'WEB', 'NL'];
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -75,6 +83,36 @@ function Video({ item }: { item: Item }) {
   );
 }
 
+/**
+ * Keeping an item from its row, without opening it. The buttons lie over the row's right end
+ * while it is pointed at or one of them has the keyboard, and take no room otherwise.
+ */
+function Keep({ item }: { item: Item }) {
+  const change = useChangeItem();
+  return (
+    <span className="pointer-events-none absolute inset-y-0 right-0 flex items-center gap-4 rounded-5 bg-card pr-4 pl-8 opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
+      <Button
+        aria-label={`${item.saved_at ? 'Saved' : 'Save'}: ${item.title}`}
+        aria-pressed={item.saved_at !== null}
+        onClick={() => {
+          change.mutate({ id: item.id, saved: !item.saved_at });
+        }}
+      >
+        {item.saved_at ? 'Saved' : 'Save'}
+      </Button>
+      <Button
+        aria-label={`${item.later_at ? 'In Read later' : 'Read later'}: ${item.title}`}
+        aria-pressed={item.later_at !== null}
+        onClick={() => {
+          change.mutate({ id: item.id, later: !item.later_at });
+        }}
+      >
+        {item.later_at ? 'In Read later' : 'Read later'}
+      </Button>
+    </span>
+  );
+}
+
 export function Today() {
   const highlights = useHighlights();
   const digests = useDigests();
@@ -89,10 +127,11 @@ export function Today() {
 
   // "New since yesterday": what was published in the last day, grouped by where it came from.
   const fresh = (items.data ?? []).filter((item) => now - Date.parse(item.published_at) < DAY_MS);
+  // How many of each is the server's count: a busy day has more than the list holds.
   const bySource = SOURCE_ORDER.map((source) => ({
     source,
-    rows: fresh.filter((item) => item.source === source),
-  })).filter((group) => group.rows.length > 0);
+    count: counts.data?.fresh[source] ?? 0,
+  })).filter((group) => group.count > 0);
   // What to open first: the most discussed of them, and where nobody replied, the newest.
   // Videos are shown by their stills, below.
   const newest = (a: Item, b: Item) => Date.parse(b.published_at) - Date.parse(a.published_at);
@@ -205,7 +244,7 @@ export function Today() {
           <Section label="New since yesterday" to="/stream" action="Open stream">
             {items.isPending && <LoadingRows what="new items" rows={3} />}
             {items.isError && <ErrorState what="new items" onRetry={() => void items.refetch()} />}
-            {items.isSuccess && bySource.length === 0 && (
+            {items.isSuccess && fresh.length === 0 && (
               <EmptyState compact>
                 {/* A new install has nothing at all yet, and says where things come from. */}
                 {counts.data?.stream === 0 ? (
@@ -228,33 +267,35 @@ export function Today() {
             {bySource.length > 0 && (
               // How much is new from each source, each a way into that source's stream.
               <div className="flex flex-wrap gap-x-16 gap-y-2 px-8 pb-4 text-meta">
-                {bySource.map(({ source, rows }) => (
+                {bySource.map(({ source, count }) => (
                   <Link
                     key={source}
                     to={`/stream/${source.toLowerCase()}`}
                     className="text-mute hover:text-ink"
                   >
-                    {SOURCES[source].name} {rows.length}
+                    {SOURCES[source].name} {count}
                   </Link>
                 ))}
               </div>
             )}
             {top.map((item) => (
-              <Link
-                key={item.id}
-                to={itemPlace(item.id)}
-                className="grid grid-cols-[30px_minmax(0,1fr)_auto_28px] items-baseline gap-x-8 rounded-5 px-8 py-dn-3 text-ink hover:bg-card"
-              >
-                <SourceTag src={item.source} icon={item.icon} />
-                <span className="truncate">{item.title}</span>
-                <span className="text-meta text-mute">
-                  {item.replies > 0 &&
-                    `${item.replies.toLocaleString('en-US')} ${item.replies === 1 ? 'reply' : 'replies'}`}
-                </span>
-                <span className="text-right text-meta text-mute">
-                  {age(item.published_at, now)}
-                </span>
-              </Link>
+              <div key={item.id} className="group relative">
+                <Link
+                  to={itemPlace(item.id)}
+                  className="grid grid-cols-[30px_minmax(0,1fr)_auto_28px] items-baseline gap-x-8 rounded-5 px-8 py-dn-3 text-ink group-hover:bg-card"
+                >
+                  <SourceTag src={item.source} icon={item.icon} />
+                  <span className="truncate">{item.title}</span>
+                  <span className="text-meta text-mute">
+                    {item.replies > 0 &&
+                      `${item.replies.toLocaleString('en-US')} ${item.replies === 1 ? 'reply' : 'replies'}`}
+                  </span>
+                  <span className="text-right text-meta text-mute">
+                    {age(item.published_at, now)}
+                  </span>
+                </Link>
+                <Keep item={item} />
+              </div>
             ))}
           </Section>
 

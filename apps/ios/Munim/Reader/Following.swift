@@ -159,12 +159,19 @@ func outcomeOf(source: String, found: Int, tokensIn: Int? = nil, tokensOut: Int?
 
 /// When a source was last checked, and how many sources' latest look went wrong, from the
 /// activity log (newest first): the web app's `lastChecked`, with its cases. A call to a model
-/// is not a look at a source. Nothing if nothing was checked yet.
+/// is not a look at a source, nor is a page the owner saved. Nothing if nothing was checked yet.
 func lastChecked(_ lines: [(at: Date, source: String, problem: String)]) -> (at: Date, problems: Int)? {
     var latest: [String: String] = [:]
-    for line in lines where line.source != "AI" && latest[line.source] == nil { latest[line.source] = line.problem }
-    guard let at = lines.first(where: { $0.source != "AI" })?.at else { return nil }
+    let looks = lines.filter { $0.source != "AI" && $0.source != "WEB" }
+    for line in looks where latest[line.source] == nil { latest[line.source] = line.problem }
+    guard let at = looks.first?.at else { return nil }
     return (at, latest.values.filter { !$0.isEmpty }.count)
+}
+
+/// "5 items · 1 h 22 min": how long a list takes to read. (The web app's rule and cases.)
+func readingTotal(_ minutes: [Int]) -> String {
+    let all = minutes.reduce(0, +)
+    return "\(minutes.count) \(minutes.count == 1 ? "item" : "items") · " + (all < 60 ? "\(all) min" : "\(all / 60) h \(all % 60) min")
 }
 
 /// What Today shows first of what is new: the most discussed, and where nobody replied, the

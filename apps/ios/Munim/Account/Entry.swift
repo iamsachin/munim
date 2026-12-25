@@ -193,6 +193,8 @@ struct SignInView: View {
             let session = byCode
                 ? try await $0.accountApiSignInWithCode(body: .json(.init(code: secret))).ok.body.json
                 : try await $0.accountApiSignIn(body: .json(.init(passphrase: secret))).ok.body.json
+            // Kept before the session is taken, which puts this screen away.
+            if !byCode { FaceUnlock.keep(secret) }
             self.session.took(session)
         }
     }
@@ -261,8 +263,27 @@ struct UnlockView: View {
     @State private var busy = false
     @State private var refused: Refused?
     @FocusState private var typing: Bool
+    /// "Face ID", while this iPhone can unlock with it and the owner has not chosen to type.
+    @State private var face = FaceUnlock.kept ? FaceUnlock.name : nil
 
     var body: some View {
+        if let face {
+            EntryPage(title: "Munim is locked", lead: "This session was left idle.") {
+                Button(busy ? "Unlocking…" : "Unlock with \(face)", action: recognise).buttonStyle(MunimButton()).disabled(busy)
+                Refusal(refused: refused)
+                Button("Use the passphrase") {
+                    self.face = nil
+                    refused = nil
+                }
+                .buttonStyle(MunimButton(quiet: true))
+                Button("Sign out") { Task { await session.signOut() } }.font(.sans(15, .semibold)).tint(theme.mute)
+            }
+        } else {
+            form
+        }
+    }
+
+    private var form: some View {
         EntryPage(title: "Locked", lead: "Munim locked this session after it was left idle. Enter the passphrase to carry on.") {
             Field(label: "Passphrase") {
                 SecureField("", text: $passphrase)
@@ -279,6 +300,19 @@ struct UnlockView: View {
         }
     }
 
+    private func recognise() {
+        guard !busy else { return }
+        busy = true
+        Task {
+            let kept = await FaceUnlock.read()
+            busy = false
+            // Not recognised, or cancelled: iOS has said so, and both ways in are still here.
+            guard let kept else { return }
+            passphrase = kept
+            unlock()
+        }
+    }
+
     private func unlock() {
         guard !busy, let api = session.api else { return }
         guard !passphrase.isEmpty else {
@@ -289,9 +323,17 @@ struct UnlockView: View {
         refused = nil
         Task {
             do {
-                session.took(try await api.accountApiUnlock(body: .json(.init(passphrase: passphrase))).ok.body.json)
+                let opened = try await api.accountApiUnlock(body: .json(.init(passphrase: passphrase))).ok.body.json
+                if face == nil { FaceUnlock.keep(passphrase) }
+                session.took(opened)
             } catch {
                 refused = refusal(error) ?? Refused(status: 0, detail: reason(error))
+                // What was kept is the passphrase no more: it was changed elsewhere.
+                if refused?.status == 403, face != nil {
+                    FaceUnlock.clear()
+                    face = nil
+                    refused = Refused(status: 0, detail: "The passphrase has changed. Type the new one.")
+                }
                 if refused?.status == 401 { session.refused(error) }
                 passphrase = ""
             }

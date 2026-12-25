@@ -88,17 +88,19 @@ def due(now: datetime) -> list[tuple[str, date]]:
     return [(k, today) for k in kinds if not done.filter(kind=k).exists()]
 
 
-def chosen(kind: str, now: datetime) -> list[Item]:
+def chosen(digest: Digest) -> list[Item]:
     """The newest items since the last digest of this kind, or of the day or week past if that
-    one is missing or old."""
+    one is missing or old, up to when this one was due: one tried again days later is still
+    about its own day."""
+    kind, now = digest.kind, digest.written_at
     span = timedelta(days=DAYS[Digest.Kind(kind)])
     # The last one that was written: a day with none does not move where the next begins.
-    last = Digest.objects.filter(kind=kind).exclude(lead="").first()
+    last = Digest.objects.filter(kind=kind, day__lt=digest.day).exclude(lead="").first()
     since = last.written_at if last and last.written_at > now - 2 * span else now - span
     # X's content is never sent to an AI provider (CLAUDE.md, Sources).
     items = Item.objects.exclude(source__in=KEPT_FROM_AI).select_related("feed")
     return list(
-        items.filter(published_at__gte=since).order_by("-published_at")[
+        items.filter(published_at__gte=since, published_at__lte=now).order_by("-published_at")[
             : MOST_ITEMS[Digest.Kind(kind)]
         ]
     )
@@ -166,12 +168,25 @@ def write_due() -> None:
     now = timezone.now()
     for kind, day in due(now):
         digest = Digest.objects.filter(kind=kind, day=day).first() or Digest(kind=kind, day=day)
-        digest.problem, digest.written_at = "", now
-        items = chosen(kind, now)
-        try:
-            if not items:
-                raise Unwritten(NOTHING_NEW)
-            digest.lead, digest.sections = _written(items)
-        except (Unwritten, providers.Failed) as problem:
-            digest.problem = str(problem)
-        digest.save()
+        digest.written_at = now
+        _write(digest)
+
+
+def _write(digest: Digest) -> None:
+    digest.problem = ""
+    items = chosen(digest)
+    try:
+        if not items:
+            raise Unwritten(NOTHING_NEW)
+        digest.lead, digest.sections = _written(items)
+    except (Unwritten, providers.Failed) as problem:
+        digest.problem = str(problem)
+    digest.save()
+
+
+def write_again(digest_id: int) -> None:
+    """When the owner asks for one that could not be written: tries it once more. One written
+    since, or that nobody asked for, is left alone."""
+    digest = Digest.objects.filter(pk=digest_id, lead="", problem="").first()
+    if digest is not None:
+        _write(digest)

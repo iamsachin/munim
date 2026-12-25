@@ -2365,7 +2365,7 @@ test('command palette: filter, move with arrows, run with Enter, or ask what was
   const options = page.getByRole('option');
 
   await field.fill('saved');
-  await expect(options).toHaveText(['Go to Savedg v', 'Ask: saved']);
+  await expect(options).toHaveText(['Go to Savedg v', 'Search: saved', 'Ask: saved']);
   await field.press('Enter');
   await expect(page).toHaveURL(/\/saved$/);
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -2379,8 +2379,13 @@ test('command palette: filter, move with arrows, run with Enter, or ask what was
   await expect(options.last()).toHaveAttribute('aria-selected', 'true');
   await expect(options.last()).toHaveText('Ask: go to');
 
+  // What was typed is searched for, which is free, before it is asked, which is not.
   await field.fill('What changed in sync this week?');
-  await expect(options).toHaveCount(1);
+  await expect(options).toHaveText([
+    'Search: What changed in sync this week?',
+    'Ask: What changed in sync this week?',
+  ]);
+  await field.press('ArrowDown');
   await field.press('Enter');
   await expect(page).toHaveURL(/\/ask$/);
   await expect(
@@ -2872,7 +2877,16 @@ test('today: a new install says where things come from', async ({ page }) => {
   );
   await page.route('**/api/counts', (route) =>
     route.fulfill({
-      json: { stream: 0, later: 0, saved: 0, highlights: 0, watches: 0, sources: {} },
+      json: {
+        stream: 0,
+        later: 0,
+        saved: 0,
+        highlights: 0,
+        watches: 0,
+        sources: {},
+        fresh: {},
+        problems: 0,
+      },
     }),
   );
   await page.goto('/today');
@@ -3087,9 +3101,10 @@ test('links: the menu in the light theme, after a page is saved', async ({ page 
 test('today: what is new can be opened from it, the most discussed first', async ({ page }) => {
   await open(page, '/today');
   const main = page.getByRole('main');
-  // When a source was last checked, and that two last went wrong: the way to the activity log.
+  // When a source was last checked, and that one last went wrong: the way to the activity log.
+  // The page that was refused since is no source's trouble.
   const checked = main.getByRole('link', { name: /^Last checked/ });
-  await expect(checked).toHaveText('Last checked 6m ago · 2 sources have a problem');
+  await expect(checked).toHaveText('Last checked 6m ago · 1 source has a problem');
   await expect(checked).toHaveAttribute('href', '/activity');
 
   // The digest names what it drew on, each item once, to open from here.
@@ -3711,4 +3726,205 @@ test('reading flow: what is begun ends Today, and an article ends with what is n
   await expect(end).toContainText('Finished');
   await expect(end.getByRole('link')).toBeVisible();
   await expect(page).toHaveScreenshot('rss-ending-dark.png');
+});
+
+test('today: an item is kept from its row, without opening it', async ({ page }) => {
+  await open(page, '/today');
+  const row = page.getByRole('main').locator('.group', { hasText: 'Rate limits changed again' });
+  const later = row.getByRole('button', { name: /^Read later: / });
+  await expect(row.locator(':scope > span')).toHaveCSS('opacity', '0');
+  await row.hover();
+  await expect(row.locator(':scope > span')).toHaveCSS('opacity', '1');
+  await expect(page).toHaveScreenshot('today-keep-dark.png');
+  await later.click();
+  await expect(row.getByRole('button', { name: /^In Read later: / })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Read later 6/ })).toBeVisible();
+  await expect(page).toHaveURL(/\/today$/);
+  // By the keyboard too: the buttons show when one of them has it.
+  await page.mouse.move(0, 0);
+  await row.getByRole('button', { name: /^Saved?: / }).focus();
+  await expect(row.locator(':scope > span')).toHaveCSS('opacity', '1');
+  expect(await axeFailures(page)).toEqual([]);
+});
+
+test('stream: an item that was read is put back as unread, by its button or by u', async ({
+  page,
+}) => {
+  await open(page, '/stream');
+  const row = rows(page).filter({ hasText: 'What finally got you to move your feeds' });
+  const unread = page.getByRole('button', { name: 'Mark as unread' });
+  // The first row is shown but was not opened, so it is unread still.
+  await expect(unread).toHaveCount(0);
+  await row.getByRole('button').first().click();
+  await unread.click();
+  await expect(unread).toHaveCount(0);
+  await row.getByRole('button').first().click();
+  await expect(unread).toBeVisible();
+  await page.keyboard.press('u');
+  await expect(unread).toHaveCount(0);
+});
+
+test('lists: Read later, Saved, RSS and a tag say where they stop', async ({ page }) => {
+  const server = await open(page, '/saved');
+  const items = FAKE_ITEMS.at(-1);
+  server.hasOlder(230);
+  server.keepsOlder();
+  for (const path of ['/later', '/saved', '/tags/old', `/rss?feed=${String(items?.feed ?? 1)}`]) {
+    await page.goto(path);
+    const older = page.getByRole('button', { name: 'Show older' });
+    await expect(page.getByText('Showing the newest 200')).toBeAttached();
+    await older.click();
+    await expect(older).toHaveCount(0);
+  }
+});
+
+test('rss: s saves and l puts an article on Read later', async ({ page }) => {
+  await open(page, '/rss');
+  await page.keyboard.press('s');
+  await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
+  await page.keyboard.press('l');
+  await expect(page.getByRole('button', { name: 'In Read later', exact: true })).toBeVisible();
+});
+
+for (const theme of ['Dark', 'Light']) {
+  test(`digest: an earlier one is opened, and one that failed is tried again (${theme})`, async ({
+    page,
+  }) => {
+    const server = await open(page, '/digest', theme);
+    // One digest is no choice: nothing is offered.
+    const days = page.getByRole('group', { name: 'Earlier digests' });
+    await expect(days).toHaveCount(0);
+    server.hasEarlierDigests();
+    await page.reload();
+    await expect(days.getByRole('button')).toHaveCount(8);
+    await days.getByRole('button', { name: 'Show older' }).click();
+    await expect(days.getByRole('button')).toHaveCount(10);
+    await days.getByRole('button').nth(1).click();
+    await expect(page.getByText('What came in 1 days ago.')).toBeVisible();
+    await days.getByRole('button').nth(2).click();
+    await expect(page.getByText('The model did not answer.')).toBeVisible();
+    await expect(page).toHaveScreenshot(`digest-failed-${theme.toLowerCase()}.png`);
+    expect(await axeFailures(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByText('Writing it now.')).toBeVisible();
+    await page.clock.runFor(3500);
+    await expect(page.getByText('Written on the second try.')).toBeVisible();
+  });
+}
+
+test('watches: a watch opens to all it found, and its words are changed', async ({ page }) => {
+  await open(page, '/watches');
+  await page.getByRole('link', { name: 'local-first', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('local-first');
+  await expect(page.getByText('Topic · 5 this week · 15 in all')).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Matches' }).getByRole('row')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Edit watch' }).click();
+  const field = page.getByRole('textbox', { name: 'Watch for' });
+  await expect(field).toBeFocused();
+  await expect(page).toHaveScreenshot('watch-edit-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+  await field.fill('');
+  await page.getByRole('button', { name: 'Save watch' }).click();
+  await expect(page.getByText('Type what to watch for')).toBeVisible();
+  await field.fill('kiln');
+  await page.getByRole('button', { name: 'Save watch' }).click();
+  await expect(page.getByText('There is already a watch for that.')).toBeVisible();
+  await field.fill('offline-first');
+  await page.getByRole('button', { name: 'Save watch' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('offline-first');
+  // What it had found is still there.
+  await expect(page.getByRole('table', { name: 'Matches' }).getByRole('row')).toHaveCount(1);
+  await page.goto('/watches/999');
+  await expect(page.getByText('This watch has been removed.')).toBeVisible();
+});
+
+test('ask: a question is asked of one tag or one feed, and says which', async ({ page }) => {
+  const server = await open(page, '/ask');
+  server.hasTags(3, ['design', 'ops']);
+  await page.reload();
+  await page.getByRole('button', { name: 'Tag', exact: true }).click();
+  const tags = page.getByRole('group', { name: 'Which tag' });
+  await expect(tags.getByRole('button', { name: 'design' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await tags.getByRole('button', { name: 'ops' }).click();
+  await expect(page).toHaveScreenshot('ask-tag-dark.png');
+  await page.getByRole('group', { name: 'What this box does' }).getByText('Ask').click();
+  await expect(page.getByText('in ops')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Ask', exact: true }).fill('What is new?');
+  await page.keyboard.press('Enter');
+  const talk = page.getByRole('region', { name: 'Conversation' });
+  await expect(talk.getByText('From the tag ops')).toBeVisible();
+  await page.getByRole('button', { name: 'Feed', exact: true }).click();
+  await page
+    .getByRole('group', { name: 'Which feed' })
+    .getByRole('button', { name: 'Plain Crypto' })
+    .click();
+  await page.getByRole('textbox', { name: 'Ask', exact: true }).fill('And here?');
+  await page.keyboard.press('Enter');
+  await expect(talk.getByText('From Plain Crypto')).toBeVisible();
+});
+
+test('command palette: a tag, a feed and Activity are reached by name', async ({ page }) => {
+  const server = await open(page, '/today');
+  server.hasTags(3, ['ops']);
+  await page.reload();
+  for (const [typed, option, address] of [
+    ['ops', 'Go to tag: ops', /\/tags\/ops$/],
+    ['wire notes', 'Go to feed: Wire Notes', /\/rss\?feed=5$/],
+    ['activity', 'Go to Activity', /\/activity$/],
+  ] as const) {
+    await page.getByRole('button', { name: /^Commands/ }).click();
+    await page.getByRole('combobox').fill(typed);
+    await expect(page.getByRole('option').first()).toHaveText(option);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(address);
+  }
+});
+
+test('connections: a source is checked now, once in five minutes', async ({ page }) => {
+  await open(page, '/connections');
+  const check = page.getByRole('button', { name: 'Check now: Hacker News' });
+  await check.click();
+  await expect(check).toBeDisabled();
+  await expect(page.getByText('Checking', { exact: true })).toBeVisible();
+  // The clock is fixed, so the next look is brought on by hand.
+  await page.clock.runFor(2500);
+  await expect(check).toBeEnabled();
+  await check.click();
+  await expect(page.getByText(/It can be checked again in 5 min/)).toBeVisible();
+});
+
+test('activity: the log says where it stops, and shows older lines', async ({ page }) => {
+  const server = await open(page, '/activity');
+  server.hasLongLog(310);
+  await page.reload();
+  await expect(page.getByText('Showing the newest 300 lines')).toBeAttached();
+  await page.getByRole('button', { name: 'Show older' }).click();
+  await expect(page.getByRole('row')).toHaveCount(321);
+});
+
+test('settings: every other device is signed out at once, after a question', async ({ page }) => {
+  await open(page, '/settings');
+  await page.getByRole('button', { name: 'Sign out all other devices' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading')).toHaveText('Sign out the other 2 devices?');
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await dialog.getByRole('button', { name: 'Sign out all other devices' }).click();
+  await expect(page.getByText('Safari on iPhone')).toHaveCount(0);
+  await expect(page.getByText('Firefox on Linux')).toHaveCount(0);
+  await expect(page.getByText('Chrome on macOS')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign out all other devices' })).toHaveCount(0);
+});
+
+test('sidebar: Settings says when a source has a problem', async ({ page }) => {
+  const server = await open(page, '/today');
+  server.hasProblems(1);
+  await page.reload();
+  await expect(page.locator('summary', { hasText: 'Settings' })).toContainText(
+    '1 source has a problem',
+  );
+  await expect(page).toHaveScreenshot('sidebar-problem-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
 });

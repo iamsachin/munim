@@ -1,8 +1,9 @@
 """The reader's API: feeds, and the items in the stream."""
 
+import math
 import re
 import secrets
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Annotated, Any, Literal
 from urllib.parse import urlencode, urlsplit
 from zoneinfo import available_timezones
@@ -15,6 +16,7 @@ from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import Field, Router, Schema, Status
+from procrastinate.contrib.django.models import ProcrastinateJob
 from procrastinate.exceptions import AlreadyEnqueued
 
 from account.auth import Open
@@ -25,6 +27,7 @@ from reader import (
     ask,
     blocks,
     code,
+    digest,
     feeds,
     icons,
     images,
@@ -471,6 +474,10 @@ class Counts(Schema):
     watches: int
     # Items per source, for every source, including those with none.
     sources: dict[str, int]
+    # The same, of what was published in the last day.
+    fresh: dict[str, int]
+    # How many sources' latest look went wrong.
+    problems: int
 
 
 def _thumb(item: Item) -> str | None:
@@ -1361,11 +1368,17 @@ def disconnect_youtube(request: HttpRequest) -> YouTubeOut:
     return _youtube(request)
 
 
+AskScope = Literal["everything", "saved", "week", "item", "tag", "feed"]
+
+
 class AskIn(Schema):
     question: str = Field(min_length=1, max_length=2000)
-    scope: Literal["everything", "saved", "week", "item"]
+    scope: AskScope
     # The item asked about, when the scope is one item.
     item_id: int | None = None
+    # The tag's name, or the feed's number, when the scope is one of those.
+    tag: str | None = Field(default=None, max_length=300)
+    feed_id: int | None = None
     # The earlier question this one follows up. It is then asked of what that one was.
     follows: int | None = None
 
@@ -1392,7 +1405,9 @@ class AskOut(Schema):
 
     id: int
     question: str
-    scope: Literal["everything", "saved", "week", "item"]
+    scope: AskScope
+    # The tag or feed it was asked of, by name, when the scope is one.
+    named: str
     # The earlier question it follows up, if it is a follow-up.
     follows: int | None
     # The one item it was asked about, as that item is now. Null if it was asked of more than
@@ -1417,6 +1432,7 @@ def _ask(asked: Ask, kept: set[int]) -> AskOut:
             "id": asked.pk,
             "question": asked.question,
             "scope": asked.scope,
+            "named": asked.named,
             "follows": asked.follows_id,
             "about": {**ask.told(asked.item), "item_id": asked.item.pk} if asked.item else None,
             "status": status,
@@ -1434,14 +1450,16 @@ def _asks(asked: list[Ask]) -> list[AskOut]:
     return [_ask(one, kept) for one in asked]
 
 
-# shortcut: the last fifty questions; page through them if anyone wants older ones back.
+# How many questions a list has unless more are asked for.
 MOST_ASKS = 50
 
 
 @router.get("/asks", response=list[AskOut])
-def list_asks(request: HttpRequest) -> list[AskOut]:
-    """The questions asked, oldest first, as a conversation reads."""
-    latest = list(Ask.objects.select_related("item__feed").order_by("-asked_at", "-id")[:MOST_ASKS])
+def list_asks(request: HttpRequest, limit: int = MOST_ASKS) -> list[AskOut]:
+    """The latest questions asked, oldest first, as a conversation reads. A list exactly
+    `limit` long may have older ones, which a larger `limit` asks for."""
+    newest = Ask.objects.select_related("item__feed").order_by("-asked_at", "-id")
+    latest = list(newest[: max(1, min(limit, MOST_ITEMS))])
     return _asks(latest[::-1])
 
 
@@ -1461,13 +1479,24 @@ def ask_question(request: HttpRequest, body: AskIn) -> Status[AskOut]:
     wanted = body.item_id if body.scope == "item" else None
     item = Item.objects.filter(pk=wanted).first() if wanted is not None else None
     scope: str = body.scope
+    wanted_feed = body.feed_id if scope == "feed" else None
+    feed = Feed.objects.filter(pk=wanted_feed).first() if wanted_feed is not None else None
+    named = (body.tag or "") if scope == "tag" else feed.title if feed else ""
     earlier = Ask.objects.filter(pk=body.follows).first() if body.follows is not None else None
     if earlier is not None:
         scope, item = earlier.scope, earlier.item
+        named, feed = earlier.named, earlier.feed
     elif item is not None:
         # The questions about one item are one conversation: each carries on from the last.
         earlier = Ask.objects.filter(item=item).order_by("-asked_at", "-id").first()
-    asked = Ask(question=body.question.strip(), scope=scope, item=item, follows=earlier)
+    asked = Ask(
+        question=body.question.strip(),
+        scope=scope,
+        item=item,
+        named=named,
+        feed=feed,
+        follows=earlier,
+    )
     asked.problem = ask.refusal(asked)
     if asked.problem:
         asked.answered_at = timezone.now()
@@ -1504,8 +1533,10 @@ class DigestOut(Schema):
     day: date
     lead: str
     sections: list[DigestSection]
-    # Why nothing was written that day, or empty.
+    # Why nothing was written that day, or empty. With no lead either, it is being written.
     problem: str
+    # Whether trying again could help: not where there was simply nothing to write about.
+    again: bool
     written_at: datetime
 
 
@@ -1515,6 +1546,9 @@ class DigestsOut(Schema):
     on: bool
     daily: DigestOut | None
     weekly: DigestOut | None
+    # The days there is a digest for, newest first, the latest included.
+    daily_days: list[date]
+    weekly_days: list[date]
 
 
 class DigestSwitch(Schema):
@@ -1550,55 +1584,50 @@ def _card(item: Item) -> dict[str, Any]:
     }
 
 
-def _digests() -> DigestsOut:
-    latest = {
-        kind: Digest.objects.filter(kind=kind).first()
-        for kind in (Digest.Kind.DAILY, Digest.Kind.WEEKLY)
-    }
-    named = {
-        cite["item"]
-        for one in latest.values()
-        if one
-        for section in one.sections
-        for cite in section["cites"]
-    }
+def _told_digest(one: Digest | None) -> DigestOut | None:
+    if one is None:
+        return None
+    named = {cite["item"] for section in one.sections for cite in section["cites"]}
     kept = {
         item.pk: _card(item)
         for item in Item.objects.filter(pk__in=named).defer("comments", "search", "folded")
     }
+    sections = [
+        {
+            **section,
+            "cites": [
+                {
+                    **cite,
+                    "item_id": cite["item"] if cite["item"] in kept else None,
+                    **kept.get(cite["item"], {}),
+                }
+                for cite in section["cites"]
+            ],
+        }
+        for section in one.sections
+    ]
+    return DigestOut.model_validate(
+        {
+            "kind": one.kind,
+            "day": one.day,
+            "lead": one.lead,
+            "sections": sections,
+            "problem": one.problem,
+            "again": one.problem not in ("", digest.NOTHING_NEW),
+            "written_at": one.written_at,
+        }
+    )
 
-    def told(one: Digest | None) -> DigestOut | None:
-        if one is None:
-            return None
-        sections = [
-            {
-                **section,
-                "cites": [
-                    {
-                        **cite,
-                        "item_id": cite["item"] if cite["item"] in kept else None,
-                        **kept.get(cite["item"], {}),
-                    }
-                    for cite in section["cites"]
-                ],
-            }
-            for section in one.sections
-        ]
-        return DigestOut.model_validate(
-            {
-                "kind": one.kind,
-                "day": one.day,
-                "lead": one.lead,
-                "sections": sections,
-                "problem": one.problem,
-                "written_at": one.written_at,
-            }
-        )
 
+def _digests() -> DigestsOut:
+    daily = Digest.objects.filter(kind=Digest.Kind.DAILY)
+    weekly = Digest.objects.filter(kind=Digest.Kind.WEEKLY)
     return DigestsOut(
         on=Preferences.load().digest_on,
-        daily=told(latest[Digest.Kind.DAILY]),
-        weekly=told(latest[Digest.Kind.WEEKLY]),
+        daily=_told_digest(daily.first()),
+        weekly=_told_digest(weekly.first()),
+        daily_days=list(daily.values_list("day", flat=True)),
+        weekly_days=list(weekly.values_list("day", flat=True)),
     )
 
 
@@ -1629,6 +1658,31 @@ def switch_digests(request: HttpRequest, body: DigestSwitch) -> Status[DigestsOu
     return Status(200, _digests())
 
 
+DigestKind = Literal["daily", "weekly"]
+
+
+@router.get("/digests/{kind}/{day}", response=DigestOut)
+def get_digest(request: HttpRequest, kind: DigestKind, day: date) -> DigestOut | None:
+    """One digest, of whichever day."""
+    return _told_digest(get_object_or_404(Digest, kind=kind, day=day))
+
+
+@router.post("/digests/{kind}/{day}/again", response={200: DigestOut, 409: Error})
+def write_digest_again(
+    request: HttpRequest, kind: DigestKind, day: date
+) -> Status[DigestOut | None] | Status[Error]:
+    """Has the worker try once more to write a digest that could not be written. It asks the
+    model again, so only the owner's own asking does this."""
+    one = get_object_or_404(Digest, kind=kind, day=day)
+    # Changed only if it is still so: pressed twice, the model is asked once.
+    failed = Digest.objects.filter(pk=one.pk, lead="")
+    if not failed.exclude(problem__in=("", digest.NOTHING_NEW)).update(problem=""):
+        return Status(409, Error(detail="There is nothing to try again for that digest."))
+    tasks.write_digest.defer(digest_id=one.pk)
+    one.problem = ""
+    return Status(200, _told_digest(one))
+
+
 class WatchIn(Schema):
     name: str = Field(min_length=1, max_length=100)
     kind: Literal["keyword", "person", "topic"]
@@ -1637,6 +1691,8 @@ class WatchIn(Schema):
 class WatchSwitch(Schema):
     """What to change. Anything left out stays as it is."""
 
+    # Its new words. What it has found so far stays.
+    name: str | None = Field(default=None, max_length=100)
     on: bool | None = None
     # Whether X is searched for it too. A keyword or a person only.
     on_x: bool | None = None
@@ -1649,8 +1705,9 @@ class WatchOut(Schema):
     on: bool
     # Whether X is searched for it too, once a day, which the owner pays X for.
     on_x: bool
-    # How many items matched it this week, and when the latest of them was published.
+    # How many items matched it this week and in all, and when the latest was published.
     week: int
+    total: int
     last: datetime | None
     # Why a topic could not be judged the last time, or empty.
     problem: str
@@ -1682,9 +1739,26 @@ def _this_week() -> QuerySet[Match]:
     return Match.objects.filter(item__published_at__gte=timezone.now() - watches.WEEK)
 
 
+def _match(m: Match) -> MatchOut:
+    return MatchOut(
+        watch=m.watch.name,
+        judged=m.judged,
+        item_id=m.item.pk,
+        source=m.item.source,  # type: ignore[arg-type]
+        title=m.item.title,
+        icon=icons.address_of(m.item),
+        published_at=m.item.published_at,
+    )
+
+
 def _watches() -> WatchesOut:
     week = dict(_this_week().values_list("watch").annotate(n=Count("id")))
-    last = dict(Match.objects.values_list("watch").annotate(at=Max("item__published_at")))
+    found = {
+        watch: (total, last)
+        for watch, total, last in Match.objects.values_list("watch").annotate(
+            n=Count("id"), at=Max("item__published_at")
+        )
+    }
     latest = (
         Match.objects.filter(watch__on=True)
         .select_related("watch", "item__feed")
@@ -1699,23 +1773,13 @@ def _watches() -> WatchesOut:
                 on=w.on,
                 on_x=w.on_x,
                 week=week.get(w.pk, 0),
-                last=last.get(w.pk),
+                total=found.get(w.pk, (0, None))[0],
+                last=found.get(w.pk, (0, None))[1],
                 problem=w.problem,
             )
             for w in Watch.objects.all()
         ],
-        matches=[
-            MatchOut(
-                watch=m.watch.name,
-                judged=m.judged,
-                item_id=m.item.pk,
-                source=m.item.source,  # type: ignore[arg-type]
-                title=m.item.title,
-                icon=icons.address_of(m.item),
-                published_at=m.item.published_at,
-            )
-            for m in latest
-        ],
+        matches=[_match(m) for m in latest],
     )
 
 
@@ -1738,6 +1802,52 @@ def _look(watch: Watch) -> None:
         watches.check(watch)
         return
     _look_now()
+
+
+class ChecksOut(Schema):
+    # The sources being looked at now, or about to be.
+    checking: list[Literal["HN", "YT", "RSS", "NL"]]
+
+
+# How often the owner may have a source looked at ahead of its time.
+CHECK_EVERY = timedelta(minutes=5)
+
+
+def _checks() -> ChecksOut:
+    names = {task.name: source for source, task in tasks.CHECKS.items()}
+    running = ProcrastinateJob.objects.filter(task_name__in=names, status__in=("todo", "doing"))
+    found = {names[name] for name in running.values_list("task_name", flat=True)}
+    return ChecksOut(checking=sorted(found))  # type: ignore[arg-type]
+
+
+@router.get("/sources/checks", response=ChecksOut)
+def list_checks(request: HttpRequest) -> ChecksOut:
+    """Which sources are being looked at now."""
+    return _checks()
+
+
+@router.post("/sources/{source}/check", response={200: ChecksOut, 429: Error})
+def check_source(
+    request: HttpRequest, source: Literal["HN", "YT", "RSS", "NL"]
+) -> Status[ChecksOut] | Status[Error]:
+    """Has the worker look at a source now, not at its next time. Once in five minutes each,
+    so that nobody's server is asked over and over. X is not among them: it charges."""
+    now = timezone.now()
+    row, _ = Connection.objects.get_or_create(source=source)
+    # Claimed in one step, so that two presses at once are one check.
+    due = Q(asked_at__isnull=True) | Q(asked_at__lte=now - CHECK_EVERY)
+    if not Connection.objects.filter(due, source=source).update(asked_at=now):
+        left = (row.asked_at or now) + CHECK_EVERY - now
+        minutes = max(1, math.ceil(left.total_seconds() / 60))
+        said = f"Checked a moment ago. It can be checked again in {minutes} min."
+        return Status(429, Error(detail=said))
+    try:
+        with transaction.atomic():
+            # The periodic decorator hides the task's arguments from the type checker.
+            tasks.CHECKS[Source(source)].defer(timestamp=0)  # type: ignore[call-arg]
+    except AlreadyEnqueued:
+        pass
+    return Status(200, _checks())
 
 
 class XOut(Schema):
@@ -1872,14 +1982,33 @@ def list_watches(request: HttpRequest) -> WatchesOut:
     return _watches()
 
 
+@router.get("/watches/{watch_id}/matches", response=list[MatchOut])
+def list_matches(request: HttpRequest, watch_id: int, limit: int = MOST_MATCHES) -> list[MatchOut]:
+    """Everything one watch has found, newest item first, whether or not it is on. A list
+    exactly `limit` long may have more."""
+    watch = get_object_or_404(Watch, pk=watch_id)
+    found = (
+        watch.matches.select_related("watch", "item__feed")
+        .defer("item__comments", "item__search", "item__body", "item__blocks", "item__said")
+        .order_by("-item__published_at", "-id")
+    )
+    return [_match(m) for m in found[: max(1, min(limit, MOST_ITEMS))]]
+
+
+def _unusable(name: str, others: QuerySet[Watch]) -> Status[Error] | None:
+    if not name:
+        return Status(422, Error(detail="A watch needs a keyword, a person or a topic."))
+    if others.filter(name__iexact=name).exists():
+        return Status(422, Error(detail="There is already a watch for that."))
+    return None
+
+
 @router.post("/watches", response={201: WatchesOut, 422: Error})
 def add_watch(request: HttpRequest, body: WatchIn) -> Status[WatchesOut] | Status[Error]:
     """Adds a watch, which looks back over the past week at once."""
     name = body.name.replace("\x00", "").strip()
-    if not name:
-        return Status(422, Error(detail="A watch needs a keyword, a person or a topic."))
-    if Watch.objects.filter(name__iexact=name).exists():
-        return Status(422, Error(detail="There is already a watch for that."))
+    if wrong := _unusable(name, Watch.objects.all()):
+        return wrong
     _look(Watch.objects.create(name=name, kind=body.kind))
     return Status(201, _watches())
 
@@ -1888,17 +2017,25 @@ def add_watch(request: HttpRequest, body: WatchIn) -> Status[WatchesOut] | Statu
 def switch_watch(
     request: HttpRequest, watch_id: int, body: WatchSwitch
 ) -> Status[WatchesOut] | Status[Error]:
-    """Switches a watch on or off, or on or off for X. Off, it looks at nothing and its
-    matches are not shown."""
+    """Changes a watch's words, or switches it on or off, or on or off for X. Off, it looks
+    at nothing and its matches are not among the latest. New words are looked for at once."""
     watch = get_object_or_404(Watch, pk=watch_id)
     if body.on_x and watch.kind == Watch.Kind.TOPIC:
         return Status(422, Error(detail="A topic is not looked for on X."))
+    renamed = False
+    if body.name is not None:
+        name = body.name.replace("\x00", "").strip()
+        if wrong := _unusable(name, Watch.objects.exclude(pk=watch.pk)):
+            return wrong
+        renamed = name != watch.name
+        if renamed:
+            watches.rename(watch, name)
     if body.on is not None:
         watch.on = body.on
     if body.on_x is not None:
         watch.on_x = body.on_x
     watch.save(update_fields=["on", "on_x"])
-    if watch.on and body.on:
+    if watch.on and (body.on or renamed):
         _look(watch)
     if watch.on and watch.on_x and (body.on or body.on_x):
         _look_now()
@@ -1916,6 +2053,10 @@ def remove_watch(request: HttpRequest, watch_id: int) -> WatchesOut:
 def counts(request: HttpRequest) -> Counts:
     """The numbers beside the sidebar's rows."""
     by_source = dict(Item.objects.values_list("source").annotate(n=Count("id")))
+    day = Item.objects.filter(published_at__gte=timezone.now() - timedelta(days=1))
+    fresh = dict(day.values_list("source").annotate(n=Count("id")))
+    # The latest look at each source. A page the owner saved is not one.
+    looks = Activity.objects.exclude(source=Source.WEB).order_by("source", "-at")
     return Counts(
         stream=Item.objects.count(),
         later=Item.objects.filter(later_at__isnull=False).count(),
@@ -1923,6 +2064,8 @@ def counts(request: HttpRequest) -> Counts:
         highlights=Highlight.objects.count(),
         watches=_this_week().filter(watch__on=True).count(),
         sources={code: by_source.get(code, 0) for code in Source.values},
+        fresh={code: fresh.get(code, 0) for code in Source.values},
+        problems=sum(bool(look.problem) for look in looks.distinct("source")),
     )
 
 
@@ -1944,17 +2087,22 @@ class ActivityOut(Schema):
     cost: float | None = None
 
 
-# As many lines as a screen is given at once: about a day of an install with everything on.
+# As many lines as a screen is given unless it asks for more: about a day of an install with
+# everything on. The most is more than thirty days of one.
 ACTIVITY_LINES = 300
+MOST_LINES = 20_000
 
 
 @router.get("/activity", response=list[ActivityOut])
 def list_activity(
-    request: HttpRequest, show: Literal["all", "problems", "x", "ai"] = "all"
+    request: HttpRequest,
+    show: Literal["all", "problems", "x", "ai"] = "all",
+    limit: int = ACTIVITY_LINES,
 ) -> list[ActivityOut]:
     """What Munim fetched in the last thirty days, newest first: every run of a source, every
     search of X, every page saved and every call to a model. `show` narrows it to what went
-    wrong, to X, or to the calls to a model."""
+    wrong, to X, or to the calls to a model. A list exactly `limit` long may have more."""
+    limit = max(1, min(limit, MOST_LINES))
     since = timezone.now() - activity.KEEP
     lines: list[ActivityOut] = []
     if show != "ai":
@@ -1974,7 +2122,7 @@ def list_activity(
                     "problem": r.problem,
                 }
             )
-            for r in runs[:ACTIVITY_LINES]
+            for r in runs[:limit]
         ]
     if show in ("all", "ai"):
         lines += [
@@ -1988,6 +2136,6 @@ def list_activity(
                 tokens_out=call.tokens_out,
                 cost=None if call.cost is None else float(call.cost),
             )
-            for call in Usage.objects.filter(at__gte=since).order_by("-at")[:ACTIVITY_LINES]
+            for call in Usage.objects.filter(at__gte=since).order_by("-at")[:limit]
         ]
-    return sorted(lines, key=lambda line: line.at, reverse=True)[:ACTIVITY_LINES]
+    return sorted(lines, key=lambda line: line.at, reverse=True)[:limit]

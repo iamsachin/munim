@@ -320,6 +320,8 @@ import UIKit
         #expect(lastChecked([(at(10), "AI", "")]) == nil)
         let checked = lastChecked([
             (at(10), "AI", ""),
+            // Nor is a page the owner saved, and one that was refused is no source's trouble.
+            (at(8), "WEB", "That page has no article in it."),
             (at(6), "RSS", "The Slow Server: The address answers 404."),
             (at(6), "HN", ""),
             // An earlier look that went wrong, since put right, is not a problem now.
@@ -329,6 +331,20 @@ import UIKit
         ])
         #expect(checked?.at == at(6))
         #expect(checked?.problems == 2)
+    }
+
+    @Test func aReadingTotalSwitchesToHoursAtSixtyMinutes() {
+        #expect(readingTotal([9, 42, 14, 6, 11]) == "5 items · 1 h 22 min")
+        #expect(readingTotal([9, 14, 11]) == "3 items · 34 min")
+        #expect(readingTotal([60]) == "1 item · 1 h 0 min")
+    }
+
+    @Test func anOpenItemLeadsToTheOnesBesideItInItsList() {
+        let opened = Opened(id: 5, search: "sync", highlight: 9, among: [3, 5, 8])
+        #expect(opened.step(1) == Opened(id: 8, search: "sync", among: [3, 5, 8]))
+        #expect(opened.step(-1)?.id == 3)
+        #expect(opened.step(1)?.step(1) == nil)
+        #expect(Opened(id: 5).step(1) == nil)
     }
 
     /// The web app's cases (`reader/copy.test.ts`).
@@ -374,7 +390,7 @@ import UIKit
 @Suite struct Asking {
     private func asked(_ id: Int, follows: Int? = nil, item: Int? = nil, answer: String = "", cites: [Api.Cite] = []) -> Api.AskOut {
         Api.AskOut(
-            id: id, question: "q", scope: .everything, follows: follows,
+            id: id, question: "q", scope: .everything, named: "", follows: follows,
             about: item.map { Api.Cite(itemId: $0, source: .hn, title: "t", origin: "o") },
             status: .answered, answer: answer, problem: "", cites: cites, askedAt: .now
         )

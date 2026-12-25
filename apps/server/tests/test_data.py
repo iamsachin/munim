@@ -127,6 +127,7 @@ def test_the_export_holds_everything_the_owner_put_in_and_no_secrets(filled: Cli
         {
             "question": "What is wrong with sync?",
             "scope": "Saved",
+            "named": "",
             "answer": "It is fast until it is wrong [1].",
             "cites": ["The case for boring sync protocols"],
             "asked_at": read("asks.json")[0]["asked_at"],

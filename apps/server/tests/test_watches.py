@@ -185,3 +185,35 @@ def test_a_topic_is_also_matched_by_its_words_with_or_without_a_model(
 
 def test_watches_need_an_open_session(client: Client, db: None) -> None:
     assert client.get("/api/watches").status_code == 401
+
+
+def test_a_watchs_words_are_changed_without_losing_what_it_found(
+    owner_client: Client,
+    library: dict[str, Item],  # noqa: F811
+) -> None:
+    (watch,) = add(owner_client, "sync protocols").json()["watches"]
+    add(owner_client, "archive")
+    address = f"/api/watches/{watch['id']}"
+
+    def rename(name: str) -> Any:
+        return owner_client.patch(address, {"name": name}, "application/json")
+
+    # Not to nothing, nor to another watch's words; to its own in another case, yes.
+    assert rename("  ").status_code == 422
+    assert rename("Archive").status_code == 422
+    assert rename("Sync Protocols").status_code == 200
+
+    told = rename("offline archive").json()["watches"][0]
+    # The two it had, and at once what the new words find.
+    assert (told["name"], told["total"], told["week"]) == ("offline archive", 3, 3)
+    found = owner_client.get(f"{address}/matches").json()
+    assert {m["title"] for m in found} == {
+        "Sync protocols, a post from elsewhere",
+        "The case for boring sync protocols",
+        "Show HN: an offline archive",
+    }
+    assert len(owner_client.get(f"{address}/matches?limit=2").json()) == 2
+    # Switched off, what it found can still be looked at.
+    owner_client.patch(address, {"on": False}, "application/json")
+    assert len(owner_client.get(f"{address}/matches").json()) == 3
+    assert owner_client.get("/api/watches/999999/matches").status_code == 404

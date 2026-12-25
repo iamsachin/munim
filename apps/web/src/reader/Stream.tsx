@@ -17,6 +17,7 @@ import { Button, buttonClass } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { cx } from '../ui/cx';
 import { Input } from '../ui/Input';
+import { Older, useOlder } from '../ui/Older';
 import { PaneEdge, PaneFill, usePane, type Pane } from '../ui/pane';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { Cell, RowButton, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
@@ -39,6 +40,7 @@ import { GetTranscript } from './GetTranscript';
 import { MediaPreview } from './MediaPreview';
 import {
   age,
+  PAGE,
   TEXTS,
   useAiTools,
   useChangeItem,
@@ -53,8 +55,6 @@ const COLS = 'grid-cols-[32px_minmax(0,1fr)_56px_36px_16px]';
 // A list of newsletters alone has no envelope on every row (owner's request, 2026-12-09): it
 // said nothing the screen's name had not. Its first column is only the room an unread dot has.
 const BARE = 'grid-cols-[0px_minmax(0,1fr)_56px_36px_16px]';
-// How many items a list asks for at a time, as the server gives them.
-const PAGE = 200;
 const FILTERS = ['All', 'Unread', 'Saved', 'Video'] as const;
 type Filter = (typeof FILTERS)[number];
 
@@ -112,18 +112,17 @@ export function Stream() {
   // How many are asked for: a page, and another each time the owner asks for older ones. It
   // starts again with each list.
   const list = `${source ?? ''}|${filter === 'Saved' ? 'saved' : 'all'}|${asked}`;
-  const [more, setMore] = useState({ list, limit: PAGE });
-  const limit = more.list === list ? more.limit : PAGE;
+  const older = useOlder(PAGE, list);
   const items = useItems({
     source,
     show: filter === 'Saved' ? 'saved' : 'all',
     q: asked,
-    limit: limit === PAGE ? undefined : limit,
+    limit: older.ask,
   });
   const change = useChangeItem();
   // The list holds still (owner's request, 2026-12-06): what arrives while it is on screen
   // waits, counted, until asked for, so that no row moves from under the pointer.
-  const shown = `${list}|${String(limit)}`;
+  const shown = `${list}|${String(older.limit)}`;
   const [held, setHeld] = useState<{ shown: string; ids: ReadonlySet<number> }>();
   const all = items.data ?? [];
   // Taken once the list is fresh: arriving at the screen shows the newest there is.
@@ -149,25 +148,7 @@ export function Stream() {
   // Without icons, unless rows are being selected: the box to tick stands where the icon would.
   const bare = source === 'NL' && !marking.selected;
   const cols = bare ? BARE : COLS;
-  // The server gave as many as were asked for, so there may be older ones.
-  const older = items.isSuccess && all.length >= limit;
-  const tail = (
-    <>
-      {older && (
-        <div className="flex items-center justify-between gap-8 px-16 py-8">
-          <span className="text-meta text-mute">Showing the newest {limit}</span>
-          <Button
-            disabled={items.isFetching}
-            onClick={() => {
-              setMore({ list, limit: limit + PAGE });
-            }}
-          >
-            Show older
-          </Button>
-        </div>
-      )}
-    </>
-  );
+  const tail = <Older older={older} held={items.data?.length} busy={items.isFetching} />;
   const arrived = waiting > 0 && (
     <div className="flex justify-center border-b border-line py-8">
       <Button
@@ -214,6 +195,9 @@ export function Stream() {
       },
       l: () => {
         if (current) change.mutate({ id: current.id, later: !current.later_at });
+      },
+      u: () => {
+        if (current && !current.unread) change.mutate({ id: current.id, read: false });
       },
       a: () => {
         // The AI box may be hidden: it is shown, and its field takes the cursor once drawn.
@@ -481,6 +465,7 @@ export function Stream() {
         <Thread
           key={openId}
           id={openId}
+          unread={current?.unread}
           now={now}
           q={asked}
           cited={openId === linked ? cited : undefined}
@@ -660,6 +645,7 @@ function useFoundMarks(
 /** The open item: a question field, its text and replies, and where to go next. Keyed by item. */
 function Thread({
   id,
+  unread,
   now,
   q,
   cited,
@@ -667,6 +653,8 @@ function Thread({
   screen,
 }: {
   id: number;
+  /** As its row says, which knows first; an item in no list says it itself. */
+  unread?: boolean;
   now: number;
   q: string;
   /** Words the item was opened at: they are marked and brought into view, as a match is. */
@@ -785,6 +773,17 @@ function Thread({
             {it.later_at ? 'In Read later' : 'Read later'}
             <Kbd aria-hidden="true">L</Kbd>
           </Button>
+          {!(unread ?? it.unread) && (
+            <Button
+              aria-keyshortcuts="u"
+              onClick={() => {
+                change.mutate({ id, read: false });
+              }}
+            >
+              Mark as unread
+              <Kbd aria-hidden="true">U</Kbd>
+            </Button>
+          )}
           <AiToolsButton ai={ai} />
           <TextSettingsButton
             shown={setting}

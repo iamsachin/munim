@@ -21,8 +21,8 @@ extension View {
         let go: (Place) -> Void = { path.wrappedValue.append($0) }
         return navigationDestination(for: Place.self) { place in
             switch place {
-            case .later: ShelfView(later: true) { open(Opened(id: $0.id)) }
-            case .saved: ShelfView(later: false) { open(Opened(id: $0.id)) }
+            case .later: ShelfView(later: true, open: open)
+            case .saved: ShelfView(later: false, open: open)
             case .search: SearchView(open: open)
             case .highlights: HighlightsView(open: open, go: go)
             case .conversation(let first): ConversationView(talk: .conversation(first: first), open: open)
@@ -34,16 +34,16 @@ extension View {
             case .tags: TagsView(go: go)
             case .tagged(let name): TaggedView(name: name, open: open)
             case .feed(let id, let title):
-                ItemList(query: Reader.Query(feed: id), empty: Empty.articles, open: { open(Opened(id: $0.id)) }, marking: true, unreadChip: true) { EmptyView() }
+                ItemList(query: Reader.Query(feed: id), empty: Empty.articles, open: open, marking: true, unreadChip: true) { EmptyView() }
                     .navigationTitle(title)
                     .navigationBarTitleDisplayMode(.inline)
             case .source(let code):
-                ItemList(query: Reader.Query(source: code), empty: Empty.newItems, open: { open(Opened(id: $0.id)) }) { EmptyView() }
+                ItemList(query: Reader.Query(source: code), empty: Empty.newItems, open: open) { EmptyView() }
                     .navigationTitle(SourceTag.names[code] ?? code)
                     .navigationBarTitleDisplayMode(.inline)
             }
         }
-        .navigationDestination(for: Opened.self) { ItemView(opened: $0) }
+        .navigationDestination(for: Opened.self) { ItemPager(opened: $0) }
     }
 }
 

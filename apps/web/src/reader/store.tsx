@@ -1,6 +1,6 @@
 import { createContext, use, useState, type ReactNode } from 'react';
 
-export const SCOPES = ['Everything', 'Saved', 'This week', 'Open item'] as const;
+export const SCOPES = ['Everything', 'Saved', 'This week', 'Open item', 'Tag', 'Feed'] as const;
 export type Scope = (typeof SCOPES)[number];
 
 /** What the screens share that the server does not hold: how the next question is asked. */
@@ -9,6 +9,9 @@ export interface ReaderState {
   scope: Scope;
   /** The item "Open item" means: the one a question was last asked from. */
   openItem: number | undefined;
+  /** The tag and the feed that "Tag" and "Feed" mean: the ones last picked. */
+  tag: string | undefined;
+  feed: number | undefined;
   /** The conversation open on the Ask screen, by its first question. None is the latest. */
   conversation: number | undefined;
 }
@@ -16,6 +19,8 @@ export interface ReaderState {
 export const INITIAL: ReaderState = {
   scope: 'Everything',
   openItem: undefined,
+  tag: undefined,
+  feed: undefined,
   conversation: undefined,
 };
 

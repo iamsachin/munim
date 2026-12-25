@@ -90,6 +90,7 @@ targets:
         # A Munim on the home network is often reached by plain http, at an address like munim.local.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        NSFaceIDUsageDescription: Unlocks Munim without typing your passphrase.
         ITSAppUsesNonExemptEncryption: false
 
   # "Save to Munim": an action in other apps' share sheets. A small program of its own, with

@@ -22,9 +22,10 @@ struct StreamView: View {
                     (filter != .video || item.media == .video) && (filter != .unread || item.unread || keptOpen.contains(item.id))
                 },
                 empty: "Nothing here yet.",
-                open: { item in
-                    if filter == .unread { keptOpen.insert(item.id) }
-                    path.append(Opened(id: item.id))
+                open: { opened in
+                    // Any of them may be opened from here, by going on from one to the next.
+                    if filter == .unread { keptOpen.formUnion(opened.among) }
+                    path.append(opened)
                 },
                 marking: true,
                 narrowed: filter == .video
@@ -90,7 +91,7 @@ struct SearchView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(theme.bg)
             } else {
-                ItemList(query: Reader.Query(search: settled), empty: "Nothing matches \u{201C}\(settled)\u{201D}.", open: { open(Opened(id: $0.id, search: settled)) }) {
+                ItemList(query: Reader.Query(search: settled), empty: "Nothing matches \u{201C}\(settled)\u{201D}.", open: open) {
                     EmptyView()
                 }
             }

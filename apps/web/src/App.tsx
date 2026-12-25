@@ -18,6 +18,7 @@ import { Stream } from './reader/Stream';
 import { TagScreen } from './reader/TagScreen';
 import { Today } from './reader/Today';
 import { Watches } from './reader/Watches';
+import { WatchScreen } from './reader/WatchScreen';
 import { Shell } from './shell/Shell';
 import { ErrorState } from './ui/States';
 
@@ -61,6 +62,7 @@ export function App() {
         <Route path="rss" element={<Rss />} />
         <Route path="digest" element={<DigestScreen />} />
         <Route path="watches" element={<Watches />} />
+        <Route path="watches/:id" element={<WatchScreen />} />
         <Route path="ask" element={<Ask />} />
         <Route path="tags/:name" element={<TagScreen />} />
         <Route path="connections" element={<Connections />} />
