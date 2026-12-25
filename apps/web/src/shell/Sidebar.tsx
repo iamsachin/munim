@@ -20,7 +20,7 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-const SETTINGS = ['/connections', '/ai', '/activity', '/muted', '/settings'];
+const SETTINGS = ['/connections', '/ai', '/activity', '/muted', '/notifications', '/settings'];
 
 /**
  * A group that is shut until asked for (owner's request, 2026-12-06: twenty-one rows made
@@ -158,6 +158,7 @@ export function Sidebar({ onCommands }: { onCommands: () => void }) {
             <NavRow name="AI" to="/ai" />
             <NavRow name="Activity" to="/activity" />
             <NavRow name="Muted" to="/muted" />
+            <NavRow name="Notifications" to="/notifications" />
             <NavRow name="Security and settings" to="/settings" />
           </Fold>
         </div>

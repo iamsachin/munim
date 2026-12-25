@@ -38,6 +38,7 @@ import UIKit
     var watches: Api.WatchesOut?
     /// What is muted, and what that hid of the past week (Reader/Muting.swift).
     var mutes: Api.MutesOut?
+    var notifications: Api.NotificationsOut?
     var digests: Api.DigestsOut?
     /// When a source was last checked, and how many sources' latest look went wrong.
     var checked: (at: Date, problems: Int)?
@@ -465,6 +466,7 @@ import UIKit
         feeds = nil
         watches = nil
         digests = nil
+        notifications = nil
         checked = nil
         asks = nil
         // A removal still waiting belongs to the session that is over: it is not sent.

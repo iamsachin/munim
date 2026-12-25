@@ -38,6 +38,10 @@ services:
       MUNIM_NEWSLETTER_ADDRESS: ${MUNIM_NEWSLETTER_ADDRESS:-}
       MUNIM_WEBSHARE_USERNAME: ${MUNIM_WEBSHARE_USERNAME:-}
       MUNIM_WEBSHARE_PASSWORD: ${MUNIM_WEBSHARE_PASSWORD:-}
+      # All three set: notifications can be sent to the iPhone app, through Apple.
+      MUNIM_APNS_KEY: ${MUNIM_APNS_KEY:-}
+      MUNIM_APNS_KEY_ID: ${MUNIM_APNS_KEY_ID:-}
+      MUNIM_APNS_TEAM_ID: ${MUNIM_APNS_TEAM_ID:-}
       # Left empty, both are made on first start and kept in the data volume.
       MUNIM_SECRET_KEY: ${MUNIM_SECRET_KEY:-}
       MUNIM_MASTER_KEY: ${MUNIM_MASTER_KEY:-}

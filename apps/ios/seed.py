@@ -18,7 +18,7 @@ from account.auth import OWNER
 from account.models import Device
 from reader import ask, blocks, links
 from ai.models import Usage
-from reader.models import Activity, Ask, Digest, Feed, Highlight, Item, Link, Match, Mute, Source, Tag, Watch
+from reader.models import Activity, Ask, Digest, Feed, Highlight, Item, Link, Match, Mute, NotifyRule, Source, Tag, Watch
 
 PASSPHRASE = "four unrelated words"
 
@@ -39,6 +39,7 @@ Device.objects.all().delete()
 Link.objects.all().delete()
 Tag.objects.all().delete()
 Mute.objects.all().delete()
+NotifyRule.objects.all().delete()
 for browser in (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
     "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0",

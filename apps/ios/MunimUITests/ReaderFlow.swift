@@ -680,6 +680,27 @@ import XCTest
         XCTAssert(unmute.waitForNonExistence(timeout: 10))
         app.navigationBars.buttons.firstMatch.tap()
 
+        // Notifications: a group told at once, one feed set apart from it, and what that would
+        // have sent. The test server has no Apple key, and the screen says that nothing is sent.
+        app.buttons["Notifications"].tap()
+        XCTAssert(says("this Munim has no Apple key").waitForExistence(timeout: 10))
+        XCTAssert(says("Nothing at once").exists)
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "RSS feeds")).firstMatch.tap()
+        app.buttons["RSS feeds: At once"].tap()
+        XCTAssert(says("same as the group").waitForExistence(timeout: 10))
+        let feedOff = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@ AND NOT label BEGINSWITH %@", ": Off", "RSS feeds")).firstMatch
+        feedOff.tap()
+        let same = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Same as the group: ")).firstMatch
+        XCTAssert(same.waitForExistence(timeout: 10))
+        shot("11d-notify-group")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssert(says("1 set apart").waitForExistence(timeout: 10))
+        shot("11c-notifications")
+        app.swipeUp()
+        app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Quiet from")).firstMatch.switches.firstMatch.tap()
+        shot("11e-notify-limits")
+        app.navigationBars.buttons.firstMatch.tap()
+
         // Connections: a source switched on, a token kept and forgotten, and how newsletters are set up.
         app.swipeDown()
         app.buttons["Connections"].tap()

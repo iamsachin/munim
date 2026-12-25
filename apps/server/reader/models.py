@@ -448,6 +448,81 @@ class Mute(models.Model):
         return self.name
 
 
+class How(models.TextChoices):
+    """What is done with something new: nothing, a place in the daily summary, or a
+    notification at once."""
+
+    OFF = "off", "Off"
+    SUMMARY = "summary", "Summary"
+    NOW = "now", "At once"
+
+
+class NotifyRule(models.Model):
+    """How the owner wants to hear of a group of things ("RSS"), or of one of its own (`which`:
+    a feed, a sender) that is set apart from it. A group with no row is off."""
+
+    group = models.CharField(max_length=3)
+    # Empty for the group itself.
+    which = models.CharField(max_length=300, blank=True)
+    how = models.CharField(max_length=7, choices=How.choices)
+    # Only what arrives after it was chosen is told of.
+    since = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["group", "which"], name="one_rule_for_one_thing")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.group} {self.which}: {self.how}"
+
+
+class Notify(models.Model):
+    """What holds for every notification, and where sending them stands. There is one row."""
+
+    # Nothing is sent from 22:00 to 7:00 on the owner's clock.
+    quiet = models.BooleanField(default=True)
+    # How many are sent at once in a day, before the rest wait for the summary; 0 for no limit.
+    at_most = models.PositiveSmallIntegerField(default=5)
+    # The hour the summary is sent, on the owner's clock.
+    summary_at = models.PositiveSmallIntegerField(default=18)
+    # Whether a notification says the title, or only where it is from.
+    titles = models.BooleanField(default=True)
+    # The day of the last summary, and of the count of those sent at once.
+    summed_on = models.DateField(null=True, blank=True)
+    counted_on = models.DateField(null=True, blank=True)
+    sent = models.PositiveSmallIntegerField(default=0)
+    # What does not work ("RSS 5"), since when, and whether the owner was told.
+    trouble = models.JSONField(default=dict, blank=True)
+
+    def __str__(self) -> str:
+        return "notifications"
+
+    @classmethod
+    def load(cls) -> "Notify":
+        return cls.objects.get_or_create(pk=1)[0]
+
+
+class Notice(models.Model):
+    """One thing to tell the owner of, waiting or told. Kept a few days once told, so that
+    nothing is told twice."""
+
+    group = models.CharField(max_length=3)
+    which = models.CharField(max_length=300, blank=True)
+    # What it is from, as the owner knows it: a sender, a feed, a watch.
+    name = models.CharField(max_length=300)
+    item = models.OneToOneField(Item, null=True, blank=True, on_delete=models.CASCADE)
+    digest = models.OneToOneField(Digest, null=True, blank=True, on_delete=models.CASCADE)
+    # What it says, when it is about no item.
+    says = models.CharField(max_length=300, blank=True)
+    how = models.CharField(max_length=7, choices=How.choices)
+    made_at = models.DateTimeField(default=timezone.now)
+    told_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self) -> str:
+        return f"{self.group} {self.name}"
+
+
 class Sender(models.Model):
     """Who a newsletter comes from, known by the address it is sent from. Mail from a blocked
     sender is not kept."""

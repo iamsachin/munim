@@ -771,6 +771,87 @@ export async function fakeServer(page: Page, start: State = 'open') {
     ...mute,
     week: items.filter((item) => hidesOf(mute, item)).length,
   });
+  // What is told on the iPhone. The counts are made up; what a choice does to them is not.
+  const notify = {
+    on: true,
+    quiet: true,
+    at_most: 5,
+    summary_at: 18,
+    titles: true,
+  };
+  const notifyRules = new Map([
+    ['NL/', 'now'],
+    ['NL/Shop offers', 'off'],
+    ['RSS/1', 'now'],
+    ['W/', 'summary'],
+    ['D/', 'now'],
+    ['P/', 'now'],
+  ]);
+  const NOTIFY_GROUPS: [string, string, [string, string, number][]][] = [
+    [
+      'NL',
+      'Newsletters',
+      [
+        ['TLDR AI', 'TLDR AI', 5],
+        ['Low Tech Weekly', 'Low Tech Weekly', 1],
+        ['Shop offers', 'Shop offers', 6],
+      ],
+    ],
+    [
+      'RSS',
+      'RSS feeds',
+      [
+        ['1', 'Field Notes', 2],
+        ['5', 'Wire Notes', 84],
+      ],
+    ],
+    ['YT', 'YouTube', [['Workshop Hours', 'Workshop Hours', 1]]],
+    ['HN', 'Hacker News', []],
+    [
+      'W',
+      'Watches',
+      [
+        ['1', 'self-hosting', 12],
+        ['2', 'Postgres 19', 3],
+      ],
+    ],
+    [
+      'D',
+      'Digest is ready',
+      [
+        ['daily', 'Daily', 7],
+        ['weekly', 'Weekly', 1],
+      ],
+    ],
+    ['P', 'A source stops working', []],
+  ];
+  const notifications = () => {
+    const sums: Record<string, number> = { off: 0, summary: 0, now: 0 };
+    const by: string[] = [];
+    const groups = NOTIFY_GROUPS.map(([id, name, own]) => {
+      const how = notifyRules.get(`${id}/`) ?? 'off';
+      const alone = { HN: 190, P: 1 }[id] ?? 0;
+      const children = own.map(([which, called, week]) => {
+        const apart = notifyRules.get(`${id}/${which}`);
+        return { which, name: called, week, how: apart ?? how, apart: apart !== undefined };
+      });
+      let atOnce = 0;
+      for (const one of [...children, { how, week: alone }]) {
+        sums[one.how] = (sums[one.how] ?? 0) + one.week;
+        if (one.how === 'now') atOnce += one.week;
+      }
+      if (atOnce) by.push(`${name} ${String(atOnce)}`);
+      const week = children.reduce((n, child) => n + child.week, alone);
+      return { id, name, how, summary: id !== 'D' && id !== 'P', week, children };
+    });
+    const { off = 0, summary = 0, now = 0 } = sums;
+    const most = notify.at_most ? Math.min(now, notify.at_most * 7) : now;
+    return {
+      ...{ configured: true, phones: 1, here: false, ...notify },
+      groups,
+      week: { now: most, by, summary: summary + now - most, quiet: off },
+    };
+  };
   /** A highlight as the server tells it: with the icon of what it was taken from. */
   const told = <T extends { id: number; source: string | null; origin: string }>(highlight: T) => ({
     ...highlight,
@@ -1502,6 +1583,18 @@ export async function fakeServer(page: Page, start: State = 'open') {
       mutes = mutes.filter((mute) => mute.id !== Number(unmute));
       return reply(204);
     }
+    if (call === 'GET notifications') return reply(200, notifications());
+    if (call === 'PATCH notifications') {
+      Object.assign(notify, body);
+      return reply(200, notifications());
+    }
+    if (call === 'PUT notifications/rule') {
+      const key = `${String(body.group)}/${String(body.which)}`;
+      if (typeof body.how === 'string') notifyRules.set(key, body.how);
+      else notifyRules.delete(key);
+      return reply(200, notifications());
+    }
+    if (call === 'POST notifications/test') return reply(204);
     if (call === 'GET tags') {
       const names = [...new Set([...itemTags.values(), ...highlightTags.values()].flat())].sort();
       const having = (tags: Map<number, string[]>, name: string) =>

@@ -1,7 +1,9 @@
 import SwiftUI
+import UserNotifications
 
 @main
 struct MunimApp: App {
+    @UIApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var session: Session
     @State private var reader: Reader
     @State private var look = Look()
@@ -112,6 +114,17 @@ struct MainView: View {
         // What this iPhone keeps is brought up to date when the app opens, and again when a
         // connection comes back, which is also when what was read meanwhile is sent.
         .task(id: session.returns) { await reader.keepUp() }
+        // Apple may have given this app another address since it was last open.
+        .task {
+            let allowed = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .authorized
+            if allowed { try? await reader.tellPhone() }
+        }
+        // A notification that was tapped: one item and the digest open over Today.
+        .onChange(of: Push.shared.leads, initial: true) {
+            guard let leads = Push.shared.leads else { return }
+            tab = leads == .several ? .stream : .today
+            if leads == .several { Push.shared.leads = nil }
+        }
         .onAppear { if session.offline, shelf != .saved { shelf = .later } }
         .onChange(of: session.offline) {
             if !session.offline { Task { await reader.keepUp() } }

@@ -274,3 +274,16 @@ WHITENOISE_IMMUTABLE_FILE_TEST = lambda path, url: url.startswith("/assets/")  #
 if STATIC_ROOT.is_dir():
     MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# --- notifications on the iPhone (account/push.py)
+
+# A push key of the builder's Apple developer account: the .p8 file as one line of base64, the
+# key's ten-letter id and the team's. All three set, or none.
+APNS_KEY = env("APNS_KEY", "")
+APNS_KEY_ID = env("APNS_KEY_ID", "").strip()
+APNS_TEAM_ID = env("APNS_TEAM_ID", "").strip()
+if len({bool(APNS_KEY), bool(APNS_KEY_ID), bool(APNS_TEAM_ID)}) > 1:
+    raise ImproperlyConfigured(
+        "Notifications need MUNIM_APNS_KEY, MUNIM_APNS_KEY_ID and MUNIM_APNS_TEAM_ID; "
+        "only some are set."
+    )

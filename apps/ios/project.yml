@@ -63,6 +63,9 @@ targets:
     entitlements:
       path: Munim/Munim.entitlements
       properties:
+        # Notifications through Apple. An app built with Xcode is known to Apple's development
+        # service; the server finds out by itself which of the two to ask.
+        aps-environment: development
         keychain-access-groups:
           - $(AppIdentifierPrefix)$(MUNIM_BUNDLE_ID)
     info:

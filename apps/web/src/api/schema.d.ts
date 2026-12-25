@@ -1217,6 +1217,90 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/notifications': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Notifications
+     * @description What the owner is told of on their iPhone, and what that would have sent last week.
+     */
+    get: operations['reader_api_get_notifications'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Change Notifications
+     * @description Changes what holds for all of them. `on` is the switch of every iPhone there is.
+     */
+    patch: operations['reader_api_change_notifications'];
+    trace?: never;
+  };
+  '/api/notifications/rule': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Set Notify Rule
+     * @description How the owner wants to hear of a group, or of one of its own set apart from it.
+     */
+    put: operations['reader_api_set_notify_rule'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/notifications/phone': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Set Phone
+     * @description From the iPhone app: where Apple can reach it, and its own switch.
+     */
+    put: operations['reader_api_set_phone'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/notifications/test': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Test Notification
+     * @description Sends one now, so that the owner sees that it works, or is told why it does not.
+     */
+    post: operations['reader_api_test_notification'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/counts': {
     parameters: {
       query?: never;
@@ -2557,6 +2641,127 @@ export interface components {
     TrialOut: {
       /** Week */
       week: number;
+    };
+    /** NotificationsOut */
+    NotificationsOut: {
+      /** Configured */
+      configured: boolean;
+      /** Phones */
+      phones: number;
+      /** On */
+      on: boolean;
+      /** Here */
+      here: boolean;
+      /** Quiet */
+      quiet: boolean;
+      /**
+       * At Most
+       * @enum {integer}
+       */
+      at_most: 0 | 3 | 5 | 10;
+      /**
+       * Summary At
+       * @enum {integer}
+       */
+      summary_at: 8 | 13 | 18;
+      /** Titles */
+      titles: boolean;
+      /** Groups */
+      groups: components['schemas']['NotifyGroupOut'][];
+      week: components['schemas']['NotifyWeekOut'];
+    };
+    /**
+     * NotifyChildOut
+     * @description One of a group's own: a sender, a feed, a channel, a watch, a kind of digest.
+     */
+    NotifyChildOut: {
+      /** Which */
+      which: string;
+      /** Name */
+      name: string;
+      /** Week */
+      week: number;
+      /**
+       * How
+       * @enum {string}
+       */
+      how: 'off' | 'summary' | 'now';
+      /** Apart */
+      apart: boolean;
+    };
+    /** NotifyGroupOut */
+    NotifyGroupOut: {
+      /** Id */
+      id: string;
+      /** Name */
+      name: string;
+      /**
+       * How
+       * @enum {string}
+       */
+      how: 'off' | 'summary' | 'now';
+      /** Summary */
+      summary: boolean;
+      /** Week */
+      week: number;
+      /** Children */
+      children: components['schemas']['NotifyChildOut'][];
+    };
+    /**
+     * NotifyWeekOut
+     * @description What the past week would have sent, at most, with the settings as they are.
+     */
+    NotifyWeekOut: {
+      /** Now */
+      now: number;
+      /** By */
+      by: string[];
+      /** Summary */
+      summary: number;
+      /** Quiet */
+      quiet: number;
+    };
+    /**
+     * NotificationsPatch
+     * @description What is left out stays as it is.
+     */
+    NotificationsPatch: {
+      /** On */
+      on?: boolean | null;
+      /** Quiet */
+      quiet?: boolean | null;
+      /** At Most */
+      at_most?: (0 | 3 | 5 | 10) | null;
+      /** Summary At */
+      summary_at?: (8 | 13 | 18) | null;
+      /** Titles */
+      titles?: boolean | null;
+    };
+    /** NotifyRuleIn */
+    NotifyRuleIn: {
+      /** Group */
+      group: string;
+      /**
+       * Which
+       * @default
+       */
+      which: string;
+      /** How */
+      how?: ('off' | 'summary' | 'now') | null;
+    };
+    /**
+     * PhoneIn
+     * @description What an iPhone says when Apple has given its app an address.
+     */
+    PhoneIn: {
+      /** Token */
+      token: string;
+      /** Topic */
+      topic: string;
+      /** Time Zone */
+      time_zone: string;
+      /** On */
+      on?: boolean | null;
     };
     /** Counts */
     Counts: {
@@ -4668,6 +4873,152 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+    };
+  };
+  reader_api_get_notifications: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['NotificationsOut'];
+        };
+      };
+    };
+  };
+  reader_api_change_notifications: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['NotificationsPatch'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['NotificationsOut'];
+        };
+      };
+    };
+  };
+  reader_api_set_notify_rule: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['NotifyRuleIn'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['NotificationsOut'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  reader_api_set_phone: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PhoneIn'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['NotificationsOut'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  reader_api_test_notification: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      /** @description Bad Gateway */
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
       };
     };
   };

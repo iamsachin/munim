@@ -25,6 +25,9 @@ from reader.models import (
     Item,
     Link,
     Mute,
+    Notice,
+    Notify,
+    NotifyRule,
     PassedSite,
     Sender,
     Tag,
@@ -49,6 +52,7 @@ watches.json      your watches, and the items that matched each
 senders.json      who your newsletters come from, and which of them you blocked
 passed-sites.json the sites you asked not to be suggested for following again
 mutes.json        the words, sites and people you muted
+notifications.json  what your iPhone is told of, and how
 activity.json     what Munim fetched in the last thirty days, a line for each run
 settings.json     the settings kept on the server
 ai-usage.json     each call made to an AI model: when, by which feature, its tokens and cost
@@ -220,6 +224,23 @@ def export() -> IO[bytes]:
                 for m in Mute.objects.iterator()
             ),
         )
+        told = Notify.load()
+        _rows(
+            archive,
+            "notifications.json",
+            [
+                {
+                    "quiet_hours": told.quiet,
+                    "at_most_in_a_day": told.at_most,
+                    "summary_at": told.summary_at,
+                    "titles": told.titles,
+                    "rules": [
+                        {"group": rule.group, "which": rule.which, "how": rule.how}
+                        for rule in NotifyRule.objects.order_by("group", "which")
+                    ],
+                }
+            ],
+        )
         _rows(
             archive,
             "activity.json",
@@ -243,7 +264,8 @@ def export() -> IO[bytes]:
 
 def delete_all() -> None:
     """Removes what the owner put in: feeds, items with their highlights, what was asked and
-    answered, the digests, the watches, the mutes, the newsletter senders, the activity log,
+    answered, the digests, the watches, the mutes, what notifications are sent and for
+    what, the newsletter senders, the activity log,
     which sources are on, the API keys, the model chosen for each AI feature, the prices and the
     record of AI use. The account itself (passphrase, devices, lock setting, AI limit) stays."""
     with transaction.atomic():
@@ -253,6 +275,9 @@ def delete_all() -> None:
         Sender.objects.all().delete()
         PassedSite.objects.all().delete()
         Mute.objects.all().delete()
+        Notice.objects.all().delete()
+        NotifyRule.objects.all().delete()
+        Notify.objects.all().delete()
         # It names the feeds, the watches and the pages saved.
         Activity.objects.all().delete()
         # Not the owner's own, but it says what they read: the titles of pages they met.
