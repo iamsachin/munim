@@ -1,5 +1,13 @@
 import { expect, test } from 'vitest';
-import { marksFor, unitCount, unitsOf, type Block, type Place } from './units';
+import {
+  hasWords,
+  highlightAt,
+  marksFor,
+  unitCount,
+  unitsOf,
+  type Block,
+  type Place,
+} from './units';
 
 const span = (text: string, marks: ('bold' | 'italic' | 'code')[] = []) => ({
   text,
@@ -114,4 +122,28 @@ test('words an item was opened at are marked as a match, where they are said to 
   // Words that are nowhere mark nothing.
   const none = marksFor([ARTICLE], [], [], { reply: null, quote: 'cheese' });
   expect(none.flat().every((unit) => unit.found.length === 0)).toBe(true);
+});
+
+test('a pressed highlight is the one made there, or the one its words are found by', () => {
+  const made = { ...place(1, 4, 'sync is fast', 2), id: 1 };
+  const moved = { ...place(9, 0, 'is fast until'), id: 2 };
+  const text = 'The sync is fast until it is not.';
+  const at = { reply: 2, unit: 1 };
+  expect(highlightAt([moved, made], at, text, [4, 16])?.id).toBe(1);
+  expect(highlightAt([moved, made], at, text, [17, 22])?.id).toBe(2);
+  expect(highlightAt([moved, made], at, text, [30, 32])).toBeUndefined();
+});
+
+test('highlights are searched by their words, note, tags and what they are from', () => {
+  const h = {
+    quote: 'Backups you have not restored are wishes.',
+    note: 'Test ours in January',
+    title: 'Running your own server',
+    origin: 'Small Web',
+    tags: ['ops'],
+  };
+  for (const typed of ['', '  ', 'WISHES', 'january', 'own server', 'ops backups', 'small']) {
+    expect(hasWords(h, typed), typed).toBe(true);
+  }
+  expect(hasWords(h, 'ops cheese')).toBe(false);
 });

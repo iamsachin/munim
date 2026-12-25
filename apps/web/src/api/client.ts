@@ -182,6 +182,11 @@ export const api = {
   tagHighlight: ({ id, tags }: { id: number; tags: string[] }) =>
     call<Highlight>('PUT', `highlights/${String(id)}/tags`, { tags } satisfies Schemas['TagsIn']),
   highlights: () => call<Highlight[]>('GET', 'highlights'),
+  todaysHighlights: () => call<Highlight[]>('GET', 'highlights/today'),
+  highlightsAsMarkdown: (ids: number[]) =>
+    call<Schemas['MarkdownOut']>('POST', 'highlights/markdown', {
+      ids,
+    } satisfies Schemas['MarkdownIn']),
   /** `of` is what the passage is in: an item ("items/3") or an answer ("asks/5"). */
   addHighlight: ({ of, ...place }: Schemas['HighlightIn'] & { of: string }) =>
     call<Highlight>('POST', `${of}/highlights`, place),

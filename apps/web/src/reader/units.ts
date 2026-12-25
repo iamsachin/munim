@@ -101,3 +101,42 @@ export function marksFor(
   }
   return marks;
 }
+
+/**
+ * Which highlight some marked words belong to: `at` is where they are in a unit's text. As
+ * `marksFor` has it, one made just there comes first, then one found there by its words.
+ */
+export function highlightAt<T extends Place>(
+  highlights: readonly T[],
+  { reply, unit }: { reply: number | null; unit: number },
+  text: string,
+  [from, to]: Range,
+): T | undefined {
+  const over = (start: number, end: number) => start < to && end > from;
+  return (
+    highlights.find(
+      (h) =>
+        h.reply === reply &&
+        h.unit === unit &&
+        text.slice(h.start, h.end) === h.quote &&
+        over(h.start, h.end),
+    ) ??
+    highlights.find((h) => {
+      const start = text.toLowerCase().indexOf(h.quote.toLowerCase());
+      return start >= 0 && over(start, start + h.quote.length);
+    })
+  );
+}
+
+/** Whether a highlight has every word typed: in its words, its note, its tags, or what it is
+ * from. The iPhone's rule too (`hasWords` there). */
+export function hasWords(
+  h: { quote: string; note: string; title: string; origin: string; tags: readonly string[] },
+  typed: string,
+): boolean {
+  const all = [h.quote, h.note, h.title, h.origin, ...h.tags].join('\n').toLowerCase();
+  return typed
+    .toLowerCase()
+    .split(/\s+/)
+    .every((word) => all.includes(word));
+}

@@ -1,3 +1,4 @@
+import { HighlightCards } from '../reader/HighlightCard';
 import { LinkMenus } from '../reader/LinkMenu';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Outlet, useNavigate } from 'react-router';
@@ -138,6 +139,7 @@ export function Shell() {
       {!locked && <SelectionHighlight />}
       {locked && <LockScreen />}
       {!locked && <LinkMenus />}
+      {!locked && <HighlightCards />}
       {!locked && <UndoNotice />}
       {!locked && overlay === 'palette' && <Palette onClose={close} onHelp={showShortcuts} />}
       {!locked && overlay === 'help' && <ShortcutHelp onClose={close} />}

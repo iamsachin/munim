@@ -158,8 +158,20 @@ export function useNoteProgress() {
   });
 }
 
-/** Every highlight, newest first. Shared by the Highlights screen and Today. */
+/** Every highlight, newest first. */
 export const useHighlights = () => useQuery({ queryKey: ['highlights'], queryFn: api.highlights });
+
+/** The three highlights Today shows, the same all day. */
+export const useTodaysHighlights = () =>
+  useQuery({ queryKey: ['highlights', 'today'], queryFn: api.todaysHighlights });
+
+/** One highlight as Markdown: what the Highlights screen shows of the file. */
+export const useMarkdownOf = (id: number | undefined) =>
+  useQuery({
+    queryKey: ['highlights', 'markdown', id],
+    queryFn: () => api.highlightsAsMarkdown(id === undefined ? [] : [id]),
+    enabled: id !== undefined,
+  });
 
 /** What changes when a highlight is made, noted or removed: the list, its count, and the item. */
 function useHighlightChange<In, Out>(mutationFn: (input: In) => Promise<Out>) {

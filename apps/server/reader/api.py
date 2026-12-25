@@ -30,6 +30,7 @@ from reader import (
     code,
     digest,
     feeds,
+    highlights,
     icons,
     images,
     links,
@@ -1162,6 +1163,31 @@ _HIGHLIGHTS = Highlight.objects.select_related("item__feed", "ask").defer(
 def list_highlights(request: HttpRequest) -> list[HighlightOut]:
     """Every highlight, newest first."""
     return [_highlight(h) for h in _HIGHLIGHTS.prefetch_related("tags")]
+
+
+@router.get("/highlights/today", response=list[HighlightOut])
+def todays_highlights(request: HttpRequest) -> list[HighlightOut]:
+    """Three of the owner's highlights, the same three all day, those not shown for longest
+    first (owner's request, 2026-12-25)."""
+    chosen = _HIGHLIGHTS.filter(pk__in=highlights.todays()).order_by("created_at", "pk")
+    return [_highlight(h) for h in chosen.prefetch_related("tags")]
+
+
+class MarkdownIn(Schema):
+    # The highlights to write out, by number; left out, all of them.
+    ids: list[int] | None = None
+
+
+class MarkdownOut(Schema):
+    markdown: str
+
+
+@router.post("/highlights/markdown", response=MarkdownOut)
+def highlights_as_markdown(request: HttpRequest, body: MarkdownIn) -> dict[str, str]:
+    """Highlights as one Markdown file, grouped by what each is from. It changes nothing: it is
+    a POST because a long list of numbers does not fit in an address."""
+    wanted = _HIGHLIGHTS if body.ids is None else _HIGHLIGHTS.filter(pk__in=body.ids)
+    return {"markdown": highlights.markdown(wanted)}
 
 
 class TagOut(Schema):

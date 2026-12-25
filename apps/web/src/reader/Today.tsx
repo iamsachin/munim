@@ -24,7 +24,7 @@ import {
   useChangeItem,
   useCounts,
   useDigests,
-  useHighlights,
+  useTodaysHighlights,
   useItems,
   useWatches,
 } from './queries';
@@ -114,7 +114,7 @@ function Keep({ item }: { item: Item }) {
 }
 
 export function Today() {
-  const highlights = useHighlights();
+  const highlights = useTodaysHighlights();
   const digests = useDigests();
   const daily = digests.data?.daily;
   const items = useItems();
@@ -356,13 +356,13 @@ export function Today() {
             ))}
           </Section>
 
-          <Section label="Recent highlights" to="/highlights" action="All highlights">
+          <Section label="From your highlights" to="/highlights" action="All highlights">
             {highlights.isPending && <LoadingRows what="highlights" rows={2} />}
             {highlights.isError && (
               <ErrorState what="the highlights" onRetry={() => void highlights.refetch()} />
             )}
             {highlights.data?.length === 0 && <EmptyState compact>{EMPTY.highlights}</EmptyState>}
-            {highlights.data?.slice(0, 2).map((h) => {
+            {highlights.data?.map((h) => {
               const said = (
                 <>
                   <Highlight>{h.quote}</Highlight>
@@ -387,6 +387,11 @@ export function Today() {
                 </Link>
               );
             })}
+            {highlights.data && highlights.data.length > 0 && (
+              <p className="px-8 text-meta text-mute">
+                Three a day, the same three all day, those you have not seen for longest first.
+              </p>
+            )}
           </Section>
         </div>
       </div>

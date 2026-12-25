@@ -1,61 +1,163 @@
+import { useMutation } from '@tanstack/react-query';
 import { Link } from 'react-router';
+import { api, reason, sessionOver, type Highlight as HighlightOut } from '../api/client';
 import { itemPlace } from './links';
 import { useState } from 'react';
 import { ScreenHeader } from '../shell/ScreenHeader';
+import { say } from '../shell/Undo';
 import { AiBadge, Highlight, SourceTag } from '../ui/atoms';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
-import { Field } from '../ui/Field';
+import { Chip } from '../ui/Chip';
+import { Field, Wrong } from '../ui/Field';
 import { focusOnMount, Input } from '../ui/Input';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { EMPTY } from './copy';
 import {
   day,
   useHighlights,
+  useMarkdownOf,
   useNoteHighlight,
   useRemoveHighlight,
   useTagHighlight,
 } from './queries';
 import { Tags } from './Tags';
+import { hasWords } from './units';
 
 export function Highlights() {
+  const highlights = useHighlights();
+  const [noted, setNoted] = useState(false);
+  const [typed, setTyped] = useState('');
+  const all = highlights.data;
+  const shown = all?.filter((h) => (!noted || h.note) && hasWords(h, typed));
+  const sample = useMarkdownOf(shown?.[0]?.id);
+  const download = useMutation({
+    mutationFn: api.highlightsAsMarkdown,
+    onSuccess: ({ markdown }) => {
+      const file = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown' }));
+      const link = document.createElement('a');
+      link.href = file;
+      link.download = 'munim-highlights.md';
+      link.click();
+      setTimeout(() => {
+        URL.revokeObjectURL(file);
+      }, 60_000);
+    },
+  });
+
   return (
     <main className="flex min-h-0 flex-1 flex-col">
       <ScreenHeader title="Highlights">
-        <span className="text-note text-mute">
-          Select text in any article, comment or answer to highlight it.
-        </span>
+        {all && all.length > 0 && (
+          <>
+            {[false, true].map((only) => (
+              <Chip
+                key={String(only)}
+                on={noted === only}
+                onClick={() => {
+                  setNoted(only);
+                }}
+              >
+                {only ? 'With a note' : 'All'}
+              </Chip>
+            ))}
+            <Input
+              type="search"
+              size="md"
+              className="ml-auto w-240"
+              placeholder="Search highlights"
+              aria-label="Search highlights"
+              value={typed}
+              onChange={(e) => {
+                setTyped(e.target.value);
+              }}
+            />
+            {shown && shown.length > 0 && (
+              <Button
+                size="md"
+                onClick={() => {
+                  download.mutate(shown.map((h) => h.id));
+                }}
+              >
+                Download {shown.length === all.length ? 'all' : shown.length} as Markdown
+              </Button>
+            )}
+          </>
+        )}
       </ScreenHeader>
-      <div className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto p-16">
-        <HighlightCards />
+      <div className="flex min-h-0 flex-1 items-start gap-24 overflow-y-auto p-16">
+        <div className="flex min-w-0 flex-1 flex-col gap-8">
+          <Wrong>
+            {download.isError && !sessionOver(download.error) ? reason(download.error) : null}
+          </Wrong>
+          {highlights.isPending && <LoadingRows what="highlights" rows={3} />}
+          {highlights.isError && (
+            <ErrorState what="the highlights" onRetry={() => void highlights.refetch()} />
+          )}
+          {shown?.length === 0 && (
+            <EmptyState compact>
+              {all?.length === 0
+                ? `${EMPTY.highlights} Select text in any article, comment or answer to highlight it.`
+                : typed.trim()
+                  ? 'No highlight has those words.'
+                  : 'No highlight has a note.'}
+            </EmptyState>
+          )}
+          <HighlightList shown={shown} />
+        </div>
+        {/* Beside the cards only where they keep a width that is easy to read. */}
+        {sample.data && (
+          <Card className="w-340 flex-none gap-8 max-xl:hidden">
+            <h2 className="text-note font-semibold text-mute">What the Markdown looks like</h2>
+            <pre className="font-mono text-code break-words whitespace-pre-wrap">
+              {sample.data.markdown}
+            </pre>
+            <p className="text-meta text-mute">
+              One file, grouped by what each came from, with the link back.
+            </p>
+          </Card>
+        )}
       </div>
     </main>
   );
 }
 
-/**
- * The highlights as cards: all of them, or with `tag` the ones that have it, which is how a
- * tag's own screen shows them (and then it says nothing when there are none).
- */
-export function HighlightCards({ tag }: { tag?: string }) {
-  const highlights = useHighlights();
+/** Puts a highlight's words on the clipboard, and says so in the button. */
+export function CopyQuote({ quote, of }: { quote: string; of?: string }) {
+  const [copied, setCopied] = useState(false);
+  const says = copied ? 'Copied' : 'Copy';
+  return (
+    <Button
+      aria-label={of && `${says}: ${of}`}
+      onClick={() => {
+        // A browser has no clipboard to offer a page that is not on HTTPS or this computer.
+        const written = (navigator.clipboard as Clipboard | undefined)?.writeText(quote);
+        (written ?? Promise.reject(new Error())).then(
+          () => {
+            setCopied(true);
+          },
+          () => {
+            say('Not copied. The browser lets a page copy only over HTTPS.');
+          },
+        );
+      }}
+    >
+      {says}
+    </Button>
+  );
+}
+
+/** Highlights as cards, each with its note, its tags and where it is from. */
+export function HighlightList({ shown }: { shown: readonly HighlightOut[] | undefined }) {
   const setNoteOf = useNoteHighlight();
   const setTagsOf = useTagHighlight();
   const remove = useRemoveHighlight();
   const [editing, setEditing] = useState<number | null>(null);
   const [note, setNote] = useState('');
   const [now] = useState(() => Date.now());
-  const shown = highlights.data?.filter((h) => tag === undefined || h.tags.includes(tag));
 
   return (
     <>
-      {highlights.isPending && <LoadingRows what="highlights" rows={3} />}
-      {highlights.isError && (
-        <ErrorState what="the highlights" onRetry={() => void highlights.refetch()} />
-      )}
-      {tag === undefined && shown?.length === 0 && (
-        <EmptyState compact>{EMPTY.highlights}</EmptyState>
-      )}
       {shown?.map((h) => {
         const key = h.id;
         // Enough of the quote to tell two buttons apart when read aloud.
@@ -125,6 +227,7 @@ export function HighlightCards({ tag }: { tag?: string }) {
                 · {h.origin}
               </span>
               <span className="ml-auto">{day(h.created_at, now)}</span>
+              <CopyQuote quote={h.quote} of={which} />
               <Button
                 aria-label={`${h.note ? 'Edit' : 'Add'} note: ${which}`}
                 onClick={() => {

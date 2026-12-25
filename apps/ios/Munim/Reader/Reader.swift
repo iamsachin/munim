@@ -31,6 +31,8 @@ import UIKit
     private(set) var counts: Api.Counts?
     /// Every highlight, newest first. Nil until asked for, or after something made the list stale.
     private(set) var highlights: [Api.HighlightOut]?
+    /// The three Today shows, the same all day.
+    private(set) var todaysHighlights: [Api.HighlightOut]?
     /// Every tag in use, by name, with how much is under each. Nil until asked for.
     private(set) var tags: [Api.TagOut]?
     /// What is followed, and what is made of it (Reader/Following.swift reads and changes these).
@@ -271,6 +273,23 @@ import UIKit
         await call { self.highlights = try await $0.readerApiListHighlights().ok.body.json }
     }
 
+    func loadTodaysHighlights() async {
+        await call { self.todaysHighlights = try await $0.readerApiTodaysHighlights().ok.body.json }
+    }
+
+    /// Highlights as one Markdown file, written by the server, ready to be shared. Nil if it
+    /// could not be had, which `call` has then said.
+    func markdown(_ ids: [Int]) async -> URL? {
+        var file: URL?
+        await call { api in
+            let said = try await api.readerApiHighlightsAsMarkdown(body: .json(.init(ids: ids))).ok.body.json
+            let place = FileManager.default.temporaryDirectory.appending(path: "munim-highlights.md")
+            try Data(said.markdown.utf8).write(to: place)
+            file = place
+        }
+        return file
+    }
+
     func loadTags() async {
         await call { self.tags = try await $0.readerApiListTags().ok.body.json }
     }
@@ -321,6 +340,7 @@ import UIKit
         await call { api in
             _ = try await api.readerApiRemoveHighlight(path: .init(highlightId: id)).noContent
             self.highlights?.removeAll { $0.id == id }
+            self.todaysHighlights?.removeAll { $0.id == id }
             self.changes += 1
             for item in self.items.keys { self.items[item]?.highlights.removeAll { $0.id == id } }
         }
@@ -462,6 +482,7 @@ import UIKit
         items = [:]
         counts = nil
         highlights = nil
+        todaysHighlights = nil
         tags = nil
         feeds = nil
         watches = nil

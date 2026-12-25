@@ -601,6 +601,17 @@ import UIKit
     }
 }
 
+@Suite struct Highlighted {
+    /// The web's cases (`units.test.ts`).
+    @Test func aHighlightIsFoundByItsWordsNoteTagsAndSource() {
+        let one = Api.HighlightOut(id: 1, unit: 0, start: 0, end: 4, quote: "Backups you have not restored are wishes.", note: "Test ours in January", createdAt: .now, tags: ["ops"], title: "Running your own server", origin: "Small Web")
+        for typed in ["", "  ", "WISHES", "january", "own server", "ops backups", "small"] {
+            #expect(hasWords(one, typed), "\(typed)")
+        }
+        #expect(!hasWords(one, "ops cheese"))
+    }
+}
+
 @Suite struct Tagging {
     /// As the server keeps a tag (`reader/tags.py`): what is shown until it has answered.
     @Test func aTagIsKeptInLowerCaseWithSingleSpaces() {

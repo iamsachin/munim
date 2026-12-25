@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { FAKE_ITEMS } from './fake-items';
@@ -2474,7 +2475,10 @@ test('highlights: selected comment text can be highlighted, is marked in place, 
   await expect(page.getByRole('link', { name: /^Highlights/ })).toHaveText(/7$/);
 
   await page.getByRole('link', { name: /^Highlights/ }).click();
-  const first = page.locator('section').filter({ hasText: 'Saving was the thing.' }).last();
+  const first = page
+    .locator('section')
+    .filter({ has: page.locator('mark', { hasText: 'Saving was the thing.' }) })
+    .last();
   await expect(first).toContainText('What finally got you to move your feeds');
   await expect(first).toContainText('Today');
 });
@@ -2559,6 +2563,82 @@ test('highlights: notes can be added and edited, and a highlight removed, down t
   await expect(page.getByText('No highlights yet.')).toBeVisible();
   await page.getByRole('link', { name: /^Today/ }).click();
   await expect(page.getByText('No highlights yet.')).toBeVisible();
+});
+
+test('highlights: they are searched, copied and taken away as Markdown', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await open(page, '/highlights');
+  const cards = page.locator('mark');
+  await expect(cards).toHaveCount(5);
+  await page.getByRole('button', { name: 'With a note' }).click();
+  await expect(cards).toHaveCount(3);
+  // Every word typed is looked for: in the words, the note, the title and the tags.
+  const field = page.getByRole('searchbox', { name: 'Search highlights' });
+  await field.fill('weekly sync');
+  await expect(cards).toHaveText([/Incremental sync is fast/]);
+  await page.getByRole('button', { name: /^Copy: Incremental/ }).click();
+  await expect(page.getByRole('button', { name: /^Copied: Incremental/ })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^Incremental sync/);
+
+  const waiting = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download 1 as Markdown' }).click();
+  const file = await waiting;
+  expect(file.suggestedFilename()).toBe('munim-highlights.md');
+  const written = await readFile(await file.path(), 'utf8');
+  expect(written).toContain('# The case for boring sync protocols');
+  expect(written).toContain('> Incremental sync is fast');
+  expect(written).not.toContain('Chunking');
+
+  await field.fill('cheese');
+  await expect(page.getByText('No highlight has those words.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /as Markdown/ })).toHaveCount(0);
+  expect(await axeFailures(page)).toEqual([]);
+});
+
+test('highlights: one pressed in the text opens its note, its tags, Copy and Remove', async ({
+  page,
+}) => {
+  await open(page, '/rss');
+  await page.getByRole('button', { name: /^Plain Crypto/ }).click();
+  const mark = page.locator('article mark');
+  const card = page.getByRole('dialog', { name: 'Highlight' });
+  await mark.click();
+  const note = card.getByRole('textbox', { name: 'Note' });
+  await expect(note).toBeFocused();
+  await expect(note).toHaveValue('Check this against our own recovery flow.');
+  await expect(page).toHaveScreenshot('highlight-card-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  // Pressing elsewhere puts it away, unless a note is half written; Escape always does.
+  await page.getByRole('heading', { level: 1 }).first().click({ force: true });
+  await expect(card).toHaveCount(0);
+  await mark.focus();
+  await page.keyboard.press('Enter');
+  await note.fill('Changed.');
+  await page.getByRole('heading', { level: 1 }).first().click({ force: true });
+  await expect(note).toHaveValue('Changed.');
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+  await expect(mark).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(note).toHaveValue('Check this against our own recovery flow.');
+  await note.fill('Changed.');
+  await card.getByRole('button', { name: 'Save note' }).click();
+  await expect(card).toHaveCount(0);
+  await mark.click();
+  await expect(note).toHaveValue('Changed.');
+  await card.getByRole('button', { name: 'Add tag to this highlight' }).click();
+  await page.keyboard.type('crypto');
+  await page.keyboard.press('Enter');
+  await expect(card.getByRole('link', { name: 'crypto' })).toBeVisible();
+  await card.getByRole('button', { name: 'Remove highlight' }).click();
+  await expect(card).toHaveCount(0);
+  await expect(mark).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /^Highlights/ })).toHaveText(/4$/);
 });
 
 test('later: a page is saved by its address, from the field or the palette; one that is not a page says so', async ({

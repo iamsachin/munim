@@ -190,3 +190,60 @@ def test_a_passage_of_an_answer_is_marked_once_it_is_finished(
         owner_client.post("/api/asks/99999/highlights", place, "application/json").status_code
         == 404
     )
+
+
+def test_three_a_day_come_back_the_same_three_all_day(
+    owner_client: Client, article: Item, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
+    monkeypatch.setattr("reader.highlights.timezone.now", lambda: now)
+
+    def today() -> list[int]:
+        return [h["id"] for h in owner_client.get("/api/highlights/today").json()]
+
+    assert today() == []
+    made = [mark(owner_client, article, start=n).json()["id"] for n in range(5)]
+    assert today() == made[:3]
+    # One made or removed meanwhile does not change the others.
+    made.append(mark(owner_client, article, start=6).json()["id"])
+    assert today() == made[:3]
+    owner_client.delete(f"/api/highlights/{made[1]}")
+    assert today() == [made[0], made[2], made[3]]
+    # The next day it is the turn of those not yet shown, and then of the first again.
+    now = now.replace(day=2)
+    assert today() == [made[0], made[4], made[5]]
+
+
+def test_highlights_are_taken_away_as_markdown(owner_client: Client, article: Item) -> None:
+    Item.objects.filter(pk=article.pk).update(url="https://wire.example/sync")
+    first = mark(owner_client, article).json()["id"]
+    asked = Ask.objects.create(
+        question="What is wrong\nwith sync?",
+        answer="It is wrong silently.",
+        asked_at=timezone.now(),
+    )
+    answer = Highlight.objects.create(ask=asked, unit=0, start=0, end=5, quote="One\n\nTwo")
+    last = mark(owner_client, article, start=0, end=9, quote="First").json()["id"]
+    owner_client.patch(f"/api/highlights/{first}", {"note": "Check this."}, "application/json")
+    owner_client.put(
+        f"/api/highlights/{first}/tags", {"tags": ["worth keeping", "design"]}, "application/json"
+    )
+
+    def written(ids: list[int] | None = None) -> str:
+        said = owner_client.post("/api/highlights/markdown", {"ids": ids}, "application/json")
+        assert said.status_code == 200
+        return str(said.json()["markdown"])
+
+    assert written() == (
+        "# The case for boring sync protocols\n\n"
+        "Wire Notes  \nhttps://wire.example/sync\n\n"
+        "> wrong silently\n\nCheck this.\n\n#design #worth-keeping\n\n"
+        "> First\n\n"
+        "# What is wrong with sync?\n\nAn answer written by AI\n\n> One\n>\n> Two\n"
+    )
+    assert written([last]) == (
+        "# The case for boring sync protocols\n\n"
+        "Wire Notes  \nhttps://wire.example/sync\n\n> First\n"
+    )
+    assert written([answer.pk]).startswith("# What is wrong with sync?")
+    assert written([]) == ""

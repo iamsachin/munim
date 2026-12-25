@@ -5,7 +5,7 @@ import { SectionLabel, SourceTag } from '../ui/atoms';
 import { Older, useOlder } from '../ui/Older';
 import { ErrorState, LoadingRows } from '../ui/States';
 import { Cell, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
-import { HighlightCards } from './Highlights';
+import { HighlightList } from './Highlights';
 import { itemPlace } from './links';
 import { age, PAGE, useHighlights, useItems } from './queries';
 
@@ -82,7 +82,7 @@ export function TagScreen() {
       {marked > 0 && (
         <div className="flex flex-col gap-8 p-16">
           <SectionLabel as="h2">Highlights</SectionLabel>
-          <HighlightCards tag={name} />
+          <HighlightList shown={highlights.data?.filter((h) => h.tags.includes(name))} />
         </div>
       )}
     </main>

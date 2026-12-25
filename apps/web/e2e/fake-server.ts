@@ -985,6 +985,25 @@ export async function fakeServer(page: Page, start: State = 'open') {
           .map(told),
       );
     }
+    if (call === 'GET highlights/today') {
+      return reply(
+        200,
+        [...highlights]
+          .sort((a, b) => a.created_at.localeCompare(b.created_at))
+          .slice(0, 3)
+          .map(told),
+      );
+    }
+    if (call === 'POST highlights/markdown') {
+      // As the server writes them, without its grouping.
+      const wanted = highlights.filter((h) => (body.ids as number[]).includes(h.id));
+      const markdown = wanted.map(({ title, origin, quote, note }) =>
+        [`# ${title}`, `${origin}  \nhttps://example.com/item`, `> ${quote}`, note]
+          .filter(Boolean)
+          .join('\n\n'),
+      );
+      return reply(200, { markdown: `${markdown.join('\n\n')}\n` });
+    }
     const [, itemId] = /^POST items\/(\d+)\/highlights$/.exec(call) ?? [];
     if (itemId) {
       const item = items.find((candidate) => candidate.id === Number(itemId));

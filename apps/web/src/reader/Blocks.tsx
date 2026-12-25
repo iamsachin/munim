@@ -269,7 +269,14 @@ function Run({
   marked: readonly Range[];
   found: readonly Range[];
 }) {
-  const text = <Marked text={span.text} marked={marked} found={found} />;
+  const text = (
+    <Marked
+      text={span.text}
+      marked={marked}
+      found={found}
+      still={Boolean(span.href) || typeof span.to === 'number'}
+    />
+  );
   const { marks } = span;
   const styled = (
     <span
@@ -322,7 +329,7 @@ function Run({
         {/* What a search matched in the address is not marked: it could not be seen, and
             would be counted as a match the reader can never find. */}
         <span className="sr-only">
-          <Marked text={span.text} marked={marked} found={[]} />
+          <Marked text={span.text} marked={marked} found={[]} still />
         </span>
       </a>
     );

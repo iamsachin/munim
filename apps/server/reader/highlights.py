@@ -1,0 +1,74 @@
+"""What becomes of highlights once they are made (owner's request, mocked and approved
+2026-12-25): three a day come back on Today, and any of them can be taken away as Markdown."""
+
+from collections.abc import Iterable
+from itertools import groupby
+
+from django.db.models import F, QuerySet
+from django.utils import timezone
+
+from reader.digest import zone
+from reader.models import Highlight
+
+A_DAY = 3
+
+
+def todays() -> list[int]:
+    """The three to show today: the same three all day, on every device, those not shown for
+    longest first. One removed since, or not yet there, has the next take its place."""
+    today = timezone.now().astimezone(zone()).date()
+    shown = list(Highlight.objects.filter(seen_on=today).order_by("pk").values_list("pk")[:A_DAY])
+    ids = [pk for (pk,) in shown]
+    if len(ids) < A_DAY:
+        rest = Highlight.objects.exclude(pk__in=ids).order_by(
+            F("seen_on").asc(nulls_first=True), "created_at", "pk"
+        )
+        more = list(rest.values_list("pk", flat=True)[: A_DAY - len(ids)])
+        Highlight.objects.filter(pk__in=more).update(seen_on=today)
+        ids += more
+    return sorted(ids)
+
+
+def _one_line(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _head(highlight: Highlight) -> list[str]:
+    """What a highlight is from: its name, whose it is, and the way back to it."""
+    item, asked = highlight.item, highlight.ask
+    if item is None:
+        # The words are the model's, and say so wherever they are taken.
+        return [f"# {_one_line(asked.question if asked else '')}", "An answer written by AI"]
+    origin = item.feed.title if item.feed else item.origin
+    return [f"# {_one_line(item.title)}", *(line for line in (_one_line(origin), item.url) if line)]
+
+
+def markdown(highlights: QuerySet[Highlight]) -> str:
+    """The highlights as one Markdown file, grouped by what each is from: those with the newest
+    highlight first, and in each the order they were made in."""
+
+    def source(highlight: Highlight) -> tuple[int, int]:
+        return highlight.item_id or 0, highlight.ask_id or 0
+
+    rows = list(highlights.prefetch_related("tags"))
+    newest: dict[tuple[int, int], int] = {}
+    for place, row in enumerate(rows):
+        newest.setdefault(source(row), place)
+    rows.sort(key=lambda row: (newest[source(row)], row.created_at, row.pk))
+    parts: list[str] = []
+    for _, group in groupby(rows, source):
+        own = list(group)
+        # Two spaces end a line without ending its paragraph.
+        parts.append("  \n".join(_head(own[0])).replace("  \n", "\n\n", 1))
+        parts += (part for row in own for part in _marked(row))
+    return "\n\n".join(parts) + "\n" if parts else ""
+
+
+def _marked(highlight: Highlight) -> Iterable[str]:
+    yield "\n".join(f"> {line}".rstrip() for line in highlight.quote.splitlines())
+    if highlight.note:
+        yield highlight.note
+    names = sorted(tag.name for tag in highlight.tags.all())
+    if names:
+        # A tag in a Markdown app is one word.
+        yield " ".join("#" + name.replace(" ", "-") for name in names)

@@ -642,6 +642,48 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/highlights/today': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Todays Highlights
+     * @description Three of the owner's highlights, the same three all day, those not shown for longest
+     *     first (owner's request, 2026-12-25).
+     */
+    get: operations['reader_api_todays_highlights'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/highlights/markdown': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Highlights As Markdown
+     * @description Highlights as one Markdown file, grouped by what each is from. It changes nothing: it is
+     *     a POST because a long list of numbers does not fit in an address.
+     */
+    post: operations['reader_api_highlights_as_markdown'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/tags': {
     parameters: {
       query?: never;
@@ -2169,6 +2211,16 @@ export interface components {
       origin: string;
       /** Icon */
       icon: string | null;
+    };
+    /** MarkdownOut */
+    MarkdownOut: {
+      /** Markdown */
+      markdown: string;
+    };
+    /** MarkdownIn */
+    MarkdownIn: {
+      /** Ids */
+      ids?: number[] | null;
     };
     /**
      * TagOut
@@ -3962,6 +4014,50 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HighlightOut'][];
+        };
+      };
+    };
+  };
+  reader_api_todays_highlights: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HighlightOut'][];
+        };
+      };
+    };
+  };
+  reader_api_highlights_as_markdown: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MarkdownIn'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MarkdownOut'];
         };
       };
     };
