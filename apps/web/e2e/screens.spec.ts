@@ -3929,6 +3929,50 @@ test('sidebar: Settings says when a source has a problem', async ({ page }) => {
   expect(await axeFailures(page)).toEqual([]);
 });
 
+test('notifications: a group, one set apart from it, and what last week would have sent', async ({
+  page,
+}) => {
+  await open(page, '/notifications');
+  const week = page.getByRole('region', { name: 'Last week, with these settings' });
+  await expect(week).toContainText('Up to 17 notifications');
+  await expect(week).toContainText('Newsletters 6 · RSS feeds 2');
+  // Its own are folded until asked for, and one with a setting of its own says so.
+  await page.getByRole('button', { name: /^Newsletters/ }).click();
+  const offers = page.getByRole('row').filter({ hasText: 'Shop offers' }).getByRole('group');
+  await expect(offers.getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Same as the group: Shop offers' }).click();
+  await expect(offers.getByRole('button', { name: 'At once' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(week).toContainText('Newsletters 12');
+  // What is told at once or not at all has no summary to go in.
+  await expect(page.getByRole('group', { name: 'Digest is ready' }).getByRole('button')).toHaveText(
+    ['Off', 'At once'],
+  );
+  // The day's limit holds what is counted down.
+  const news = page.getByRole('group', { name: 'Hacker News' });
+  await news.getByRole('button', { name: 'At once' }).click();
+  await expect(week).toContainText('Up to 35 notifications');
+  await page.getByRole('button', { name: 'No limit' }).click();
+  await expect(week).toContainText('Up to 213 notifications');
+  await page.getByRole('button', { name: 'Send a test' }).click();
+  await expect(page.getByText('Sent. It is on its way to your iPhone.')).toBeVisible();
+  await page.getByRole('switch', { name: 'Send to my iPhone' }).click();
+  await expect(week).toContainText('Notifications are off.');
+  await expect(page.getByRole('button', { name: 'Send a test' })).toHaveCount(0);
+});
+
+for (const theme of ['Dark', 'Light']) {
+  test(`notifications: ${theme.toLowerCase()}`, async ({ page }) => {
+    await open(page, '/notifications', theme);
+    await page.getByRole('button', { name: /^Newsletters/ }).click();
+    await expect(page.getByText('Low Tech Weekly')).toBeVisible();
+    await expect(page).toHaveScreenshot(`notifications-${theme.toLowerCase()}.png`);
+    expect(await axeFailures(page)).toEqual([]);
+  });
+}
+
 test('muting: words are tried first, hide what they match, and can be taken back', async ({
   page,
 }) => {

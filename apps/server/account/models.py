@@ -22,6 +22,14 @@ class Device(models.Model):
     user_agent = models.CharField(max_length=300)
     created_at = models.DateTimeField(auto_now_add=True)
     last_seen_at = models.DateTimeField(auto_now_add=True)
+    # An iPhone that notifications can be sent to: the address Apple gave its app, the app it is
+    # for (each builder's own identifier), and which of Apple's two services knows it. It goes
+    # with the row, so a device that is signed out is sent nothing more.
+    push_token = models.CharField(max_length=200, blank=True)
+    push_topic = models.CharField(max_length=155, blank=True)
+    push_sandbox = models.BooleanField(default=False)
+    # Since when it is sent notifications; null while its switch is off.
+    push_since = models.DateTimeField(null=True, blank=True)
 
     def __str__(self) -> str:
         return f"device {self.pk}"

@@ -86,6 +86,7 @@ def test_the_export_holds_everything_the_owner_put_in_and_no_secrets(filled: Cli
         "highlights.json",
         "items.json",
         "mutes.json",
+        "notifications.json",
         "passed-sites.json",
         "saved/" + archive.namelist()[-1].split("/")[-1],
         "senders.json",

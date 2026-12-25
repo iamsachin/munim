@@ -28,6 +28,8 @@ export type Digests = Schemas['DigestsOut'];
 export type Watches = Schemas['WatchesOut'];
 export type Mutes = Schemas['MutesOut'];
 export type MuteIn = Schemas['MuteIn'];
+export type Notifications = Schemas['NotificationsOut'];
+export type NotifyRule = Schemas['NotifyRuleIn'];
 /** The sources being looked at now. */
 export type Checks = Schemas['ChecksOut'];
 export type X = Schemas['XOut'];
@@ -167,6 +169,12 @@ export const api = {
     call<Schemas['TrialOut']>('GET', `mutes/trial?kind=${kind}&name=${encodeURIComponent(name)}`),
   addMute: (mute: MuteIn) => call<Schemas['MuteOut']>('POST', 'mutes', mute),
   removeMute: (id: number) => call<undefined>('DELETE', `mutes/${String(id)}`),
+  notifications: () => call<Notifications>('GET', 'notifications'),
+  /** What is left out stays as it is. */
+  changeNotifications: (change: Schemas['NotificationsPatch']) =>
+    call<Notifications>('PATCH', 'notifications', change),
+  setNotifyRule: (rule: NotifyRule) => call<Notifications>('PUT', 'notifications/rule', rule),
+  testNotification: () => call<undefined>('POST', 'notifications/test'),
   tags: () => call<Tag[]>('GET', 'tags'),
   /** Sets all of an item's tags: one left out is removed. */
   tagItem: ({ id, tags }: { id: number; tags: string[] }) =>

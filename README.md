@@ -39,6 +39,7 @@ need in a file named `.env` beside `compose.yaml`, then run `docker compose up -
 | `MUNIM_CODES_TO_LOG`                                                                                                    | `1` signs in with a code that is written to the app's log, for an install with no mail. Read it with `docker compose logs app`. Not together with the mail settings.                                                                                                                        |
 | `MUNIM_RESEND_KEY`, `MUNIM_NEWSLETTER_ADDRESS`                                                                          | Set both to read newsletters sent to that address. See "Receiving newsletters".                                                                                                                                                                                                             |
 | `MUNIM_WEBSHARE_USERNAME`, `MUNIM_WEBSHARE_PASSWORD`                                                                    | Set both to ask YouTube for transcripts through a rotating residential proxy at Webshare, on a server YouTube refuses (most in data centres). Only transcript requests go that way. It costs what your Webshare plan costs, and makes YouTube see a home address in place of your server's. |
+| `MUNIM_APNS_KEY`, `MUNIM_APNS_KEY_ID`, `MUNIM_APNS_TEAM_ID`                                                             | Set all three to send notifications to the iPhone app. See "Notifications on the iPhone".                                                                                                                                                                                                   |
 | `MUNIM_WEB_PROCESSES`                                                                                                   | How many processes answer the browser. Default `2`; each uses about 220 MB. Set `1` on a server with 1 GB of memory, which is enough for one person.                                                                                                                                        |
 | `MUNIM_DB_PASSWORD`                                                                                                     | The database's password. Set it before the first start; the database is not reachable from outside either way.                                                                                                                                                                              |
 | `MUNIM_SECRET_KEY`, `MUNIM_MASTER_KEY`                                                                                  | Leave unset: both are made on first start and kept in the data volume.                                                                                                                                                                                                                      |
@@ -137,6 +138,29 @@ Munim that is switched off for longer misses what arrived meanwhile.
 ## The iPhone app
 
 A native app for iPhone is in [`apps/ios`](apps/ios/README.md). It is not in the App Store: you build it yourself with Xcode and point it at your Munim's address.
+
+## Notifications on the iPhone
+
+Munim can tell the iPhone app of what you choose: at once, or in one summary a day. They go
+through Apple, which needs a key from your own Apple developer account (a paid one: a free
+account cannot send notifications, and cannot sign the app with them either; to build with a
+free one, remove `aps-environment` from `apps/ios/project.yml`).
+
+1. In your [Apple developer account](https://developer.apple.com/account/resources/authkeys/list),
+   under Keys, make a key with Apple Push Notifications service (APNs) switched on, for both
+   Sandbox and Production, and download its `.p8` file. Apple lets you download it once.
+2. Put the key in `.env` as one line, with its Key ID and your Team ID:
+
+```
+MUNIM_APNS_KEY=the output of: base64 < AuthKey_XXXXXXXXXX.p8 | tr -d '\n'
+MUNIM_APNS_KEY_ID=the key's ten characters
+MUNIM_APNS_TEAM_ID=your team's ten characters
+```
+
+3. Start Munim again, open Settings, Notifications in the iPhone app, and switch it on there.
+
+Everything is off until you choose what to hear of. Apple sees what a notification says: "Source
+only" leaves the titles out.
 
 ## What is kept, and for how long
 

@@ -19,6 +19,7 @@ from reader import (
     images,
     links,
     newsletters,
+    notify,
     old,
     pages,
     previews,
@@ -162,6 +163,15 @@ def match_watches(timestamp: int) -> None:
     looked for there, once a day each. Run again, it finds nothing new and asks X nothing."""
     watches.check_all()
     x.look_all()
+
+
+# Two minutes after the sources are asked, so that what has just come is told of then.
+@app.periodic(cron="2-59/5 * * * *")
+@app.task(queueing_lock="notify", lock="notify")
+def send_notifications(timestamp: int) -> None:
+    """Every five minutes, once an iPhone is switched on: tell the owner of what they asked to
+    hear of. Run again, it tells nothing twice."""
+    notify.run()
 
 
 @app.periodic(cron="41 3 * * *")

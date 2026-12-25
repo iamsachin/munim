@@ -48,6 +48,7 @@ export function Palette({ onClose, onHelp }: { onClose: () => void; onHelp: () =
     })),
     { label: 'Go to Activity', run: go('/activity') },
     { label: 'Go to Muted', run: go('/muted') },
+    { label: 'Go to Notifications', run: go('/notifications') },
     // Not before something is typed: there can be hundreds.
     ...(query.trim()
       ? [

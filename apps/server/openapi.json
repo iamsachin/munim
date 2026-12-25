@@ -1878,6 +1878,131 @@
         "security": [{ "Open": [] }]
       }
     },
+    "/api/notifications": {
+      "get": {
+        "operationId": "reader_api_get_notifications",
+        "summary": "Get Notifications",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/NotificationsOut" } }
+            }
+          }
+        },
+        "description": "What the owner is told of on their iPhone, and what that would have sent last week.",
+        "tags": ["reader"],
+        "security": [{ "Open": [] }]
+      },
+      "patch": {
+        "operationId": "reader_api_change_notifications",
+        "summary": "Change Notifications",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/NotificationsOut" } }
+            }
+          }
+        },
+        "description": "Changes what holds for all of them. `on` is the switch of every iPhone there is.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/NotificationsPatch" } }
+          },
+          "required": true
+        },
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/notifications/rule": {
+      "put": {
+        "operationId": "reader_api_set_notify_rule",
+        "summary": "Set Notify Rule",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/NotificationsOut" } }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "How the owner wants to hear of a group, or of one of its own set apart from it.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/NotifyRuleIn" } }
+          },
+          "required": true
+        },
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/notifications/phone": {
+      "put": {
+        "operationId": "reader_api_set_phone",
+        "summary": "Set Phone",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/NotificationsOut" } }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "From the iPhone app: where Apple can reach it, and its own switch.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/PhoneIn" } }
+          },
+          "required": true
+        },
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/notifications/test": {
+      "post": {
+        "operationId": "reader_api_test_notification",
+        "summary": "Test Notification",
+        "parameters": [],
+        "responses": {
+          "204": { "description": "No Content" },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Sends one now, so that the owner sees that it works, or is told why it does not.",
+        "tags": ["reader"],
+        "security": [{ "Open": [] }]
+      }
+    },
     "/api/counts": {
       "get": {
         "operationId": "reader_api_counts",
@@ -3488,6 +3613,123 @@
         "properties": { "week": { "title": "Week", "type": "integer" } },
         "required": ["week"],
         "title": "TrialOut",
+        "type": "object"
+      },
+      "NotificationsOut": {
+        "properties": {
+          "configured": { "title": "Configured", "type": "boolean" },
+          "phones": { "title": "Phones", "type": "integer" },
+          "on": { "title": "On", "type": "boolean" },
+          "here": { "title": "Here", "type": "boolean" },
+          "quiet": { "title": "Quiet", "type": "boolean" },
+          "at_most": { "enum": [0, 3, 5, 10], "title": "At Most", "type": "integer" },
+          "summary_at": { "enum": [8, 13, 18], "title": "Summary At", "type": "integer" },
+          "titles": { "title": "Titles", "type": "boolean" },
+          "groups": {
+            "items": { "$ref": "#/components/schemas/NotifyGroupOut" },
+            "title": "Groups",
+            "type": "array"
+          },
+          "week": { "$ref": "#/components/schemas/NotifyWeekOut" }
+        },
+        "required": [
+          "configured",
+          "phones",
+          "on",
+          "here",
+          "quiet",
+          "at_most",
+          "summary_at",
+          "titles",
+          "groups",
+          "week"
+        ],
+        "title": "NotificationsOut",
+        "type": "object"
+      },
+      "NotifyChildOut": {
+        "description": "One of a group's own: a sender, a feed, a channel, a watch, a kind of digest.",
+        "properties": {
+          "which": { "title": "Which", "type": "string" },
+          "name": { "title": "Name", "type": "string" },
+          "week": { "title": "Week", "type": "integer" },
+          "how": { "enum": ["off", "summary", "now"], "title": "How", "type": "string" },
+          "apart": { "title": "Apart", "type": "boolean" }
+        },
+        "required": ["which", "name", "week", "how", "apart"],
+        "title": "NotifyChildOut",
+        "type": "object"
+      },
+      "NotifyGroupOut": {
+        "properties": {
+          "id": { "title": "Id", "type": "string" },
+          "name": { "title": "Name", "type": "string" },
+          "how": { "enum": ["off", "summary", "now"], "title": "How", "type": "string" },
+          "summary": { "title": "Summary", "type": "boolean" },
+          "week": { "title": "Week", "type": "integer" },
+          "children": {
+            "items": { "$ref": "#/components/schemas/NotifyChildOut" },
+            "title": "Children",
+            "type": "array"
+          }
+        },
+        "required": ["id", "name", "how", "summary", "week", "children"],
+        "title": "NotifyGroupOut",
+        "type": "object"
+      },
+      "NotifyWeekOut": {
+        "description": "What the past week would have sent, at most, with the settings as they are.",
+        "properties": {
+          "now": { "title": "Now", "type": "integer" },
+          "by": { "items": { "type": "string" }, "title": "By", "type": "array" },
+          "summary": { "title": "Summary", "type": "integer" },
+          "quiet": { "title": "Quiet", "type": "integer" }
+        },
+        "required": ["now", "by", "summary", "quiet"],
+        "title": "NotifyWeekOut",
+        "type": "object"
+      },
+      "NotificationsPatch": {
+        "description": "What is left out stays as it is.",
+        "properties": {
+          "on": { "anyOf": [{ "type": "boolean" }, { "type": "null" }], "title": "On" },
+          "quiet": { "anyOf": [{ "type": "boolean" }, { "type": "null" }], "title": "Quiet" },
+          "at_most": {
+            "anyOf": [{ "enum": [0, 3, 5, 10], "type": "integer" }, { "type": "null" }],
+            "title": "At Most"
+          },
+          "summary_at": {
+            "anyOf": [{ "enum": [8, 13, 18], "type": "integer" }, { "type": "null" }],
+            "title": "Summary At"
+          },
+          "titles": { "anyOf": [{ "type": "boolean" }, { "type": "null" }], "title": "Titles" }
+        },
+        "title": "NotificationsPatch",
+        "type": "object"
+      },
+      "NotifyRuleIn": {
+        "properties": {
+          "group": { "maxLength": 3, "title": "Group", "type": "string" },
+          "which": { "default": "", "maxLength": 300, "title": "Which", "type": "string" },
+          "how": {
+            "anyOf": [{ "enum": ["off", "summary", "now"], "type": "string" }, { "type": "null" }],
+            "title": "How"
+          }
+        },
+        "required": ["group"],
+        "title": "NotifyRuleIn",
+        "type": "object"
+      },
+      "PhoneIn": {
+        "description": "What an iPhone says when Apple has given its app an address.",
+        "properties": {
+          "token": { "pattern": "^[0-9a-fA-F]{16,200}$", "title": "Token", "type": "string" },
+          "topic": { "pattern": "^[A-Za-z0-9.-]{1,155}$", "title": "Topic", "type": "string" },
+          "time_zone": { "maxLength": 64, "title": "Time Zone", "type": "string" },
+          "on": { "anyOf": [{ "type": "boolean" }, { "type": "null" }], "title": "On" }
+        },
+        "required": ["token", "topic", "time_zone"],
+        "title": "PhoneIn",
         "type": "object"
       },
       "Counts": {

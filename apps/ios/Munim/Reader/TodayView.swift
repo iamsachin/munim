@@ -37,7 +37,18 @@ struct TodayView: View {
             // Read again when the app is come back to: the day has moved on meanwhile.
             .task(id: session.returns) { await load() }
             .readerPlaces($path)
+            .onChange(of: Push.shared.leads, initial: true) { follow() }
         }
+    }
+
+    /// Goes where a notification that was tapped leads.
+    private func follow() {
+        switch Push.shared.leads {
+        case .item(let id): path = NavigationPath([Opened(id: id)])
+        case .digest: path = NavigationPath([Place.digest])
+        case .several, nil: return
+        }
+        Push.shared.leads = nil
     }
 
     private func load() async {
