@@ -89,17 +89,19 @@ export function outcomeOf(line: {
 
 /**
  * When a source was last checked, and how many sources' latest look went wrong, from the
- * activity log (newest first). A call to a model is not a look at a source. Nothing if nothing
- * was checked yet.
+ * activity log (newest first). A call to a model is not a look at a source, nor is a page the
+ * owner saved. Nothing if nothing was checked yet. The server's own count beside Settings in
+ * the sidebar follows the same rule.
  */
 export function lastChecked(
   lines: readonly { at: string; source: string; problem: string }[],
 ): { at: string; problems: number } | null {
   const latest = new Map<string, string>();
-  for (const line of lines) {
-    if (line.source !== 'AI' && !latest.has(line.source)) latest.set(line.source, line.problem);
+  const looks = lines.filter((line) => line.source !== 'AI' && line.source !== 'WEB');
+  for (const line of looks) {
+    if (!latest.has(line.source)) latest.set(line.source, line.problem);
   }
-  const at = lines.find((line) => line.source !== 'AI')?.at;
+  const at = looks[0]?.at;
   if (!at) return null;
   return { at, problems: [...latest.values()].filter(Boolean).length };
 }

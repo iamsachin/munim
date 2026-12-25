@@ -46,6 +46,7 @@ struct RootView: View {
     @Environment(Reader.self) private var reader
     @Environment(\.theme) private var theme
     @Environment(\.scenePhase) private var phase
+    @State private var away = false
 
     var body: some View {
         Group {
@@ -55,13 +56,18 @@ struct RootView: View {
             case .setup: SetupNotice()
             case .signedOut: SignInView()
             case .locked: UnlockView()
-            case .open: MainView()
+            case .open: MainView(offline: session.offline)
             }
         }
         .task { await session.ask() }
         .onChange(of: phase) {
             // Back from the background: the session may have ended or been locked meanwhile.
-            if phase == .active { Task { await session.ask() } }
+            // A glance at the notifications or the app switcher is not leaving.
+            if phase == .background { away = true }
+            if phase == .active, away {
+                away = false
+                Task { await session.cameBack() }
+            }
         }
         .onChange(of: session.place) {
             // What was read belongs to an open session: none of it outlives one.
@@ -76,6 +82,14 @@ struct MainView: View {
     @Environment(Reader.self) private var reader
     @Environment(\.theme) private var theme
     @State private var pressed: Pressed?
+    @State private var tab: Screen
+    @AppStorage("munim.library") private var shelf = LibraryView.Shelf.later
+
+    private enum Screen { case today, stream, library, ask, settings }
+
+    /// Opened with no connection, the app starts at what this iPhone keeps (owner's request,
+    /// approved 2026-12-25): Today is made of what only the server has.
+    init(offline: Bool) { _tab = State(initialValue: offline ? .library : .today) }
 
     var body: some View {
         // With no connection, a line above every tab says so. It stands over the tabs, not in
@@ -97,19 +111,20 @@ struct MainView: View {
         }
         // What this iPhone keeps is brought up to date when the app opens, and again when a
         // connection comes back, which is also when what was read meanwhile is sent.
-        .task { await reader.keepUp() }
+        .task(id: session.returns) { await reader.keepUp() }
+        .onAppear { if session.offline, shelf != .saved { shelf = .later } }
         .onChange(of: session.offline) {
             if !session.offline { Task { await reader.keepUp() } }
         }
     }
 
     private var tabs: some View {
-        TabView {
-            Tab("Today", systemImage: "sun.max") { TodayView() }
-            Tab("Stream", systemImage: "list.bullet") { StreamView() }
-            Tab("Library", systemImage: "bookmark") { LibraryView() }
-            Tab("Ask", systemImage: "sparkles") { AskView() }
-            Tab("Settings", systemImage: "slider.horizontal.3") { SettingsView() }
+        TabView(selection: $tab) {
+            Tab("Today", systemImage: "sun.max", value: .today) { TodayView() }
+            Tab("Stream", systemImage: "list.bullet", value: .stream) { StreamView() }
+            Tab("Library", systemImage: "bookmark", value: .library) { LibraryView() }
+            Tab("Ask", systemImage: "sparkles", value: .ask) { AskView() }
+            Tab("Settings", systemImage: "slider.horizontal.3", value: .settings) { SettingsView() }
         }
         // Under the lines below, so that a link in a previewed page asks as well.
         .sheet(item: $pressed) { LinkSheet(url: $0.url) }

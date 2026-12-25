@@ -140,6 +140,13 @@ def check(watch: Watch) -> None:
     Watch.objects.filter(pk=watch.pk).update(checked_to=newest, problem="")
 
 
+def rename(watch: Watch, name: str) -> None:
+    """Changes a watch's words. What it found stays; it looks back over the past week again,
+    as a new one does, for what the new words match."""
+    watch.name, watch.checked_to, watch.problem = name, 0, ""
+    watch.save(update_fields=["name", "checked_to", "problem"])
+
+
 def check_all() -> None:
     """Every watch that is on looks at what has arrived."""
     for watch in Watch.objects.filter(on=True):

@@ -9,16 +9,18 @@ import { SourceTag } from '../ui/atoms';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Input } from '../ui/Input';
+import { Older, useOlder } from '../ui/Older';
 import { ErrorState, LoadingRows } from '../ui/States';
 import { Cell, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
 import { EMPTY } from './copy';
-import { age, readingTotal, useChangeItem, useItems, useSavePage } from './queries';
+import { age, PAGE, readingTotal, useChangeItem, useItems, useSavePage } from './queries';
 
 const COLS = 'grid-cols-[24px_minmax(0,1fr)_160px_70px_90px_130px]';
 const META = 'text-meta text-mute';
 
 export function Later() {
-  const items = useItems({ show: 'later' });
+  const older = useOlder(PAGE);
+  const items = useItems({ show: 'later', limit: older.ask });
   const change = useChangeItem();
   const [now] = useState(() => Date.now());
   const rows = items.data ?? [];
@@ -36,7 +38,12 @@ export function Later() {
   return (
     <main className="flex min-h-0 flex-1 flex-col">
       <ScreenHeader title="Read later">
-        {items.isSuccess && <span className={META}>{readingTotal(rows)}</span>}
+        {items.isSuccess && (
+          <span className={META}>
+            {rows.length >= older.limit && 'Newest '}
+            {readingTotal(rows)}
+          </span>
+        )}
       </ScreenHeader>
       <form
         className="flex flex-col gap-8 border-b border-rule px-16 py-dn-4"
@@ -142,6 +149,7 @@ export function Later() {
               <Cell className="px-16 py-24 text-mute">{EMPTY.later}</Cell>
             </div>
           )}
+          <Older older={older} held={items.data?.length} busy={items.isFetching} />
         </TableBody>
       </Table>
     </main>

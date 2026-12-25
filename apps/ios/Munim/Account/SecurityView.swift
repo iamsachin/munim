@@ -217,7 +217,8 @@ private struct ChangePassphrase: View {
                         busy = true
                         Task {
                             do {
-                                _ = try await session.attempt { try await $0.accountApiChangePassphrase(body: .json(.init(current: current, new: new))).noContent }
+                                let changed = try await session.attempt { try await $0.accountApiChangePassphrase(body: .json(.init(current: current, new: new))).noContent }
+                                if changed != nil { FaceUnlock.keep(new) }
                                 dismiss()
                             } catch {
                                 refused = refusal(error) ?? Refused(status: 0, detail: reason(error))

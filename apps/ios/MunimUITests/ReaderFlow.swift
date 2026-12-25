@@ -16,7 +16,8 @@ import XCTest
 
     override func setUp() async throws {
         continueAfterFailure = false
-        app.launchArguments = ["-munim.server", "http://localhost:8001", "-munim.still"]
+        let server = ProcessInfo.processInfo.environment["MUNIM_SERVER"] ?? "http://localhost:8001"
+        app.launchArguments = ["-munim.server", server, "-munim.still"]
         app.launch()
     }
 
@@ -198,6 +199,12 @@ import XCTest
         // The highlight the seed made is there to tap: its note opens, and can be changed.
         XCTAssert(words("fails quietly").exists)
         shot("06-article")
+        // On to the next item of the list and back, with no trip to the list between.
+        app.buttons["Next item"].tap()
+        XCTAssert(words("What broke").waitForNonExistence(timeout: 10))
+        shot("06-next")
+        app.buttons["Previous item"].tap()
+        XCTAssert(words("What broke").waitForExistence(timeout: 10))
         // How the text is set: a font and a size are chosen, seen in the article, and put back.
         app.buttons["Text"].tap()
         XCTAssert(app.buttons["Serif"].waitForExistence(timeout: 5))
@@ -514,10 +521,10 @@ import XCTest
         app.terminate()
         app.launchArguments.append("-munim.offline")
         app.launch()
-        XCTAssert(app.staticTexts["Today"].waitForExistence(timeout: 20))
+        // It opens on what is kept, at the list last looked at of the two.
+        XCTAssert(app.staticTexts["Library"].waitForExistence(timeout: 20))
         let line = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "No connection. Showing what is kept on this iPhone.")).firstMatch
         XCTAssert(line.waitForExistence(timeout: 10))
-        library()
         XCTAssert(post.waitForExistence(timeout: 10))
         shot("12b-no-connection")
         // A kept item opens, text and discussion.

@@ -5,6 +5,7 @@ import { SectionLabel, StatusDot } from '../ui/atoms';
 import { Button, buttonClass } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { Chip } from '../ui/Chip';
+import { Confirm } from '../ui/Confirm';
 import { Field, Wrong } from '../ui/Field';
 import { focusOnMount, Input } from '../ui/Input';
 import { ErrorState, LoadingRows } from '../ui/States';
@@ -252,6 +253,8 @@ export function DevicesCard() {
     setDevices('loading');
     fetchDevices();
   };
+  const others = Array.isArray(devices) ? devices.filter((d) => !d.current) : [];
+  const [asking, setAsking] = useState(false);
 
   return (
     <Card className="gap-4">
@@ -296,6 +299,41 @@ export function DevicesCard() {
             )}
           </div>
         ))}
+      {others.length > 0 && (
+        <div className="-ml-8 pt-8">
+          <Button
+            danger
+            size="md"
+            onClick={() => {
+              setAsking(true);
+            }}
+          >
+            Sign out all other devices
+          </Button>
+        </div>
+      )}
+      {asking && (
+        <Confirm
+          label="Sign out all other devices"
+          title={
+            others.length === 1
+              ? 'Sign out the other device?'
+              : `Sign out the other ${String(others.length)} devices?`
+          }
+          action="Sign out all other devices"
+          onConfirm={() => {
+            setAsking(false);
+            Promise.all(others.map((d) => api.revokeDevice(d.id))).then(load, (error: unknown) => {
+              if (!session.refused(error)) setDevices('failed');
+            });
+          }}
+          onClose={() => {
+            setAsking(false);
+          }}
+        >
+          This device stays signed in. Every other one has to sign in again.
+        </Confirm>
+      )}
     </Card>
   );
 }

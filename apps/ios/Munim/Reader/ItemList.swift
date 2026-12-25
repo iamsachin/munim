@@ -10,7 +10,8 @@ struct ItemList<Header: View>: View {
     var keep: (Api.ItemOut) -> Bool = { _ in true }
     /// What to say when there is nothing to list.
     let empty: String
-    let open: (Api.ItemOut) -> Void
+    /// Opens a row, which carries the rows it was among.
+    let open: (Opened) -> Void
     /// Whether many can be marked read here: all of the list, or the ones selected in it
     /// (owner's request, 2026-12-09). `unreadChip` adds the filter for a list whose screen has
     /// none of its own; `narrowed` says the screen's own filter hides some of the list, so
@@ -45,7 +46,7 @@ struct ItemList<Header: View>: View {
                     quiet(Text(onlyUnread && !all.isEmpty ? Empty.filter : empty))
                 } else {
                     ForEach(rows) { item in
-                        row(item)
+                        row(item, among: rows)
                     }
                     // The server gave as many as were asked for, so there may be older ones:
                     // the list says where it stops, and one touch brings them.
@@ -148,13 +149,13 @@ struct ItemList<Header: View>: View {
         }
     }
 
-    private func row(_ item: Api.ItemOut) -> some View {
+    private func row(_ item: Api.ItemOut, among rows: [Api.ItemOut]) -> some View {
         Button {
             // While selecting, a touch ticks the row and opens nothing.
             if selected != nil {
                 if selected?.remove(item.id) == nil { selected?.insert(item.id) }
             } else {
-                open(item)
+                open(Opened(id: item.id, search: query.search, among: rows.map(\.id)))
             }
         } label: {
             // A list of newsletters alone has no envelope on every row (owner's request,

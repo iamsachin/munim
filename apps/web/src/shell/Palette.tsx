@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useSession } from '../account/session';
 import { api } from '../api/client';
-import { useAsk, useSavePage } from '../reader/queries';
+import { useAsk, useFeeds, useSavePage, useTags } from '../reader/queries';
+import { tagPlace } from '../reader/Tags';
 import { useTheme } from '../settings';
 import { SOURCES, type Source } from '../ui/atoms';
 import { cx } from '../ui/cx';
@@ -16,8 +17,8 @@ interface Command {
 }
 
 /**
- * The command palette: go anywhere, run an action, save the page at a typed address, or ask
- * the typed text as a question.
+ * The command palette: go anywhere, run an action, save the page at a typed address, search for
+ * the typed text, or ask it as a question.
  * Focus stays in the field; arrow keys move through the list and Enter runs the marked command.
  */
 export function Palette({ onClose, onHelp }: { onClose: () => void; onHelp: () => void }) {
@@ -32,6 +33,8 @@ export function Palette({ onClose, onHelp }: { onClose: () => void; onHelp: () =
   const go = (to: string) => () => {
     void navigate(to);
   };
+  const tags = useTags().data ?? [];
+  const feeds = useFeeds().data ?? [];
   const other = theme.theme === 'Dark' ? 'Light' : 'Dark';
   const commands: Command[] = [
     ...Object.entries(GO).map(([key, { name, to }]) => ({
@@ -43,6 +46,17 @@ export function Palette({ onClose, onHelp }: { onClose: () => void; onHelp: () =
       label: `Go to ${SOURCES[s].name} stream`,
       run: go(`/stream/${s.toLowerCase()}`),
     })),
+    { label: 'Go to Activity', run: go('/activity') },
+    // Not before something is typed: there can be hundreds.
+    ...(query.trim()
+      ? [
+          ...tags.map(({ name }) => ({ label: `Go to tag: ${name}`, run: go(tagPlace(name)) })),
+          ...feeds.map(({ id, title }) => ({
+            label: `Go to feed: ${title}`,
+            run: go(`/rss?feed=${String(id)}`),
+          })),
+        ]
+      : []),
     {
       label: `Switch to ${other.toLowerCase()} theme`,
       run: () => {
@@ -79,9 +93,13 @@ export function Palette({ onClose, onHelp }: { onClose: () => void; onHelp: () =
           },
         ]
       : []),
-    // Whatever was typed can always be asked.
+    // Whatever was typed can always be searched for, which is free, or asked, which is not.
     ...(question
       ? [
+          {
+            label: `Search: ${question}`,
+            run: go(`/stream?q=${encodeURIComponent(question)}`),
+          },
           {
             label: `Ask: ${question}`,
             run: () => {
@@ -143,7 +161,8 @@ export function Palette({ onClose, onHelp }: { onClose: () => void; onHelp: () =
             // Options are reached with the arrow keys from the field, which keeps the focus.
             // eslint-disable-next-line jsx-a11y/click-events-have-key-events
             <li
-              key={command.label}
+              // By its place too: two feeds can have one title.
+              key={`${String(i)} ${command.label}`}
               id={`palette-${String(i)}`}
               role="option"
               aria-selected={i === index}

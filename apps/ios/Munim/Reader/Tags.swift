@@ -292,7 +292,7 @@ struct TaggedView: View {
 
     var body: some View {
         let marked = (reader.highlights ?? []).filter { $0.tags.contains(name) }
-        ItemList(query: Reader.Query(tag: name), empty: marked.isEmpty ? "Nothing has this tag." : "No item has this tag.", open: { open(Opened(id: $0.id)) }) {
+        ItemList(query: Reader.Query(tag: name), empty: marked.isEmpty ? "Nothing has this tag." : "No item has this tag.", open: open) {
             if !marked.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     SectionLabel("Highlights")

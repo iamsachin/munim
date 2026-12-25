@@ -146,6 +146,13 @@ def write_digests(timestamp: int) -> None:
     previews.fill()
 
 
+@app.task
+def write_digest(digest_id: int) -> None:
+    """When the owner asks for a digest that could not be written: try it once more. Run
+    again, it leaves one that has been written alone."""
+    digest.write_again(digest_id)
+
+
 # Hourly, not with every poll: a topic is judged by a model, which is paid for.
 @app.periodic(cron="12 * * * *")
 @app.task(queueing_lock="match_watches", lock="match_watches")
@@ -193,3 +200,12 @@ async def recover_jobs(context: JobContext, timestamp: int) -> None:
             await jobs.finish_job(job, Status.FAILED, delete_job=True)
     # Jobs that failed are kept to be looked at, but not for ever.
     await jobs.delete_old_jobs(nb_hours=24 * 7, include_failed=True)
+
+
+# The tasks "Check now" runs, by source. X has none: each of its searches is charged for.
+CHECKS = {
+    Source.HACKER_NEWS: poll_hacker_news,
+    Source.YOUTUBE: poll_youtube,
+    Source.RSS: poll_feeds,
+    Source.NEWSLETTER: collect_newsletters,
+}

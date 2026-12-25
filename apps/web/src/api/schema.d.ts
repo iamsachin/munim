@@ -837,7 +837,8 @@ export interface paths {
     };
     /**
      * List Asks
-     * @description The questions asked, oldest first, as a conversation reads.
+     * @description The latest questions asked, oldest first, as a conversation reads. A list exactly
+     *     `limit` long may have older ones, which a larger `limit` asks for.
      */
     get: operations['reader_api_list_asks'];
     put?: never;
@@ -910,6 +911,88 @@ export interface paths {
      */
     put: operations['reader_api_switch_digests'];
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/digests/{kind}/{day}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Digest
+     * @description One digest, of whichever day.
+     */
+    get: operations['reader_api_get_digest'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/digests/{kind}/{day}/again': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Write Digest Again
+     * @description Has the worker try once more to write a digest that could not be written. It asks the
+     *     model again, so only the owner's own asking does this.
+     */
+    post: operations['reader_api_write_digest_again'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sources/checks': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Checks
+     * @description Which sources are being looked at now.
+     */
+    get: operations['reader_api_list_checks'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sources/{source}/check': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Check Source
+     * @description Has the worker look at a source now, not at its next time. Once in five minutes each,
+     *     so that nobody's server is asked over and over. X is not among them: it charges.
+     */
+    post: operations['reader_api_check_source'];
     delete?: never;
     options?: never;
     head?: never;
@@ -1024,6 +1107,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/watches/{watch_id}/matches': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Matches
+     * @description Everything one watch has found, newest item first, whether or not it is on. A list
+     *     exactly `limit` long may have more.
+     */
+    get: operations['reader_api_list_matches'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/watches/{watch_id}': {
     parameters: {
       query?: never;
@@ -1043,8 +1147,8 @@ export interface paths {
     head?: never;
     /**
      * Switch Watch
-     * @description Switches a watch on or off, or on or off for X. Off, it looks at nothing and its
-     *     matches are not shown.
+     * @description Changes a watch's words, or switches it on or off, or on or off for X. Off, it looks
+     *     at nothing and its matches are not among the latest. New words are looked for at once.
      */
     patch: operations['reader_api_switch_watch'];
     trace?: never;
@@ -1080,7 +1184,7 @@ export interface paths {
      * List Activity
      * @description What Munim fetched in the last thirty days, newest first: every run of a source, every
      *     search of X, every page saved and every call to a model. `show` narrows it to what went
-     *     wrong, to X, or to the calls to a model.
+     *     wrong, to X, or to the calls to a model. A list exactly `limit` long may have more.
      */
     get: operations['reader_api_list_activity'];
     put?: never;
@@ -1991,7 +2095,9 @@ export interface components {
        * Scope
        * @enum {string}
        */
-      scope: 'everything' | 'saved' | 'week' | 'item';
+      scope: 'everything' | 'saved' | 'week' | 'item' | 'tag' | 'feed';
+      /** Named */
+      named: string;
       /** Follows */
       follows: number | null;
       about: components['schemas']['Cite'] | null;
@@ -2051,9 +2157,13 @@ export interface components {
        * Scope
        * @enum {string}
        */
-      scope: 'everything' | 'saved' | 'week' | 'item';
+      scope: 'everything' | 'saved' | 'week' | 'item' | 'tag' | 'feed';
       /** Item Id */
       item_id?: number | null;
+      /** Tag */
+      tag?: string | null;
+      /** Feed Id */
+      feed_id?: number | null;
       /** Follows */
       follows?: number | null;
     };
@@ -2127,6 +2237,8 @@ export interface components {
       sections: components['schemas']['DigestSection'][];
       /** Problem */
       problem: string;
+      /** Again */
+      again: boolean;
       /**
        * Written At
        * Format: date-time
@@ -2151,6 +2263,10 @@ export interface components {
       on: boolean;
       daily: components['schemas']['DigestOut'] | null;
       weekly: components['schemas']['DigestOut'] | null;
+      /** Daily Days */
+      daily_days: string[];
+      /** Weekly Days */
+      weekly_days: string[];
     };
     /** DigestSwitch */
     DigestSwitch: {
@@ -2158,6 +2274,11 @@ export interface components {
       on: boolean;
       /** Time Zone */
       time_zone: string;
+    };
+    /** ChecksOut */
+    ChecksOut: {
+      /** Checking */
+      checking: ('HN' | 'YT' | 'RSS' | 'NL')[];
     };
     /**
      * XOut
@@ -2258,6 +2379,8 @@ export interface components {
       on_x: boolean;
       /** Week */
       week: number;
+      /** Total */
+      total: number;
       /** Last */
       last: string | null;
       /** Problem */
@@ -2285,6 +2408,8 @@ export interface components {
      * @description What to change. Anything left out stays as it is.
      */
     WatchSwitch: {
+      /** Name */
+      name?: string | null;
       /** On */
       on?: boolean | null;
       /** On X */
@@ -2306,6 +2431,12 @@ export interface components {
       sources: {
         [key: string]: number;
       };
+      /** Fresh */
+      fresh: {
+        [key: string]: number;
+      };
+      /** Problems */
+      problems: number;
     };
     /**
      * ActivityOut
@@ -3785,7 +3916,9 @@ export interface operations {
   };
   reader_api_list_asks: {
     parameters: {
-      query?: never;
+      query?: {
+        limit?: number;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -3891,6 +4024,112 @@ export interface operations {
       };
       /** @description Unprocessable Content */
       422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  reader_api_get_digest: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        kind: 'daily' | 'weekly';
+        day: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DigestOut'];
+        };
+      };
+    };
+  };
+  reader_api_write_digest_again: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        kind: 'daily' | 'weekly';
+        day: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DigestOut'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  reader_api_list_checks: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ChecksOut'];
+        };
+      };
+    };
+  };
+  reader_api_check_source: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        source: 'HN' | 'YT' | 'RSS' | 'NL';
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ChecksOut'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
         headers: {
           [name: string]: unknown;
         };
@@ -4094,6 +4333,30 @@ export interface operations {
       };
     };
   };
+  reader_api_list_matches: {
+    parameters: {
+      query?: {
+        limit?: number;
+      };
+      header?: never;
+      path: {
+        watch_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MatchOut'][];
+        };
+      };
+    };
+  };
   reader_api_remove_watch: {
     parameters: {
       query?: never;
@@ -4175,6 +4438,7 @@ export interface operations {
     parameters: {
       query?: {
         show?: 'all' | 'problems' | 'x' | 'ai';
+        limit?: number;
       };
       header?: never;
       path?: never;

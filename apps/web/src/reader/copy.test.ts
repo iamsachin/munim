@@ -44,6 +44,8 @@ test('Today says when a source was last checked and how many last went wrong', (
       line('AI', '2026-12-04T10:10:00Z'),
       line('RSS', '2026-12-04T10:06:00Z', 'The Slow Server: The address answers 404.'),
       line('HN', '2026-12-04T10:06:00Z'),
+      // A page the owner saved is not one either, kept or refused.
+      line('WEB', '2026-12-04T10:00:00Z', 'This page has too little text to keep.'),
       // An earlier look that went wrong, since put right, is not a problem now.
       line('HN', '2026-12-04T09:51:00Z', 'Hacker News did not answer.'),
       line('X', '2026-12-04T09:12:00Z', 'X answered 402, so nothing was fetched.'),

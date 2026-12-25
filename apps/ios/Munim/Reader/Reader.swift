@@ -550,6 +550,14 @@ struct Opened: Hashable {
     /// Words a citation rests on, and which reply they are in (nil for the item's own text).
     var quote = ""
     var reply: Int?
+    /// The list it was opened from, by its items' numbers, to go on to the one before or after.
+    var among: [Int] = []
+
+    /// The item a step along that list: none past either end, or for one opened by itself.
+    func step(_ by: Int) -> Opened? {
+        guard let at = among.firstIndex(of: id), among.indices.contains(at + by) else { return nil }
+        return Opened(id: among[at + by], search: search, among: among)
+    }
 }
 
 /// How long ago, in the largest whole unit and the short form, as the web app says it (`age`).

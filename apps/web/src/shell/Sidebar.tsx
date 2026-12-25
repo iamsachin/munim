@@ -31,10 +31,13 @@ function Fold({
   name,
   label,
   inside,
+  trouble,
   children,
 }: {
   name: string;
   label: string;
+  /** What is wrong with something inside, said whether it is open or shut. */
+  trouble?: string;
   inside: readonly string[];
   children: ReactNode;
 }) {
@@ -65,7 +68,10 @@ function Fold({
       >
         <span className="flex items-center gap-8">
           <span className="size-6" />
-          {label}
+          <span className="flex flex-col">
+            {label}
+            {trouble && <span className="text-code text-a3">{trouble}</span>}
+          </span>
         </span>
         <span aria-hidden="true" className="text-code group-open:rotate-90">
           ›
@@ -138,7 +144,16 @@ export function Sidebar({ onCommands }: { onCommands: () => void }) {
               ))}
             </Fold>
           )}
-          <Fold name="settings" label="Settings" inside={SETTINGS}>
+          <Fold
+            name="settings"
+            label="Settings"
+            inside={SETTINGS}
+            trouble={
+              counts?.problems
+                ? `${String(counts.problems)} ${counts.problems === 1 ? 'source has' : 'sources have'} a problem`
+                : undefined
+            }
+          >
             <NavRow name="Connections" to="/connections" />
             <NavRow name="AI" to="/ai" />
             <NavRow name="Activity" to="/activity" />

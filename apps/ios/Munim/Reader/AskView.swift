@@ -313,7 +313,7 @@ private struct Exchange: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 AIBadge()
-                if !plain { Text(Self.from[asked.scope.rawValue] ?? "").font(.meta(11.5)).foregroundStyle(theme.mute) }
+                if !plain { Text(asked.scope == .tag ? "From the tag \(asked.named)" : asked.scope == .feed ? "From \(asked.named)" : Self.from[asked.scope.rawValue] ?? "").font(.meta(11.5)).foregroundStyle(theme.mute) }
                 if asked.status == .pending, !asked.answer.isEmpty { Text("· writing").font(.meta(11.5)).foregroundStyle(theme.mute) }
             }
             if !asked.answer.isEmpty {

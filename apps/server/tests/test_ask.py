@@ -622,3 +622,47 @@ def test_a_conversation_is_removed_whole_and_the_others_stay(
     model.between = None
     assert here() == [other]
     assert Client().delete(f"/api/asks/{other}").status_code == 401
+
+
+def test_a_tag_or_a_feed_can_be_asked_about_and_is_named(
+    owner_client: Client, library: dict[str, Item], model: Any
+) -> None:
+    ready()
+    owner_client.put(
+        f"/api/items/{library['old'].pk}/tags", {"tags": ["garden"]}, "application/json"
+    )
+    feed = library["sync"].feed
+    assert feed is not None
+
+    def asked(**scope: Any) -> dict[str, Any]:
+        body = {"question": "What about sync protocols?", **scope}
+        told: dict[str, Any] = owner_client.post("/api/asks", body, "application/json").json()
+        answer_ask(told["id"])
+        return told
+
+    told = asked(scope="tag", tag="garden")
+    assert (told["scope"], told["named"]) == ("tag", "garden")
+    # The tag's own item, though it does not match the question's words; nothing else.
+    assert "Gardening notes" in model.seen[-1][2]["input"]
+    assert "boring" not in model.seen[-1][2]["input"].split("Items:")[1]
+
+    told = asked(scope="feed", feed_id=feed.pk)
+    assert (told["scope"], told["named"]) == ("feed", "Wire Notes")
+    assert "Show HN" not in model.seen[-1][2]["input"]
+    # A follow-up is of the same feed, and the name outlives the feed.
+    again = asked(scope="everything", follows=told["id"])
+    assert (again["scope"], again["named"]) == ("feed", "Wire Notes")
+
+    # Nothing chosen, or a feed that is gone, is said at once and costs nothing.
+    calls = len(model.seen)
+    for scope in ({"scope": "tag"}, {"scope": "feed"}, {"scope": "feed", "feed_id": 10**6}):
+        assert asked(**scope)["status"] == "failed"
+    assert len(model.seen) == calls
+
+
+def test_older_questions_come_when_more_are_asked_for(owner_client: Client) -> None:
+    for n in range(52):
+        Ask.objects.create(question=f"Question {n}", scope="everything")
+    assert len(owner_client.get("/api/asks").json()) == 50
+    everything = owner_client.get("/api/asks?limit=100").json()
+    assert (len(everything), everything[0]["question"]) == (52, "Question 0")

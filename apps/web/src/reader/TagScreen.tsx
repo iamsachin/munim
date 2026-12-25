@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ScreenHeader } from '../shell/ScreenHeader';
 import { SectionLabel, SourceTag } from '../ui/atoms';
+import { Older, useOlder } from '../ui/Older';
 import { ErrorState, LoadingRows } from '../ui/States';
 import { Cell, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
 import { HighlightCards } from './Highlights';
 import { itemPlace } from './links';
-import { age, useHighlights, useItems } from './queries';
+import { age, PAGE, useHighlights, useItems } from './queries';
 
 const COLS = 'grid-cols-[24px_minmax(0,1fr)_200px_64px]';
 const META = 'text-meta text-mute';
@@ -18,7 +19,8 @@ const META = 'text-meta text-mute';
  */
 export function TagScreen() {
   const { name = '' } = useParams();
-  const items = useItems({ tag: name });
+  const older = useOlder(PAGE, name);
+  const items = useItems({ tag: name, limit: older.ask });
   const highlights = useHighlights();
   const [now] = useState(() => Date.now());
   const marked = highlights.data?.filter((h) => h.tags.includes(name)).length ?? 0;
@@ -74,6 +76,7 @@ export function TagScreen() {
               </Cell>
             </div>
           )}
+          <Older older={older} held={items.data?.length} busy={items.isFetching} />
         </TableBody>
       </Table>
       {marked > 0 && (

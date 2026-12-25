@@ -4,6 +4,7 @@ import { api, type ActivityShow } from '../api/client';
 import { EMPTY, outcomeOf } from '../reader/copy';
 import { AiBadge, SourceTag, StatusDot } from '../ui/atoms';
 import { Chip } from '../ui/Chip';
+import { Older, useOlder } from '../ui/Older';
 import { ErrorState, LoadingRows } from '../ui/States';
 import { Cell, Table, TableHeader, TableRow, Th } from '../ui/Table';
 
@@ -29,9 +30,12 @@ const WHEN = new Intl.DateTimeFormat('en-GB', {
  */
 export function Activity() {
   const [show, setShow] = useState<ActivityShow>('all');
+  const older = useOlder(300, show);
   const log = useQuery({
-    queryKey: ['activity', show],
-    queryFn: () => api.activity(show),
+    queryKey: ['activity', show, older.ask],
+    queryFn: () => api.activity(show, older.ask),
+    // The lines stay while older ones are fetched, but not under another filter's name.
+    placeholderData: (previous, was) => (was?.queryKey[1] === show ? previous : undefined),
     refetchInterval: 60_000,
   });
 
@@ -101,6 +105,9 @@ export function Activity() {
           </TableRow>
         ))}
       </Table>
+      <div className="max-w-1200">
+        <Older older={older} held={log.data?.length} noun="lines" busy={log.isFetching} />
+      </div>
       <p className="px-16 py-8 text-note text-mute">
         A search of X says how many posts X returned, which is what it charges for. Pictures and
         link titles are not listed.

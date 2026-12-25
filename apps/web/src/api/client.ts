@@ -23,8 +23,11 @@ export type Highlight = Schemas['HighlightOut'];
 export const sourceIcon = (source: 'HN' | 'YT') => `/api/sources/${source}/icon`;
 
 export type Ask = Schemas['AskOut'];
+export type Digest = Schemas['DigestOut'];
 export type Digests = Schemas['DigestsOut'];
 export type Watches = Schemas['WatchesOut'];
+/** The sources being looked at now. */
+export type Checks = Schemas['ChecksOut'];
 export type X = Schemas['XOut'];
 export type Newsletters = Schemas['NewslettersOut'];
 export type Sender = Schemas['SenderOut'];
@@ -169,7 +172,7 @@ export const api = {
   noteHighlight: ({ id, note }: { id: number; note: string }) =>
     call<Highlight>('PATCH', `highlights/${String(id)}`, { note } satisfies Schemas['NoteIn']),
   removeHighlight: (id: number) => call<undefined>('DELETE', `highlights/${String(id)}`),
-  asks: () => call<Ask[]>('GET', 'asks'),
+  asks: (limit?: number) => call<Ask[]>('GET', `asks${limit ? `?limit=${String(limit)}` : ''}`),
   removeConversation: (id: number) => call<undefined>('DELETE', `asks/${String(id)}`),
   ask: (question: Schemas['AskIn']) => call<Ask>('POST', 'asks', question),
   aiKeys: () => call<AiKey[]>('GET', 'ai/keys'),
@@ -179,8 +182,13 @@ export const api = {
   aiPrices: () => call<AiPrice[]>('GET', 'ai/prices'),
   setAiPrice: (price: AiPrice) => call<AiPrice>('PUT', 'ai/prices', price),
   watches: () => call<Watches>('GET', 'watches'),
+  matches: (id: number, limit?: number) =>
+    call<Watches['matches']>(
+      'GET',
+      `watches/${String(id)}/matches${limit ? `?limit=${String(limit)}` : ''}`,
+    ),
   addWatch: (watch: Schemas['WatchIn']) => call<Watches>('POST', 'watches', watch),
-  /** Switches a watch on or off, or on or off for X. What is left out stays as it is. */
+  /** Changes a watch's words, or switches it on or off, or on or off for X. What is left out stays as it is. */
   setWatch: ({ id, ...change }: { id: number } & Schemas['WatchSwitch']) =>
     call<Watches>('PATCH', `watches/${String(id)}`, change),
   newsletters: () => call<Newsletters>('GET', 'sources/newsletters'),
@@ -195,6 +203,9 @@ export const api = {
   forgetX: () => call<X>('DELETE', 'sources/x'),
   removeWatch: (id: number) => call<Watches>('DELETE', `watches/${String(id)}`),
   digests: () => call<Digests>('GET', 'digests'),
+  digest: (kind: Digest['kind'], day: string) => call<Digest>('GET', `digests/${kind}/${day}`),
+  writeAgain: (kind: Digest['kind'], day: string) =>
+    call<Digest>('POST', `digests/${kind}/${day}/again`),
   /** Switches digests on or off. Seven o'clock is the owner's, so the browser says where it is. */
   setDigests: (on: boolean) =>
     call<Digests>('PUT', 'digests/on', {
@@ -205,7 +216,12 @@ export const api = {
   setAiLimit: (limit: number | null) =>
     call<AiLimit>('PUT', 'ai/limit', { limit } satisfies Schemas['Limit']),
   aiUsage: (period: 'this' | 'last') => call<AiUsage>('GET', `ai/usage?period=${period}`),
-  activity: (show: ActivityShow) => call<ActivityLine[]>('GET', `activity?show=${show}`),
+  activity: (show: ActivityShow, limit?: number) =>
+    call<ActivityLine[]>('GET', `activity?show=${show}${limit ? `&limit=${String(limit)}` : ''}`),
+  checks: () => call<Checks>('GET', 'sources/checks'),
+  /** Has the worker look at a source now. Refused if that was asked in the last five minutes. */
+  checkSource: (source: Checks['checking'][number]) =>
+    call<Checks>('POST', `sources/${source}/check`),
   aiFeatures: () => call<AiChoice[]>('GET', 'ai/features'),
   setAiFeature: ({ feature, ...choice }: { feature: AiChoice['feature'] } & Schemas['ChoiceIn']) =>
     call<AiChoice>('PUT', `ai/features/${feature}`, choice satisfies Schemas['ChoiceIn']),

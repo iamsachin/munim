@@ -55,6 +55,8 @@ INSTRUCTIONS = (
 PAUSED = "AI is paused: this month's limit is reached. Raise it under AI, or wait for next month."
 NO_MODEL = "No model is chosen for Ask. Choose one under AI."
 NO_ITEM = "Open an item first, then ask about it."
+NO_TAG = "Choose a tag first, then ask about it."
+NO_FEED = "Choose a feed first, then ask about it."
 NOTHING = "There is nothing there that Munim can send to a model."
 
 # A citation as the model writes it: the item's number, and perhaps the words it rests on.
@@ -77,6 +79,10 @@ def refusal(ask: Ask) -> str:
         return NO_MODEL
     if ask.scope == Ask.Scope.ITEM and ask.item_id is None:
         return NO_ITEM
+    if ask.scope == Ask.Scope.TAG and not ask.named:
+        return NO_TAG
+    if ask.scope == Ask.Scope.FEED and ask.feed_id is None:
+        return NO_FEED
     return ""
 
 
@@ -100,6 +106,10 @@ def chosen(ask: Ask) -> list[Item]:
         items = items.filter(saved_at__isnull=False)
     if ask.scope == Ask.Scope.WEEK:
         items = items.filter(published_at__gte=timezone.now() - timedelta(days=7))
+    if ask.scope == Ask.Scope.TAG:
+        items = items.filter(tags__name=ask.named)
+    if ask.scope == Ask.Scope.FEED:
+        items = items.filter(feed=ask.feed)
 
     words = re.findall(r"\w+", ask.question)[:MOST_WORDS]
     # Any of the words, best match first: a question is not a phrase to be found whole.

@@ -6,6 +6,7 @@ import { removeLater } from '../shell/Undo';
 import { AiBadge, SectionLabel, SourceTag } from '../ui/atoms';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
+import { cx } from '../ui/cx';
 import { Field } from '../ui/Field';
 import { Input } from '../ui/Input';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
@@ -17,7 +18,7 @@ import { age, useAddWatch, useRemoveWatch, useSetWatch, useWatches, useX } from 
 type Kind = Told['watches'][number]['kind'];
 
 /** Each kind of watch, and how it is matched, said where the kind is chosen. */
-const KINDS: Record<Kind, { name: string; how: string }> = {
+export const KINDS: Record<Kind, { name: string; how: string }> = {
   keyword: { name: 'Keyword', how: 'Matched by its words' },
   person: { name: 'Person', how: 'Matched by who published or replied' },
   topic: { name: 'Topic', how: 'Matched by its words, and judged by the Watch model hourly' },
@@ -26,6 +27,31 @@ const KINDS: Record<Kind, { name: string; how: string }> = {
 const COLS = 'grid-cols-[minmax(0,1fr)_90px_80px_100px_60px_70px_120px]';
 const MATCH_COLS = 'grid-cols-[150px_34px_minmax(0,1fr)_40px]';
 const META = 'text-meta text-mute';
+
+/** An item a watch found, to open. */
+export function MatchRow({ match: m, now }: { match: Told['matches'][number]; now: number }) {
+  return (
+    <TableRow pad={4} hover={false} className={`${MATCH_COLS} items-center`}>
+      <Cell className="flex min-w-0 items-center gap-8 text-sm text-accent">
+        <span className="truncate">{m.watch}</span>
+        {/* Only a model's judgement is AI's: a topic's words can find an item too. */}
+        {m.judged && <AiBadge />}
+      </Cell>
+      <Cell>
+        <SourceTag src={m.source} icon={m.icon} />
+      </Cell>
+      <Cell className="min-w-0">
+        <Link
+          to={`/stream?item=${String(m.item_id)}`}
+          className="block truncate text-ink hover:underline"
+        >
+          {m.title}
+        </Link>
+      </Cell>
+      <Cell className={`${META} text-right`}>{age(m.published_at, now)}</Cell>
+    </TableRow>
+  );
+}
 
 /**
  * The owner's watches and the latest items that matched them. A keyword or a person is matched
@@ -123,7 +149,13 @@ export function Watches() {
           <TableRow key={w.id} hover={false} className={`${COLS} items-center`}>
             {/* The handoff fades an off row to 55% opacity, which makes its text unreadable. Muting the name keeps the "off" look at full contrast. */}
             <Cell className="min-w-0">
-              <div className={w.on ? 'font-semibold' : 'font-semibold text-mute'}>{w.name}</div>
+              {/* Its own page has everything it found, and where its words are changed. */}
+              <Link
+                to={`/watches/${String(w.id)}`}
+                className={cx('font-semibold hover:underline', w.on ? 'text-ink' : 'text-mute')}
+              >
+                {w.name}
+              </Link>
               {w.problem && <div className="text-note text-a3">{w.problem}</div>}
             </Cell>
             <Cell className="flex items-center gap-8 text-note text-mute">
@@ -200,30 +232,7 @@ export function Watches() {
       </SectionLabel>
       <Table label="Latest matches">
         {watches.data?.matches.map((m) => (
-          <TableRow
-            key={`${m.watch} ${String(m.item_id)}`}
-            pad={4}
-            hover={false}
-            className={`${MATCH_COLS} items-center`}
-          >
-            <Cell className="flex min-w-0 items-center gap-8 text-sm text-accent">
-              <span className="truncate">{m.watch}</span>
-              {/* Only a model's judgement is AI's: a topic's words can find an item too. */}
-              {m.judged && <AiBadge />}
-            </Cell>
-            <Cell>
-              <SourceTag src={m.source} icon={m.icon} />
-            </Cell>
-            <Cell className="min-w-0">
-              <Link
-                to={`/stream?item=${String(m.item_id)}`}
-                className="block truncate text-ink hover:underline"
-              >
-                {m.title}
-              </Link>
-            </Cell>
-            <Cell className={`${META} text-right`}>{age(m.published_at, now)}</Cell>
-          </TableRow>
+          <MatchRow key={`${m.watch} ${String(m.item_id)}`} match={m} now={now} />
         ))}
       </Table>
       {watches.data?.matches.length === 0 && (

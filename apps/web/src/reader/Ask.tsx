@@ -15,22 +15,25 @@ import { CitationRow } from '../ui/CitationRow';
 import { cx } from '../ui/cx';
 import { Field } from '../ui/Field';
 import { Input } from '../ui/Input';
+import { Older, useOlder } from '../ui/Older';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { Cell, RowButton, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
 import { EMPTY } from './copy';
 import type { Range } from './found';
 import { Marked } from './Marked';
-import { age, conversations, useAsk, useAsks, useHighlights } from './queries';
+import { age, conversations, useAsk, useAsks, useFeeds, useHighlights, useTags } from './queries';
 import { RemoveConversation } from './RemoveConversation';
 import { SCOPES, useReader } from './store';
 
 /** What a question was asked of, as the answer's card says it. */
-const FROM: Record<Asked['scope'], string> = {
+const FROM = {
   everything: 'From everything',
   saved: 'From saved',
   week: 'From this week',
   item: 'From open item',
 };
+const from = ({ scope, named }: Pick<Asked, 'scope' | 'named'>) =>
+  scope === 'tag' ? `From the tag ${named}` : scope === 'feed' ? `From ${named}` : FROM[scope];
 
 const TRY = ['Summarize what I saved this week', 'What is new about sync protocols?'];
 
@@ -112,7 +115,7 @@ function Exchange({
       <Card tone="ai" className="gap-8">
         <div className="flex items-center gap-8">
           <AiBadge />
-          {!plain && <span className="text-code text-mute">{FROM[asked.scope]}</span>}
+          {!plain && <span className="text-code text-mute">{from(asked)}</span>}
           {asked.status === 'pending' && asked.answer && (
             <span role="status" className="text-code text-mute">
               · writing
@@ -190,7 +193,10 @@ export function Ask() {
   const { state, update } = useReader();
   const { theme } = useTheme();
   const ask = useAsk();
-  const asks = useAsks();
+  const older = useOlder(50);
+  const asks = useAsks(older.ask);
+  const tags = useTags();
+  const feeds = useFeeds();
   const highlights = useHighlights();
   // Ages are worked out against one moment, so they do not change while the screen is open.
   const [now] = useState(() => Date.now());
@@ -233,7 +239,12 @@ export function Ask() {
             key={s}
             on={state.scope === s}
             onClick={() => {
-              update({ scope: s });
+              update({
+                scope: s,
+                // The first is picked until another is, so that a question can be sent at once.
+                ...(s === 'Tag' && { tag: state.tag ?? tags.data?.[0]?.name }),
+                ...(s === 'Feed' && { feed: state.feed ?? feeds.data?.[0]?.id }),
+              });
             }}
           >
             {s}
@@ -242,6 +253,42 @@ export function Ask() {
         <span className="ml-auto">
           <PaneFill pane={pane} />
         </span>
+        {(state.scope === 'Tag' || state.scope === 'Feed') && (
+          <div
+            role="group"
+            aria-label={state.scope === 'Tag' ? 'Which tag' : 'Which feed'}
+            className="flex max-h-120 basis-full flex-wrap gap-8 overflow-y-auto pt-8"
+          >
+            {state.scope === 'Tag'
+              ? tags.data?.map(({ name }) => (
+                  <Chip
+                    key={name}
+                    on={state.tag === name}
+                    onClick={() => {
+                      update({ tag: name });
+                    }}
+                  >
+                    {name}
+                  </Chip>
+                ))
+              : feeds.data?.map(({ id, title }) => (
+                  <Chip
+                    key={id}
+                    on={state.feed === id}
+                    onClick={() => {
+                      update({ feed: id });
+                    }}
+                  >
+                    {title}
+                  </Chip>
+                ))}
+            {(state.scope === 'Tag' ? tags : feeds).data?.length === 0 && (
+              <span className="text-mute">
+                {state.scope === 'Tag' ? 'Nothing is tagged yet.' : 'No feeds yet.'}
+              </span>
+            )}
+          </div>
+        )}
       </ScreenHeader>
       <div
         ref={paneGrid}
@@ -287,7 +334,7 @@ export function Ask() {
                       >
                         {about?.title ?? group[0]?.question}{' '}
                         <span className="pl-8 text-meta text-mute">
-                          {about?.origin ?? (group[0] && FROM[group[0].scope])}
+                          {about?.origin ?? (group[0] && from(group[0]))}
                         </span>
                       </RowButton>
                     </Cell>
@@ -319,6 +366,12 @@ export function Ask() {
                   </Cell>
                 </div>
               )}
+              <Older
+                older={older}
+                held={asks.data?.length}
+                noun="questions"
+                busy={asks.isPlaceholderData}
+              />
             </TableBody>
           </Table>
           <div className="flex flex-col gap-8 border-t border-line px-16 py-8">

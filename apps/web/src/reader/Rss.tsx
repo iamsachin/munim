@@ -1,14 +1,17 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { api, reason, sessionOver, type Feed } from '../api/client';
 import { useTheme } from '../settings';
 import { focusWhenDrawn, useKeys } from '../shell/keys';
+import { Kbd } from '../ui/atoms';
 import { Button, buttonClass } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { cx } from '../ui/cx';
 import { Input } from '../ui/Input';
 import { Confirm } from '../ui/Confirm';
 import { Field } from '../ui/Field';
+import { Older, useOlder } from '../ui/Older';
 import { PaneEdge, PaneFill, usePane } from '../ui/pane';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { AiToolsButton, AskCard } from './AskCard';
@@ -21,7 +24,16 @@ import { EMPTY, removalOf } from './copy';
 import { MarkControls, useMarking } from './Marking';
 import { SiteList, SitePane, TopicSearch, useSites } from './Suggested';
 import { Left, LeftNow, lengthOf, ProgressLine, started, useProgress } from './progress';
-import { age, useAiTools, useChangeItem, useFeeds, useItem, useItems, useTagItem } from './queries';
+import {
+  age,
+  PAGE,
+  useAiTools,
+  useChangeItem,
+  useFeeds,
+  useItem,
+  useItems,
+  useTagItem,
+} from './queries';
 import { marksFor } from './units';
 
 export function Rss() {
@@ -29,7 +41,14 @@ export function Rss() {
   const queries = useQueryClient();
   const feeds = useFeeds();
   const change = useChangeItem();
-  const [chosenFeed, setChosenFeed] = useState<number | undefined>(undefined);
+  // An address like /rss?feed=3 opens that feed, as the command palette sends one.
+  const sent = Number(useSearchParams()[0].get('feed')) || undefined;
+  const [chosenFeed, setChosenFeed] = useState(sent);
+  const [seen, setSeen] = useState(sent);
+  if (sent !== seen) {
+    setSeen(sent);
+    setChosenFeed(sent);
+  }
   const [pane, paneGrid] = usePane('rss', 460);
   const ai = useAiTools();
   const tag = useTagItem();
@@ -43,7 +62,8 @@ export function Rss() {
 
   // Until one is chosen, the first feed and its newest article are shown.
   const feed = feeds.data?.find((f) => f.id === chosenFeed) ?? feeds.data?.[0];
-  const articles = useItems({ feed: feed?.id }, feed !== undefined);
+  const older = useOlder(PAGE, String(feed?.id));
+  const articles = useItems({ feed: feed?.id, limit: older.ask }, feed !== undefined);
   // Only the unread, if asked: the article that is open stays listed, or opening one would
   // take it from under the owner's eyes.
   const [onlyUnread, setOnlyUnread] = useState(false);
@@ -109,6 +129,12 @@ export function Rss() {
       },
       k: () => {
         move(-1);
+      },
+      s: () => {
+        if (current) change.mutate({ id: current.id, saved: !current.saved_at });
+      },
+      l: () => {
+        if (current) change.mutate({ id: current.id, later: !current.later_at });
       },
       a: () => {
         // The AI box may be hidden: it is shown, and its field takes the cursor once drawn.
@@ -309,6 +335,7 @@ export function Rss() {
             {a.opening && <span className="line-clamp-2 text-note text-mute">{a.opening}</span>}
           </button>
         ))}
+        {feed && <Older older={older} held={articles.data?.length} busy={articles.isFetching} />}
       </div>
 
       {/* The line that says how far it has been read stays at the top while the text moves. */}
@@ -339,11 +366,23 @@ export function Rss() {
                   </span>
                   <Button
                     aria-pressed={current.saved_at !== null}
+                    aria-keyshortcuts="s"
                     onClick={() => {
                       change.mutate({ id: current.id, saved: !current.saved_at });
                     }}
                   >
                     {current.saved_at ? 'Saved' : 'Save'}
+                    <Kbd aria-hidden="true">S</Kbd>
+                  </Button>
+                  <Button
+                    aria-pressed={current.later_at !== null}
+                    aria-keyshortcuts="l"
+                    onClick={() => {
+                      change.mutate({ id: current.id, later: !current.later_at });
+                    }}
+                  >
+                    {current.later_at ? 'In Read later' : 'Read later'}
+                    <Kbd aria-hidden="true">L</Kbd>
                   </Button>
                   {article.data?.url ? (
                     <a

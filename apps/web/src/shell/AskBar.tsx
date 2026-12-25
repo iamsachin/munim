@@ -1,7 +1,7 @@
 import { History } from './History';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { useAsk } from '../reader/queries';
+import { useAsk, useFeeds } from '../reader/queries';
 import { useReader } from '../reader/store';
 import { AiBadge, Kbd } from '../ui/atoms';
 import { Button } from '../ui/Button';
@@ -15,6 +15,7 @@ import { Chip } from '../ui/Chip';
  */
 export function AskBar() {
   const { state } = useReader();
+  const feeds = useFeeds();
   const ask = useAsk();
   const navigate = useNavigate();
   const [draft, setDraft] = useState('');
@@ -70,8 +71,13 @@ export function AskBar() {
         />
         {asking ? (
           <>
-            <span className="text-code whitespace-nowrap text-mute">
-              in {state.scope.toLowerCase()}
+            <span className="max-w-220 truncate text-code text-mute">
+              in{' '}
+              {state.scope === 'Tag'
+                ? (state.tag ?? 'a tag')
+                : state.scope === 'Feed'
+                  ? (feeds.data?.find((feed) => feed.id === state.feed)?.title ?? 'a feed')
+                  : state.scope.toLowerCase()}
             </span>
             <Button type="submit" variant="primary">
               Ask

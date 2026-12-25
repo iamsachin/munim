@@ -3,6 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import {
   api,
   type Ask,
+  type Digest,
   type Item,
   type ItemDetail,
   type ItemPatch,
@@ -15,6 +16,9 @@ import { useReader, type Scope } from './store';
 // shortcut: the page asks again every minute to pick up what the worker has fetched; switch to
 // server-sent events if a minute proves too slow or the asking too wasteful.
 const ASK_AGAIN_MS = 60_000;
+
+/** How many items a list asks for at a time, as the server gives them. */
+export const PAGE = 200;
 
 /** The owner's feeds. Shared by the sidebar's count and the RSS screen. */
 export const useFeeds = () =>
@@ -84,6 +88,15 @@ export function useChangeItem() {
   const queries = useQueryClient();
   return useMutation({
     mutationFn: ({ id, ...patch }: ItemPatch & { id: number }) => api.changeItem(id, patch),
+    // Read or unread is shown at once: opening an item marks it read, and what depends on that
+    // (Mark as unread, over its text) must not arrive a moment later and move the text.
+    onMutate: ({ id, read }) => {
+      if (read === undefined || read === null) return;
+      queries.setQueriesData<Item[]>({ queryKey: ['items'] }, (rows) =>
+        rows?.map((row) => (row.id === id ? { ...row, unread: !read } : row)),
+      );
+    },
+    onError: () => queries.invalidateQueries({ queryKey: ['items'] }),
     onSuccess: (item, { saved, later }) => {
       // An answer about the open item that was on its way is older than this change. Only a
       // refresh of an item already here is given up: its first load is what draws it.
@@ -403,6 +416,8 @@ const SCOPE_CODES = {
   Saved: 'saved',
   'This week': 'week',
   'Open item': 'item',
+  Tag: 'tag',
+  Feed: 'feed',
 } as const satisfies Record<Scope, Ask['scope']>;
 
 /**
@@ -423,6 +438,14 @@ export const useWatches = (fresh = false) => {
   });
 };
 
+/** Everything one watch has found, newest first. */
+export const useMatches = (id: number, limit?: number) =>
+  useQuery({
+    queryKey: ['matches', id, limit],
+    queryFn: () => api.matches(id, limit),
+    placeholderData: keepPreviousData,
+  });
+
 /** What changes when a watch is added, switched or removed: the watches, and the sidebar's count. */
 function useWatchChange<In>(mutationFn: (input: In) => Promise<Watches>) {
   const queries = useQueryClient();
@@ -430,7 +453,9 @@ function useWatchChange<In>(mutationFn: (input: In) => Promise<Watches>) {
     mutationFn,
     onSuccess: (watches) => {
       queries.setQueryData(['watches'], watches);
-      return queries.invalidateQueries({ queryKey: ['counts'] });
+      return Promise.all(
+        ['counts', 'matches'].map((key) => queries.invalidateQueries({ queryKey: [key] })),
+      );
     },
   });
 }
@@ -464,6 +489,30 @@ export const useDigests = () =>
     refetchInterval: (query) => (query.state.data?.on && !query.state.data.daily ? 10_000 : false),
   });
 
+/** The digest of one day. While it is being written it is looked for again every few seconds. */
+export const useDigest = (kind: Digest['kind'], day: string | undefined) =>
+  useQuery({
+    queryKey: ['digest', kind, day],
+    queryFn: () => api.digest(kind, day ?? ''),
+    enabled: day !== undefined,
+    refetchInterval: (query) => (isWriting(query.state.data) ? 3000 : false),
+  });
+
+/** One the worker has been asked to try again, and has not yet written or given up. */
+export const isWriting = (digest: Digest | undefined) =>
+  !!digest && !digest.lead && !digest.problem;
+
+/** Has the model asked once more for a digest that could not be written. */
+export function useWriteAgain() {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: ({ kind, day }: Pick<Digest, 'kind' | 'day'>) => api.writeAgain(kind, day),
+    onSuccess: (digest) => {
+      queries.setQueryData(['digest', digest.kind, digest.day], digest);
+    },
+  });
+}
+
 export function useSetDigests() {
   const queries = useQueryClient();
   return useMutation({
@@ -478,11 +527,12 @@ export function useSetDigests() {
  * What was asked and answered. While an answer is being written it is asked for a few times a
  * second, so the words are seen as they arrive.
  */
-export const useAsks = () => {
+export const useAsks = (limit?: number) => {
   const hidden = useHidden();
   return useQuery({
-    queryKey: ['asks'],
-    queryFn: api.asks,
+    queryKey: ['asks', limit],
+    queryFn: () => api.asks(limit),
+    placeholderData: keepPreviousData,
     refetchInterval: (query) =>
       query.state.data?.some((asked) => asked.status === 'pending') ? 400 : false,
     select: (list) =>
@@ -518,6 +568,8 @@ export function useAsk() {
       question: text,
       scope: SCOPE_CODES[scope],
       item_id: scope === 'Open item' ? (item ?? null) : null,
+      ...(scope === 'Tag' && { tag: state.tag }),
+      ...(scope === 'Feed' && { feed_id: state.feed }),
     });
     return true;
   };

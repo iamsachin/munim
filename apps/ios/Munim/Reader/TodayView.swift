@@ -34,7 +34,8 @@ struct TodayView: View {
                     .foregroundStyle(theme.mute)
             }
             .refreshable { await load() }
-            .task { await load() }
+            // Read again when the app is come back to: the day has moved on meanwhile.
+            .task(id: session.returns) { await load() }
             .readerPlaces($path)
         }
     }
@@ -173,7 +174,8 @@ struct TodayView: View {
             SectionHead(title: "New since yesterday")
             if let recent {
                 let groups = Self.sources.compactMap { code -> (String, Int)? in
-                    let count = recent.count { $0.source.rawValue == code }
+                    // The server's count of the whole day: the list holds only the newest.
+                    let count = reader.counts?.fresh.additionalProperties[code] ?? 0
                     return count == 0 ? nil : (code, count)
                 }
                 if groups.isEmpty {

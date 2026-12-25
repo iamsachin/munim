@@ -25,6 +25,9 @@ import Observation
     /// request, 2026-12-10). Whether the session is still open there cannot be asked: it was
     /// when last heard of, which is what lets the kept items be read.
     private(set) var offline = false
+    /// How often the app has been come back to since it was opened: what is on screen then is
+    /// asked for again.
+    private(set) var returns = 0
     private(set) var server: URL?
     private(set) var api: Client?
     /// How this install signs its owner in: by passphrase, by a mailed code, or by a code in its log.
@@ -65,6 +68,12 @@ import Observation
                 place = .unreachable(reason(error))
             }
         }
+    }
+
+    /// The app is on screen again after others were.
+    func cameBack() async {
+        await ask()
+        returns += 1
     }
 
     /// A call could not reach the server, or one has again: said by whatever made the call.
@@ -140,6 +149,7 @@ import Observation
             Handoff.keep(.init(server: server, cookies: Dictionary(cookies.map { ($0.name, $0.value) }) { $1 }))
         case .signedOut, .setup, .noServer:
             Handoff.clear()
+            FaceUnlock.clear()
             // Nothing of the owner's reading outlives their sign-in on this iPhone.
             Kept.standard.clear()
             offline = false

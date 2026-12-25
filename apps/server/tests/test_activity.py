@@ -131,3 +131,44 @@ def test_the_log_lists_runs_and_calls_to_a_model_newest_first(owner_client: Clie
 
 def test_the_log_needs_an_open_session(client: Client, db: None) -> None:
     assert client.get("/api/activity").status_code == 401
+
+
+def test_older_lines_come_when_more_are_asked_for(owner_client: Client) -> None:
+    Activity.objects.bulk_create(Activity(source="RSS", what=str(n)) for n in range(302))
+    assert len(owner_client.get("/api/activity").json()) == 300
+    assert len(owner_client.get("/api/activity?limit=600").json()) == 302
+
+
+def test_the_counts_say_what_is_fresh_and_which_sources_have_a_problem(
+    owner_client: Client,
+) -> None:
+    now = timezone.now()
+    for hours, source in ((1, "RSS"), (2, "RSS"), (3, "HN"), (30, "HN")):
+        Item.objects.create(
+            source=source, guid=str(hours), published_at=now - timedelta(hours=hours)
+        )
+    activity.note("RSS", "2 feeds", problem="Wire Notes: 404")
+    activity.note("HN", "Front page", problem="It did not answer.")
+    # Put right since; and a page that was refused is no source's trouble.
+    activity.note("HN", "Front page", found=1)
+    activity.note("WEB", "https://thin.example", problem="Too little text.")
+    counts = owner_client.get("/api/counts").json()
+    assert (counts["fresh"]["RSS"], counts["fresh"]["HN"], counts["fresh"]["YT"]) == (2, 1, 0)
+    assert counts["problems"] == 1
+
+
+def test_a_source_is_checked_now_once_in_five_minutes(owner_client: Client) -> None:
+    assert owner_client.get("/api/sources/checks").json() == {"checking": []}
+    told = post(owner_client, "sources/HN/check")
+    assert (told.status_code, told.json()) == (200, {"checking": ["HN"]})
+    # Nothing is fetched in the request: the worker has a job to do.
+    assert lines() == []
+    again = post(owner_client, "sources/HN/check")
+    assert (again.status_code, "in 5 min" in again.json()["detail"]) == (429, True)
+    # Each source has its own five minutes; one already waiting its turn is not queued twice.
+    assert post(owner_client, "sources/RSS/check").json()["checking"] == ["HN", "RSS"]
+    Connection.objects.update(asked_at=timezone.now() - timedelta(minutes=5))
+    assert post(owner_client, "sources/HN/check").status_code == 200
+    # Checking switches nothing on, and X, which charges for each search, cannot be.
+    assert not Connection.objects.filter(enabled=True).exists()
+    assert post(owner_client, "sources/X/check").status_code == 422

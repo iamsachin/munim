@@ -2,7 +2,7 @@
 
 Status of the build order in `.claude/CLAUDE.md`. Updated in the same commit as the work it describes. "Approved" means the owner has seen it running and said yes.
 
-Last updated: 2026-12-04
+Last updated: 2026-12-25
 
 ## Now
 
@@ -181,6 +181,14 @@ Left out: automatic summaries, an original-email view, text-to-speech, public li
 ## Old items
 
 - [x] What was fetched and never touched is removed a year after it arrived; everything the owner marked, and what answers, digests and watches point to, stays (owner's decision, 2026-12-06)
+
+## Five features, mocked and approved together (2026-12-25)
+
+- [x] The small gaps, web and iPhone: keep from Today, mark as unread, older items in every list, earlier digests, a watch's own screen, Ask of a tag or a feed, Check now, previous and next, Face ID unlock
+- [ ] Mute: a word, a site or a person
+- [ ] Notifications on the iPhone, chosen source by source
+- [ ] Highlights to use again: search, copy, Markdown, three a day on Today
+- [ ] One story, shown once, in the Stream and on Today
 
 ## 6. The iPhone app
 

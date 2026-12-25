@@ -1,17 +1,33 @@
 import { useState } from 'react';
-import type { Digests } from '../api/client';
+import { reason, sessionOver, type Digests } from '../api/client';
 import { ScreenHeader } from '../shell/ScreenHeader';
 import { AiBadge, SectionLabel } from '../ui/atoms';
+import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
+import { Wrong } from '../ui/Field';
 import { Cited } from './Cited';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { Toggle } from '../ui/Toggle';
 import { DIGEST_OFF, EMPTY } from './copy';
-import { useDigests, useSetDigests } from './queries';
+import { isWriting, useDigest, useDigests, useSetDigests, useWriteAgain } from './queries';
 
 const KINDS = ['Daily', 'Weekly'] as const;
 const DATE = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 const WEEK = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' });
+
+// How many earlier ones are offered at a time.
+const WEEK_OF = 7;
+const SHORT = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric' });
+const LONG_AGO = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
+
+/** A digest's day as its chip says it: "Today", "Wed 24", and a week or more back "14 Dec". */
+export function dayName(iso: string, weekly: boolean, today: string): string {
+  const day = new Date(`${iso}T12:00:00`);
+  if (weekly) day.setDate(day.getDate() - 6);
+  else if (iso === today) return 'Today';
+  const days = (new Date(`${today}T12:00:00`).getTime() - day.getTime()) / 864e5;
+  return (weekly || days > 6.5 ? LONG_AGO : SHORT).format(day);
+}
 
 /**
  * What a digest is headed: its day, or for a weekly one the Monday its week began. The day is
@@ -25,7 +41,7 @@ export function digestTitle(digest: NonNullable<Digests['daily']>): string {
 }
 
 /**
- * The latest daily or weekly digest: what came in, written up by the model chosen for Digest,
+ * The latest daily or weekly digest, or an earlier one: what came in, written up by the model chosen for Digest,
  * with the items it is about. The worker writes it; nothing is written until the owner
  * switches Digest on here.
  */
@@ -33,7 +49,17 @@ export function DigestScreen() {
   const [kind, setKind] = useState<(typeof KINDS)[number]>('Daily');
   const digests = useDigests();
   const set = useSetDigests();
-  const digest = kind === 'Daily' ? digests.data?.daily : digests.data?.weekly;
+  const again = useWriteAgain();
+  // An earlier day's, if one was chosen; otherwise the latest.
+  const [chosen, setChosen] = useState<string | undefined>(undefined);
+  const latest = kind === 'Daily' ? digests.data?.daily : digests.data?.weekly;
+  const days = (kind === 'Daily' ? digests.data?.daily_days : digests.data?.weekly_days) ?? [];
+  const [most, setMost] = useState(WEEK_OF);
+  const day = chosen ?? latest?.day;
+  // The latest came with the list: only one that was chosen, or tried again, is asked for.
+  const earlier = useDigest(kind === 'Daily' ? 'daily' : 'weekly', chosen);
+  const digest = earlier.data ?? (day === latest?.day ? latest : undefined);
+  const [today] = useState(() => new Date().toLocaleDateString('en-CA'));
 
   return (
     <main className="flex min-h-0 flex-1 flex-col">
@@ -44,6 +70,9 @@ export function DigestScreen() {
             on={kind === k}
             onClick={() => {
               setKind(k);
+              setChosen(undefined);
+              setMost(WEEK_OF);
+              again.reset();
             }}
           >
             {k}
@@ -69,14 +98,44 @@ export function DigestScreen() {
           there is room (owner's request, 2026-12-06, after the right half stood empty), read
           across and then down, so nothing is scrolled back up for. */}
       <div className="@container flex min-h-0 flex-1 flex-col gap-16 overflow-y-auto px-16 py-24 *:max-w-760">
-        {digests.isPending && <LoadingRows what="the digest" rows={4} />}
+        {days.length > 1 && (
+          <div role="group" aria-label="Earlier digests" className="flex flex-wrap gap-8">
+            {days.slice(0, most).map((one) => (
+              <Chip
+                key={one}
+                on={one === day}
+                onClick={() => {
+                  setChosen(one);
+                  again.reset();
+                }}
+              >
+                {dayName(one, kind === 'Weekly', today)}
+              </Chip>
+            ))}
+            {days.length > most && (
+              <Button
+                onClick={() => {
+                  setMost(most + WEEK_OF);
+                }}
+              >
+                Show older
+              </Button>
+            )}
+          </div>
+        )}
+        {(digests.isPending || (chosen && !digest && earlier.isPending)) && (
+          <LoadingRows what="the digest" rows={4} />
+        )}
+        {!digest && earlier.isError && (
+          <ErrorState what="that digest" onRetry={() => void earlier.refetch()} />
+        )}
         {digests.isError && <ErrorState what="the digest" onRetry={() => void digests.refetch()} />}
         {set.isError && (
           <div role="alert" className="text-note text-a3">
             That could not be changed. Try again.
           </div>
         )}
-        {digests.data && !digest && (
+        {digests.data && !latest && (
           <EmptyState compact>{digests.data.on ? EMPTY.digest : DIGEST_OFF}</EmptyState>
         )}
         {digest && (
@@ -89,9 +148,41 @@ export function DigestScreen() {
               <h2 className="text-headline leading-headline font-semibold">
                 {digestTitle(digest)}
               </h2>
-              <div className="max-w-[60ch] text-read leading-prose text-pretty">
-                {digest.lead || digest.problem}
-              </div>
+              {digest.problem ? (
+                <>
+                  <p className="max-w-[60ch] text-read leading-prose text-pretty text-a3">
+                    {digest.problem}
+                  </p>
+                  {digest.again && (
+                    <div className="flex flex-wrap items-center gap-8">
+                      <Button
+                        size="md"
+                        disabled={again.isPending}
+                        onClick={() => {
+                          setChosen(digest.day);
+                          again.mutate(digest);
+                        }}
+                      >
+                        Try again
+                      </Button>
+                      <span className="text-note text-mute">
+                        This asks the model again, which costs tokens.
+                      </span>
+                    </div>
+                  )}
+                  <Wrong>
+                    {again.isError && !sessionOver(again.error) ? reason(again.error) : null}
+                  </Wrong>
+                </>
+              ) : isWriting(digest) ? (
+                <p role="status" className="text-read leading-prose text-mute">
+                  Writing it now.
+                </p>
+              ) : (
+                <div className="max-w-[60ch] text-read leading-prose text-pretty">
+                  {digest.lead}
+                </div>
+              )}
             </div>
             <div className="grid max-w-1600! items-start gap-x-24 gap-y-16 @4xl:grid-cols-2">
               {digest.sections.map((section, n) => (

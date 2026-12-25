@@ -73,6 +73,8 @@ class Connection(models.Model):
     sealed = models.TextField(blank=True)
     # For a source read in order: the last thing kept, so the next fetch goes on from it.
     cursor = models.CharField(max_length=100, blank=True)
+    # When the owner last pressed "Check now" for it.
+    asked_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self) -> str:
         return self.get_source_display()
@@ -253,6 +255,8 @@ class Ask(models.Model):
         SAVED = "saved", "Saved"
         WEEK = "week", "This week"
         ITEM = "item", "Open item"
+        TAG = "tag", "Tag"
+        FEED = "feed", "Feed"
 
     question = models.TextField()
     scope = models.CharField(max_length=10, choices=Scope.choices)
@@ -260,6 +264,9 @@ class Ask(models.Model):
     item = models.ForeignKey(
         Item, null=True, blank=True, on_delete=models.SET_NULL, related_name="asks"
     )
+    # The tag or feed asked about, when the scope is one: by its name, which outlives it.
+    named = models.CharField(max_length=300, blank=True)
+    feed = models.ForeignKey(Feed, null=True, blank=True, on_delete=models.SET_NULL)
     # The question this one follows up, if it is a follow-up: it is answered from the same
     # items, with what was said before.
     follows = models.ForeignKey(
