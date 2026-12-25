@@ -15,7 +15,7 @@ from django.utils import timezone
 from ai import providers, spend
 from ai.models import Feature, Provider, usable
 from munim import vault
-from reader import blocks, icons, links
+from reader import blocks, icons, links, mutes
 from reader.models import KEPT_FROM_AI, SEARCH_LANGUAGE, Ask, Item
 
 # How much is sent: a few items, each cut short, or one open item nearly whole.
@@ -102,6 +102,7 @@ def chosen(ask: Ask) -> list[Item]:
         # same, less any that have since been removed.
         kept = {item.pk: item for item in items.filter(pk__in=earlier.given)}
         return [kept[pk] for pk in earlier.given if pk in kept]
+    items = mutes.visible(items)
     if ask.scope == Ask.Scope.SAVED:
         items = items.filter(saved_at__isnull=False)
     if ask.scope == Ask.Scope.WEEK:

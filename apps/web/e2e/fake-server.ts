@@ -752,6 +752,24 @@ export async function fakeServer(page: Page, start: State = 'open') {
     thumb: item.source === 'YT' ? `/api/items/${String(item.id)}/images/0` : null,
     icon: iconOf(item.source, item.feed),
     tags: [...(itemTags.get(item.id) ?? [])].sort(),
+    by: ['X', 'YT', 'NL'].includes(item.source) ? item.origin : item.source === 'HN' ? 'ann' : '',
+    site: ['RSS', 'HN'].includes(item.source) ? 'paper.example' : '',
+  });
+  // What is muted. Here a mute hides by a title's words or by who posted, which is enough to
+  // see a list change; the server's own rules have their tests there.
+  let mutes: { id: number; kind: string; name: string }[] = [];
+  const unmuted = new Set<number>();
+  const hidesOf = (mute: { kind: string; name: string }, item: Stored) =>
+    !unmuted.has(item.id) &&
+    item.source !== 'WEB' &&
+    !isKept(item) &&
+    (mute.kind === 'word' ? item.title : mute.kind === 'site' ? row(item).site : row(item).by)
+      .toLowerCase()
+      .includes(mute.name.toLowerCase());
+  const muterOf = (item: Stored) => mutes.find((mute) => hidesOf(mute, item));
+  const muteTold = (mute: (typeof mutes)[number]) => ({
+    ...mute,
+    week: items.filter((item) => hidesOf(mute, item)).length,
   });
   /** A highlight as the server tells it: with the icon of what it was taken from. */
   const told = <T extends { id: number; source: string | null; origin: string }>(highlight: T) => ({
@@ -1428,6 +1446,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
       const wanted = items
         .filter(
           (item) =>
+            !muterOf(item) &&
             (show !== 'unread' || item.unread) &&
             (show !== 'saved' || item.savedAt) &&
             (show !== 'later' || item.laterAt) &&
@@ -1448,6 +1467,40 @@ export async function fakeServer(page: Page, start: State = 'open') {
         200,
         wanted.slice(0, most).map((item) => ({ ...row(item), match: inText(item) })),
       );
+    }
+    if (call === 'GET mutes') {
+      const hidden = items.filter((item) => muterOf(item));
+      return reply(200, {
+        mutes: mutes.map(muteTold),
+        week: hidden.length,
+        lately: hidden.map((item) => ({
+          id: item.id,
+          source: item.source,
+          title: item.title,
+          icon: iconOf(item.source, item.feed),
+          by: muterOf(item)?.name,
+        })),
+      });
+    }
+    if (call === 'GET mutes/trial') {
+      const asked = new URL(request.url()).searchParams;
+      const mute = { kind: asked.get('kind') ?? '', name: asked.get('name') ?? '' };
+      if (mute.kind === 'site' && !mute.name.includes('.'))
+        return refuse(422, "Type a site's address, such as example.com.");
+      return reply(200, { week: items.filter((item) => hidesOf(mute, item)).length });
+    }
+    if (call === 'POST mutes') {
+      const name = String(body.name);
+      if (mutes.some((mute) => mute.name === name && mute.kind === body.kind))
+        return refuse(409, `${name} is already muted.`);
+      const mute = { id: Date.now(), kind: String(body.kind), name };
+      mutes = [mute, ...mutes];
+      return reply(201, muteTold(mute));
+    }
+    const [, unmute] = /^DELETE mutes\/(\d+)$/.exec(call) ?? [];
+    if (unmute) {
+      mutes = mutes.filter((mute) => mute.id !== Number(unmute));
+      return reply(204);
     }
     if (call === 'GET tags') {
       const names = [...new Set([...itemTags.values(), ...highlightTags.values()].flat())].sort();
@@ -1529,6 +1582,8 @@ export async function fakeServer(page: Page, start: State = 'open') {
       }
       if (oneItem[1] === 'PATCH') {
         if (typeof body.read === 'boolean') item.unread = !body.read;
+        if (body.unmuted === true) unmuted.add(item.id);
+        if (body.unmuted === false) unmuted.delete(item.id);
         if (typeof body.progress === 'number') progress.set(item.id, body.progress);
         // As on the server: asking for what is already so keeps the first time.
         if (typeof body.saved === 'boolean' && body.saved !== !!item.savedAt) {

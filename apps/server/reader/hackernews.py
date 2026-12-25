@@ -29,6 +29,7 @@ MAX_COMMENTS = 500
 class Story(BaseModel):
     id: int
     type: str = ""
+    by: str = ""
     title: str = ""
     url: str = ""
     text: str = ""
@@ -113,6 +114,8 @@ def _store(client: httpx.Client, number: int) -> None:
     item.body = text_of(item.blocks)
     item.title = story.title[:500]
     item.url = page
+    item.leads_to = story.url if 0 < len(story.url) <= 1000 else page
+    item.by = story.by[:300]
     item.origin = f"{story.score} {'point' if story.score == 1 else 'points'}"
     item.replies = story.descendants
     item.published_at = datetime.fromtimestamp(story.time, UTC)

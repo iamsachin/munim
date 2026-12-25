@@ -12,6 +12,7 @@ import { Ask } from './reader/Ask';
 import { DigestScreen } from './reader/DigestScreen';
 import { Highlights } from './reader/Highlights';
 import { Later } from './reader/Later';
+import { Muted } from './reader/Muted';
 import { Rss } from './reader/Rss';
 import { Saved } from './reader/Saved';
 import { Stream } from './reader/Stream';
@@ -68,6 +69,7 @@ export function App() {
         <Route path="connections" element={<Connections />} />
         <Route path="ai" element={<AiSettings />} />
         <Route path="activity" element={<Activity />} />
+        <Route path="muted" element={<Muted />} />
         <Route path="settings" element={<Settings />} />
       </Route>
       <Route path="sign-in" element={<AfterSignIn />} />

@@ -36,6 +36,8 @@ import UIKit
     /// What is followed, and what is made of it (Reader/Following.swift reads and changes these).
     var feeds: [Api.FeedOut]?
     var watches: Api.WatchesOut?
+    /// What is muted, and what that hid of the past week (Reader/Muting.swift).
+    var mutes: Api.MutesOut?
     var digests: Api.DigestsOut?
     /// When a source was last checked, and how many sources' latest look went wrong.
     var checked: (at: Date, problems: Int)?

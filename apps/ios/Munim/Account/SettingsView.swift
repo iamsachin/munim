@@ -32,6 +32,7 @@ struct SettingsView: View {
                     NavigationLink("Connections") { ConnectionsView() }
                     NavigationLink("AI") { AiView() }
                     NavigationLink("Activity") { ActivityView() }
+                    NavigationLink("Muted") { MutedView() }
                     NavigationLink("Security and data") { SecurityView() }
                     NavigationLink("Offline reading") { OfflineView() }
                 } header: {

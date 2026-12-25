@@ -15,7 +15,7 @@ from django.db.models import Count, Max, Q, QuerySet
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from ninja import Field, Router, Schema, Status
+from ninja import Field, Query, Router, Schema, Status
 from procrastinate.contrib.django.models import ProcrastinateJob
 from procrastinate.exceptions import AlreadyEnqueued
 
@@ -32,6 +32,7 @@ from reader import (
     icons,
     images,
     links,
+    mutes,
     newsletters,
     pages,
     previews,
@@ -54,6 +55,7 @@ from reader.models import (
     Highlight,
     Item,
     Match,
+    Mute,
     Sender,
     Source,
     Watch,
@@ -181,6 +183,11 @@ class ItemOut(Schema):
     thumb: str | None
     # Where the icon of the site it came from is, at Munim. Null for a source with no one site.
     icon: str | None
+    # What it can be muted by, besides words in its title: who posted it, and the site it leads
+    # to. Each is empty where there is no such thing to mute. They have defaults so that an item
+    # an iPhone kept before there were mutes can still be read there.
+    by: str = ""
+    site: str = ""
 
 
 class Span(Schema):
@@ -410,6 +417,8 @@ class ItemPatch(Schema):
     later: bool | None = None
     # How far down the owner has read, from 0 to 1.
     progress: float | None = Field(default=None, ge=0, le=1)
+    # Show it although something the owner muted matches it.
+    unmuted: bool | None = None
 
 
 class ReadIn(Schema):
@@ -504,6 +513,8 @@ _READ = (Source.NEWSLETTER, Source.RSS, Source.WEB)
 def _row(item: Item) -> dict[str, Any]:
     return {
         "icon": icons.address_of(item),
+        "by": mutes.by_of(item),
+        "site": mutes.site_for(item),
         "id": item.pk,
         "source": item.source,
         "title": item.title,
@@ -743,6 +754,9 @@ def mark_read(request: HttpRequest, body: ReadIn) -> ReadOut:
         items = items.filter(feed_id=body.feed)
     if body.tag is not None:
         items = items.filter(tags__name=body.tag)
+    if body.ids is None:
+        # A list is what it shows: what is muted is not read by the way.
+        items = mutes.visible(items)
     ids = list(items.values_list("pk", flat=True))
     Item.objects.filter(pk__in=ids).update(read_at=timezone.now() if body.read else None)
     return ReadOut(ids=ids)
@@ -802,10 +816,10 @@ def list_items(
     if q.strip():
         together, anywhere = search.matching(q.strip())
         found = items.filter(together)
-        if anywhere is not None and not found.exists():
+        if anywhere is not None and not mutes.visible(found).exists():
             found = items.filter(anywhere)
         items = found
-    rows = items[: max(1, min(limit, MOST_ITEMS))]
+    rows = mutes.visible(items)[: max(1, min(limit, MOST_ITEMS))]
     # A search says where it matched, for a row whose title does not show it.
     return [
         ItemOut.model_validate({**_row(item), "match": search.snippet(item, q)}) for item in rows
@@ -1106,6 +1120,9 @@ def change_item(request: HttpRequest, item_id: int, body: ItemPatch) -> ItemOut:
     if body.progress is not None:
         item.progress = body.progress
         changed.append("progress")
+    if body.unmuted is not None:
+        item.unmuted = body.unmuted
+        changed.append("unmuted")
     # Only the marks: a discussion's row is hundreds of kilobytes to write back whole.
     item.save(update_fields=changed)
     return ItemOut(**_row(item))
@@ -1735,8 +1752,13 @@ class WatchesOut(Schema):
 MOST_MATCHES = 20
 
 
+def _found() -> QuerySet[Match]:
+    """What the watches matched, without what is muted: a mute beats a watch."""
+    return mutes.visible(Match.objects.all(), "item_id")
+
+
 def _this_week() -> QuerySet[Match]:
-    return Match.objects.filter(item__published_at__gte=timezone.now() - watches.WEEK)
+    return _found().filter(item__published_at__gte=timezone.now() - watches.WEEK)
 
 
 def _match(m: Match) -> MatchOut:
@@ -1755,12 +1777,13 @@ def _watches() -> WatchesOut:
     week = dict(_this_week().values_list("watch").annotate(n=Count("id")))
     found = {
         watch: (total, last)
-        for watch, total, last in Match.objects.values_list("watch").annotate(
-            n=Count("id"), at=Max("item__published_at")
-        )
+        for watch, total, last in _found()
+        .values_list("watch")
+        .annotate(n=Count("id"), at=Max("item__published_at"))
     }
     latest = (
-        Match.objects.filter(watch__on=True)
+        _found()
+        .filter(watch__on=True)
         .select_related("watch", "item__feed")
         .order_by("-item__published_at", "-id")[:MOST_MATCHES]
     )
@@ -1988,7 +2011,9 @@ def list_matches(request: HttpRequest, watch_id: int, limit: int = MOST_MATCHES)
     exactly `limit` long may have more."""
     watch = get_object_or_404(Watch, pk=watch_id)
     found = (
-        watch.matches.select_related("watch", "item__feed")
+        _found()
+        .filter(watch=watch)
+        .select_related("watch", "item__feed")
         .defer("item__comments", "item__search", "item__body", "item__blocks", "item__said")
         .order_by("-item__published_at", "-id")
     )
@@ -2049,16 +2074,112 @@ def remove_watch(request: HttpRequest, watch_id: int) -> WatchesOut:
     return _watches()
 
 
+class MuteIn(Schema):
+    kind: Literal["word", "site", "person"]
+    name: str = Field(min_length=1, max_length=300)
+
+
+class MuteOut(Schema):
+    id: int
+    kind: Literal["word", "site", "person"]
+    name: str
+    # How many items of the past week it hides.
+    week: int
+
+
+class HiddenOut(Schema):
+    """An item a mute hides."""
+
+    id: int
+    source: SourceCode
+    title: str
+    icon: str | None
+    # The mute that hides it.
+    by: str
+
+
+class MutesOut(Schema):
+    mutes: list[MuteOut]
+    # How many items of the past week they hide between them, and the newest of those.
+    week: int
+    lately: list[HiddenOut]
+
+
+class TrialOut(Schema):
+    # How many items of the past week it would have hidden.
+    week: int
+
+
+UNMUTABLE = {
+    "word": "Type a word or phrase to mute.",
+    "site": "Type a site's address, such as example.com.",
+    "person": "Type the name of who to mute.",
+}
+
+
+@router.get("/mutes", response=MutesOut)
+def list_mutes(request: HttpRequest) -> dict[str, Any]:
+    """What is muted, and what that hid of the past week."""
+    now = mutes.summary()
+    return {
+        "mutes": [
+            {"id": mute.pk, "kind": mute.kind, "name": mute.name, "week": week}
+            for mute, week in now["mutes"]
+        ],
+        "week": now["week"],
+        "lately": [
+            {
+                "id": item.pk,
+                "source": item.source,
+                "title": item.title,
+                "icon": icons.address_of(item),
+                "by": by,
+            }
+            for item, by in now["lately"]
+        ],
+    }
+
+
+@router.get("/mutes/trial", response={200: TrialOut, 422: Error})
+def try_mute(request: HttpRequest, asked: Query[MuteIn]) -> dict[str, int] | Status[Error]:
+    """What a mute would have hidden of the past week, before it is made."""
+    name = mutes.tidied(asked.kind, asked.name)
+    if not name:
+        return Status(422, Error(detail=UNMUTABLE[asked.kind]))
+    return {"week": mutes.trial(asked.kind, name)}
+
+
+@router.post("/mutes", response={201: MuteOut, 409: Error, 422: Error})
+def add_mute(request: HttpRequest, body: MuteIn) -> Status[dict[str, Any]] | Status[Error]:
+    """Hides, from now on and of what is already here, what a mute matches."""
+    name = mutes.tidied(body.kind, body.name)
+    if not name:
+        return Status(422, Error(detail=UNMUTABLE[body.kind]))
+    if Mute.objects.filter(kind=body.kind, name__iexact=name).exists():
+        return Status(409, Error(detail=f"{name} is already muted."))
+    mute = Mute.objects.create(kind=body.kind, name=name)
+    week = mutes.trial(mute.kind, mute.name)
+    return Status(201, {"id": mute.pk, "kind": mute.kind, "name": mute.name, "week": week})
+
+
+@router.delete("/mutes/{mute_id}", response={204: None})
+def remove_mute(request: HttpRequest, mute_id: int) -> Status[None]:
+    """Unmutes: everything it hid is back."""
+    Mute.objects.filter(pk=mute_id).delete()
+    return Status(204, None)
+
+
 @router.get("/counts", response=Counts)
 def counts(request: HttpRequest) -> Counts:
     """The numbers beside the sidebar's rows."""
-    by_source = dict(Item.objects.values_list("source").annotate(n=Count("id")))
-    day = Item.objects.filter(published_at__gte=timezone.now() - timedelta(days=1))
+    shown = mutes.visible(Item.objects.order_by())
+    by_source = dict(shown.values_list("source").annotate(n=Count("id")))
+    day = shown.filter(published_at__gte=timezone.now() - timedelta(days=1))
     fresh = dict(day.values_list("source").annotate(n=Count("id")))
     # The latest look at each source. A page the owner saved is not one.
     looks = Activity.objects.exclude(source=Source.WEB).order_by("source", "-at")
     return Counts(
-        stream=Item.objects.count(),
+        stream=sum(by_source.values()),
         later=Item.objects.filter(later_at__isnull=False).count(),
         saved=Item.objects.filter(saved_at__isnull=False).count(),
         highlights=Highlight.objects.count(),
