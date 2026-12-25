@@ -257,7 +257,7 @@ test('a fresh install, from set-up to the admin, against the real server', async
       await page.getByRole('link', { name: /^Highlights/ }).click();
       // Waited for: the feed's own list says how the article begins, in the same words.
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Highlights');
-      await expect(page.getByText('with 130 feeds')).toBeVisible();
+      await expect(page.locator('mark', { hasText: 'with 130 feeds' })).toBeVisible();
       await expect(
         page.getByText('A year of running my own feed reader · Low Tech Notes'),
       ).toBeVisible();

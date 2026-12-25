@@ -57,7 +57,7 @@ struct TodayView: View {
         async let begun: Void = reader.load(TodayView.unfinished)
         async let digests: Void = reader.loadDigests()
         async let watches: Void = reader.loadWatches()
-        async let highlights: Void = reader.loadHighlights()
+        async let highlights: Void = reader.loadTodaysHighlights()
         async let counts: Void = reader.loadCounts()
         async let checked: Void = reader.loadChecked()
         _ = await (items, queue, digests, watches, highlights, counts, checked, begun)
@@ -337,10 +337,10 @@ struct TodayView: View {
 
     private var highlights: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionHead(title: "Recent highlights", more: "All highlights", place: .highlights)
-            if let all = reader.highlights {
+            SectionHead(title: "From your highlights", more: "All highlights", place: .highlights)
+            if let all = reader.todaysHighlights {
                 if all.isEmpty { Quiet(Empty.highlights) }
-                ForEach(all.prefix(2)) { highlight in
+                ForEach(all) { highlight in
                     let said = VStack(alignment: .leading, spacing: 6) {
                         Text(highlight.quote)
                             .font(.sans(15.5))
@@ -364,6 +364,10 @@ struct TodayView: View {
                         }
                     }
                     .overlay(alignment: .top) { Rectangle().fill(theme.line).frame(height: 1) }
+                }
+                if !all.isEmpty {
+                    Text("Three a day, the same three all day, those you have not seen for longest first.")
+                        .font(.meta(12)).foregroundStyle(theme.mute).padding(.top, 4)
                 }
             } else {
                 ProgressView().padding(.vertical, 10)

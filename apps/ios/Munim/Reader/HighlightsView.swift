@@ -1,6 +1,27 @@
 import SwiftUI
 
-/// Every passage the owner has marked, newest first, with its note and where it is from.
+/// Whether a highlight has every word typed: in its words, its note, its tags, or what it is
+/// from. The web's rule (`hasWords` in `reader/units.ts`), with its cases.
+func hasWords(_ highlight: Api.HighlightOut, _ typed: String) -> Bool {
+    let all = ([highlight.quote, highlight.note, highlight.title, highlight.origin] + highlight.tags).joined(separator: "\n").lowercased()
+    return typed.lowercased().split(whereSeparator: \.isWhitespace).allSatisfy { all.contains($0) }
+}
+
+/// A file to hand to iOS's share sheet, once it has been made.
+private struct Shared: Identifiable {
+    let id: URL
+}
+
+private struct ShareSheet: UIViewControllerRepresentable {
+    let file: URL
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [file], applicationActivities: nil)
+    }
+    func updateUIViewController(_: UIActivityViewController, context: Context) {}
+}
+
+/// Every passage the owner has marked, newest first, with its note and where it is from. They
+/// are searched, copied and shared from here (owner's request, approved 2026-12-25).
 struct HighlightsView: View {
     @Environment(Reader.self) private var reader
     @Environment(\.theme) private var theme
@@ -9,6 +30,9 @@ struct HighlightsView: View {
     @State private var editing: Api.HighlightOut?
     /// The highlight whose tags are being changed.
     @State private var tagging: Api.HighlightOut?
+    @State private var typed = ""
+    @State private var sharing: Shared?
+    @State private var preparing = false
 
     var body: some View {
         List {
@@ -21,8 +45,28 @@ struct HighlightsView: View {
                         .listRowSeparator(.hidden)
                         .listRowBackground(theme.bg)
                 } else {
-                    ForEach(highlights) { highlight in
+                    let shown = highlights.filter { hasWords($0, typed) }
+                    search
+                    ForEach(shown) { highlight in
                         row(highlight)
+                    }
+                    if shown.isEmpty {
+                        Text("No highlight has those words.").font(.sans(15)).foregroundStyle(theme.mute)
+                            .listRowSeparator(.hidden).listRowBackground(theme.bg)
+                    } else {
+                        Button(preparing ? "Preparing the file…" : "Share \(shown.count == highlights.count ? "all" : "\(shown.count)") as Markdown") {
+                            preparing = true
+                            Task {
+                                sharing = await reader.markdown(shown.map(\.id)).map(Shared.init)
+                                preparing = false
+                            }
+                        }
+                        .disabled(preparing)
+                        .font(.sans(15, .semibold))
+                        .foregroundStyle(theme.accent)
+                        .frame(minHeight: 44)
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(theme.bg)
                     }
                 }
             } else {
@@ -40,10 +84,27 @@ struct HighlightsView: View {
             async let asks: Void = reader.loadAsks()
             _ = await (highlights, asks)
         }
+        .sheet(item: $sharing) { ShareSheet(file: $0.id).presentationDetents([.medium, .large]) }
         .sheet(item: $editing) { NoteSheet(id: $0.id) }
         .sheet(item: $tagging) { highlight in
             TagSheet(tags: highlight.tags) { names in Task { await reader.tag(highlight: highlight.id, names) } }
         }
+    }
+
+    private var search: some View {
+        TextField("Search highlights", text: $typed, prompt: Text("Search highlights").foregroundStyle(theme.mute))
+            .font(.sans(16))
+            .foregroundStyle(theme.ink)
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+            .submitLabel(.search)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background(theme.card, in: .rect(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.dim))
+            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+            .listRowSeparator(.hidden)
+            .listRowBackground(theme.bg)
     }
 
     private func row(_ highlight: Api.HighlightOut) -> some View {
@@ -90,6 +151,8 @@ struct HighlightsView: View {
             Button("Tags", systemImage: "tag") { tagging = highlight }.tint(theme.dim)
         }
         .contextMenu {
+            Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = highlight.quote }
+            ShareLink("Share", item: "\(highlight.quote)\n\n\(highlight.title)")
             Button("Note, or remove", systemImage: "square.and.pencil") { editing = highlight }
             Button("Tags", systemImage: "tag") { tagging = highlight }
         }

@@ -342,6 +342,29 @@ import XCTest
         XCTAssert(app.staticTexts["The whole case for self-hosting."].exists)
         // It has a tag of its own, which a swipe changes: every tag in use is there to tick.
         XCTAssert(seeded.label.contains("worth keeping"))
+        // It is found by a word of its note, copied and shared from a long press, and all of
+        // them become one file.
+        let search = app.textFields["Search highlights"]
+        search.tap()
+        search.typeText("cheese")
+        XCTAssert(app.staticTexts["No highlight has those words."].waitForExistence(timeout: 5))
+        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "whole case\n")
+        XCTAssert(seeded.waitForExistence(timeout: 5))
+        seeded.press(forDuration: 1)
+        XCTAssert(app.buttons["Copy"].waitForExistence(timeout: 5))
+        XCTAssert(app.buttons["Share"].exists)
+        shot("08b-long-press")
+        app.buttons["Copy"].tap()
+        app.buttons["Share all as Markdown"].tap()
+        // iOS's own sheet, with the file named in it; a touch above it puts it away.
+        let sheet = app.otherElements["ActivityListView"]
+        XCTAssert(sheet.waitForExistence(timeout: 10))
+        XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "munim-highlights")).firstMatch.waitForExistence(timeout: 10))
+        shot("08b-share")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        XCTAssert(sheet.waitForNonExistence(timeout: 10))
+        search.tap()
+        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 10) + "\n")
         shot("08b-highlights")
         seeded.swipeLeft()
         app.buttons["Tags"].tap()

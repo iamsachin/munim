@@ -241,6 +241,8 @@ class Highlight(models.Model):
     quote = models.TextField()
     note = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    # The last day it came back on Today (see reader/highlights.py).
+    seen_on = models.DateField(null=True, blank=True)
     # The owner's tags for the highlight itself, apart from its item's.
     tags = models.ManyToManyField(Tag, blank=True, related_name="highlights")
 

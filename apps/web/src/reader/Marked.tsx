@@ -9,13 +9,25 @@ export function Marked({
   text,
   marked,
   found,
+  still,
 }: {
   text: string;
   marked: readonly Range[];
   found: readonly Range[];
+  /** In a link, where a press belongs to the link: the highlight is only shown. */
+  still?: boolean;
 }) {
   return flagged(flagged([{ text }], marked, 'marked'), found, 'found').map((piece, i) => {
     const words = piece.found ? <Found key={i}>{piece.text}</Found> : piece.text;
-    return piece.marked ? <Highlight key={i}>{words}</Highlight> : words;
+    if (!piece.marked) return words;
+    // Pressed, it opens its card (HighlightCard.tsx).
+    const press = still
+      ? {}
+      : { 'data-pressable': true, role: 'button', tabIndex: 0, 'aria-haspopup': 'dialog' as const };
+    return (
+      <Highlight key={i} {...press}>
+        {words}
+      </Highlight>
+    );
   });
 }

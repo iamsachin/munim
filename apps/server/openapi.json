@@ -964,6 +964,54 @@
         "security": [{ "Open": [] }]
       }
     },
+    "/api/highlights/today": {
+      "get": {
+        "operationId": "reader_api_todays_highlights",
+        "summary": "Todays Highlights",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": { "$ref": "#/components/schemas/HighlightOut" },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Three of the owner's highlights, the same three all day, those not shown for longest\nfirst (owner's request, 2026-12-25).",
+        "tags": ["reader"],
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/highlights/markdown": {
+      "post": {
+        "operationId": "reader_api_highlights_as_markdown",
+        "summary": "Highlights As Markdown",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/MarkdownOut" } }
+            }
+          }
+        },
+        "description": "Highlights as one Markdown file, grouped by what each is from. It changes nothing: it is\na POST because a long list of numbers does not fit in an address.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/MarkdownIn" } }
+          },
+          "required": true
+        },
+        "security": [{ "Open": [] }]
+      }
+    },
     "/api/tags": {
       "get": {
         "operationId": "reader_api_list_tags",
@@ -3104,6 +3152,22 @@
           "icon"
         ],
         "title": "HighlightOut",
+        "type": "object"
+      },
+      "MarkdownOut": {
+        "properties": { "markdown": { "title": "Markdown", "type": "string" } },
+        "required": ["markdown"],
+        "title": "MarkdownOut",
+        "type": "object"
+      },
+      "MarkdownIn": {
+        "properties": {
+          "ids": {
+            "anyOf": [{ "items": { "type": "integer" }, "type": "array" }, { "type": "null" }],
+            "title": "Ids"
+          }
+        },
+        "title": "MarkdownIn",
         "type": "object"
       },
       "TagOut": {
