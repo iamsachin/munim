@@ -213,6 +213,7 @@ import UIKit
         do {
             let patch = Api.ItemPatch(read: read, saved: saved, later: later)
             took(try await api.readerApiChangeItem(path: .init(itemId: id), body: .json(patch)).ok.body.json)
+            if read == true { readStory(of: id) }
         } catch {
             if session.refused(error) { return }
             guard unreached(error), session.offline else { return }
@@ -225,6 +226,15 @@ import UIKit
             return
         }
         await loadCounts()
+    }
+
+    /// Read once: a copy of a story that was opened reads the row that stands for it.
+    private func readStory(of id: Int) {
+        for (query, rows) in lists {
+            for (at, row) in rows.enumerated() where row.also?.contains(where: { $0.id == id && !$0.mentions }) == true {
+                lists[query]?[at].unread = false
+            }
+        }
     }
 
     /// Notes how far down an item the owner has read. Nothing else can have changed, so nothing
@@ -508,7 +518,14 @@ import UIKit
             default: true
             }
             if let at = rows.firstIndex(where: { $0.id == item.id }) {
-                if belongs { lists[query]?[at] = item } else { lists[query]?.remove(at: at) }
+                if belongs {
+                    // A change's answer does not say where else the item's story is.
+                    var item = item
+                    item.also = rows[at].also
+                    lists[query]?[at] = item
+                } else {
+                    lists[query]?.remove(at: at)
+                }
             }
         }
         changes += 1

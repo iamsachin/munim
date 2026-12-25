@@ -126,6 +126,17 @@ import XCTest
         XCTAssertFalse(row("A year of running").exists)
         app.buttons["All"].tap()
 
+        // A story says where else it is: the newsletter that links to it. (Not opened: the
+        // Library's part reads it for the first time.)
+        app.buttons["Also in 1 other place"].tap()
+        let place = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Mentioned in Low Tech Weekly")).firstMatch
+        XCTAssert(place.waitForExistence(timeout: 5))
+        shot("03d-also-in")
+        row("A year of running").tap()
+        XCTAssert(app.staticTexts["Also in"].waitForExistence(timeout: 10))
+        shot("03e-item-also-in")
+        app.navigationBars.buttons.firstMatch.tap()
+
         // A long press mutes who posted a video; Undo brings it back.
         row("Building a home server").press(forDuration: 1)
         let mute = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mute ")).firstMatch

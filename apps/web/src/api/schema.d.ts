@@ -1706,6 +1706,32 @@ export interface components {
       q: string;
     };
     /**
+     * AlsoOut
+     * @description Another place the same story is in: a copy of it, or a newsletter that links to it.
+     */
+    AlsoOut: {
+      /** Id */
+      id: number;
+      /**
+       * Source
+       * @enum {string}
+       */
+      source: 'X' | 'HN' | 'YT' | 'RSS' | 'WEB' | 'NL';
+      /** Title */
+      title: string;
+      /** Origin */
+      origin: string;
+      /** Icon */
+      icon: string | null;
+      /**
+       * Published At
+       * Format: date-time
+       */
+      published_at: string;
+      /** Minutes */
+      minutes: number;
+    };
+    /**
      * Found
      * @description Where a search matched: some words of the text, and which of them are the match.
      */
@@ -1777,6 +1803,8 @@ export interface components {
        * @default
        */
       site: string;
+      /** Also */
+      also?: components['schemas']['AlsoOut'][] | null;
     };
     /** PageIn */
     PageIn: {
@@ -2111,6 +2139,8 @@ export interface components {
        * @default
        */
       site: string;
+      /** Also */
+      also?: components['schemas']['AlsoOut'][] | null;
       /** Url */
       url: string;
       /** Blocks */

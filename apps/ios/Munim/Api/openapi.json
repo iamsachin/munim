@@ -3874,6 +3874,44 @@
         "title": "TopicIn",
         "type": "object"
       },
+      "AlsoOut": {
+        "description": "Another place the same story is in: a copy of it, or a newsletter that links to it.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "source": {
+            "enum": ["X", "HN", "YT", "RSS", "WEB", "NL"],
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "origin": {
+            "title": "Origin",
+            "type": "string"
+          },
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          }
+        },
+        "required": ["id", "source", "title", "origin", "published_at", "minutes"],
+        "title": "AlsoOut",
+        "type": "object"
+      },
       "Found": {
         "description": "Where a search matched: some words of the text, and which of them are the match.",
         "properties": {
@@ -3993,6 +4031,13 @@
             "default": "",
             "title": "Site",
             "type": "string"
+          },
+          "also": {
+            "title": "Also",
+            "items": {
+              "$ref": "#/components/schemas/AlsoOut"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -4645,6 +4690,13 @@
             "default": "",
             "title": "Site",
             "type": "string"
+          },
+          "also": {
+            "title": "Also",
+            "items": {
+              "$ref": "#/components/schemas/AlsoOut"
+            },
+            "type": "array"
           },
           "url": {
             "title": "Url",

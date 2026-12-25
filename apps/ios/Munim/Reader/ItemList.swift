@@ -47,7 +47,15 @@ struct ItemList<Header: View>: View {
                     quiet(Text(onlyUnread && !all.isEmpty ? Empty.filter : empty))
                 } else {
                     ForEach(rows) { item in
-                        row(item, among: rows)
+                        let also = selected == nil ? item.also ?? [] : []
+                        row(item, among: rows, ruled: also.isEmpty)
+                        if !also.isEmpty {
+                            // Set in as far as the title above it, which it belongs to.
+                            AlsoUnder(also: also, open: open)
+                                .listRowInsets(EdgeInsets(top: 0, leading: 64, bottom: 4, trailing: 16))
+                                .listRowSeparator(.hidden)
+                                .listRowBackground(ground(ruled: true))
+                        }
                     }
                     // The server gave as many as were asked for, so there may be older ones:
                     // the list says where it stops, and one touch brings them.
@@ -151,7 +159,7 @@ struct ItemList<Header: View>: View {
         }
     }
 
-    private func row(_ item: Api.ItemOut, among rows: [Api.ItemOut]) -> some View {
+    private func row(_ item: Api.ItemOut, among rows: [Api.ItemOut], ruled: Bool) -> some View {
         Button {
             // While selecting, a touch ticks the row and opens nothing.
             if selected != nil {
@@ -169,7 +177,7 @@ struct ItemList<Header: View>: View {
         // The rule under a row is drawn here: the list's own keeps the colour of the theme it was
         // first drawn in when the owner switches between dark and light.
         .listRowSeparator(.hidden)
-        .listRowBackground(theme.bg.overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1).padding(.horizontal, 16) })
+        .listRowBackground(ground(ruled: ruled))
         .swipeActions(edge: .trailing) {
             save(item).tint(theme.accent)
             later(item).tint(theme.a2)
@@ -184,6 +192,10 @@ struct ItemList<Header: View>: View {
             read(item)
             MuteMenu(item: item) { muting = true }
         }
+    }
+
+    private func ground(ruled: Bool) -> some View {
+        theme.bg.overlay(alignment: .bottom) { Rectangle().fill(ruled ? theme.line : .clear).frame(height: 1).padding(.horizontal, 16) }
     }
 
     private func save(_ item: Api.ItemOut) -> some View {

@@ -79,6 +79,7 @@ def test_the_stream_lists_items_newest_first(stream: Client) -> None:
         "icon": first["icon"],
         "by": "",
         "site": "example.com",
+        "also": [],
     }
     assert first["icon"].startswith("/api/feeds/")
     # A post has its replies to say, and a video its still: neither has the line.
@@ -451,9 +452,11 @@ def test_a_folded_reply_stays_folded_when_the_thread_is_fetched_again(owner_clie
 def test_a_list_does_not_read_the_replies_it_does_not_show(stream: Client) -> None:
     with CaptureQueriesContext(connection) as asked:
         assert stream.get("/api/items").status_code == 200
-    rows = next(q["sql"] for q in asked if 'FROM "reader_item"' in q["sql"] and "LIMIT" in q["sql"])
-    assert '"reader_item"."title"' in rows
-    assert '"reader_item"."comments"' not in rows and '"reader_item"."search"' not in rows
+    rows = [q["sql"] for q in asked if 'FROM "reader_item"' in q["sql"]]
+    assert any('"reader_item"."title"' in sql for sql in rows)
+    assert not any(
+        f'"reader_item"."{big}"' in sql for sql in rows for big in ("comments", "search")
+    )
 
 
 def test_many_items_are_marked_read_at_once_and_that_is_taken_back(stream: Client) -> None:

@@ -188,7 +188,7 @@ Left out: automatic summaries, an original-email view, text-to-speech, public li
 - [x] Mute: a word, a site or a person, web and iPhone, with a Muted screen that says what each hid
 - [x] Notifications on the iPhone, chosen source by source
 - [x] Highlights to use again: search, copy, Markdown, three a day on Today
-- [ ] One story, shown once, in the Stream and on Today
+- [x] One story, shown once, in the Stream and on Today
 
 ## 6. The iPhone app
 
