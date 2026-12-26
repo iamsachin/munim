@@ -30,6 +30,8 @@ import UIKit
     private(set) var items: [Int: Api.ItemDetail] = [:]
     /// Whether each thing opened is worth reading, as the server last said.
     private(set) var worths: [WorthOf: Api.WorthOut] = [:]
+    /// What was checked against the web in each opened item.
+    private(set) var facts: [Int: [Api.FactOut]] = [:]
     private(set) var counts: Api.Counts?
     /// Every highlight, newest first. Nil until asked for, or after something made the list stale.
     private(set) var highlights: [Api.HighlightOut]?
@@ -238,6 +240,33 @@ import UIKit
         case .page(let address): url = address
         }
         await call { self.worths[of] = try await $0.readerApiStopWorth(query: .init(itemId: item, url: url)).ok.body.json }
+    }
+
+    /// What was checked in an item, which sends nothing to a model. While one is being searched
+    /// for it is asked again, for the pages found so far and then the answer.
+    func loadFacts(_ item: Int, whileAsked: Bool = false) async {
+        if !whileAsked { await readFacts(item) }
+        while facts[item]?.contains(where: { $0.status == .asked }) == true, !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(1))
+            await readFacts(item)
+        }
+    }
+
+    private func readFacts(_ item: Int) async {
+        await call { self.facts[item] = try await $0.readerApiListFacts(path: .init(itemId: item)).ok.body.json }
+    }
+
+    /// Has a model check some words against the web, because the owner asked. Says which check
+    /// it is; one that could not be asked is shown with its reason, and not kept.
+    func checkFact(in item: Int, _ place: Api.FactIn) async throws -> Int? {
+        guard let now = try await attempt({ try await $0.readerApiCheckFact(path: .init(itemId: item), body: .json(place)).ok.body.json }) else { return nil }
+        facts[item] = (facts[item] ?? []).filter { $0.id != now.id && $0.status != .failed } + [now]
+        return now.id
+    }
+
+    func stopFact(_ id: Int, in item: Int) async {
+        await call { _ = try await $0.readerApiStopFact(path: .init(checkId: id)).noContent }
+        await readFacts(item)
     }
 
     func loadCounts() async {
@@ -538,6 +567,7 @@ import UIKit
         problems = [:]
         items = [:]
         worths = [:]
+        facts = [:]
         counts = nil
         highlights = nil
         todaysHighlights = nil

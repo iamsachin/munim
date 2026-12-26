@@ -264,9 +264,21 @@ import UIKit
             .init(reply: 5, unit: 0, start: 0, end: 7, kind: .good, why: "Gone."),
         ])
         let judged = marks.with(said, chosen: 1)
-        #expect(judged[0][0].judged == [Judged(range: 0..<4, kind: .low, n: 0)])
-        #expect(judged[1][0].judged == [Judged(range: 0..<7, kind: .fluff, n: 1, chosen: true)])
+        #expect(judged[0][0].judged == [Judged(range: 0..<4, kind: .low, n: 0, why: "No.")])
+        #expect(judged[1][0].judged == [Judged(range: 0..<7, kind: .fluff, n: 1, why: "Adds nothing.", chosen: true)])
         #expect(marks.with(nil, chosen: nil) == marks)
+    }
+
+    @Test func whatWasCheckedIsFoundByItsWordsAndOneIsOpen() {
+        let fact = Api.FactOut(id: 7, reply: 0, unit: 4, start: 0, end: 6, quote: "Agreed", status: .done)
+        let marks = marksFor(parts: [article, [.paragraph([span("Yes. Agreed.")])]], highlights: [], found: [], facts: [fact], open: 7)
+        #expect(marks[1][0].checked == [Checked(range: 5..<11, fact: fact, open: true)])
+    }
+
+    /// The web's cases (`shapes.test.ts`).
+    @Test func linesShareNoLaneWhereTheyShareALineOfText() {
+        func span(_ top: CGFloat, _ bottom: CGFloat) -> CGRect { CGRect(x: 0, y: top, width: 9, height: bottom - top) }
+        #expect(Shapes.lanes([span(0, 20), span(0, 40), span(20, 40), nil, span(38, 60)]) == [0, 1, 0, 0, 0])
     }
 
     @Test func ifTheTextHasChangedAHighlightIsFoundByItsWords() {

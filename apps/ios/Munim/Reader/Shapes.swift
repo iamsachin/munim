@@ -79,6 +79,18 @@ enum Shapes {
         }
     }
 
+    /// Which lane each stretch of the text has its line in: beside another's only where the two
+    /// share a line of text. The web's rule too (`lanesOf` in `reader/shapes.ts`).
+    static func lanes(_ spans: [CGRect?]) -> [Int] {
+        var ends: [CGFloat] = []
+        return spans.map { span in
+            guard let span else { return 0 }
+            let lane = ends.firstIndex { $0 <= span.minY + 4 } ?? ends.count
+            if lane == ends.count { ends.append(span.maxY) } else { ends[lane] = span.maxY }
+            return lane
+        }
+    }
+
     static func union(_ boxes: [CGRect]) -> CGRect { boxes.dropFirst().reduce(boxes.first ?? .zero) { $0.union($1) } }
 
     static func bounds(_ points: [CGPoint]) -> CGRect {

@@ -157,6 +157,8 @@ struct Blocks: View {
     @Environment(Session.self) private var session
     let blocks: [Block]
     @Environment(\.textLook) private var look
+    /// The space the text is in, whose edge the lines beside it are drawn at.
+    static let edge = "munim.text"
     /// The size of body text as designed: larger for an article than for a reply.
     var size: CGFloat = 17
     /// That size as the owner reads it, which every measure here is counted from.
@@ -191,6 +193,7 @@ struct Blocks: View {
                 view(of: block, unit: first[n])
             }
         }
+        .coordinateSpace(.named(Blocks.edge))
         .tint(theme.accent)
         .fullScreenCover(item: $zoomed) { PictureView(url: $0.url) }
     }
@@ -241,6 +244,8 @@ struct Blocks: View {
                             ForEach(Array(cells.enumerated()), id: \.offset) { c, spans in
                                 // Every cell is a unit, row by row, so words in it can be highlighted.
                                 text(spans, unit + r * widths.count + c, size: small, heading: head && r == 0)
+                                    // Beside the cell itself: past the table's edge it is cut off.
+                                    .coordinateSpace(.named(Blocks.edge))
                                     .frame(width: widths.indices.contains(c) ? widths[c] : nil, alignment: .leading)
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 8)
