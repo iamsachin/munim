@@ -2183,6 +2183,8 @@ export interface components {
       start: number;
       /** End */
       end: number;
+      /** End Unit */
+      end_unit?: number | null;
       /** Quote */
       quote: string;
       /**
@@ -2399,6 +2401,8 @@ export interface components {
       start: number;
       /** End */
       end: number;
+      /** End Unit */
+      end_unit?: number | null;
       /** Quote */
       quote: string;
       /**
@@ -2492,6 +2496,8 @@ export interface components {
       start: number;
       /** End */
       end: number;
+      /** End Unit */
+      end_unit?: number | null;
       /** Quote */
       quote: string;
       /**
@@ -2781,6 +2787,8 @@ export interface components {
       start: number;
       /** End */
       end: number;
+      /** End Unit */
+      end_unit?: number | null;
       /** Quote */
       quote: string;
       /**
@@ -2843,6 +2851,8 @@ export interface components {
       start: number;
       /** End */
       end: number;
+      /** End Unit */
+      end_unit?: number | null;
       /** Quote */
       quote: string;
     };

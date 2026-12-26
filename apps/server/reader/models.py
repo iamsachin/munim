@@ -260,8 +260,10 @@ class Highlight(models.Model):
     unit = models.PositiveIntegerField()
     start = models.PositiveIntegerField()
     end = models.PositiveIntegerField()
-    # The words themselves. If the text has changed since (a feed corrected an article, a
-    # discussion grew), the passage is found again by these.
+    # The unit it ends in, if that is a later one: `end` is counted there. Null for most.
+    end_unit = models.PositiveIntegerField(null=True, blank=True)
+    # The words themselves, those of several units on a line each. If the text has changed
+    # since (a feed corrected an article, a discussion grew), the passage is found again by these.
     quote = models.TextField(blank=True)
     note = models.TextField(blank=True)
     # How the note was made, and its handwriting if it has any (`Ink` in reader/api.py). The
@@ -376,6 +378,8 @@ class FactCheck(models.Model):
     unit = models.PositiveIntegerField()
     start = models.PositiveIntegerField()
     end = models.PositiveIntegerField()
+    # The unit it ends in, if that is a later one: `end` is counted there. Null for most.
+    end_unit = models.PositiveIntegerField(null=True, blank=True)
     quote = models.TextField()
     verdict = models.CharField(max_length=12, blank=True)
     why = models.TextField(blank=True)

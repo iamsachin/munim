@@ -49,6 +49,7 @@ def test_a_passage_is_marked_and_listed_with_what_it_came_from(
         "unit": 0,
         "start": 58,
         "end": 72,
+        "end_unit": None,
         "quote": QUOTE,
         **PLAIN,
         "created_at": highlight["created_at"],
@@ -76,6 +77,7 @@ def test_a_passage_is_marked_and_listed_with_what_it_came_from(
             "unit": 0,
             "start": 58,
             "end": 72,
+            "end_unit": None,
             "quote": QUOTE,
             **PLAIN,
         }
@@ -187,6 +189,7 @@ def test_a_passage_of_an_answer_is_marked_once_it_is_finished(
         "unit": 1,
         "start": 3,
         "end": 17,
+        "end_unit": None,
         "quote": QUOTE,
         **PLAIN,
         "digest_id": None,

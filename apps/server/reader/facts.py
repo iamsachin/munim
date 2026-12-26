@@ -20,8 +20,8 @@ from munim import vault
 from reader import ask
 from reader.models import KEPT_FROM_AI, FactCheck, Item
 
-# More than a few sentences is not one thing to check.
-LONGEST = 1000
+# More than a few paragraphs is not one thing to check.
+LONGEST = 3000
 MOST_SOURCES = 5
 # How many of the pages found are shown while it is still searching.
 MOST_FOUND = 12
@@ -204,7 +204,9 @@ def check(check_id: int) -> None:
 
 def shown(row: FactCheck) -> dict[str, Any]:
     """Where it stands, as the apps are told."""
-    place = {name: getattr(row, name) for name in ("reply", "unit", "start", "end", "quote")}
+    place = {
+        name: getattr(row, name) for name in ("reply", "unit", "start", "end", "end_unit", "quote")
+    }
     return {
         **place,
         "id": row.pk or 0,
