@@ -998,6 +998,9 @@ test('ask: a conversation about a post is one chat under a link to the post; a p
   await expect(pane).not.toContainText('From open item');
   await expect(pane.getByText(thread)).toHaveCount(1);
   await expect(pane).toContainText('before anything else [1].');
+  // A source's number in the text brings that source up.
+  await pane.getByRole('link', { name: 'Source 1' }).first().click();
+  await expect(pane.locator('[id^=cite-][id$="-1"]').first()).toBeFocused();
   const cites = pane.getByRole('link', { name: /“/ });
   await expect(cites).toHaveCount(2);
   await expect(cites.nth(0)).toContainText('“Export as the first feature is the right call”pfk');
@@ -1453,7 +1456,8 @@ test('watches: add one of a kind, refuse a duplicate, switch one off, remove one
   await expect(field).toHaveValue('');
   const added = table.getByRole('row', { name: /sqlite/ });
   await expect(added).toContainText('Topic');
-  await expect(added.getByText('AI', { exact: true })).toBeVisible();
+  // The badge is for a match a model judged, not for the kind of watch.
+  await expect(added.getByText('AI', { exact: true })).toHaveCount(0);
   await expect(added).toContainText('No matches');
   // The same again is refused by the server, which says why; what was typed stays.
   await field.fill('SQLite');
@@ -2984,7 +2988,7 @@ test('worth reading: nothing is sent until it is asked, and the answer marks the
   const thread = page.getByRole('complementary', { name: 'Thread' });
   const card = thread.getByRole('region', { name: 'Is it worth reading' });
   await thread.getByRole('button', { name: 'AI tools' }).click();
-  await expect(thread.getByText('about 2,200 tokens, and only when pressed')).toBeVisible();
+  await expect(thread.getByText('Sends 1,640 words, about 2,200 tokens')).toBeVisible();
   await expect(card).toHaveCount(0);
   expect(sent).toEqual([]);
 

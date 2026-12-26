@@ -14,6 +14,7 @@ paths:
 - `border-dim` for what is typed in or pressed; `border-line` for dividers only. Reading text at most `max-w-[60ch]`.
 - What takes a click is at least 28 px. A pressed button dims and does not move.
 - The filled accent is a screen's own action; which chip or switch is on is said by fill and weight. What cannot be undone is `danger`: warning colour, no box.
+- AI has a colour of its own, `ai` (muted teal), whatever the accent, on the web and the iPhone. `ai-fill` lies only under words a model wrote (`AiSheet`); what they rest on stands below on the page's ground. What sends something to a model is `variant="ai"`. A field to ask in, a wait and a failure are not a model's words: no fill, no badge. Flat: no gradient, no glow.
 - `Toggle` is a setting that takes effect at once; `Chip` is a filter or a choice among a few.
 - **Tried and undone; do not propose again:** larger or fewer text sizes, and taking the colour off what cannot be pressed (reply authors, counts, AI badge, progress bars).
 - Item text uses the reader's tokens (`font-item`, `text-item*`, `leading-item*`, `--read-width`), not `text-read`. Nothing else uses them. With nothing chosen it is pixel for pixel the design.

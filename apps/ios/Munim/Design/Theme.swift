@@ -14,11 +14,12 @@ struct Oklch: Hashable {
         self.h = h
     }
 
-    /// What CSS `color-mix(in oklch, self share, other)` gives.
+    /// What CSS `color-mix(in oklab, self share, other)` gives.
     func mixed(_ share: Double, into other: Oklch) -> Oklch {
-        var turn = h - other.h
-        if turn > 180 { turn -= 360 } else if turn < -180 { turn += 360 }
-        return Oklch(other.l + (l - other.l) * share, other.c + (c - other.c) * share, other.h + turn * share)
+        func part(_ one: Oklch, _ of: (Double) -> Double) -> Double { one.c * of(one.h * .pi / 180) }
+        let a = part(other, cos) + (part(self, cos) - part(other, cos)) * share
+        let b = part(other, sin) + (part(self, sin) - part(other, sin)) * share
+        return Oklch(other.l + (l - other.l) * share, hypot(a, b), atan2(b, a) * 180 / .pi)
     }
 
     /// Red, green and blue before gamma, by Björn Ottosson's OKLab matrices.
@@ -86,8 +87,11 @@ struct Theme {
     let accent, onAccent: Color
     /// Links to sources and who wrote a reply; what removes or warns; YouTube; what is well.
     let a2, a3, a4, ok: Color
-    /// The fill and edge of anything a model wrote, a highlight, and a word a search found.
-    let aiFill, aiLine, mark, found: Color
+    /// AI's own colour, whatever the accent (owner's choice): the ground under what a model
+    /// wrote, and the fill and edge of what sends something to one.
+    let ai, aiFill, aiChip, aiLine: Color
+    /// A highlight, and a word a search found.
+    let mark, found: Color
     /// A passage a model called poor: the web's light red.
     let low: Color
     let rowPadding: CGFloat
@@ -102,11 +106,13 @@ struct Theme {
         func tone(_ dark: Double, _ chroma: Double, _ hue: Double) -> Oklch { Oklch(light ? 0.45 : dark, chroma, hue) }
         let ground = gray(0.16, 0.975)
         let raised = gray(0.225, 0.925)
+        let sheet = gray(0.185, 0.955)
+        let model = light ? Oklch(0.43, 0.065, 205) : Oklch(0.77, 0.065, 200)
         let chosen = accent.tone(light: light)
 
         self.light = light
         bg = ground.color
-        panel = gray(0.185, 0.955).color
+        panel = sheet.color
         card = raised.color
         line = gray(0.285, 0.87).color
         ink = gray(0.93, 0.2).color
@@ -118,8 +124,10 @@ struct Theme {
         a3 = tone(0.76, 0.1, 20).color
         a4 = tone(0.78, 0.1, 305).color
         ok = tone(0.8, 0.1, 155).color
-        aiFill = chosen.mixed(0.09, into: raised).color
-        aiLine = chosen.color.opacity(0.45)
+        ai = model.color
+        aiFill = model.mixed(0.09, into: sheet).color
+        aiChip = model.mixed(0.18, into: sheet).color
+        aiLine = model.color.opacity(0.45)
         mark = chosen.color.opacity(0.22)
         found = tone(0.78, 0.09, 240).color.opacity(0.28)
         low = (light ? Oklch(0.7, 0.16, 20).color.opacity(0.28) : Oklch(0.72, 0.15, 20).color.opacity(0.45))

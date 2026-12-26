@@ -21,10 +21,12 @@
   --color-ok: oklch(0.8 0.1 155);
   --color-scrim: oklch(0.1 0.008 255 / 0.82);
   --color-rule: color-mix(in oklch, var(--color-line) 55%, transparent);
-  --color-ai-fill: color-mix(in oklch, var(--color-accent) 9%, var(--color-card));
-  --color-ai-line: color-mix(in oklch, var(--color-accent) 45%, transparent);
-  --color-ask-fill: color-mix(in oklch, var(--color-accent) 10%, var(--color-bg));
-  --color-ask-ring: color-mix(in oklch, var(--color-accent) 16%, transparent);
+  /* AI's own colour, whatever the accent (owner's choice): the ground under what a model wrote,
+     and the fill and edge of what sends something to one. */
+  --color-ai: oklch(0.77 0.065 200);
+  --color-ai-fill: color-mix(in oklab, var(--color-ai) 9%, var(--color-panel));
+  --color-ai-chip: color-mix(in oklab, var(--color-ai) 18%, var(--color-panel));
+  --color-ai-line: color-mix(in oklab, var(--color-ai) 45%, transparent);
   --color-mark: color-mix(in oklch, var(--color-accent) 22%, transparent);
   /* Not in the handoff: a word a search matched. Blue, so it is not taken for a highlight. */
   /* A passage a model called poor (owner's request, 2026-12-26: light red). */
@@ -95,6 +97,7 @@
   --color-a4: oklch(0.45 0.1 305);
   --color-ok: oklch(0.45 0.1 155);
   --color-low: oklch(0.7 0.16 20 / 0.28);
+  --color-ai: oklch(0.43 0.065 205);
   /* A light veil: the preview's caption sits on it in dark ink. */
   --color-scrim: oklch(0.99 0.008 255 / 0.86);
 }

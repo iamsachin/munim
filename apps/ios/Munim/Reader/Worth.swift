@@ -90,29 +90,31 @@ struct WorthView: View {
                 case .none: EmptyView()
                 case .ready:
                     Button(action: ask) {
-                        HStack(spacing: 8) {
-                            AIBadge()
-                            Text("Is it worth reading?").font(.sans(15, .semibold))
-                        }
+                        Text("Is it worth reading?")
+                        .font(.sans(15, .semibold))
+                        .foregroundStyle(theme.ai)
                         .padding(.horizontal, 14)
                         .frame(minHeight: 44)
-                        .background(theme.aiFill, in: .capsule)
+                        .background(theme.aiChip, in: .capsule)
                         .overlay(Capsule().strokeBorder(theme.aiLine))
                         .contentShape(.capsule)
                     }
                     .buttonStyle(.plain)
-                    // By its words: nothing is written by AI until it is pressed.
-                    .accessibilityLabel("Is it worth reading?")
                     .accessibilityHint("Sends its \(worth.words.formatted()) words, about \(worth.tokens.formatted()) tokens")
                 case .asked:
-                    card {
-                        heading("Reading \(worth.words.formatted()) words…")
-                        Text("You can go on reading. The marks appear when it is done.").foregroundStyle(theme.mute)
-                        Button("Stop") { Task { await reader.stopWorth(of) } }.buttonStyle(MunimButton(quiet: true))
+                    HStack(spacing: 8) {
+                        ProgressView().tint(theme.ai)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Reading \(worth.words.formatted()) words…").font(.sans(15, .semibold))
+                            Text("You can go on reading.").foregroundStyle(theme.mute)
+                        }
+                        Spacer(minLength: 8)
+                        Button("Stop") { Task { await reader.stopWorth(of) } }.buttonStyle(MunimButton(quiet: true)).frame(width: 80)
                     }
+                    .modifier(PlainCard())
                 case .failed:
-                    card {
-                        heading(worth.needs == .model ? "No model is chosen for this" : worth.needs == .limit ? "AI is paused" : "Nothing was marked")
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(worth.needs == .model ? "No model is chosen for this" : worth.needs == .limit ? "AI is paused" : "Nothing was marked").font(.sans(16, .semibold)).accessibilityAddTraits(.isHeader)
                         Text(worth.problem ?? "").foregroundStyle(theme.mute)
                         if worth.needs == .model || worth.needs == .limit {
                             if settings { NavigationLink("Open AI settings") { AiView() }.buttonStyle(MunimButton(quiet: true)) }
@@ -120,7 +122,8 @@ struct WorthView: View {
                             Button("Try again", action: ask).buttonStyle(MunimButton(quiet: true))
                         }
                     }
-                case .done: card { answer(worth) }
+                    .modifier(PlainCard())
+                case .done: answer(worth)
                 }
             }
             if let refused { StatusLine(text: refused, bad: true) }
@@ -134,84 +137,66 @@ struct WorthView: View {
         Task { do { try await reader.askWorth(of) } catch { refused = reason(error) } }
     }
 
-    private func heading(_ words: String) -> some View {
-        HStack(spacing: 8) {
-            AIBadge()
-            Text(words).font(.sans(16, .semibold)).accessibilityAddTraits(.isHeader)
-        }
-    }
-
-    private func card(@ViewBuilder _ content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 12, content: content)
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(theme.aiFill, in: .rect(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.aiLine))
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("Is it worth reading")
-    }
-
-    @ViewBuilder private func answer(_ worth: Api.WorthOut) -> some View {
+    private func answer(_ worth: Api.WorthOut) -> some View {
         let marks = worth.marks ?? []
-        VStack(alignment: .leading, spacing: 4) {
+        let lead = worth.lead ?? ""
+        return AISheet {
             HStack(spacing: 8) {
                 AIBadge()
                 Text(worth.verdict ?? "").font(.sans(22, .semibold, relativeTo: .title2)).accessibilityAddTraits(.isHeader)
             }
-            if let lead = worth.lead, !lead.isEmpty { Text(lead).font(.meta(14)).foregroundStyle(theme.mute) }
-        }
-        Text(worth.why ?? "").font(.sans(16))
-        if marked, let good = marks.firstIndex(where: { $0.kind == .good }) {
-            Button("Go to the first good \(marks[good].reply == nil ? "part" : "reply")") { go(good) }.buttonStyle(MunimButton())
-        }
-        if !marks.isEmpty {
-            strip(worth.strip ?? [])
-            // Two to a line, so that the four fit at any text size.
-            LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], spacing: 6) {
-                ForEach(WorthKind.allCases, id: \.self) { kind in
-                    let many = marks.count { $0.kind.rawValue == kind.rawValue }
-                    if many > 0 {
-                        HStack(spacing: 5) {
-                            Text("\(many)")
-                            KindName(kind: kind)
+            Text(worth.why ?? "").font(.sans(16))
+            if let partly = worth.partly, partly > 0 {
+                Text("Only its first \(partly.formatted()) words were read, of \(worth.words.formatted()).").font(.meta(12.5)).foregroundStyle(theme.mute)
+            }
+            Text("A model’s opinion of the words; the facts are not checked.").font(.meta(12.5)).foregroundStyle(theme.mute)
+        } under: {
+            if !marks.isEmpty || !lead.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    if !lead.isEmpty { Text(lead).font(.meta(14)) }
+                    if !marks.isEmpty {
+                        strip(worth.strip ?? [])
+                        // Two to a line, so that the four fit at any text size.
+                        LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], spacing: 6) {
+                            ForEach(WorthKind.allCases, id: \.self) { kind in
+                                let many = marks.count { $0.kind.rawValue == kind.rawValue }
+                                if many > 0 {
+                                    HStack(spacing: 5) {
+                                        Text("\(many)")
+                                        KindName(kind: kind)
+                                    }
+                                    .accessibilityElement(children: .combine)
+                                }
+                            }
                         }
-                        .accessibilityElement(children: .combine)
+                        .font(.meta(14))
+                        if marked, let good = marks.firstIndex(where: { $0.kind == .good }) {
+                            Button("Go to the first good \(marks[good].reply == nil ? "part" : "reply")") { go(good) }.buttonStyle(MunimButton(quiet: true))
+                        }
+                        Toggle("Marks", isOn: $marked).tint(theme.accent).frame(minHeight: 44)
                     }
                 }
+                .padding(.vertical, 14)
             }
-            .font(.meta(14))
-            Toggle("Marks", isOn: $marked).tint(theme.accent).frame(minHeight: 44)
         }
-        if let partly = worth.partly, partly > 0 {
-            Text("Only its first \(partly.formatted()) words were read, of \(worth.words.formatted()).").font(.meta(12.5)).foregroundStyle(theme.mute)
-        }
-        Text("A model’s opinion of the words; the facts are not checked. Kept, so opening this again costs nothing.")
-            .font(.meta(12.5)).foregroundStyle(theme.mute)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Is it worth reading")
     }
 
     /// Where each kind is, from the start to the end.
     private func strip(_ steps: [Api.WorthStep]) -> some View {
-        VStack(spacing: 4) {
-            GeometryReader { room in
-                let whole = CGFloat(max(1, steps.reduce(0) { $0 + $1.size }))
-                HStack(spacing: 0) {
-                    ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(WorthKind(rawValue: step.kind.rawValue)?.tone(theme) ?? theme.line)
-                            .padding(.trailing, 2)
-                            .frame(width: room.size.width * CGFloat(step.size) / whole)
-                    }
+        GeometryReader { room in
+            let whole = CGFloat(max(1, steps.reduce(0) { $0 + $1.size }))
+            HStack(spacing: 0) {
+                ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(WorthKind(rawValue: step.kind.rawValue)?.tone(theme) ?? theme.line)
+                        .padding(.trailing, 2)
+                        .frame(width: room.size.width * CGFloat(step.size) / whole)
                 }
             }
-            .frame(height: 12)
-            HStack {
-                Text("Start")
-                Spacer()
-                Text("End")
-            }
-            .font(.meta(12))
-            .foregroundStyle(theme.mute)
         }
+        .frame(height: 12)
         .accessibilityElement()
         .accessibilityLabel("Where each kind is, from the start to the end")
     }

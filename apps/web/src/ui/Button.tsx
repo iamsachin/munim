@@ -12,8 +12,8 @@ const GHOST = {
 };
 
 interface Style {
-  /** ghost: bordered secondary action. primary: solid accent. accent: accent outline, stretches beside an input. */
-  variant?: 'ghost' | 'primary' | 'accent';
+  /** ghost: bordered secondary action. primary: solid accent. accent: accent outline, stretches beside an input. ai: sends something to a model. */
+  variant?: 'ghost' | 'primary' | 'accent' | 'ai';
   /** Ghost only. */
   size?: keyof typeof GHOST;
   /** Ghost only: destructive action. */
@@ -48,6 +48,8 @@ export function buttonClass({
       ),
     variant === 'accent' &&
       'border border-accent px-16 text-note font-semibold text-accent not-disabled:hover:bg-accent/14',
+    variant === 'ai' &&
+      'border border-ai-line bg-ai-chip px-16 py-4 text-sm font-semibold text-ai not-disabled:hover:border-ai',
   );
 }
 

@@ -227,6 +227,9 @@ struct AiView: View {
         Section {
             if let limit {
                 LabeledContent("Spent this month", value: String(format: "$%.2f", limit.spent))
+                if let most = limit.limit, most > 0 {
+                    ProgressView(value: min(limit.spent, most), total: most).tint(theme.ai).accessibilityHidden(true)
+                }
             }
             HStack(spacing: 8) {
                 TextField("", text: $typedLimit)

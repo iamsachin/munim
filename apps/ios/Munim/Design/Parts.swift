@@ -58,7 +58,43 @@ struct SourceTag: View {
     static let names = ["X": "X", "HN": "Hacker News", "YT": "YouTube", "RSS": "RSS", "WEB": "Web pages", "NL": "Newsletters"]
 }
 
-/// Marks anything a model wrote. Always shown beside it.
+/// What a model wrote, on AI's own ground, joined to what it rests on: `under` is not a model's
+/// words, so it stands on the page's ground.
+struct AISheet<Wrote: View, Under: View>: View {
+    @Environment(\.theme) private var theme
+    @ViewBuilder var wrote: Wrote
+    @ViewBuilder var under: Under
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 10) { wrote }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(theme.aiFill)
+            VStack(alignment: .leading, spacing: 0) { under }
+                .padding(.horizontal, 14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(theme.bg)
+        .clipShape(.rect(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(theme.line))
+    }
+}
+
+/// Munim's own words where a model's would stand: no badge and no ground.
+struct PlainCard: ViewModifier {
+    @Environment(\.theme) private var theme
+
+    func body(content: Content) -> some View {
+        content
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(theme.panel, in: .rect(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(theme.line))
+    }
+}
+
+/// Marks words a model wrote or a match it judged, never a feature or a control.
 struct AIBadge: View {
     @Environment(\.theme) private var theme
 
@@ -68,7 +104,7 @@ struct AIBadge: View {
             .foregroundStyle(theme.onAccent)
             .padding(.horizontal, 5)
             .padding(.vertical, 1)
-            .background(theme.accent, in: .rect(cornerRadius: 4))
+            .background(theme.ai, in: .rect(cornerRadius: 4))
             .accessibilityLabel("Written by AI")
     }
 }
@@ -247,8 +283,6 @@ struct Field<Content: View>: View {
     @Environment(\.theme) private var theme
     let label: String
     var hint: String?
-    /// A hint about what a model judges carries the badge.
-    var ai = false
     var wrong: String?
     @ViewBuilder var content: Content
 
@@ -256,10 +290,7 @@ struct Field<Content: View>: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label).font(.sans(14.5, .semibold, relativeTo: .subheadline)).foregroundStyle(theme.ink)
             if let hint {
-                HStack(spacing: 6) {
-                    if ai { AIBadge() }
-                    Text(hint).font(.sans(13.5, relativeTo: .footnote)).foregroundStyle(theme.mute)
-                }
+                Text(hint).font(.sans(13.5, relativeTo: .footnote)).foregroundStyle(theme.mute)
             }
             if let wrong { StatusLine(text: wrong, bad: true) }
             content

@@ -10,6 +10,8 @@ paths:
 
 # AI features
 
+The AI badge marks a model's words or a match it judged, never a feature, a screen's title or a control.
+
 ## Calling a model
 
 - Providers are reached only through `ai/providers.py`. Models offered are those the provider listed for the owner's key; `NOT_TEXT` is the one hard-coded list. A feature without a usable model is off.
