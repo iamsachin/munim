@@ -109,8 +109,13 @@ def test_the_export_holds_everything_the_owner_put_in_and_no_secrets(filled: Cli
         {
             "item": sync["id"],
             "asked": None,
+            "digest": None,
+            "kind": "highlight",
             "quote": "Incremental",
             "note": "Check this.",
+            "note_made": "typed",
+            "strokes": [],
+            "ink": None,
             "tags": [],
             "created_at": read("highlights.json")[0]["created_at"],
         }

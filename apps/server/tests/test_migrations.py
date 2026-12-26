@@ -111,3 +111,33 @@ def test_replies_stored_before_they_were_searched_are_found_afterwards() -> None
     # Leave the database as every other test expects it: fully migrated.
     MigrationExecutor(connection).migrate(MigrationExecutor(connection).loader.graph.leaf_nodes())
     new.get_model("reader", "Item").objects.all().delete()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_highlights_made_before_the_pencil_stay_as_they_were() -> None:
+    executor = MigrationExecutor(connection)
+    executor.migrate([("reader", "0035_worth")])
+    old = executor.loader.project_state([("reader", "0035_worth")]).apps
+    item = old.get_model("reader", "Item").objects.create(
+        source="WEB", guid="1", title="A page", published_at=datetime(2026, 12, 1, tzinfo=UTC)
+    )
+    old.get_model("reader", "Highlight").objects.create(
+        item=item, unit=0, start=0, end=3, quote="One", note="Kept"
+    )
+
+    executor = MigrationExecutor(connection)
+    executor.migrate([("reader", "0036_pencil_marks")])
+    new = executor.loader.project_state([("reader", "0036_pencil_marks")]).apps
+    (kept,) = new.get_model("reader", "Highlight").objects.all()
+    assert (kept.quote, kept.note, kept.item_id) == ("One", "Kept", item.pk)
+    assert (kept.kind, kept.strokes, kept.how, kept.ink, kept.digest) == (
+        "highlight",
+        [],
+        "typed",
+        None,
+        None,
+    )
+
+    # Leave the database as every other test expects it: fully migrated.
+    MigrationExecutor(connection).migrate(MigrationExecutor(connection).loader.graph.leaf_nodes())
+    new.get_model("reader", "Item").objects.all().delete()

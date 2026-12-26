@@ -2,13 +2,14 @@
 2026-12-25): three a day come back on Today, and any of them can be taken away as Markdown."""
 
 from collections.abc import Iterable
+from datetime import timedelta
 from itertools import groupby
 
 from django.db.models import F, QuerySet
 from django.utils import timezone
 
 from reader.digest import zone
-from reader.models import Highlight
+from reader.models import Digest, Highlight
 
 A_DAY = 3
 
@@ -20,8 +21,12 @@ def todays() -> list[int]:
     shown = list(Highlight.objects.filter(seen_on=today).order_by("pk").values_list("pk")[:A_DAY])
     ids = [pk for (pk,) in shown]
     if len(ids) < A_DAY:
-        rest = Highlight.objects.exclude(pk__in=ids).order_by(
-            F("seen_on").asc(nulls_first=True), "created_at", "pk"
+        # A drawing and a note by itself have no words of a text to bring back.
+        wordless = (Highlight.Kind.PICTURE, Highlight.Kind.NOTE)
+        rest = (
+            Highlight.objects.exclude(pk__in=ids)
+            .exclude(kind__in=wordless)
+            .order_by(F("seen_on").asc(nulls_first=True), "created_at", "pk")
         )
         more = list(rest.values_list("pk", flat=True)[: A_DAY - len(ids)])
         Highlight.objects.filter(pk__in=more).update(seen_on=today)
@@ -33,12 +38,28 @@ def _one_line(text: str) -> str:
     return " ".join(text.split())
 
 
+def title_of(highlight: Highlight) -> str:
+    """The name of what a highlight is from: its item's title, the question, or the digest's day."""
+    if highlight.item:
+        return highlight.item.title
+    if highlight.ask:
+        return highlight.ask.question
+    if highlight.digest is None:
+        return ""
+    day = highlight.digest.day
+    if highlight.digest.kind == Digest.Kind.DAILY:
+        return f"Digest, {day:%A} {day.day} {day:%B}"
+    day -= timedelta(days=6)
+    return f"Digest, week of {day.day} {day:%B}"
+
+
 def _head(highlight: Highlight) -> list[str]:
     """What a highlight is from: its name, whose it is, and the way back to it."""
-    item, asked = highlight.item, highlight.ask
+    item = highlight.item
     if item is None:
         # The words are the model's, and say so wherever they are taken.
-        return [f"# {_one_line(asked.question if asked else '')}", "An answer written by AI"]
+        what = "An answer" if highlight.ask else "A digest"
+        return [f"# {_one_line(title_of(highlight))}", f"{what} written by AI"]
     origin = item.feed.title if item.feed else item.origin
     return [f"# {_one_line(item.title)}", *(line for line in (_one_line(origin), item.url) if line)]
 
@@ -47,11 +68,11 @@ def markdown(highlights: QuerySet[Highlight]) -> str:
     """The highlights as one Markdown file, grouped by what each is from: those with the newest
     highlight first, and in each the order they were made in."""
 
-    def source(highlight: Highlight) -> tuple[int, int]:
-        return highlight.item_id or 0, highlight.ask_id or 0
+    def source(highlight: Highlight) -> tuple[int, int, int]:
+        return highlight.item_id or 0, highlight.ask_id or 0, highlight.digest_id or 0
 
     rows = list(highlights.prefetch_related("tags"))
-    newest: dict[tuple[int, int], int] = {}
+    newest: dict[tuple[int, int, int], int] = {}
     for place, row in enumerate(rows):
         newest.setdefault(source(row), place)
     rows.sort(key=lambda row: (newest[source(row)], row.created_at, row.pk))
@@ -65,9 +86,14 @@ def markdown(highlights: QuerySet[Highlight]) -> str:
 
 
 def _marked(highlight: Highlight) -> Iterable[str]:
-    yield "\n".join(f"> {line}".rstrip() for line in highlight.quote.splitlines())
+    if highlight.kind == Highlight.Kind.PICTURE:
+        yield "*Drawn on a picture*"
+    elif highlight.kind != Highlight.Kind.NOTE:
+        yield "\n".join(f"> {line}".rstrip() for line in highlight.quote.splitlines())
     if highlight.note:
         yield highlight.note
+    elif highlight.ink:
+        yield "*A handwritten note*"
     names = sorted(tag.name for tag in highlight.tags.all())
     if names:
         # A tag in a Markdown app is one word.

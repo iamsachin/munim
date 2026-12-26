@@ -1760,6 +1760,73 @@
         ]
       }
     },
+    "/api/digests/{kind}/{day}/highlights": {
+      "post": {
+        "operationId": "reader_api_add_digest_highlight",
+        "summary": "Add Digest Highlight",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "schema": {
+              "enum": ["daily", "weekly"],
+              "title": "Kind",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "day",
+            "schema": {
+              "format": "date",
+              "title": "Day",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HighlightOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Marks a passage of a digest. `unit` 0 is its lead; then each section is two, its heading\nand its text.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HighlightIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
     "/api/highlights/{highlight_id}": {
       "patch": {
         "operationId": "reader_api_change_highlight",
@@ -1785,15 +1852,25 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
-        "description": "Sets the note. An empty note removes it.",
+        "description": "Changes a highlight's note, or what is drawn. An empty note removes it.",
         "tags": ["reader"],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NoteIn"
+                "$ref": "#/components/schemas/HighlightChange"
               }
             }
           },
@@ -4703,7 +4780,7 @@
         "type": "object"
       },
       "HighlightPlace": {
-        "description": "A highlight as the text it is in needs it: where it is, and its words.",
+        "description": "A highlight as the text it is in needs it: where it is, how it is marked, and its note.\nAn iPhone keeps items offline, so whatever is added here has a default.",
         "properties": {
           "id": {
             "title": "Id",
@@ -4728,10 +4805,74 @@
           "quote": {
             "title": "Quote",
             "type": "string"
+          },
+          "kind": {
+            "default": "highlight",
+            "enum": ["highlight", "underline", "circle", "bar", "picture", "note"],
+            "title": "Kind",
+            "type": "string"
+          },
+          "strokes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Stroke"
+            },
+            "title": "Strokes",
+            "type": "array"
+          },
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
+          },
+          "how": {
+            "default": "typed",
+            "enum": ["typed", "written", "spoken"],
+            "title": "How",
+            "type": "string"
+          },
+          "ink": {
+            "$ref": "#/components/schemas/Ink"
           }
         },
         "required": ["id", "unit", "start", "end", "quote"],
         "title": "HighlightPlace",
+        "type": "object"
+      },
+      "Ink": {
+        "description": "A handwritten note: the size it was written at, and its lines.",
+        "properties": {
+          "width": {
+            "exclusiveMinimum": 0,
+            "maximum": 2000,
+            "title": "Width",
+            "type": "number"
+          },
+          "height": {
+            "exclusiveMinimum": 0,
+            "maximum": 10000,
+            "title": "Height",
+            "type": "number"
+          },
+          "lines": {
+            "items": {
+              "items": {
+                "maximum": 10000,
+                "minimum": -10000,
+                "type": "number"
+              },
+              "maxItems": 4000,
+              "minItems": 2,
+              "type": "array"
+            },
+            "maxItems": 1500,
+            "minItems": 1,
+            "title": "Lines",
+            "type": "array"
+          }
+        },
+        "required": ["width", "height", "lines"],
+        "title": "Ink",
         "type": "object"
       },
       "ItemDetail": {
@@ -5003,6 +5144,49 @@
         "title": "LinkOut",
         "type": "object"
       },
+      "Stroke": {
+        "description": "A line the owner drew with a Pencil on words or on a picture. Its points are placed\nwithin the box round its words, or the picture's own: 0 to 1 across and 0 to 1 down.",
+        "properties": {
+          "points": {
+            "items": {
+              "maximum": 10000,
+              "minimum": -10000,
+              "type": "number"
+            },
+            "maxItems": 4000,
+            "minItems": 2,
+            "title": "Points",
+            "type": "array"
+          },
+          "start": {
+            "default": 0,
+            "minimum": 0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "end": {
+            "default": 0,
+            "minimum": 0,
+            "title": "End",
+            "type": "integer"
+          },
+          "lines": {
+            "default": 0,
+            "maximum": 1000,
+            "minimum": 0,
+            "title": "Lines",
+            "type": "integer"
+          },
+          "broad": {
+            "default": false,
+            "title": "Broad",
+            "type": "boolean"
+          }
+        },
+        "required": ["points"],
+        "title": "Stroke",
+        "type": "object"
+      },
       "ItemPatch": {
         "description": "What to change. Anything left out stays as it is.",
         "properties": {
@@ -5033,7 +5217,7 @@
         "type": "object"
       },
       "HighlightOut": {
-        "description": "A highlight in the list of them all: with its note and what it was taken from.",
+        "description": "A highlight in the list of them all, with what it was taken from.",
         "properties": {
           "id": {
             "title": "Id",
@@ -5059,9 +5243,33 @@
             "title": "Quote",
             "type": "string"
           },
+          "kind": {
+            "default": "highlight",
+            "enum": ["highlight", "underline", "circle", "bar", "picture", "note"],
+            "title": "Kind",
+            "type": "string"
+          },
+          "strokes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Stroke"
+            },
+            "title": "Strokes",
+            "type": "array"
+          },
           "note": {
+            "default": "",
             "title": "Note",
             "type": "string"
+          },
+          "how": {
+            "default": "typed",
+            "enum": ["typed", "written", "spoken"],
+            "title": "How",
+            "type": "string"
+          },
+          "ink": {
+            "$ref": "#/components/schemas/Ink"
           },
           "created_at": {
             "format": "date-time",
@@ -5082,6 +5290,24 @@
           "ask_id": {
             "title": "Ask Id",
             "type": "integer"
+          },
+          "digest_id": {
+            "title": "Digest Id",
+            "type": "integer"
+          },
+          "digest_kind": {
+            "title": "Digest Kind",
+            "enum": ["daily", "weekly"],
+            "type": "string"
+          },
+          "digest_day": {
+            "title": "Digest Day",
+            "format": "date",
+            "type": "string"
+          },
+          "picture": {
+            "title": "Picture",
+            "type": "string"
           },
           "source": {
             "title": "Source",
@@ -5107,7 +5333,6 @@
           "start",
           "end",
           "quote",
-          "note",
           "created_at",
           "tags",
           "title",
@@ -5201,25 +5426,85 @@
           },
           "quote": {
             "maxLength": 5000,
-            "minLength": 1,
             "title": "Quote",
             "type": "string"
+          },
+          "kind": {
+            "default": "highlight",
+            "enum": ["highlight", "underline", "circle", "bar", "picture", "note"],
+            "title": "Kind",
+            "type": "string"
+          },
+          "strokes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Stroke"
+            },
+            "maxItems": 300,
+            "title": "Strokes",
+            "type": "array"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
+          "how": {
+            "default": "typed",
+            "enum": ["typed", "written", "spoken"],
+            "title": "How",
+            "type": "string"
+          },
+          "ink": {
+            "$ref": "#/components/schemas/Ink"
           }
         },
         "required": ["unit", "start", "end", "quote"],
         "title": "HighlightIn",
         "type": "object"
       },
-      "NoteIn": {
+      "HighlightChange": {
+        "description": "What to change of a highlight: what is left out stays.",
         "properties": {
           "note": {
-            "maxLength": 2000,
             "title": "Note",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "how": {
+            "title": "How",
+            "enum": ["typed", "written", "spoken"],
+            "type": "string"
+          },
+          "ink": {
+            "$ref": "#/components/schemas/Ink"
+          },
+          "strokes": {
+            "title": "Strokes",
+            "items": {
+              "$ref": "#/components/schemas/Stroke"
+            },
+            "maxItems": 300,
+            "type": "array"
+          },
+          "start": {
+            "title": "Start",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "end": {
+            "title": "End",
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "quote": {
+            "title": "Quote",
+            "maxLength": 5000,
             "type": "string"
           }
         },
-        "required": ["note"],
-        "title": "NoteIn",
+        "title": "HighlightChange",
         "type": "object"
       },
       "ConnectionOut": {
@@ -5664,6 +5949,10 @@
       },
       "DigestOut": {
         "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
           "kind": {
             "enum": ["daily", "weekly"],
             "title": "Kind",
@@ -5699,7 +5988,7 @@
             "type": "string"
           }
         },
-        "required": ["kind", "day", "lead", "sections", "problem", "again", "written_at"],
+        "required": ["id", "kind", "day", "lead", "sections", "problem", "again", "written_at"],
         "title": "DigestOut",
         "type": "object"
       },

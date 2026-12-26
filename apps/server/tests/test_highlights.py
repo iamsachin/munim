@@ -1,13 +1,23 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 import pytest
 from django.test import Client
 from django.utils import timezone
 
-from reader.models import Ask, Feed, Highlight, Item
+from reader.models import Ask, Digest, Feed, Highlight, Item
 
 QUOTE = "wrong silently"
+# A highlight made without a Pencil, and with no note.
+PLAIN: dict[str, Any] = {
+    "kind": "highlight",
+    "strokes": [],
+    "note": "",
+    "how": "typed",
+    "ink": None,
+}
+LINE = {"points": [0, 1, 1, 1.02], "start": 58, "end": 72, "lines": 1, "broad": False}
+INK = {"width": 216, "height": 92, "lines": [[10, 20, 30.5, 22]]}
 
 
 @pytest.fixture
@@ -40,11 +50,15 @@ def test_a_passage_is_marked_and_listed_with_what_it_came_from(
         "start": 58,
         "end": 72,
         "quote": QUOTE,
-        "note": "",
+        **PLAIN,
         "created_at": highlight["created_at"],
         "tags": [],
         "item_id": article.pk,
         "ask_id": None,
+        "digest_id": None,
+        "digest_kind": None,
+        "digest_day": None,
+        "picture": None,
         "source": "RSS",
         "title": "The case for boring sync protocols",
         "origin": "Wire Notes",
@@ -56,7 +70,15 @@ def test_a_passage_is_marked_and_listed_with_what_it_came_from(
     # The item itself says where its highlights are, so they can be marked in its text.
     opened = owner_client.get(f"/api/items/{article.pk}").json()
     assert opened["highlights"] == [
-        {"id": highlight["id"], "reply": None, "unit": 0, "start": 58, "end": 72, "quote": QUOTE}
+        {
+            "id": highlight["id"],
+            "reply": None,
+            "unit": 0,
+            "start": 58,
+            "end": 72,
+            "quote": QUOTE,
+            **PLAIN,
+        }
     ]
 
 
@@ -166,7 +188,11 @@ def test_a_passage_of_an_answer_is_marked_once_it_is_finished(
         "start": 3,
         "end": 17,
         "quote": QUOTE,
-        "note": "",
+        **PLAIN,
+        "digest_id": None,
+        "digest_kind": None,
+        "digest_day": None,
+        "picture": None,
         "created_at": "",
         "tags": [],
         "item_id": None,
@@ -247,3 +273,104 @@ def test_highlights_are_taken_away_as_markdown(owner_client: Client, article: It
     )
     assert written([answer.pk]).startswith("# What is wrong with sync?")
     assert written([]) == ""
+
+
+def test_what_a_pencil_drew_and_wrote_is_kept_changed_and_taken_away(
+    owner_client: Client, article: Item
+) -> None:
+    made = mark(owner_client, article, kind="underline", strokes=[LINE], ink=INK, how="written")
+    assert made.status_code == 201
+    ring = mark(owner_client, article, kind="circle", strokes=[LINE]).json()
+    # The same words may be underlined and circled: those are two marks.
+    assert ring["id"] != made.json()["id"]
+    placed = owner_client.get(f"/api/items/{article.pk}").json()["highlights"]
+    assert {(h["kind"], h["how"]) for h in placed} == {
+        ("underline", "written"),
+        ("circle", "typed"),
+    }
+    assert made.json()["strokes"] == [LINE]
+    assert made.json()["ink"] == INK
+
+    def change(**what: Any) -> Any:
+        return owner_client.patch(
+            f"/api/highlights/{made.json()['id']}", what, "application/json"
+        ).json()
+
+    # The words read from the writing, then corrected elsewhere: the ink and how it was made stay.
+    assert change(note="check weekly")["how"] == "written"
+    corrected = change(note="Check weekly.")
+    assert (corrected["note"], corrected["ink"]) == ("Check weekly.", INK)
+    # The line goes on under the word before.
+    longer = change(strokes=[LINE, LINE], start=52, end=72, quote="it is wrong silently")
+    assert (longer["start"], len(longer["strokes"]), longer["ink"]) == (52, 2, INK)
+    gone = change(note="", ink=None)
+    assert (gone["note"], gone["ink"], gone["how"]) == ("", None, "typed")
+
+
+def test_a_picture_is_drawn_on_and_only_one_that_is_there(
+    owner_client: Client, article: Item
+) -> None:
+    article.blocks = [{"type": "image", "src": "https://wire.example/a.png", "alt": ""}]
+    article.save()
+    drawn = {"kind": "picture", "unit": 0, "start": 0, "end": 1, "quote": "", "strokes": [LINE]}
+    first = mark(owner_client, article, **drawn)
+    assert first.status_code == 201
+    assert first.json()["picture"] == f"/api/items/{article.pk}/images/0"
+    # Two drawings on one picture are two, each with its own note.
+    assert mark(owner_client, article, **drawn).json()["id"] != first.json()["id"]
+    wrongs: list[dict[str, Any]] = [{"unit": 1}, {"strokes": []}, {"reply": 0}]
+    for wrong in wrongs:
+        assert mark(owner_client, article, **{**drawn, **wrong}).status_code == 422
+    # It has no words to bring back on Today.
+    assert owner_client.get("/api/highlights/today").json() == []
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [
+        {"strokes": [{"points": [1]}]},
+        {"strokes": [{"points": [0, 1e9]}]},
+        {"strokes": [{"points": [0.0] * 4001}]},
+        {"strokes": [LINE] * 301},
+        {"ink": {**INK, "lines": []}},
+        {"ink": {**INK, "width": 0}},
+        {"kind": "scribble"},
+        {"kind": "note"},
+    ],
+)
+def test_a_drawing_has_to_be_one(
+    owner_client: Client, article: Item, wrong: dict[str, Any]
+) -> None:
+    assert mark(owner_client, article, **wrong).status_code == 422
+    assert Highlight.objects.count() == 0
+
+
+def test_a_digest_is_marked_once_it_is_written(owner_client: Client) -> None:
+    digest = Digest.objects.create(kind="daily", day=date(2026, 12, 26))
+    body = {"unit": 0, "start": 0, "end": 8, "quote": "Eighteen", "kind": "circle", "note": "Many"}
+    where = "/api/digests/daily/2026-12-26/highlights"
+    assert owner_client.post(where, body, "application/json").status_code == 422
+    digest.lead = "Eighteen new items."
+    digest.save()
+    made = owner_client.post(where, body, "application/json").json()
+    assert (made["digest_id"], made["digest_kind"], made["digest_day"], made["title"]) == (
+        digest.pk,
+        "daily",
+        "2026-12-26",
+        "Digest, Saturday 26 December",
+    )
+    assert (made["source"], made["origin"]) == (None, "Digest")
+    markdown = owner_client.post("/api/highlights/markdown", {}, "application/json").json()
+    assert markdown["markdown"] == (
+        "# Digest, Saturday 26 December\n\nA digest written by AI\n\n> Eighteen\n\nMany\n"
+    )
+
+
+def test_marks_with_no_words_are_told_in_markdown(owner_client: Client, article: Item) -> None:
+    mark(owner_client, article, kind="note", ink=INK, how="written")
+    Highlight.objects.create(item=article, kind="picture", unit=0, start=0, end=1, note="The dip")
+    markdown = owner_client.post("/api/highlights/markdown", {}, "application/json").json()
+    assert markdown["markdown"].endswith(
+        "*A handwritten note*\n\n*Drawn on a picture*\n\nThe dip\n"
+    )
+    assert QUOTE not in markdown["markdown"]

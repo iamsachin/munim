@@ -786,6 +786,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/digests/{kind}/{day}/highlights': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Add Digest Highlight
+     * @description Marks a passage of a digest. `unit` 0 is its lead; then each section is two, its heading
+     *     and its text.
+     */
+    post: operations['reader_api_add_digest_highlight'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/highlights/{highlight_id}': {
     parameters: {
       query?: never;
@@ -802,7 +823,7 @@ export interface paths {
     head?: never;
     /**
      * Change Highlight
-     * @description Sets the note. An empty note removes it.
+     * @description Changes a highlight's note, or what is drawn. An empty note removes it.
      */
     patch: operations['reader_api_change_highlight'];
     trace?: never;
@@ -2101,7 +2122,8 @@ export interface components {
     };
     /**
      * HighlightPlace
-     * @description A highlight as the text it is in needs it: where it is, and its words.
+     * @description A highlight as the text it is in needs it: where it is, how it is marked, and its note.
+     *     An iPhone keeps items offline, so whatever is added here has a default.
      */
     HighlightPlace: {
       /** Id */
@@ -2116,6 +2138,41 @@ export interface components {
       end: number;
       /** Quote */
       quote: string;
+      /**
+       * Kind
+       * @default highlight
+       * @enum {string}
+       */
+      kind: 'highlight' | 'underline' | 'circle' | 'bar' | 'picture' | 'note';
+      /**
+       * Strokes
+       * @default []
+       */
+      strokes: components['schemas']['Stroke'][];
+      /**
+       * Note
+       * @default
+       */
+      note: string;
+      /**
+       * How
+       * @default typed
+       * @enum {string}
+       */
+      how: 'typed' | 'written' | 'spoken';
+      ink?: components['schemas']['Ink'] | null;
+    };
+    /**
+     * Ink
+     * @description A handwritten note: the size it was written at, and its lines.
+     */
+    Ink: {
+      /** Width */
+      width: number;
+      /** Height */
+      height: number;
+      /** Lines */
+      lines: number[][];
     };
     /**
      * ItemDetail
@@ -2229,6 +2286,35 @@ export interface components {
       icon: string;
     };
     /**
+     * Stroke
+     * @description A line the owner drew with a Pencil on words or on a picture. Its points are placed
+     *     within the box round its words, or the picture's own: 0 to 1 across and 0 to 1 down.
+     */
+    Stroke: {
+      /** Points */
+      points: number[];
+      /**
+       * Start
+       * @default 0
+       */
+      start: number;
+      /**
+       * End
+       * @default 0
+       */
+      end: number;
+      /**
+       * Lines
+       * @default 0
+       */
+      lines: number;
+      /**
+       * Broad
+       * @default false
+       */
+      broad: boolean;
+    };
+    /**
      * ItemPatch
      * @description What to change. Anything left out stays as it is.
      */
@@ -2246,7 +2332,7 @@ export interface components {
     };
     /**
      * HighlightOut
-     * @description A highlight in the list of them all: with its note and what it was taken from.
+     * @description A highlight in the list of them all, with what it was taken from.
      */
     HighlightOut: {
       /** Id */
@@ -2261,8 +2347,29 @@ export interface components {
       end: number;
       /** Quote */
       quote: string;
-      /** Note */
+      /**
+       * Kind
+       * @default highlight
+       * @enum {string}
+       */
+      kind: 'highlight' | 'underline' | 'circle' | 'bar' | 'picture' | 'note';
+      /**
+       * Strokes
+       * @default []
+       */
+      strokes: components['schemas']['Stroke'][];
+      /**
+       * Note
+       * @default
+       */
       note: string;
+      /**
+       * How
+       * @default typed
+       * @enum {string}
+       */
+      how: 'typed' | 'written' | 'spoken';
+      ink?: components['schemas']['Ink'] | null;
       /**
        * Created At
        * Format: date-time
@@ -2274,6 +2381,14 @@ export interface components {
       item_id: number | null;
       /** Ask Id */
       ask_id: number | null;
+      /** Digest Id */
+      digest_id?: number | null;
+      /** Digest Kind */
+      digest_kind?: ('daily' | 'weekly') | null;
+      /** Digest Day */
+      digest_day?: string | null;
+      /** Picture */
+      picture?: string | null;
       /** Source */
       source: ('X' | 'HN' | 'YT' | 'RSS' | 'WEB' | 'NL') | null;
       /** Title */
@@ -2325,11 +2440,48 @@ export interface components {
       end: number;
       /** Quote */
       quote: string;
-    };
-    /** NoteIn */
-    NoteIn: {
-      /** Note */
+      /**
+       * Kind
+       * @default highlight
+       * @enum {string}
+       */
+      kind: 'highlight' | 'underline' | 'circle' | 'bar' | 'picture' | 'note';
+      /**
+       * Strokes
+       * @default []
+       */
+      strokes: components['schemas']['Stroke'][];
+      /**
+       * Note
+       * @default
+       */
       note: string;
+      /**
+       * How
+       * @default typed
+       * @enum {string}
+       */
+      how: 'typed' | 'written' | 'spoken';
+      ink?: components['schemas']['Ink'] | null;
+    };
+    /**
+     * HighlightChange
+     * @description What to change of a highlight: what is left out stays.
+     */
+    HighlightChange: {
+      /** Note */
+      note?: string | null;
+      /** How */
+      how?: ('typed' | 'written' | 'spoken') | null;
+      ink?: components['schemas']['Ink'] | null;
+      /** Strokes */
+      strokes?: components['schemas']['Stroke'][] | null;
+      /** Start */
+      start?: number | null;
+      /** End */
+      end?: number | null;
+      /** Quote */
+      quote?: string | null;
     };
     /**
      * ConnectionOut
@@ -2614,6 +2766,8 @@ export interface components {
     };
     /** DigestOut */
     DigestOut: {
+      /** Id */
+      id: number;
       /**
        * Kind
        * @enum {string}
@@ -4375,6 +4529,42 @@ export interface operations {
       };
     };
   };
+  reader_api_add_digest_highlight: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        kind: 'daily' | 'weekly';
+        day: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['HighlightIn'];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HighlightOut'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
   reader_api_remove_highlight: {
     parameters: {
       query?: never;
@@ -4406,7 +4596,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['NoteIn'];
+        'application/json': components['schemas']['HighlightChange'];
       };
     };
     responses: {
@@ -4417,6 +4607,15 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HighlightOut'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
         };
       };
     };
