@@ -215,7 +215,7 @@ A native app for the newest iOS only, for the owner's own use (owner's decision,
 
 - [x] iPhone: scrolling from the foot of the screen no longer puts what is being read on Read later; the reading place is no longer told once a second
 - [x] The Stream, a feed's articles, Read later and the iPhone's Newsletters begin with what is unread
-- [ ] "Is it worth reading?", on demand, for an item, a discussion or a link's preview: mocked, waiting for the owner's approval
+- [x] "Is it worth reading?", on demand, for an item, a discussion or a link's preview, web and iPhone: a verdict, and each passage marked with its reason
 
 ## Later
 

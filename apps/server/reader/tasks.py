@@ -25,6 +25,7 @@ from reader import (
     previews,
     transcripts,
     watches,
+    worth,
     x,
     youtube,
 )
@@ -134,6 +135,13 @@ def answer_ask(ask_id: int) -> None:
     """When the owner asks something: put the question to the model. Run again after a crash,
     it leaves a question that already has its answer alone."""
     ask.answer(ask_id)
+
+
+@app.task
+def judge_worth(worth_id: int) -> None:
+    """When the owner asks whether something is worth reading. Run again after a crash, it
+    leaves one already judged alone."""
+    worth.judge(worth_id)
 
 
 @app.periodic(cron="0 * * * *")

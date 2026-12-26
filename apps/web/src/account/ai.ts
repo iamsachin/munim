@@ -12,6 +12,7 @@ export const FEATURES = {
   digest: { name: 'Digest', note: 'Daily and weekly digests' },
   ask: { name: 'Ask', note: 'Answers with citations' },
   watch: { name: 'Watch matching', note: 'Topic watches. Keyword watches need no AI.' },
+  worth: { name: 'Worth reading', note: 'Marks one item, only when you ask' },
 } as const;
 export type Feature = keyof typeof FEATURES;
 

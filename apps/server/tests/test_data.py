@@ -14,7 +14,7 @@ from account.models import Device, Preferences
 from ai import spend
 from ai.models import FeatureModel, ModelPrice, ProviderKey, Usage
 from munim import vault
-from reader.models import Ask, Connection, Feed, Highlight, Item
+from reader.models import Ask, Connection, Feed, Highlight, Item, Worth
 
 from .conftest import PASSPHRASE, post
 
@@ -52,6 +52,7 @@ def filled(owner_client: Client, settings: Any) -> Client:
     FeatureModel.objects.create(feature="ask", provider="openai", model="gpt-example")
     ModelPrice.objects.create(provider="openai", model="gpt-example", input=2, output=8)
     spend.record("ask", "openai", "gpt-example", 1_000_000, 0)
+    Worth.objects.create(item=saved, verdict="skim", why="Half of it.", done_at=timezone.now())
     Ask.objects.create(
         question="What is wrong with sync?",
         scope="saved",
@@ -92,6 +93,7 @@ def test_the_export_holds_everything_the_owner_put_in_and_no_secrets(filled: Cli
         "senders.json",
         "settings.json",
         "watches.json",
+        "worth.json",
     ]
     assert [feed["url"] for feed in read("feeds.json")] == ["https://wire.example/feed"]
     items = {item["title"]: item for item in read("items.json")}
@@ -125,6 +127,10 @@ def test_the_export_holds_everything_the_owner_put_in_and_no_secrets(filled: Cli
             "ai_prices": {"openai/gpt-example": {"input": "2.0000", "output": "8.0000"}},
         }
     ]
+    assert (read("worth.json")[0]["verdict"], read("worth.json")[0]["why"]) == (
+        "skim",
+        "Half of it.",
+    )
     assert read("asks.json") == [
         {
             "question": "What is wrong with sync?",

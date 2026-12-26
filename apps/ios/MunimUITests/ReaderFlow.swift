@@ -322,6 +322,58 @@ import XCTest
         app.navigationBars.buttons.firstMatch.tap()
     }
 
+    /// Whether something is worth reading: asked only by its button, and what a model said.
+    func test3Worth() {
+        open()
+        app.tabBars.buttons["Stream"].tap()
+        app.buttons["All"].firstMatch.tap()
+        // Something this short is sooner read than asked about.
+        XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
+        row("What finally got you").tap()
+        XCTAssert(words("I kept five readers").waitForExistence(timeout: 10))
+        let ask = app.buttons["Is it worth reading?"].firstMatch
+        XCTAssertFalse(ask.waitForExistence(timeout: 2))
+        app.navigationBars.buttons.firstMatch.tap()
+        // Asked with no model chosen, it says so, and how to choose one.
+        row("A year of running").tap()
+        XCTAssert(ask.waitForExistence(timeout: 10))
+        shot("06c-ask")
+        ask.tap()
+        XCTAssert(app.staticTexts["No model is chosen for this"].waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Open AI settings"].exists)
+        shot("06c-no-model")
+        app.navigationBars.buttons.firstMatch.tap()
+
+        let judged = row("Postgres 19")
+        for _ in 0..<4 where !judged.exists { app.swipeUp() }
+        judged.tap()
+        XCTAssert(app.staticTexts["Read the replies"].waitForExistence(timeout: 10))
+        XCTAssert(app.staticTexts["1 of 2 is worth opening"].exists)
+        shot("06c-worth")
+        // A tap on a marked passage says why it was marked; the next is one tap on.
+        let claim = words("Postgres has always been slow")
+        XCTAssert(claim.waitForExistence(timeout: 5))
+        if !claim.isHittable { app.swipeUp() }
+        claim.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.25)).tap()
+        XCTAssert(app.staticTexts["A sweeping claim with no example."].waitForExistence(timeout: 5))
+        shot("06c-reason")
+        app.buttons["Next mark"].tap()
+        XCTAssert(app.staticTexts["First-hand, and says when the claim stops being true."].waitForExistence(timeout: 5))
+        app.buttons["Hide marks"].tap()
+        XCTAssert(app.buttons["Hide marks"].waitForNonExistence(timeout: 5))
+        // Holding still selects words, to highlight them.
+        app.swipeDown()
+        XCTAssert(app.switches["Marks"].waitForExistence(timeout: 5))
+        app.switches["Marks"].switches.firstMatch.tap()
+        if !claim.isHittable { app.swipeUp() }
+        claim.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.25)).press(forDuration: 1)
+        let highlight = NSPredicate(format: "label == 'Highlight'")
+        XCTAssert(app.descendants(matching: .any).matching(highlight).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Next mark"].exists)
+        shot("06c-held")
+        app.navigationBars.buttons.firstMatch.tap()
+    }
+
     /// A video: its folded description, its transcript, and playing it.
     func test4Video() {
         open()

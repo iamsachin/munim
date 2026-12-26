@@ -3,10 +3,9 @@
 Until then nothing fetched was ever removed. An item goes once Munim has held it a year, counted
 from when it arrived and not from when it was published, and only if the owner never did
 anything with it. Kept for ever: what they saved or put on Read later, what they highlighted
-or tagged,
-what they began and did not finish, what they asked about, what an answer or a digest was given
-or names, and what a watch matched. A page they saved and an email are never removed here: the
-owner put the one in, and the other cannot be fetched again.
+or tagged, what they began and did not finish, what they asked about or had judged, what an
+answer or a digest was given or names, and what a watch matched. A page they saved and an email
+are never removed here: the owner put the one in, and the other cannot be fetched again.
 
 shortcut: pictures already kept for a removed item stay in the data folder (they are filed by
 address, and a kept item may show the same one); sweep them if the folder grows.
@@ -16,7 +15,7 @@ from datetime import datetime, timedelta
 
 from django.utils import timezone
 
-from reader.models import FINISHED, STARTED, Ask, Digest, Item, Source
+from reader.models import FINISHED, STARTED, Ask, Digest, Item, Source, Worth
 
 KEEP = timedelta(days=365)
 # The sources Munim follows of its own accord, which is all that is ever removed.
@@ -52,9 +51,12 @@ def remove() -> int:
             tags=None,
             asks=None,
             matches=None,
+            worth=None,
             unmuted=False,
         )
         .exclude(progress__gt=STARTED, progress__lt=FINISHED)
         .exclude(pk__in=_named())
     )
+    # What a model said of a page that was never kept goes after as long.
+    Worth.objects.filter(item=None, asked_at__lt=timezone.now() - KEEP).delete()
     return old.delete()[1].get("reader.Item", 0)

@@ -240,6 +240,10 @@ struct ItemView: View {
     /// Moves the screen to a unit of the text, for a link within it. Held outside the screen's
     /// own state, so that pressing such a link draws nothing again.
     @State private var jumper = Jumper()
+    /// Whether what a model said of its passages is marked in the text, and the one whose reason
+    /// is being shown.
+    @State private var marked = true
+    @State private var why: Int?
 
     private var id: Int { opened.id }
 
@@ -267,6 +271,11 @@ struct ItemView: View {
             }
         }
         .sheet(item: $editing) { NoteSheet(id: $0.id) }
+        .sheet(isPresented: Binding { why != nil } set: { if !$0 { why = nil } }) {
+            ReasonSheet(marks: reader.worths[.item(id)]?.marks ?? [], chosen: $why, marked: $marked)
+        }
+        // The passage is brought to where it can be read above its reason.
+        .onChange(of: why) { if let why { goToMark(why) } }
         // Low, and the item behind it still moves: each choice is seen at once in the text above.
         .sheet(isPresented: $setting) {
             TextSettings()
@@ -290,6 +299,12 @@ struct ItemView: View {
     private func step(_ name: String, _ picture: String, _ by: Int) -> some View {
         let next = opened.step(by)
         return Button(name, systemImage: picture) { if let next { go(next) } }.disabled(next == nil)
+    }
+
+    /// Brings one of a model's marks on screen.
+    private func goToMark(_ n: Int) {
+        guard let marks = reader.worths[.item(id)]?.marks, marks.indices.contains(n) else { return }
+        jumper.to?(UnitPlace(reply: marks[n].reply, unit: marks[n].unit))
     }
 
     private func load() async {
@@ -317,11 +332,13 @@ struct ItemView: View {
         let links = Dictionary(item.links.map { ($0.href, $0) }, uniquingKeysWith: { first, _ in first })
         // What to mark in the item's own text, then in each reply.
         let marks = marksFor(parts: [item.blocks.map(\.block)] + item.comments.map { $0.blocks.map(\.block) }, highlights: item.highlights, found: item.found, cited: opened.quote.isEmpty ? nil : (opened.reply, opened.quote))
+            .with(marked ? reader.worths[.item(id)] : nil, chosen: why)
         let actions = TextActions(
             highlight: { reply, unit, start, end, quote in
                 Task { await reader.highlight(item: id, reply: reply, unit: unit, start: start, end: end, quote: quote) }
             },
             open: { editing = Editing(id: $0) },
+            why: { why = $0 },
             jump: { [jumper] unit in jumper.to?(UnitPlace(reply: nil, unit: unit)) },
             heading: { [jumper] unit, top in jumper.headings[unit] = top }
         )
@@ -346,6 +363,7 @@ struct ItemView: View {
                     // Its tags, each leading to everything under it, and the way to change them.
                     TagRow(tags: item.tags) { names in Task { await reader.tag(item: id, names) } }
                     if let also = item.also, !also.isEmpty { AlsoIn(also: also) }
+                    WorthView(of: .item(id), marked: $marked, go: goToMark)
                     let text = item.blocks.map(\.block)
                     if item.described == 0 {
                         Blocks(blocks: text, links: links, watch: URL(string: item.url), without: Set(item.pages.map(\.href)), marks: marks[0], actions: actions)
@@ -421,6 +439,7 @@ struct ItemView: View {
                 .environment(\.textLook, look.text)
             }
             .scrollPosition($position)
+            .contentMargins(.bottom, why == nil ? 0 : ReasonSheet.height, for: .scrollContent)
             .onScrollGeometryChange(for: [CGFloat].self) { scrolled in
                 // How far down it is, in four hundredths of the way, and how far down it can
                 // go: said only when one of them changes, not for every point scrolled.
@@ -446,7 +465,15 @@ struct ItemView: View {
                 if kept { ReadingLine(place: reading) }
             }
             .onAppear {
-                jumper.to = { place in withAnimation { scroll.scrollTo(place, anchor: .center) } }
+                jumper.to = { place in
+                    guard let reply = place.reply else { return withAnimation { scroll.scrollTo(place, anchor: .center) } }
+                    // A reply far down is not drawn yet: the list is brought to it first.
+                    scroll.scrollTo(reply, anchor: .top)
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(150))
+                        withAnimation { scroll.scrollTo(place, anchor: .center) }
+                    }
+                }
                 jumper.top = { place in withAnimation { scroll.scrollTo(place, anchor: .top) } }
             }
             .task(id: item.id) {

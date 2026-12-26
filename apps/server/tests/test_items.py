@@ -80,6 +80,7 @@ def test_the_stream_lists_items_newest_first(stream: Client) -> None:
         "by": "",
         "site": "example.com",
         "also": [],
+        "verdict": "",
     }
     assert first["icon"].startswith("/api/feeds/")
     # A post has its replies to say, and a video its still: neither has the line.

@@ -87,7 +87,7 @@ def remove_key(request: HttpRequest, provider: ProviderCode) -> Status[None]:
     return Status(204, None)
 
 
-FeatureCode = Literal["digest", "ask", "watch"]
+FeatureCode = Literal["digest", "ask", "watch", "worth"]
 
 
 class ChoiceIn(Schema):

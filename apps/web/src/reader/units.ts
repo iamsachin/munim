@@ -17,6 +17,16 @@ export interface Cited {
 export interface Marks {
   marked: Range[];
   found: Range[];
+  /** What a model said of passages in it, when the owner asked if it is worth reading. */
+  judged?: Judgement[];
+}
+
+export interface Judgement {
+  range: Range;
+  kind: 'good' | 'fluff' | 'selling' | 'low';
+  why: string;
+  /** Whether it is the first in its unit, whose name can stand beside the text. */
+  named: boolean;
 }
 
 /** How many units a block is: a list is one per item and a table one per cell; code, images

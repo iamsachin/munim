@@ -2080,6 +2080,140 @@
         ]
       }
     },
+    "/api/worth": {
+      "get": {
+        "operationId": "reader_api_get_worth",
+        "summary": "Get Worth",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "item_id",
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "url",
+            "schema": {
+              "title": "Url",
+              "maxLength": 2000,
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorthOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Where it stands. Nothing is sent to a model by asking this.",
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "reader_api_ask_worth",
+        "summary": "Ask Worth",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorthOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Asks a model whether it is worth reading; the worker does the asking. One already\njudged is answered from what was kept and never paid for twice; one that failed is tried\nagain. What stops it being asked at all is its answer at once, and is not kept.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorthOf"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "reader_api_stop_worth",
+        "summary": "Stop Worth",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "item_id",
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "url",
+            "schema": {
+              "title": "Url",
+              "maxLength": 2000,
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorthOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Stops one that is being read: the worker sees that it is gone and hangs up. One that\nwas judged is kept.",
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
     "/api/digests": {
       "get": {
         "operationId": "reader_api_list_digests",
@@ -3336,7 +3470,7 @@
             "in": "path",
             "name": "feature",
             "schema": {
-              "enum": ["digest", "ask", "watch"],
+              "enum": ["digest", "ask", "watch", "worth"],
               "title": "Feature",
               "type": "string"
             },
@@ -4038,6 +4172,11 @@
               "$ref": "#/components/schemas/AlsoOut"
             },
             "type": "array"
+          },
+          "verdict": {
+            "default": "",
+            "title": "Verdict",
+            "type": "string"
           }
         },
         "required": [
@@ -4698,6 +4837,11 @@
             },
             "type": "array"
           },
+          "verdict": {
+            "default": "",
+            "title": "Verdict",
+            "type": "string"
+          },
           "url": {
             "title": "Url",
             "type": "string"
@@ -5316,6 +5460,140 @@
         },
         "required": ["question", "scope"],
         "title": "AskIn",
+        "type": "object"
+      },
+      "WorthOf": {
+        "description": "One of the two: an item, or the address of a page that was previewed.",
+        "properties": {
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "url": {
+            "title": "Url",
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "title": "WorthOf",
+        "type": "object"
+      },
+      "WorthMark": {
+        "description": "A passage a model marked, placed as a highlight is, and why.",
+        "properties": {
+          "reply": {
+            "title": "Reply",
+            "type": "integer"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "integer"
+          },
+          "start": {
+            "title": "Start",
+            "type": "integer"
+          },
+          "end": {
+            "title": "End",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": ["good", "fluff", "selling", "low"],
+            "title": "Kind",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": ["unit", "start", "end", "kind", "why"],
+        "title": "WorthMark",
+        "type": "object"
+      },
+      "WorthOut": {
+        "description": "Whether something is worth reading, once the owner has asked.",
+        "properties": {
+          "status": {
+            "enum": ["none", "ready", "asked", "done", "failed"],
+            "title": "Status",
+            "type": "string"
+          },
+          "words": {
+            "title": "Words",
+            "type": "integer"
+          },
+          "tokens": {
+            "title": "Tokens",
+            "type": "integer"
+          },
+          "problem": {
+            "default": "",
+            "title": "Problem",
+            "type": "string"
+          },
+          "needs": {
+            "default": "",
+            "enum": ["", "model", "limit"],
+            "title": "Needs",
+            "type": "string"
+          },
+          "verdict": {
+            "default": "",
+            "title": "Verdict",
+            "type": "string"
+          },
+          "lead": {
+            "default": "",
+            "title": "Lead",
+            "type": "string"
+          },
+          "why": {
+            "default": "",
+            "title": "Why",
+            "type": "string"
+          },
+          "partly": {
+            "default": 0,
+            "title": "Partly",
+            "type": "integer"
+          },
+          "strip": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WorthStep"
+            },
+            "title": "Strip",
+            "type": "array"
+          },
+          "marks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WorthMark"
+            },
+            "title": "Marks",
+            "type": "array"
+          }
+        },
+        "required": ["status", "words", "tokens"],
+        "title": "WorthOut",
+        "type": "object"
+      },
+      "WorthStep": {
+        "description": "A stretch of the bar that shows where each kind is, from the start to the end.",
+        "properties": {
+          "kind": {
+            "enum": ["good", "fluff", "selling", "low", "none"],
+            "title": "Kind",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": ["kind", "size"],
+        "title": "WorthStep",
         "type": "object"
       },
       "DigestCite": {
@@ -6254,7 +6532,7 @@
         "description": "The model a feature runs on. Both null: none chosen, so the feature is off.",
         "properties": {
           "feature": {
-            "enum": ["digest", "ask", "watch"],
+            "enum": ["digest", "ask", "watch", "worth"],
             "title": "Feature",
             "type": "string"
           },
@@ -6375,7 +6653,7 @@
       "UsageRow": {
         "properties": {
           "feature": {
-            "enum": ["digest", "ask", "watch"],
+            "enum": ["digest", "ask", "watch", "worth"],
             "title": "Feature",
             "type": "string"
           },

@@ -28,6 +28,8 @@ import UIKit
     /// Why a list could not be read, if the last try failed.
     private(set) var problems: [Query: String] = [:]
     private(set) var items: [Int: Api.ItemDetail] = [:]
+    /// Whether each thing opened is worth reading, as the server last said.
+    private(set) var worths: [WorthOf: Api.WorthOut] = [:]
     private(set) var counts: Api.Counts?
     /// Every highlight, newest first. Nil until asked for, or after something made the list stale.
     private(set) var highlights: [Api.HighlightOut]?
@@ -201,6 +203,41 @@ import UIKit
             try? await Task.sleep(for: .seconds(3))
             try await open(id)
         }
+    }
+
+    /// Where it stands, whether it is worth reading. Nothing is sent to a model by this. While a
+    /// model is reading it, it is asked for again until there is an answer.
+    func loadWorth(_ of: WorthOf) async {
+        var (item, url): (Int?, String?) = (nil, nil)
+        switch of {
+        case .item(let id): item = id
+        case .page(let address): url = address
+        }
+        repeat {
+            await call { self.worths[of] = try await $0.readerApiGetWorth(query: .init(itemId: item, url: url)).ok.body.json }
+            if worths[of]?.status == .asked { try? await Task.sleep(for: .seconds(1)) }
+        } while worths[of]?.status == .asked && !Task.isCancelled
+    }
+
+    /// Asks a model whether it is worth reading, because the owner tapped the button.
+    func askWorth(_ of: WorthOf) async throws {
+        var body = Api.WorthOf()
+        switch of {
+        case .item(let id): body.itemId = id
+        case .page(let address): body.url = address
+        }
+        guard let now = try await attempt({ try await $0.readerApiAskWorth(body: .json(body)).ok.body.json }) else { return }
+        worths[of] = now
+        if now.status == .asked { await loadWorth(of) }
+    }
+
+    func stopWorth(_ of: WorthOf) async {
+        var (item, url): (Int?, String?) = (nil, nil)
+        switch of {
+        case .item(let id): item = id
+        case .page(let address): url = address
+        }
+        await call { self.worths[of] = try await $0.readerApiStopWorth(query: .init(itemId: item, url: url)).ok.body.json }
     }
 
     func loadCounts() async {
@@ -490,6 +527,7 @@ import UIKit
         lists = [:]
         problems = [:]
         items = [:]
+        worths = [:]
         counts = nil
         highlights = nil
         todaysHighlights = nil

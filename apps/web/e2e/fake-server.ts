@@ -128,6 +128,27 @@ const richLinks = (id: number) =>
     icon: `/api/items/${String(id)}/links/${String(n)}/icon`,
   }));
 
+/** What a model said of a long article (`hasChapters` gives it its words). */
+const JUDGED = {
+  verdict: 'Skim it',
+  lead: 'The good parts are 3 of its 11 minutes',
+  why: 'Two sections are worth your time: what broke, and what it cost to put right.',
+  partly: 0,
+  strip: [
+    { kind: 'good', size: 20 },
+    { kind: 'none', size: 4 },
+    { kind: 'fluff', size: 14 },
+    { kind: 'low', size: 12 },
+    { kind: 'selling', size: 10 },
+  ],
+  marks: [
+    [0, 0, 89, 'good', 'First-hand, and says how much there was.'],
+    [2, 90, 142, 'fluff', 'The first paragraph again.'],
+    [3, 143, 175, 'low', 'A sweeping claim with nothing behind it.'],
+    [4, 176, 293, 'selling', 'Praises the writer’s own way of doing it.'],
+  ].map(([unit, start, end, kind, why]) => ({ reply: null, unit, start, end, kind, why })),
+};
+
 /** What follows a video's player: a description of two paragraphs, long enough to fold, then
  * its transcript under its heading. */
 const describedBlocks = [
@@ -243,6 +264,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
     { feature: 'digest', provider: 'openai', model: 'gpt-5.4-mini' },
     { feature: 'ask', provider: 'openai', model: 'gpt-5.5' },
     { feature: 'watch', provider: 'openai', model: 'gpt-5.4-mini' },
+    { feature: 'worth', provider: 'openai', model: 'gpt-5.4-mini' },
   ] as ({ feature: string } & typeof none)[];
   const HN_THREAD = {
     item_id: 1,
@@ -667,6 +689,9 @@ export async function fakeServer(page: Page, start: State = 'open') {
   let footnoted: number | undefined;
   // Whether a search looks in text and replies too, and how many items a list gives at most.
   let deep = false;
+  // Whether each thing asked about is worth reading, and whether the model has answered.
+  let reading = false;
+  const worths = new Map<string, 'asked' | 'done'>();
   // Where a video's transcript stands, if a test said or the owner asked for it.
   const transcripts = new Map<number, string>();
   // The videos whose transcript came because it was asked for.
@@ -1488,6 +1513,33 @@ export async function fakeServer(page: Page, start: State = 'open') {
       for (const item of marked) item.unread = !read;
       return reply(200, { ids: marked.map((item) => item.id) });
     }
+    if (/^(GET|POST|DELETE) worth$/.test(call)) {
+      const asked = new URL(request.url()).searchParams;
+      const id = Number(body.item_id ?? asked.get('item_id'));
+      const key = (body.url as string | undefined) ?? asked.get('url') ?? String(id);
+      const item = items.find((one) => one.id === id);
+      const was = worths.get(key);
+      const base = { words: 1640, tokens: 2200, problem: '', needs: '', verdict: '', lead: '' };
+      const none = { why: '', partly: 0, strip: [], marks: [] };
+      if (request.method() === 'POST') {
+        const model = aiFeatures.find((choice) => choice.feature === 'worth')?.model;
+        if (!model) {
+          return reply(200, {
+            ...base,
+            ...none,
+            status: 'failed',
+            needs: 'model',
+            problem: 'Choose one for Worth reading under AI.',
+          });
+        }
+        if (was !== 'done') worths.set(key, 'asked');
+      } else if (request.method() === 'DELETE') worths.delete(key);
+      // One asked is being read until a test lets the model answer.
+      else if (was === 'asked' && !reading) worths.set(key, 'done');
+      const status = item?.source === 'X' ? 'none' : (worths.get(key) ?? 'ready');
+      if (status !== 'done') return reply(200, { ...base, ...none, status });
+      return reply(200, { ...base, status, ...JUDGED });
+    }
     if (call === 'POST pages/preview') {
       const url = String(body.url);
       if (url.endsWith('.pdf')) return refuse(422, 'That address is not a web page.');
@@ -1930,6 +1982,10 @@ export async function fakeServer(page: Page, start: State = 'open') {
     /** An item's text has a piece of code in it, coloured as the server colours Python. */
     hasCode(id: number) {
       coded = id;
+    },
+    /** The model asked whether something is worth reading has not answered yet. */
+    isStillReading(still: boolean) {
+      reading = still;
     },
     /** A post's linked page is still being fetched. */
     isFetchingLinkedPage(id: number | undefined) {

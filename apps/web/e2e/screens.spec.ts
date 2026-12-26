@@ -1282,7 +1282,7 @@ test('ai: a new key makes that provider selectable; removing a key switches its 
   await expect(asked).toContainText('is switched off until you choose another');
   await asked.getByRole('button', { name: 'Remove key' }).click();
   await expect(page.getByLabel('Model for Digest')).toHaveValue('');
-  await expect(page.getByText('No model chosen, so this is off.')).toHaveCount(2);
+  await expect(page.getByText('No model chosen, so this is off.')).toHaveCount(3);
   await expect(askModel).toHaveValue('anthropic/claude-sonnet-5-5');
   // The choice is the server's: it is still there when the page is loaded again.
   await page.reload();
@@ -2941,6 +2941,89 @@ test('ai tools: the AI box is hidden until its button is pressed, and the choice
   // The a key brings it back, with the cursor in its field.
   await page.keyboard.press('a');
   await expect(page.getByLabel('Ask about this article')).toBeFocused();
+});
+
+test('worth reading: nothing is sent until it is asked, and the answer marks the text', async ({
+  page,
+}) => {
+  const id = FAKE_ITEMS[0]?.id ?? 0;
+  const sent: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/worth')) sent.push(request.url());
+  });
+  const server = await open(page, '/stream');
+  server.hasChapters(id);
+  server.isStillReading(true);
+  await page.goto(`/stream?item=${String(id)}`);
+  await showRead(page);
+  const thread = page.getByRole('complementary', { name: 'Thread' });
+  const card = thread.getByRole('region', { name: 'Is it worth reading' });
+  await thread.getByRole('button', { name: 'AI tools' }).click();
+  await expect(thread.getByText('about 2,200 tokens, and only when pressed')).toBeVisible();
+  await expect(card).toHaveCount(0);
+  expect(sent).toEqual([]);
+
+  // Asked, it can be stopped, and is then as if it had never been asked.
+  const ask = thread.getByRole('button', { name: 'Is it worth reading?' });
+  await ask.click();
+  await expect(card.getByText('Reading 1,640 words…')).toBeVisible();
+  await expect(page).toHaveScreenshot('worth-reading-dark.png');
+  await card.getByRole('button', { name: 'Stop' }).click();
+  await expect(card).toHaveCount(0);
+  await ask.click();
+  server.isStillReading(false);
+  await expect(card.getByText('Skim it', { exact: true })).toBeVisible();
+  await thread.getByRole('button', { name: 'AI tools' }).click();
+  expect(sent).toHaveLength(2);
+
+  const marks = thread.locator('mark[data-judged]');
+  await expect(marks).toHaveCount(4);
+  await expect(page).toHaveScreenshot('worth-done-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+  // The first good part is brought into view with the keyboard on it, which shows its reason.
+  await card.getByRole('button', { name: 'Go to the first good part' }).click();
+  await expect(marks.first()).toBeFocused();
+  // Pointed at, a passage says why it was marked, over the text, which stays as it was.
+  const low = thread.locator('mark[data-judged=low]');
+  const words = await low.innerText();
+  await low.hover();
+  const says = () => low.evaluate((el) => getComputedStyle(el, '::after').content);
+  expect(await says()).toContain('Low quality: A sweeping claim with nothing behind it.');
+  expect(await low.innerText()).toBe(words);
+  await expect(page).toHaveScreenshot('worth-reason-dark.png');
+  // There is room for the last reason: the foot of the pane does not cut it off.
+  const room = await low.evaluate((el) => {
+    const pane = el.closest('.overflow-y-auto');
+    return pane ? getComputedStyle(pane).paddingBottom : '';
+  });
+  expect(room).toBe('72px');
+  // The marks can be put away and brought back.
+  await card.getByRole('switch', { name: 'Marks' }).click();
+  await expect(marks).toHaveCount(0);
+  await card.getByRole('switch', { name: 'Marks' }).click();
+  await expect(marks).toHaveCount(4);
+
+  // Kept: opened again it is there, and nothing more is sent. In light too.
+  await page.addInitScript(() => {
+    localStorage.setItem('munim.theme', JSON.stringify({ theme: 'Light' }));
+  });
+  await page.reload();
+  await expect(card.getByText('Skim it', { exact: true })).toBeVisible();
+  await expect(page).toHaveScreenshot('worth-done-light.png');
+  expect(await axeFailures(page)).toEqual([]);
+  expect(sent).toHaveLength(2);
+});
+
+test('worth reading: asked of a page in its preview', async ({ page }) => {
+  await open(page, '/rss');
+  await page.getByRole('link', { name: 'An earlier note' }).click();
+  await page.getByRole('menuitem', { name: 'Preview' }).click();
+  const preview = page.getByRole('dialog', { name: 'Preview' });
+  await preview.getByRole('button', { name: 'Is it worth reading?' }).click();
+  await expect(preview.getByText('Skim it', { exact: true })).toBeVisible();
+  await expect(preview.locator('mark[data-judged=good]')).toHaveCount(1);
+  await expect(page).toHaveScreenshot('worth-preview-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
 });
 
 test('text settings: the font, size, spacing and width of an open item are the owner’s, and are kept', async ({

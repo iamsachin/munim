@@ -8,12 +8,23 @@ import { Field } from '../ui/Field';
 import { Input } from '../ui/Input';
 import { useAsk } from './queries';
 import { useReader } from './store';
+import { sends, showWorth, type AskedWorth } from './Worth';
 
 /**
  * The AI card on an open thread or article. Nothing is summarised automatically: a summary is
  * one question away, and costs tokens only when asked for.
  */
-export function AskCard({ what, item }: { what: 'thread' | 'article'; item: number }) {
+export function AskCard({
+  what,
+  item,
+  worth,
+}: {
+  what: 'thread' | 'article';
+  item: number;
+  /** Whether it is worth reading, asked from here and answered above its text. */
+  worth: AskedWorth;
+}) {
+  const stands = worth.data?.status ?? 'none';
   const { update } = useReader();
   const ask = useAsk();
   const navigate = useNavigate();
@@ -55,6 +66,18 @@ export function AskCard({ what, item }: { what: 'thread' | 'article'; item: numb
         </Button>
       </form>
       <div className="flex flex-wrap gap-8">
+        {(stands === 'ready' || stands === 'failed') && (
+          <SuggestChip onClick={worth.ask}>Is it worth reading?</SuggestChip>
+        )}
+        {(stands === 'asked' || stands === 'done') && (
+          <SuggestChip
+            onClick={(event) => {
+              showWorth(event.currentTarget);
+            }}
+          >
+            {stands === 'done' ? `${worth.data?.verdict ?? ''}: see why` : 'Reading it…'}
+          </SuggestChip>
+        )}
         <SuggestChip
           onClick={() => {
             send(`Summarize this ${what}`);
@@ -63,6 +86,11 @@ export function AskCard({ what, item }: { what: 'thread' | 'article'; item: numb
           Summarize this {what}
         </SuggestChip>
       </div>
+      {stands === 'ready' && worth.data && (
+        <span className="text-meta text-mute">
+          “Is it worth reading?” {sends(worth.data, what).replace(/^S/, 's')}
+        </span>
+      )}
     </Card>
   );
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ComponentProps } from 'react';
 import { cx } from '../ui/cx';
 import type { ItemDetail } from '../api/client';
 import { within, type Range } from './found';
@@ -79,6 +79,13 @@ export function Blocks({
             link={span.href ? known.get(span.href) : undefined}
             marked={within(marks?.[unit]?.marked ?? [], at, span.text.length)}
             found={within(marks?.[unit]?.found ?? [], at, span.text.length)}
+            judged={marks?.[unit]?.judged?.flatMap((said) =>
+              within([said.range], at, span.text.length).map((range) => ({
+                ...said,
+                range,
+                first: said.range[0] >= at,
+              })),
+            )}
           />
         )
       );
@@ -263,17 +270,20 @@ function Run({
   link,
   marked,
   found,
+  judged,
 }: {
   span: Span;
   link: Linked | undefined;
   marked: readonly Range[];
   found: readonly Range[];
+  judged: ComponentProps<typeof Marked>['judged'];
 }) {
   const text = (
     <Marked
       text={span.text}
       marked={marked}
       found={found}
+      judged={judged}
       still={Boolean(span.href) || typeof span.to === 'number'}
     />
   );

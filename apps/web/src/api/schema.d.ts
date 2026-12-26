@@ -918,6 +918,37 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/worth': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Worth
+     * @description Where it stands. Nothing is sent to a model by asking this.
+     */
+    get: operations['reader_api_get_worth'];
+    put?: never;
+    /**
+     * Ask Worth
+     * @description Asks a model whether it is worth reading; the worker does the asking. One already
+     *     judged is answered from what was kept and never paid for twice; one that failed is tried
+     *     again. What stops it being asked at all is its answer at once, and is not kept.
+     */
+    post: operations['reader_api_ask_worth'];
+    /**
+     * Stop Worth
+     * @description Stops one that is being read: the worker sees that it is gone and hangs up. One that
+     *     was judged is kept.
+     */
+    delete: operations['reader_api_stop_worth'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/digests': {
     parameters: {
       query?: never;
@@ -1805,6 +1836,11 @@ export interface components {
       site: string;
       /** Also */
       also?: components['schemas']['AlsoOut'][] | null;
+      /**
+       * Verdict
+       * @default
+       */
+      verdict: string;
     };
     /** PageIn */
     PageIn: {
@@ -2141,6 +2177,11 @@ export interface components {
       site: string;
       /** Also */
       also?: components['schemas']['AlsoOut'][] | null;
+      /**
+       * Verdict
+       * @default
+       */
+      verdict: string;
       /** Url */
       url: string;
       /** Blocks */
@@ -2418,6 +2459,106 @@ export interface components {
       feed_id?: number | null;
       /** Follows */
       follows?: number | null;
+    };
+    /**
+     * WorthOf
+     * @description One of the two: an item, or the address of a page that was previewed.
+     */
+    WorthOf: {
+      /** Item Id */
+      item_id?: number | null;
+      /** Url */
+      url?: string | null;
+    };
+    /**
+     * WorthMark
+     * @description A passage a model marked, placed as a highlight is, and why.
+     */
+    WorthMark: {
+      /** Reply */
+      reply: number | null;
+      /** Unit */
+      unit: number;
+      /** Start */
+      start: number;
+      /** End */
+      end: number;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: 'good' | 'fluff' | 'selling' | 'low';
+      /** Why */
+      why: string;
+    };
+    /**
+     * WorthOut
+     * @description Whether something is worth reading, once the owner has asked.
+     */
+    WorthOut: {
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'none' | 'ready' | 'asked' | 'done' | 'failed';
+      /** Words */
+      words: number;
+      /** Tokens */
+      tokens: number;
+      /**
+       * Problem
+       * @default
+       */
+      problem: string;
+      /**
+       * Needs
+       * @default
+       * @enum {string}
+       */
+      needs: '' | 'model' | 'limit';
+      /**
+       * Verdict
+       * @default
+       */
+      verdict: string;
+      /**
+       * Lead
+       * @default
+       */
+      lead: string;
+      /**
+       * Why
+       * @default
+       */
+      why: string;
+      /**
+       * Partly
+       * @default 0
+       */
+      partly: number;
+      /**
+       * Strip
+       * @default []
+       */
+      strip: components['schemas']['WorthStep'][];
+      /**
+       * Marks
+       * @default []
+       */
+      marks: components['schemas']['WorthMark'][];
+    };
+    /**
+     * WorthStep
+     * @description A stretch of the bar that shows where each kind is, from the start to the end.
+     */
+    WorthStep: {
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: 'good' | 'fluff' | 'selling' | 'low' | 'none';
+      /** Size */
+      size: number;
     };
     /**
      * DigestCite
@@ -2928,7 +3069,7 @@ export interface components {
        * Feature
        * @enum {string}
        */
-      feature: 'digest' | 'ask' | 'watch';
+      feature: 'digest' | 'ask' | 'watch' | 'worth';
       /** Provider */
       provider: ('openai' | 'anthropic') | null;
       /** Model */
@@ -2988,7 +3129,7 @@ export interface components {
        * Feature
        * @enum {string}
        */
-      feature: 'digest' | 'ask' | 'watch';
+      feature: 'digest' | 'ask' | 'watch' | 'worth';
       /** Model */
       model: string;
       /** Requests */
@@ -4454,6 +4595,85 @@ export interface operations {
       };
     };
   };
+  reader_api_get_worth: {
+    parameters: {
+      query?: {
+        item_id?: number | null;
+        url?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorthOut'];
+        };
+      };
+    };
+  };
+  reader_api_ask_worth: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WorthOf'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorthOut'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  reader_api_stop_worth: {
+    parameters: {
+      query?: {
+        item_id?: number | null;
+        url?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorthOut'];
+        };
+      };
+    };
+  };
   reader_api_list_digests: {
     parameters: {
       query?: never;
@@ -5300,7 +5520,7 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
-        feature: 'digest' | 'ask' | 'watch';
+        feature: 'digest' | 'ask' | 'watch' | 'worth';
       };
       cookie?: never;
     };

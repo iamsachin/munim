@@ -45,6 +45,9 @@ struct LinkSheet: View {
     @State private var shown: Shown?
     @State private var saved = false
     @State private var later = false
+    /// Whether what a model said of the page is marked in it, and the mark whose reason is shown.
+    @State private var marked = true
+    @State private var why: Int?
     /// Whether the four choices are in their places: they come in when the sheet does.
     @State private var here = false
     @Environment(\.accessibilityReduceMotion) private var calm
@@ -147,6 +150,7 @@ struct LinkSheet: View {
             .padding(.top, 24)
             .padding(.bottom, 14)
             Rectangle().fill(theme.line).frame(height: 1)
+            ScrollViewReader { scroll in
             ScrollView {
                 Group {
                     switch shown {
@@ -162,13 +166,28 @@ struct LinkSheet: View {
                         .accessibilityLabel("Fetching the page")
                     case .page(let page):
                         // The page's words, not an item's: nothing in them can be highlighted.
-                        Blocks(blocks: page.page.blocks.map(\.block))
+                        let text = page.page.blocks.map(\.block)
+                        let of = WorthOf.page(url.absoluteString)
+                        VStack(alignment: .leading, spacing: 16) {
+                            WorthView(of: of, marked: $marked, settings: false) { go(to: $0, in: scroll) }
+                            Blocks(
+                                blocks: text,
+                                marks: marksFor(parts: [text], highlights: [], found: []).with(marked ? reader.worths[of] : nil, chosen: why)[0],
+                                actions: TextActions(why: { why = $0 })
+                            )
+                        }
                     case .none(let why):
                         StatusLine(text: why, bad: true)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(20)
+            }
+            .sheet(isPresented: Binding { why != nil } set: { if !$0 { why = nil } }) {
+                ReasonSheet(marks: reader.worths[.page(url.absoluteString)]?.marks ?? [], chosen: $why, marked: $marked)
+            }
+            .onChange(of: why) { if let why { go(to: why, in: scroll) } }
+            .contentMargins(.bottom, why == nil ? 0 : ReasonSheet.height, for: .scrollContent)
             }
             if let came { StatusLine(text: came.says, bad: came.bad).padding(.horizontal, 20).padding(.bottom, 8) }
             // The bar an open item has, cut to what can be done with a link.
@@ -193,6 +212,11 @@ struct LinkSheet: View {
             .padding(.horizontal, 36)
             .padding(.bottom, 8)
         }
+    }
+
+    private func go(to n: Int, in scroll: ScrollViewProxy) {
+        guard let marks = reader.worths[.page(url.absoluteString)]?.marks, marks.indices.contains(n) else { return }
+        withAnimation { scroll.scrollTo(UnitPlace(reply: nil, unit: marks[n].unit), anchor: .center) }
     }
 
     private func tool(_ name: String, _ picture: String, _ pressed: @escaping () -> Void) -> some View {

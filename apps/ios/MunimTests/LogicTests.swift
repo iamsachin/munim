@@ -233,6 +233,20 @@ import UIKit
         #expect(text.map { $0.marked.map(\.range) } == [[17..<30], [], [0..<4], []])
     }
 
+    @Test func whatAModelSaidIsMarkedInItsPlaceAndNowhereElse() {
+        let marks = marksFor(parts: [article, [.paragraph([span("Agreed.")])]], highlights: [], found: [])
+        let said = Api.WorthOut(status: .done, words: 9, tokens: 9, marks: [
+            .init(reply: nil, unit: 0, start: 0, end: 4, kind: .low, why: "No."),
+            .init(reply: 0, unit: 0, start: 0, end: 7, kind: .fluff, why: "Adds nothing."),
+            // Places that are no longer there are left out.
+            .init(reply: 5, unit: 0, start: 0, end: 7, kind: .good, why: "Gone."),
+        ])
+        let judged = marks.with(said, chosen: 1)
+        #expect(judged[0][0].judged == [Judged(range: 0..<4, kind: .low, n: 0)])
+        #expect(judged[1][0].judged == [Judged(range: 0..<7, kind: .fluff, n: 1, chosen: true)])
+        #expect(marks.with(nil, chosen: nil) == marks)
+    }
+
     @Test func ifTheTextHasChangedAHighlightIsFoundByItsWords() {
         let text = marksFor(parts: [article], highlights: [place(0, 3, "WRONG SILENTLY")], found: [])[0]
         #expect(text.map { $0.marked.map(\.range) } == [[], [], [], [0..<14]])

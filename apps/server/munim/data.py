@@ -32,6 +32,7 @@ from reader.models import (
     Sender,
     Tag,
     Watch,
+    Worth,
 )
 
 # Items are read this many at a time: a discussion is large, and 2,000 of them (the default) at
@@ -47,6 +48,7 @@ items.json        every item: where it came from, what you did with it (your tag
 highlights.json   your highlights, notes and tags, each with the id of its item, or the question
                   whose answer it is from
 asks.json         what you asked, what was answered, and the items each answer cited
+worth.json        what a model said when you asked whether something is worth reading
 digests.json      the digests written for you, and the items each names
 watches.json      your watches, and the items that matched each
 senders.json      who your newsletters come from, and which of them you blocked
@@ -165,6 +167,21 @@ def export() -> IO[bytes]:
         )
         _rows(
             archive,
+            "worth.json",
+            (
+                {
+                    "item": w.item_id,
+                    "url": w.url,
+                    "verdict": w.verdict or w.problem,
+                    "why": w.why,
+                    "marks": [{k: m[k] for k in ("kind", "words", "why")} for m in w.marks],
+                    "asked_at": w.asked_at,
+                }
+                for w in Worth.objects.iterator()
+            ),
+        )
+        _rows(
+            archive,
             "digests.json",
             (
                 {
@@ -270,6 +287,7 @@ def delete_all() -> None:
     record of AI use. The account itself (passphrase, devices, lock setting, AI limit) stays."""
     with transaction.atomic():
         Ask.objects.all().delete()
+        Worth.objects.all().delete()
         Digest.objects.all().delete()
         Watch.objects.all().delete()
         Sender.objects.all().delete()
