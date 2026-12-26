@@ -1,7 +1,10 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { useTheme } from '../settings';
 import { useKeys } from '../shell/keys';
 import { buttonClass } from '../ui/Button';
+import { reason, sessionOver, type ItemDetail } from '../api/client';
+import { useCheckFact } from './Facts';
 import { useAddHighlight } from './queries';
 import { TEXTS } from './units';
 
@@ -14,12 +17,23 @@ const elementOf = (node: Node | null | undefined) =>
  * A "Highlight" button that appears above text selected inside one unit of an item's text (a
  * paragraph, a heading, a list item) or of an answer (a line). Pressing it, or the h key, saves
  * the selection as a highlight, by where it is: the item or the answer, the unit, and the
- * characters within the unit.
+ * characters within the unit. In an item's text there is "Fact check" beside it, which nothing
+ * but a press starts: it costs the owner money.
  */
 export function SelectionHighlight() {
   const add = useAddHighlight();
   const { theme } = useTheme();
-  const [found, setFound] = useState<{ top: number; left: number; entry: Pending } | null>(null);
+  const queries = useQueryClient();
+  const check = useCheckFact();
+  const [found, setFound] = useState<{
+    top: number;
+    left: number;
+    entry: Pending;
+    /** Whether it can be highlighted: not inside words that already are. */
+    fresh: boolean;
+    /** The item it can be checked in, if any. */
+    item: number | null;
+  } | null>(null);
 
   const read = useEffectEvent(() => {
     const selection = document.getSelection();
@@ -34,10 +48,17 @@ export function SelectionHighlight() {
     const inHighlight = elementOf(range?.commonAncestorContainer)?.closest(
       'mark:not([data-found], [data-lined])',
     );
-    if (!range || !quote || !unit || !text || !inOneUnit || inHighlight) {
+    const id = Number(text?.dataset.highlightItem);
+    // A post of X is not sent to be checked (CLAUDE.md, X).
+    const isX = queries
+      .getQueriesData<ItemDetail>({ queryKey: ['item', id] })
+      .some(([, open]) => open?.source === 'X');
+    const item = id && !isX ? id : null;
+    if (!range || !quote || !unit || !text || !inOneUnit || (inHighlight && !item)) {
       setFound(null);
       return;
     }
+    if (check.isError) check.reset();
     // How far into the unit the selection starts: the length of the text before it.
     const before = document.createRange();
     before.selectNodeContents(unit);
@@ -47,6 +68,8 @@ export function SelectionHighlight() {
     setFound({
       top: box.top,
       left: box.left + box.width / 2,
+      fresh: !inHighlight,
+      item,
       entry: {
         of: text.dataset.highlightDigest
           ? `digests/${text.dataset.highlightDigest}`
@@ -78,22 +101,60 @@ export function SelectionHighlight() {
     document.getSelection()?.removeAllRanges();
     setFound(null);
   };
-  useKeys({ h: save }, theme.shortcuts === 'On' && found !== null);
+  useKeys({ h: save }, theme.shortcuts === 'On' && found?.fresh === true);
 
   if (!found) return null;
+  const { item, entry } = found;
   return (
-    <button
-      type="button"
-      // Keep the selection when the button is pressed.
-      onMouseDown={(e) => {
-        e.preventDefault();
-      }}
-      onClick={save}
+    <div
       // Follows the selection, so its position is computed, not a design value.
       style={{ top: found.top - 6, left: found.left }}
-      className={`${buttonClass({ variant: 'primary', compact: true })} fixed z-10 -translate-x-1/2 -translate-y-full`}
+      className="fixed z-10 flex -translate-x-1/2 -translate-y-full flex-col items-center gap-4"
     >
-      Highlight
-    </button>
+      {check.isError && !sessionOver(check.error) && (
+        <span role="alert" className="rounded-5 bg-card px-8 py-4 text-note text-ink">
+          {reason(check.error)}
+        </span>
+      )}
+      <div className="flex gap-4">
+        {found.fresh && (
+          <button
+            type="button"
+            // Keep the selection when the button is pressed.
+            onMouseDown={(e) => {
+              e.preventDefault();
+            }}
+            onClick={save}
+            className={buttonClass({ variant: 'primary', compact: true })}
+          >
+            Highlight
+          </button>
+        )}
+        {item !== null && (
+          <button
+            type="button"
+            title="Sends these words and the title to the model chosen for Fact check, which searches the web"
+            disabled={check.isPending}
+            onMouseDown={(e) => {
+              e.preventDefault();
+            }}
+            onClick={() => {
+              const { reply, unit, start, end, quote } = entry;
+              check.mutate(
+                { item, place: { reply, unit, start, end, quote } },
+                {
+                  onSuccess: () => {
+                    document.getSelection()?.removeAllRanges();
+                  },
+                },
+              );
+            }}
+            className={buttonClass({ variant: 'ai' })}
+          >
+            Fact check
+          </button>
+        )}
+      </div>
+    </div>
   );
 }

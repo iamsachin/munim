@@ -13,6 +13,9 @@ export type Preview = Schemas['PreviewOut'];
 export type Worth = Schemas['WorthOut'];
 /** What is asked about: an item, or the address of a page that was previewed. */
 export type WorthOf = Schemas['WorthOf'];
+export type Fact = Schemas['FactOut'];
+/** The words to check, by where they are, as a highlight is. */
+export type FactPlace = Schemas['FactIn'];
 export type Tag = Schemas['TagOut'];
 export type ItemPatch = Schemas['ItemPatch'];
 export type Counts = Schemas['Counts'];
@@ -154,6 +157,11 @@ export const api = {
   worth: (of: WorthOf) => call<Worth>('GET', `worth?${worthOf(of)}`),
   askWorth: (of: WorthOf) => call<Worth>('POST', 'worth', of),
   stopWorth: (of: WorthOf) => call<Worth>('DELETE', `worth?${worthOf(of)}`),
+  /** What was checked in an item. Only checking sends anything to a model. */
+  facts: (item: number) => call<Fact[]>('GET', `items/${String(item)}/facts`),
+  checkFact: (item: number, place: FactPlace) =>
+    call<Fact>('POST', `items/${String(item)}/facts`, place),
+  stopFact: (id: number) => call<undefined>('DELETE', `facts/${String(id)}`),
   foldReply: (id: number, reply: number, folded: boolean) =>
     call<undefined>('PATCH', `items/${String(id)}/replies/${String(reply)}`, {
       folded,

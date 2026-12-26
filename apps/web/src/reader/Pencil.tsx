@@ -156,7 +156,7 @@ export function Quoted({ h }: { h: HighlightOut }) {
 }
 
 /** Where some characters of a unit are drawn, counted from a corner of the page. */
-function boxesOf(unit: Element, [from, to]: Range, origin: DOMRect): Box[] {
+export function boxesOf(unit: Element, [from, to]: Range, origin: DOMRect): Box[] {
   const boxes: Box[] = [];
   const walk = document.createTreeWalker(unit, NodeFilter.SHOW_TEXT);
   let at = 0;
@@ -184,7 +184,7 @@ function boxesOf(unit: Element, [from, to]: Range, origin: DOMRect): Box[] {
 }
 
 /** Calls `measure` once a part of the page is drawn, and again whenever its size changes. */
-function useMeasured(root: RefObject<Element | null>, measure: () => void, of: unknown) {
+export function useMeasured(root: RefObject<Element | null>, measure: () => void, of: unknown) {
   const latest = useRef(measure);
   useEffect(() => {
     latest.current = measure;

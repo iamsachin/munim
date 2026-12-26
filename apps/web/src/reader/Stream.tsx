@@ -24,6 +24,7 @@ import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { Cell, RowButton, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
 import { AiToolsButton, AskCard } from './AskCard';
 import { LinkedPages } from './LinkedPages';
+import { useFacts } from './Facts';
 import { useWorth, withWorth, WorthCard } from './Worth';
 import { onlyLinksTo } from './links';
 import { Tags } from './Tags';
@@ -708,6 +709,7 @@ function Thread({
 }) {
   const item = useItem(id, q);
   const worth = useWorth(item.data && { item_id: id });
+  const facts = useFacts(item.data && id);
   const scroller = useRef<HTMLDivElement>(null);
   const text = useRef<HTMLDivElement>(null);
   // A long item is opened where it was left, unless it is opened at words a search or a
@@ -727,10 +729,10 @@ function Thread({
     const opened = item.data;
     if (!opened) return [];
     const parts = [opened.blocks, ...opened.comments.map((comment) => comment.blocks)];
-    return withWorth(marksFor(parts, opened.highlights, opened.found, cited), worth);
+    return withWorth(marksFor(parts, opened.highlights, opened.found, cited, facts.data), worth);
     // The words cited are compared, not the object, which is made anew each time.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item.data, cited?.quote, cited?.reply, worth.data, worth.on]);
+  }, [item.data, cited?.quote, cited?.reply, worth.data, worth.on, facts.data]);
   // Drawings are on the item's own pictures. Expanded, the pane has a margin for the notes.
   const drawings = useMemo(
     () => item.data?.highlights.filter((h) => h.kind === 'picture') ?? [],
@@ -759,7 +761,7 @@ function Thread({
     'relative flex min-h-0 min-w-0 flex-col gap-16 border-l border-line bg-panel p-16',
     // Expanded, the text keeps a line length that is easy to read, in the middle.
     pane.filled &&
-      (beside ? 'px-[max(14px,calc((100%-88ch-284px)/2))]' : 'px-[max(14px,calc((100%-88ch)/2))]'),
+      (beside ? 'px-[max(40px,calc((100%-88ch-284px)/2))]' : 'px-[max(40px,calc((100%-88ch)/2))]'),
   );
 
   // Expanded, the list and its heading are put away, so this is the page's main part, and it
@@ -887,8 +889,14 @@ function Thread({
       )}
 
       <div className="relative flex min-h-0 flex-1 flex-col">
-        {/* As far as the pane's edge, for a bar drawn at the side of a paragraph. */}
-        <div ref={scroller} className="-ml-14 min-h-0 flex-1 overflow-y-auto pl-14">
+        {/* As far as the pane's edge, for what is drawn beside the text. */}
+        <div
+          ref={scroller}
+          className={cx(
+            'min-h-0 flex-1 overflow-y-auto',
+            pane.filled ? '-ml-40 pl-40' : '-ml-14 pl-14',
+          )}
+        >
           <AlsoIn also={it.also} onOpen={onOpen} />
           <div className="pb-16 empty:hidden">
             <WorthCard worth={worth} />

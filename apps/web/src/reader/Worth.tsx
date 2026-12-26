@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { api, reason, sessionOver, type Worth, type WorthOf } from '../api/client';
 import { AiBadge, Writing } from '../ui/atoms';
@@ -86,56 +86,25 @@ export function withWorth(marks: Marks[][], { data, on }: AskedWorth): Marks[][]
   const out = marks.map((units) => units.map((unit) => ({ ...unit })));
   for (const { reply, unit, start, end, kind, why } of data.marks) {
     const at = out[reply === null ? 0 : reply + 1]?.[unit];
-    if (at)
-      at.judged = [...(at.judged ?? []), { range: [start, end], kind, why, named: !at.judged }];
+    if (at) at.judged = [...(at.judged ?? []), { range: [start, end], kind, why }];
   }
   return out;
 }
 
-/** What each kind looks like in the text: by its line or its fill, never by colour alone. */
-export const LOOK: Record<Kind, string> = {
-  good: 'bg-transparent text-inherit underline decoration-ok decoration-2 underline-offset-4',
-  fluff: 'bg-transparent text-mute',
-  selling:
-    'bg-transparent text-inherit underline decoration-a4 decoration-2 decoration-dashed underline-offset-4',
-  low: 'rounded-2 bg-low text-inherit',
+/** The line beside a passage of each kind: by its shape as well as its colour (Gutter.tsx). */
+export const LINE: Record<Kind, string> = {
+  good: 'w-4 rounded-2 bg-ok',
+  fluff: 'w-2 rounded-2 bg-dim',
+  selling: 'dashes w-4',
+  low: 'w-6 border-x-2 border-a3',
 };
-
-/**
- * A passage a model marked. Its reason shows when it is pointed at or has the keyboard. Both the
- * reason and the name beside a wide text are drawn by CSS, so that the text keeps its own
- * characters and a highlight in it stays where it was made.
- */
-export function Judged({
-  kind,
-  why,
-  first,
-  named,
-  children,
-}: {
-  kind: Kind;
-  why: string;
-  /** Whether this is where the passage begins: a link or a highlight in it cuts it in pieces. */
-  first: boolean;
-  /** Whether its name stands beside the text. */
-  named: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <mark
-      data-judged={kind}
-      data-name={first && named ? KINDS[kind] : undefined}
-      data-why={`${KINDS[kind]}: ${why}`}
-      aria-description={`${KINDS[kind]}: ${why}`}
-      // The keyboard reaches the reason as the pointer does.
-      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-      tabIndex={first ? 0 : undefined}
-      className={cx('judged', LOOK[kind])}
-    >
-      {children}
-    </mark>
-  );
-}
+/** What its words are tinted with while its reason is shown. */
+export const TINT: Record<Kind, string> = {
+  good: 'bg-ok/17',
+  fluff: 'bg-mute/17',
+  selling: 'bg-a4/18',
+  low: 'bg-a3/20',
+};
 
 /** Brings the answer into view, for one pressed above a text that was scrolled. */
 export function showWorth(from: HTMLElement) {
@@ -149,7 +118,7 @@ export function showWorth(from: HTMLElement) {
 function goToGood(from: HTMLElement) {
   const mark = from
     .closest('[role=dialog], aside, article, main')
-    ?.querySelector<HTMLElement>('[data-judged=good][tabindex]');
+    ?.querySelector<HTMLElement>('[data-judged=good]');
   mark?.scrollIntoView({ block: 'center' });
   mark?.focus({ preventScroll: true });
 }
@@ -224,11 +193,9 @@ export function WorthCard({ worth }: { worth: AskedWorth }) {
                   {(Object.keys(KINDS) as Kind[]).map((kind) => {
                     const many = data.marks.filter((mark) => mark.kind === kind).length;
                     return many ? (
-                      <span key={kind}>
-                        {many}{' '}
-                        <span className={cx(LOOK[kind], kind === 'low' && 'px-4')}>
-                          {KINDS[kind]}
-                        </span>
+                      <span key={kind} className="flex items-center gap-4">
+                        <span aria-hidden="true" className={cx('h-14', LINE[kind])} />
+                        {many} {KINDS[kind]}
                       </span>
                     ) : null;
                   })}

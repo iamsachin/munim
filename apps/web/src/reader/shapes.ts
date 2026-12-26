@@ -36,6 +36,19 @@ export function linesOf(boxes: readonly Box[]): Box[] {
   return lines;
 }
 
+/** Which lane each stretch of the text has its line in: beside another's only where the two
+ * share a line of text. The iPad's and iPhone's rule too (`Shapes.lanes`). */
+export function lanesOf(spans: readonly ({ top: number; bottom: number } | undefined)[]): number[] {
+  const ends: number[] = [];
+  return spans.map((span) => {
+    if (!span) return 0;
+    let lane = 0;
+    while ((ends[lane] ?? -Infinity) > span.top + 4) lane += 1;
+    ends[lane] = span.bottom;
+    return lane;
+  });
+}
+
 /** Points as the server keeps them, x and y in turn. */
 export const pointsOf = (flat: readonly number[]): Point[] =>
   Array.from({ length: Math.floor(flat.length / 2) }, (_, n) => [

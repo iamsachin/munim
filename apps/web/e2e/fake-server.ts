@@ -149,6 +149,26 @@ const JUDGED = {
   ].map(([unit, start, end, kind, why]) => ({ reply: null, unit, start, end, kind, why })),
 };
 
+/** What a check of some words found. */
+const FOUND = {
+  status: 'done',
+  verdict: 'partly',
+  says: 'Partly right',
+  why: 'The amount is right, but it was measured over one year, which the sentence leaves out.',
+  sources: [
+    {
+      url: 'https://records.example/year',
+      title: 'The year’s own records',
+      says: 'Gives the figure, with its limits.',
+    },
+    {
+      url: 'https://review.example/later',
+      title: 'A later review',
+      says: 'Found a smaller effect elsewhere.',
+    },
+  ],
+};
+
 /** What follows a video's player: a description of two paragraphs, long enough to fold, then
  * its transcript under its heading. */
 const describedBlocks = [
@@ -265,6 +285,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
     { feature: 'ask', provider: 'openai', model: 'gpt-5.5' },
     { feature: 'watch', provider: 'openai', model: 'gpt-5.4-mini' },
     { feature: 'worth', provider: 'openai', model: 'gpt-5.4-mini' },
+    { feature: 'fact', provider: 'openai', model: 'gpt-5.4-mini' },
   ] as ({ feature: string } & typeof none)[];
   const HN_THREAD = {
     item_id: 1,
@@ -709,6 +730,8 @@ export async function fakeServer(page: Page, start: State = 'open') {
   // Whether each thing asked about is worth reading, and whether the model has answered.
   let reading = false;
   const worths = new Map<string, 'asked' | 'done'>();
+  // What was checked in each item. One is being searched for while `reading` is on.
+  const facts = new Map<number, Record<string, unknown>[]>();
   // Where a video's transcript stands, if a test said or the owner asked for it.
   const transcripts = new Map<number, string>();
   // The videos whose transcript came because it was asked for.
@@ -1575,6 +1598,34 @@ export async function fakeServer(page: Page, start: State = 'open') {
       if (status !== 'done') return reply(200, { ...base, ...none, status });
       return reply(200, { ...base, status, ...JUDGED });
     }
+    const [, checkedIn] = /^(?:GET|POST) items\/(\d+)\/facts$/.exec(call) ?? [];
+    if (checkedIn) {
+      const id = Number(checkedIn);
+      const held = facts.get(id) ?? [];
+      if (request.method() === 'GET') {
+        for (const fact of held)
+          if (fact.status === 'asked' && !reading) Object.assign(fact, FOUND);
+        return reply(200, held);
+      }
+      const place = { id: 0, says: '', why: '', verdict: '', sources: [], needs: '', ...body };
+      if (!aiFeatures.find((choice) => choice.feature === 'fact')?.model) {
+        const problem = 'Choose one for Fact check under AI.';
+        return reply(200, { ...place, status: 'failed', needs: 'model', problem });
+      }
+      const sources = FOUND.sources.slice(0, 1).map((source) => ({ ...source, says: '' }));
+      const fact = { ...place, id: held.length + 1, status: 'asked', problem: '', sources };
+      facts.set(id, [...held, fact]);
+      return reply(200, fact);
+    }
+    const [, unchecked] = /^DELETE facts\/(\d+)$/.exec(call) ?? [];
+    if (unchecked) {
+      for (const [id, held] of facts)
+        facts.set(
+          id,
+          held.filter((fact) => fact.id !== Number(unchecked) || fact.status !== 'asked'),
+        );
+      return reply(204);
+    }
     if (call === 'POST pages/preview') {
       const url = String(body.url);
       if (url.endsWith('.pdf')) return refuse(422, 'That address is not a web page.');
@@ -2018,7 +2069,13 @@ export async function fakeServer(page: Page, start: State = 'open') {
     hasCode(id: number) {
       coded = id;
     },
-    /** The model asked whether something is worth reading has not answered yet. */
+    /** No model is chosen for a feature. */
+    hasNoModel(feature: string) {
+      aiFeatures = aiFeatures.map((choice) =>
+        choice.feature === feature ? { feature, ...none } : choice,
+      );
+    },
+    /** The model asked whether something is worth reading, or right, has not answered yet. */
     isStillReading(still: boolean) {
       reading = still;
     },
