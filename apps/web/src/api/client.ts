@@ -197,11 +197,17 @@ export const api = {
     call<Schemas['MarkdownOut']>('POST', 'highlights/markdown', {
       ids,
     } satisfies Schemas['MarkdownIn']),
-  /** `of` is what the passage is in: an item ("items/3") or an answer ("asks/5"). */
-  addHighlight: ({ of, ...place }: Schemas['HighlightIn'] & { of: string }) =>
+  /** `of` is what the passage is in: an item ("items/3"), an answer ("asks/5") or a
+   * digest ("digests/daily/2026-12-26"). */
+  addHighlight: ({
+    of,
+    ...place
+  }: Pick<Schemas['HighlightIn'], 'reply' | 'unit' | 'start' | 'end' | 'quote'> & { of: string }) =>
     call<Highlight>('POST', `${of}/highlights`, place),
   noteHighlight: ({ id, note }: { id: number; note: string }) =>
-    call<Highlight>('PATCH', `highlights/${String(id)}`, { note } satisfies Schemas['NoteIn']),
+    call<Highlight>('PATCH', `highlights/${String(id)}`, {
+      note,
+    } satisfies Schemas['HighlightChange']),
   removeHighlight: (id: number) => call<undefined>('DELETE', `highlights/${String(id)}`),
   asks: (limit?: number) => call<Ask[]>('GET', `asks${limit ? `?limit=${String(limit)}` : ''}`),
   removeConversation: (id: number) => call<undefined>('DELETE', `asks/${String(id)}`),

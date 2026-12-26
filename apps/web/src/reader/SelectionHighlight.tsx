@@ -3,6 +3,7 @@ import { useTheme } from '../settings';
 import { useKeys } from '../shell/keys';
 import { buttonClass } from '../ui/Button';
 import { useAddHighlight } from './queries';
+import { TEXTS } from './units';
 
 type Pending = Parameters<ReturnType<typeof useAddHighlight>['mutate']>[0];
 
@@ -26,12 +27,12 @@ export function SelectionHighlight() {
     const selected = range?.toString() ?? '';
     const quote = selected.trim();
     const unit = elementOf(range?.startContainer)?.closest<HTMLElement>('[data-unit]');
-    const text = unit?.closest<HTMLElement>('[data-highlight-item], [data-highlight-ask]');
+    const text = unit?.closest<HTMLElement>(TEXTS);
     // The whole selection must sit inside one unit, and not inside text that is already
     // highlighted: that would store a second, redundant highlight.
     const inOneUnit = elementOf(range?.endContainer)?.closest('[data-unit]') === unit;
     const inHighlight = elementOf(range?.commonAncestorContainer)?.closest(
-      'mark:not([data-found])',
+      'mark:not([data-found], [data-lined])',
     );
     if (!range || !quote || !unit || !text || !inOneUnit || inHighlight) {
       setFound(null);
@@ -47,9 +48,11 @@ export function SelectionHighlight() {
       top: box.top,
       left: box.left + box.width / 2,
       entry: {
-        of: text.dataset.highlightAsk
-          ? `asks/${text.dataset.highlightAsk}`
-          : `items/${text.dataset.highlightItem ?? ''}`,
+        of: text.dataset.highlightDigest
+          ? `digests/${text.dataset.highlightDigest}`
+          : text.dataset.highlightAsk
+            ? `asks/${text.dataset.highlightAsk}`
+            : `items/${text.dataset.highlightItem ?? ''}`,
         reply: text.dataset.highlightReply ? Number(text.dataset.highlightReply) : null,
         unit: Number(unit.dataset.unit),
         start,

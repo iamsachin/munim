@@ -1,16 +1,16 @@
 import { useMutation } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { api, reason, sessionOver, type Highlight as HighlightOut } from '../api/client';
-import { itemPlace } from './links';
+import { highlightPlace } from './links';
 import { useState } from 'react';
 import { ScreenHeader } from '../shell/ScreenHeader';
 import { say } from '../shell/Undo';
-import { AiBadge, Highlight, SourceTag } from '../ui/atoms';
+import { AiBadge, SourceTag } from '../ui/atoms';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { Chip } from '../ui/Chip';
 import { Field, Wrong } from '../ui/Field';
-import { focusOnMount, Input } from '../ui/Input';
+import { focusOnMount, Input, TextArea } from '../ui/Input';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { EMPTY } from './copy';
 import {
@@ -21,15 +21,25 @@ import {
   useRemoveHighlight,
   useTagHighlight,
 } from './queries';
+import { NoteSaid, Quoted } from './Pencil';
 import { Tags } from './Tags';
-import { hasWords } from './units';
+import { hasWords, isNoted } from './units';
+
+/** Which highlights are listed. The iPhone's too (`Noted` there). */
+const KINDS = {
+  All: () => true,
+  'With a note': isNoted,
+  Handwritten: (h: HighlightOut) => Boolean(h.ink),
+  Spoken: (h: HighlightOut) => isNoted(h) && h.how === 'spoken',
+};
+type Kind = keyof typeof KINDS;
 
 export function Highlights() {
   const highlights = useHighlights();
-  const [noted, setNoted] = useState(false);
+  const [kind, setKind] = useState<Kind>('All');
   const [typed, setTyped] = useState('');
   const all = highlights.data;
-  const shown = all?.filter((h) => (!noted || h.note) && hasWords(h, typed));
+  const shown = all?.filter((h) => KINDS[kind](h) && hasWords(h, typed));
   const sample = useMarkdownOf(shown?.[0]?.id);
   const download = useMutation({
     mutationFn: api.highlightsAsMarkdown,
@@ -50,15 +60,15 @@ export function Highlights() {
       <ScreenHeader title="Highlights">
         {all && all.length > 0 && (
           <>
-            {[false, true].map((only) => (
+            {(Object.keys(KINDS) as Kind[]).map((each) => (
               <Chip
-                key={String(only)}
-                on={noted === only}
+                key={each}
+                on={kind === each}
                 onClick={() => {
-                  setNoted(only);
+                  setKind(each);
                 }}
               >
-                {only ? 'With a note' : 'All'}
+                {each}
               </Chip>
             ))}
             <Input
@@ -100,7 +110,9 @@ export function Highlights() {
                 ? `${EMPTY.highlights} Select text in any article, comment or answer to highlight it.`
                 : typed.trim()
                   ? 'No highlight has those words.'
-                  : 'No highlight has a note.'}
+                  : kind === 'With a note'
+                    ? 'No highlight has a note.'
+                    : `No highlight has a ${kind.toLowerCase()} note.`}
             </EmptyState>
           )}
           <HighlightList shown={shown} />
@@ -161,11 +173,11 @@ export function HighlightList({ shown }: { shown: readonly HighlightOut[] | unde
       {shown?.map((h) => {
         const key = h.id;
         // Enough of the quote to tell two buttons apart when read aloud.
-        const which = h.quote.slice(0, 40);
+        const which = h.quote.slice(0, 40) || h.title;
         return (
           <Card key={key} className="max-w-820 gap-8">
             <div className="text-read leading-prose text-pretty">
-              <Highlight>{h.quote}</Highlight>
+              <Quoted h={h} />
             </div>
             {editing === key ? (
               <form
@@ -177,9 +189,9 @@ export function HighlightList({ shown }: { shown: readonly HighlightOut[] | unde
                 }}
               >
                 <Field label="Note" className="flex-1">
-                  <Input
+                  <TextArea
                     ref={focusOnMount}
-                    size="md"
+                    rows={note.length > 80 || note.includes('\n') ? 3 : 1}
                     aria-label="Note"
                     value={note}
                     onChange={(e) => {
@@ -200,7 +212,7 @@ export function HighlightList({ shown }: { shown: readonly HighlightOut[] | unde
                 </Button>
               </form>
             ) : (
-              h.note && <div className="break-words text-mute">Note: {h.note}</div>
+              isNoted(h) && <NoteSaid place={h} />
             )}
             <Tags
               tags={h.tags}
@@ -213,12 +225,13 @@ export function HighlightList({ shown }: { shown: readonly HighlightOut[] | unde
               {/* A passage of an answer is the model's words, and is marked as such. */}
               {h.source ? <SourceTag src={h.source} icon={h.icon} /> : <AiBadge />}
               <span className="min-w-0 truncate">
-                {/* An item's highlight opens the item at it; an answer's has no such place. */}
-                {h.item_id === null ? (
+                {/* An item's highlight opens the item at it, and a digest's its day; an answer's has
+                    no such place. */}
+                {highlightPlace(h) === null ? (
                   h.title
                 ) : (
                   <Link
-                    to={itemPlace(h.item_id, h.quote, h.reply)}
+                    to={highlightPlace(h) ?? ''}
                     className="text-mute underline-offset-2 hover:text-ink hover:underline"
                   >
                     {h.title}
@@ -227,7 +240,7 @@ export function HighlightList({ shown }: { shown: readonly HighlightOut[] | unde
                 · {h.origin}
               </span>
               <span className="ml-auto">{day(h.created_at, now)}</span>
-              <CopyQuote quote={h.quote} of={which} />
+              {h.quote && <CopyQuote quote={h.quote} of={which} />}
               <Button
                 aria-label={`${h.note ? 'Edit' : 'Add'} note: ${which}`}
                 onClick={() => {

@@ -1,11 +1,22 @@
-import { useMemo, useState, type ComponentProps } from 'react';
+import { useMemo, useState, type ComponentProps, type ReactNode } from 'react';
 import { cx } from '../ui/cx';
 import type { ItemDetail } from '../api/client';
 import { within, type Range } from './found';
 import { isBare, nameOf, onlyLinksTo } from './links';
 import { Marked } from './Marked';
 import { Player } from './Player';
-import { unitCount, type Block, type Marks, type Span } from './units';
+import { Drawing, PencilLines, Sign } from './Pencil';
+import {
+  drawnWithin,
+  hasLines,
+  isNoted,
+  unitCount,
+  type Block,
+  type Drawn,
+  type Marks,
+  type Place,
+  type Span,
+} from './units';
 
 /** Running totals: where each thing starts, given how long each one is. */
 const starts = (lengths: readonly number[]) =>
@@ -36,6 +47,7 @@ export function Blocks({
   blocks,
   where,
   marks,
+  drawings,
   links,
   compact = false,
   from = 0,
@@ -49,6 +61,8 @@ export function Blocks({
   where?: { item: number; reply: number | null };
   /** What to mark in each unit of the text: highlights, and what a search matched. */
   marks: readonly Marks[] | undefined;
+  /** What was drawn on the pictures of the item, by a picture's number among them. */
+  drawings?: readonly Place[];
   /** What is known of the pages the item links to: each link is shown with its site's icon,
    * and a bare address by the page's title. */
   links?: readonly Linked[];
@@ -79,6 +93,7 @@ export function Blocks({
             link={span.href ? known.get(span.href) : undefined}
             marked={within(marks?.[unit]?.marked ?? [], at, span.text.length)}
             found={within(marks?.[unit]?.found ?? [], at, span.text.length)}
+            pencilled={drawnWithin(marks?.[unit]?.pencilled ?? [], at, span.text.length)}
             judged={marks?.[unit]?.judged?.flatMap((said) =>
               within([said.range], at, span.text.length).map((range) => ({
                 ...said,
@@ -91,6 +106,9 @@ export function Blocks({
       );
     });
 
+  const own = marks?.slice(from, from + blocks.reduce((n, block) => n + unitCount(block), 0));
+  const lined = where && own?.some(hasLines);
+
   return (
     // A long address has nowhere to break, and would run out of a narrow pane.
     <div
@@ -98,10 +116,12 @@ export function Blocks({
       data-highlight-reply={where && (where.reply ?? '')}
       className={cx(
         'flex flex-col font-item wrap-anywhere',
+        lined && 'relative',
         compact ? 'gap-8 text-item-reply leading-item-reply' : 'gap-16',
         className,
       )}
     >
+      {lined && own && <PencilLines marks={own} from={from} />}
       {blocks.map((block, i) => {
         const unit = first[i] ?? 0;
         switch (block.type) {
@@ -239,7 +259,7 @@ export function Blocks({
               </pre>
             );
           case 'image':
-            return <Picture key={block.src} src={block.src} alt={block.alt} />;
+            return <Picture key={block.src} src={block.src} alt={block.alt} drawings={drawings} />;
           case 'video':
             return <Player key={block.video} src={block.src} alt={block.alt} video={block.video} />;
         }
@@ -271,12 +291,14 @@ function Run({
   marked,
   found,
   judged,
+  pencilled,
 }: {
   span: Span;
   link: Linked | undefined;
   marked: readonly Range[];
   found: readonly Range[];
   judged: ComponentProps<typeof Marked>['judged'];
+  pencilled: readonly Drawn[];
 }) {
   const text = (
     <Marked
@@ -284,6 +306,7 @@ function Run({
       marked={marked}
       found={found}
       judged={judged}
+      pencilled={pencilled}
       still={Boolean(span.href) || typeof span.to === 'number'}
     />
   );
@@ -299,9 +322,19 @@ function Run({
       {text}
     </span>
   );
+  // A link holds no button: the sign of a note on its words stands after it.
+  const signs = pencilled
+    .filter((mark) => !mark.cut && isNoted(mark.place))
+    .map(({ place }) => <Sign key={place.id} place={place} />);
+  const signed = (words: ReactNode) => (
+    <>
+      {words}
+      {signs}
+    </>
+  );
   if (typeof span.to === 'number') {
     const to = span.to;
-    return (
+    return signed(
       // A link to another place in the same text (a footnote, the way back from it): it moves
       // the reader there, within Munim, and opens nothing.
       <a
@@ -316,13 +349,13 @@ function Run({
         }}
       >
         {marks.length ? styled : text}
-      </a>
+      </a>,
     );
   }
   if (!span.href) return marks.length ? styled : text;
   if (isBare(span.text, span.href)) {
     const name = link?.title || nameOf(span.href);
-    return (
+    return signed(
       // A bare address is a card one line tall: its site's icon and the page's title. The
       // title is drawn by CSS and the address stays in the text, unseen, so that the paragraph
       // has the same characters as before and a highlight in it stays where it was made.
@@ -341,10 +374,10 @@ function Run({
         <span className="sr-only">
           <Marked text={span.text} marked={marked} found={[]} still />
         </span>
-      </a>
+      </a>,
     );
   }
-  return (
+  return signed(
     // Underlined as well as coloured, so a link does not depend on colour alone.
     <a
       href={span.href}
@@ -355,12 +388,22 @@ function Run({
     >
       {link && <SiteIcon src={link.icon} className="mr-4 inline size-12 rounded-2 align-middle" />}
       {marks.length ? styled : text}
-    </a>
+    </a>,
   );
 }
 
-/** An image, fetched through Munim's server. If it cannot be had, it says so in its place. */
-function Picture({ src, alt }: { src: string; alt: string }) {
+/** An image, fetched through Munim's server, with what was drawn on it. If it cannot be had, it
+ * says so in its place. */
+function Picture({
+  src,
+  alt,
+  drawings,
+}: {
+  src: string;
+  alt: string;
+  drawings: readonly Place[] | undefined;
+}) {
+  const own = drawings?.filter((drawing) => src.endsWith(`/images/${String(drawing.unit)}`)) ?? [];
   const [failed, setFailed] = useState(false);
   if (failed) {
     return (
@@ -369,7 +412,7 @@ function Picture({ src, alt }: { src: string; alt: string }) {
       </p>
     );
   }
-  return (
+  const picture = (
     <img
       src={src}
       alt={alt}
@@ -379,5 +422,17 @@ function Picture({ src, alt }: { src: string; alt: string }) {
       }}
       className="max-w-full self-start rounded-6 border border-line"
     />
+  );
+  if (!own.length) return picture;
+  return (
+    <div data-picture={own[0]?.unit} className="relative flex max-w-full self-start">
+      {picture}
+      <Drawing strokes={own.flatMap((drawing) => drawing.strokes)} />
+      <div className="absolute top-8 right-8 flex gap-4">
+        {own.map((drawing) => (
+          <Sign key={drawing.id} place={drawing} className="my-0! bg-panel" />
+        ))}
+      </div>
+    </div>
   );
 }

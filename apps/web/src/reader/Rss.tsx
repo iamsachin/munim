@@ -36,7 +36,8 @@ import {
   useItems,
   useTagItem,
 } from './queries';
-import { marksFor } from './units';
+import { MarginNotes } from './Pencil';
+import { hasNotes, marksFor } from './units';
 
 export function Rss() {
   const { theme } = useTheme();
@@ -90,6 +91,12 @@ export function Rss() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [article.data, worth.data, worth.on],
   );
+  const drawings = useMemo(
+    () => article.data?.highlights.filter((h) => h.kind === 'picture') ?? [],
+    [article.data],
+  );
+  // Expanded, the article has a margin for the notes made in it.
+  const beside = pane.filled && hasNotes([marks ?? []], drawings);
 
   // Sites that could be followed. One chosen takes the room of the articles and the article.
   const sites = useSites();
@@ -358,7 +365,10 @@ export function Rss() {
           className={cx(
             'relative flex min-h-0 flex-1 flex-col gap-16 overflow-y-auto bg-panel px-24 py-24',
             // Expanded, the text keeps a line length that is easy to read, in the middle.
-            pane.filled && 'px-[max(24px,calc((100%-88ch)/2))]',
+            pane.filled &&
+              (beside
+                ? 'px-[max(24px,calc((100%-88ch-284px)/2))]'
+                : 'px-[max(24px,calc((100%-88ch)/2))]'),
           )}
         >
           <PaneEdge pane={pane} />
@@ -438,13 +448,19 @@ export function Rss() {
                 <ErrorState what="the article" onRetry={() => void article.refetch()} />
               )}
               {article.data && (
-                <Blocks
-                  blocks={article.data.blocks}
-                  where={{ item: article.data.id, reply: null }}
-                  marks={marks}
-                  links={article.data.links}
-                  className="max-w-[calc(var(--read-width)+2ch)]"
-                />
+                <div className="flex gap-24" data-notes={beside || undefined}>
+                  <div className="min-w-0 flex-1">
+                    <Blocks
+                      blocks={article.data.blocks}
+                      where={{ item: article.data.id, reply: null }}
+                      marks={marks}
+                      drawings={drawings}
+                      links={article.data.links}
+                      className="max-w-[calc(var(--read-width)+2ch)]"
+                    />
+                  </div>
+                  {beside && <MarginNotes marks={[marks ?? []]} pictures={drawings} />}
+                </div>
               )}
               {article.data && article.data.blocks.length > 0 && <Ending item={article.data} />}
             </>

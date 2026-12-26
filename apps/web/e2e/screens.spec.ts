@@ -2627,13 +2627,13 @@ test('highlights: notes can be added and edited, and a highlight removed, down t
   await expect(page.getByRole('textbox', { name: 'Note' })).toBeFocused();
   await page.getByRole('textbox', { name: 'Note' }).fill('Try this on the digest.');
   await page.getByRole('button', { name: 'Save note' }).click();
-  await expect(page.getByText('Note: Try this on the digest.')).toBeVisible();
+  await expect(page.getByText('Try this on the digest.')).toBeVisible();
 
   await page.getByRole('button', { name: /^Edit note: Chunking by reply tree/ }).click();
   await expect(page.getByRole('textbox', { name: 'Note' })).toHaveValue('Try this on the digest.');
   await expect(page).toHaveScreenshot('highlights-editing-dark.png');
   await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByText('Note: Try this on the digest.')).toBeVisible();
+  await expect(page.getByText('Try this on the digest.')).toBeVisible();
 
   for (let left = 5; left > 0; left--) {
     await expect(page.getByRole('link', { name: /^Highlights/ })).toHaveText(
@@ -2723,6 +2723,73 @@ test('highlights: one pressed in the text opens its note, its tags, Copy and Rem
   await expect(card).toHaveCount(0);
   await expect(mark).toHaveCount(0);
   await expect(page.getByRole('link', { name: /^Highlights/ })).toHaveText(/4$/);
+});
+
+test('highlights: marks and notes made with a Pencil are shown, opened and listed', async ({
+  page,
+}) => {
+  const server = await open(page, '/stream');
+  const item = FAKE_ITEMS.find(({ title }) => title.startsWith('Designing a calendar'));
+  server.hasPencilMarks(item?.id ?? 0);
+  await page.goto(`/stream?item=${String(item?.id)}`);
+  const thread = page.getByRole('complementary', { name: 'Thread' });
+  const card = page.getByRole('dialog', { name: 'Highlight' });
+  // A sign after the words says there is a note. The text itself is as it was.
+  const sign = thread.getByRole('button', { name: 'Open the handwritten note' });
+  await sign.scrollIntoViewIfNeeded();
+  await expect(thread.getByText('A calendar is a list with opinions about time.')).toBeVisible();
+  await expect(thread.locator('svg path[d^="M"]').first()).toBeAttached();
+  await expect(page).toHaveScreenshot('pencil-pane-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  // Its handwriting is shown above the words read from it, which can be put right.
+  await sign.click();
+  await expect(card.getByRole('img', { name: 'Put this on the wall' })).toBeVisible();
+  const note = card.getByRole('textbox', { name: 'Note' });
+  await expect(note).toHaveValue('Put this on the wall');
+  await expect(page).toHaveScreenshot('pencil-card-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+  await note.fill('Put this on a wall');
+  await page.keyboard.press('Enter');
+  await expect(card).toHaveCount(0);
+
+  // Words with a line under them and no note are pressed themselves; so is the sign on a drawing.
+  await thread.locator('mark', { hasText: 'The next thing' }).click();
+  await expect(note).toHaveValue('');
+  await page.keyboard.press('Escape');
+  await thread.getByRole('button', { name: 'Open the typed note' }).click();
+  await expect(note).toHaveValue('Too much here');
+  await page.keyboard.press('Escape');
+
+  // Expanded, the notes stand in a margin, in place of the signs.
+  await thread.getByRole('button', { name: 'Expand' }).click();
+  const notes = page.getByRole('group', { name: 'Notes' });
+  await expect(notes.getByRole('button')).toHaveCount(3);
+  await expect(sign).toBeHidden();
+  await notes.getByRole('button', { name: /Try a week/ }).scrollIntoViewIfNeeded();
+  await expect(page).toHaveScreenshot('pencil-margin-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+  await notes.getByRole('button', { name: /Try a week/ }).click();
+  await expect(card.getByText('Written down from your voice.')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // The digest has its line and its sign; words in it can be highlighted as an item's can.
+  await page.getByRole('link', { name: /^Digest/ }).click();
+  await expect(page.locator('mark', { hasText: 'The busiest discussion' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open the typed note' })).toBeVisible();
+  await selectText(page, 'your feeds published long pieces');
+  await page.getByRole('button', { name: 'Highlight', exact: true }).click();
+  await expect(page.locator('mark', { hasText: 'published long pieces' })).toBeVisible();
+
+  // All of them are listed as they were marked, and by how their notes were made.
+  await page.getByRole('link', { name: /^Highlights/ }).click();
+  await expect(page.getByText('Put this on a wall')).toHaveCount(0);
+  await expect(page.getByRole('img', { name: 'Put this on a wall' })).toBeVisible();
+  await expect(page).toHaveScreenshot('pencil-highlights-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Spoken' }).click();
+  await expect(page.getByText('Try a week with only the list.')).toBeVisible();
+  await expect(page.getByText('The next thing, with a countdown')).toHaveCount(0);
 });
 
 test('later: a page is saved by its address, from the field or the palette; one that is not a page says so', async ({

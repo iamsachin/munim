@@ -8,7 +8,7 @@ paths:
 
 # How reading behaves, in both apps
 
-**Rules written twice, with the same test cases; change both:** units and highlight places (`units.ts`, `found.ts` / `unitsOf`, `marksFor`), folds (`foldsOf`), progress (`progress.tsx` / `Following.swift`), Today (`topOf`, `lastChecked`), `isBare` and `nameOf`, `onlyLinksTo` / `onlyLinks`, `lostInTheDark`, `tagTone`, `hasWords`, source icons, and the wording of empty lists, removals and digest titles. Places in text are counted in UTF-16 units everywhere.
+**Rules written twice, with the same test cases; change both:** the shapes of marks (`shapes.ts` / `Shapes.swift`), units and highlight places (`units.ts`, `found.ts` / `unitsOf`, `marksFor`), folds (`foldsOf`), progress (`progress.tsx` / `Following.swift`), Today (`topOf`, `lastChecked`), `isBare` and `nameOf`, `onlyLinksTo` / `onlyLinks`, `lostInTheDark`, `tagTone`, `hasWords`, source icons, and the wording of empty lists, removals and digest titles. Places in text are counted in UTF-16 units everywhere.
 
 ## Lists
 
@@ -27,8 +27,10 @@ paths:
 
 ## Highlights
 
+- Marks (circle, underline, bar, drawing, note) are highlights of another `kind`. Made only on an iPad; the web and the iPhone show them neatly drawn round the words and let the note's words be edited, never the ink. A note's sign beside the words has no text in it.
+- A digest's units are its lead, then each section's heading and text in turn.
 - Stored by item, reply, unit and characters, plus the words, and found again by the words if the text moved. **Never put anything into an item's text that was not in it** (titles, icons, labels): it shifts every highlight.
-- A highlight is in an item or in an answer, never both. Three a day on Today, with no quiz and no streak.
+- A highlight is in an item, an answer or a digest, and only one of them. Three a day on Today, with no quiz and no streak.
 
 ## Tags
 

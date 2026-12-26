@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import type { Digests } from '../src/api/client';
+import type { Digests, Highlight } from '../src/api/client';
 import { FAKE_ITEMS } from './fake-items';
 
 /*
@@ -478,6 +478,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
   let digestsOn = true;
   let digests = {
     daily: {
+      id: 1,
       kind: 'daily',
       day: day(0),
       lead: 'Eighteen new items since yesterday morning. The busiest discussion is the Hacker News thread on a local-first reading archive, and two of your feeds published long pieces.',
@@ -503,6 +504,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
       written_at: ago(3 * 3_600_000),
     },
     weekly: {
+      id: 2,
       kind: 'weekly',
       day: day(0),
       lead: 'Sync and local-first storage came up in four separate sources this week. Most of what came in was from Hacker News and your feeds.',
@@ -604,6 +606,20 @@ export async function fakeServer(page: Page, start: State = 'open') {
     origin: string,
     hoursAgo: number,
   ) => ({ quote, note, source, title, origin, created_at: ago(hoursAgo * 3_600_000) });
+  // What a highlight made here is; one from an iPad can be more (`pencil()` below).
+  const PLAIN: Pick<
+    Highlight,
+    'kind' | 'strokes' | 'how' | 'ink' | 'digest_id' | 'digest_kind' | 'digest_day' | 'picture'
+  > = {
+    kind: 'highlight',
+    strokes: [],
+    how: 'typed',
+    ink: null,
+    digest_id: null,
+    digest_kind: null,
+    digest_day: null,
+    picture: null,
+  };
   let highlights = [
     sample(
       'Recovery is where most schemes quietly give the server a copy of the key.',
@@ -654,6 +670,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
     unit: 0,
     start: 0,
     end: 0,
+    ...PLAIN,
   }));
   // YouTube, connected as the design shows it. `youtubeFresh()` below puts it back to nothing.
   let youtube = {
@@ -1069,6 +1086,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
         start: Number(body.start),
         end: Number(body.end),
         quote: String(body.quote),
+        ...PLAIN,
       };
       highlights = [...highlights, made];
       return reply(201, told(made));
@@ -1091,6 +1109,23 @@ export async function fakeServer(page: Page, start: State = 'open') {
         unit: Number(body.unit),
         start: Number(body.start),
         end: Number(body.end),
+        quote: String(body.quote),
+        ...PLAIN,
+      };
+      highlights = [...highlights, made];
+      return reply(201, told(made));
+    }
+    const [, digestOf, digestOn] =
+      /^POST digests\/(daily|weekly)\/([\d-]+)\/highlights$/.exec(call) ?? [];
+    if (digestOf && digestOn) {
+      const made = {
+        ...PLAIN,
+        id: Math.max(0, ...highlights.map((highlight) => highlight.id)) + 1,
+        ...{ item_id: null, ask_id: null, source: null, reply: null },
+        ...{ title: 'Daily digest', origin: 'Digest', note: '', created_at: ago(0) },
+        ...{ digest_id: digests[digestOf as 'daily' | 'weekly']?.id ?? null },
+        ...{ digest_kind: digestOf as 'daily' | 'weekly', digest_day: digestOn },
+        ...{ unit: Number(body.unit), start: Number(body.start), end: Number(body.end) },
         quote: String(body.quote),
       };
       highlights = [...highlights, made];
@@ -2004,6 +2039,60 @@ export async function fakeServer(page: Page, start: State = 'open') {
       const marked = highlights.find((one) => quote && one.quote.startsWith(quote));
       if (marked) highlightTags.set(marked.id, tags);
     },
+    /** What an iPad's Pencil made: marks and notes of every kind in an item with pictures, and
+     * a line under some words of the day's digest. */
+    hasPencilMarks(id: number) {
+      const item = items.find((one) => one.id === id);
+      const ink = {
+        width: 260,
+        height: 92,
+        lines: [
+          [12, 40, 18, 20, 26, 44, 34, 22, 40, 44],
+          [52, 32, 60, 28, 64, 40, 54, 44, 52, 34],
+          [76, 44, 78, 30, 88, 30, 90, 44, 100, 40],
+        ],
+      };
+      const of = { reply: null, ask_id: null, start: 0, end: 0, unit: 0 };
+      const made = (more: Partial<Highlight> & { quote: string }) => ({
+        ...PLAIN,
+        ...of,
+        note: '',
+        ...{ source: item?.source ?? null, title: item?.title ?? '', origin: item?.origin ?? '' },
+        ...{ item_id: id as number | null, created_at: ago(0) },
+        ...more,
+        id: Math.max(0, ...highlights.map((highlight) => highlight.id)) + 1,
+      });
+      const add = (more: Parameters<typeof made>[0]) => {
+        highlights = [...highlights, made(more)];
+      };
+      add({ quote: 'The next thing, with a countdown', kind: 'underline' });
+      add({
+        ...{ quote: 'a list with opinions', kind: 'circle' },
+        ...{ note: 'Put this on the wall', how: 'written', ink },
+      });
+      add({
+        ...{ quote: 'Take the opinions away and the list is enough.', kind: 'bar' },
+        ...{ note: 'Try a week with only the list.', how: 'spoken' },
+      });
+      add({
+        ...{ quote: '', kind: 'picture', unit: 0, end: 1, note: 'Too much here', how: 'typed' },
+        picture: `/api/items/${String(id)}/images/0`,
+        strokes: [
+          {
+            points: [0.2, 0.3, 0.5, 0.15, 0.7, 0.4, 0.45, 0.6, 0.2, 0.32],
+            start: 0,
+            end: 0,
+            lines: 0,
+            broad: false,
+          },
+        ],
+      });
+      add({
+        ...{ quote: 'The busiest discussion', kind: 'underline', item_id: null, source: null },
+        ...{ title: 'Daily digest', origin: 'Digest', note: 'Read tonight' },
+        ...{ digest_id: 1, digest_kind: 'daily', digest_day: day(0) },
+      });
+    },
     /** An item's text has a table of six columns in it, wider than a narrow pane. */
     hasTable(id: number) {
       tabled = id;
@@ -2026,6 +2115,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
       for (let n = 1; n < 10; n++) {
         const failed = n === 2;
         earlier.set(`daily ${day(n)}`, {
+          id: n + 2,
           kind: 'daily',
           day: day(n),
           lead: failed ? '' : `What came in ${String(n)} days ago.`,

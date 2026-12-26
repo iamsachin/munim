@@ -28,7 +28,26 @@ export function Input({
   );
 }
 
+/** A field of several lines. Enter sends its form, as in a field of one; with Shift it is a new line. */
+export function TextArea({ className, ...rest }: ComponentProps<'textarea'>) {
+  return (
+    <textarea
+      className={cx(
+        'min-w-0 resize-none rounded-5 border border-dim bg-card text-ink outline-none placeholder:text-mute focus:border-accent',
+        SIZE.md,
+        className,
+      )}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+        e.preventDefault();
+        e.currentTarget.form?.requestSubmit();
+      }}
+      {...rest}
+    />
+  );
+}
+
 /** Pass as `ref` to focus a field when it appears. Stable, so it runs once per mount. */
-export const focusOnMount = (el: HTMLInputElement | null) => {
+export const focusOnMount = (el: HTMLElement | null) => {
   el?.focus();
 };
