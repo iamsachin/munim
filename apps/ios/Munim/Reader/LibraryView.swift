@@ -131,7 +131,7 @@ struct ShelfView: View {
 
     /// How much there is to read in all.
     private var length: String? {
-        reader.lists[Reader.Query(show: .later)].flatMap { $0.isEmpty ? nil : readingTotal($0.map(\.minutes)) }
+        reader.lists[Reader.Query(show: .later)].flatMap { $0.isEmpty ? nil : readingTotal($0.map { Piece($0).onAir ? 0 : Piece($0).takes }) }
     }
 
     private func save() {

@@ -14,7 +14,7 @@ test('age is shown in the largest whole unit, in the short form', () => {
 });
 
 test('a reading total switches to hours at 60 minutes and counts in plain words', () => {
-  const of = (...minutes: number[]) => readingTotal(minutes.map((m) => ({ minutes: m })));
+  const of = (...minutes: number[]) => readingTotal(minutes);
   expect(of(9, 42, 14, 6, 11)).toBe('5 items · 1 h 22 min');
   expect(of(9, 14, 11)).toBe('3 items · 34 min');
   expect(of(60)).toBe('1 item · 1 h 0 min');

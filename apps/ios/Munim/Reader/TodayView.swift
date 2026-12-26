@@ -84,7 +84,7 @@ struct TodayView: View {
     /// until the lists are here.
     private var offer: (items: [Int: Api.ItemOut], pieces: [Piece])? {
         guard let recent, let queue = reader.lists[Reader.Query(show: .later)], let begun = reader.lists[TodayView.unfinished] else { return nil }
-        let items = Dictionary((begun + recent + queue).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let items = Dictionary((begun + recent + queue).filter { !Piece($0).onAir }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let pieces = Sitting.choices(begun: begun.map(Piece.init), fresh: recent.map(Piece.init), later: queue.map(Piece.init))
         return (items, pieces.filter { items[$0.id]?.unread == true || $0.begun })
     }
@@ -270,7 +270,7 @@ struct TodayView: View {
                 StandIn(picture: item.picture, source: item.source.rawValue, icon: item.icon)
                     .aspectRatio(16 / 9, contentMode: .fit)
                     .overlay(alignment: .bottomTrailing) {
-                        Text("\(Piece(item).takes) min").font(.meta(12.5)).padding(.horizontal, 8).padding(.vertical, 2).background(theme.scrim, in: .capsule).padding(8)
+                        Text(Piece(item).time).font(.meta(12.5)).padding(.horizontal, 8).padding(.vertical, 2).background(theme.scrim, in: .capsule).padding(8)
                     }
                     .clipShape(.rect(cornerRadius: 14))
                 Text(item.title).font(.sans(15.5, .semibold)).lineLimit(2).multilineTextAlignment(.leading)
@@ -342,7 +342,7 @@ struct TodayView: View {
                                 .alignmentGuide(.firstTextBaseline) { $0[.top] + 13 }
                             Text(item.title).font(.sans(16)).lineLimit(1)
                             Spacer(minLength: 0)
-                            Text(started(minutes: item.minutes, video: item.media == .video, progress: item.progress) ? "\(minutesLeft(minutes: item.minutes, progress: item.progress)) min left" : "\(Piece(item).takes) min")
+                            Text(started(minutes: item.minutes, video: item.media == .video, progress: item.progress) ? "\(minutesLeft(minutes: item.minutes, progress: item.progress)) min left" : Piece(item).time)
                                 .font(.meta(12.5))
                                 .foregroundStyle(theme.mute)
                         }

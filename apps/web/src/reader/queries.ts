@@ -388,13 +388,13 @@ export function age(iso: string, now: number): string {
 }
 
 /** "6 items · 1 h 30 min": how much reading a list holds. */
-export function readingTotal(items: readonly Pick<Item, 'minutes'>[]) {
-  const minutes = items.reduce((n, item) => n + item.minutes, 0);
+export function readingTotal(each: readonly number[]) {
+  const minutes = each.reduce((n, one) => n + one, 0);
   const time =
     minutes >= 60
       ? `${String(Math.floor(minutes / 60))} h ${String(minutes % 60)} min`
       : `${String(minutes)} min`;
-  return `${String(items.length)} ${items.length === 1 ? 'item' : 'items'} · ${time}`;
+  return `${String(each.length)} ${each.length === 1 ? 'item' : 'items'} · ${time}`;
 }
 
 /** The sources whose items are a text to read, with no replies: articles, pages, emails. */
