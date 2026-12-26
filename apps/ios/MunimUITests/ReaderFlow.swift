@@ -126,7 +126,8 @@ import XCTest
         let shorter = minutes(handle)
         XCTAssertLessThan(shorter, 26)
         shot("today-02-shorter")
-        let slabs = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Swap: "))
+        // What is in the strip, each by its title and its minutes.
+        let slabs = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".* min( left)?, .*"))
         let before = slabs.allElementsBoundByIndex.map(\.label)
         app.buttons["Shuffle"].tap()
         sleep(1)
