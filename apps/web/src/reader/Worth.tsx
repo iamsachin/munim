@@ -91,12 +91,12 @@ export function withWorth(marks: Marks[][], { data, on }: AskedWorth): Marks[][]
   return out;
 }
 
-/** The line beside a passage of each kind: by its shape as well as its colour (Gutter.tsx). */
+/** The line beside a passage of each kind (Gutter.tsx). */
 export const LINE: Record<Kind, string> = {
   good: 'w-4 rounded-2 bg-ok',
   fluff: 'w-2 rounded-2 bg-dim',
   selling: 'dashes w-4',
-  low: 'w-6 border-x-2 border-a3',
+  low: 'w-4 rounded-2 bg-a3',
 };
 /** What its words are tinted with while its reason is shown. */
 export const TINT: Record<Kind, string> = {

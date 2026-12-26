@@ -7,8 +7,7 @@ struct Checked: Equatable {
     var open = false
 }
 
-/// The line beside a passage a model judged: by its shape as well as its colour (the web's
-/// `LINE` in `reader/Worth.tsx`).
+/// The line beside a passage a model judged (the web's `LINE` in `reader/Worth.tsx`).
 struct WorthLine: View {
     @Environment(\.theme) private var theme
     let kind: WorthKind
@@ -26,11 +25,7 @@ struct WorthLine: View {
                 .stroke(theme.a4, style: StrokeStyle(lineWidth: 4, dash: [7, 4]))
             }
             .frame(width: 4)
-        case .low:
-            HStack(spacing: 2) {
-                Rectangle().fill(theme.a3).frame(width: 2)
-                Rectangle().fill(theme.a3).frame(width: 2)
-            }
+        case .low: Capsule().fill(theme.a3).frame(width: 4)
         }
     }
 }
@@ -136,8 +131,9 @@ struct Reason: View {
             }
             Text(said.why).font(.sans(16)).fixedSize(horizontal: false, vertical: true)
         }
-        .padding(16)
-        .frame(maxWidth: 360, alignment: .leading)
+        .padding(20)
+        // A width of its own: with only a widest one, the popup is made as tall as one line.
+        .frame(width: 330, alignment: .leading)
         .foregroundStyle(theme.ink)
         .presentationBackground(theme.card)
     }
@@ -159,7 +155,7 @@ struct FactCard: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 8) { head }
-                    .padding(16)
+                    .padding(20)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(fact.status == .done ? theme.aiFill : .clear)
                 if fact.status != .failed { foot }
@@ -170,7 +166,8 @@ struct FactCard: View {
         .font(.sans(16))
         .foregroundStyle(theme.ink)
         .frame(width: 360)
-        .frame(height: min(tall, 420))
+        // No taller than the screen has room for: what does not fit is scrolled to.
+        .frame(idealHeight: min(tall, 420), maxHeight: min(tall, 420))
         .presentationBackground(theme.bg)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Fact check")
@@ -237,7 +234,7 @@ struct FactCard: View {
                         .font(.meta(12.5)).foregroundStyle(theme.mute)
                 }
             }
-            .padding(16)
+            .padding(20)
         }
     }
 }

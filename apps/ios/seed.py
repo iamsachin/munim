@@ -270,7 +270,7 @@ Worth.objects.create(
     marks=[
         {"reply": n, "unit": 0, "start": 0, "end": len(words), "words": words, "kind": kind, "why": why}
         for n, kind, why in (
-            (0, "good", "First-hand, and says when the claim stops being true."),
+            (0, "good", "First-hand, over four years, and it says when the claim stops being true, which few of the other replies here do."),
             (1, "low", "A sweeping claim with no example."),
         )
         for words in [judged[n]["blocks"][0]["spans"][0]["text"]]
@@ -286,8 +286,8 @@ FactCheck.objects.create(
     end=len(said),
     quote=said,
     verdict="contradicted",
-    why="Measurements by several people show otherwise.",
-    sources=[{"url": "https://bench.example/", "title": "A year of benchmarks", "says": "Times both over the same data."}],
+    why="Measurements by several people show otherwise. The oldest of them found it slower only for one kind of query, and that was mended years ago.",
+    sources=[{"url": "https://bench.example/", "title": "A year of benchmarks", "says": "Times both over the same data, on three machines, and publishes how it was done."}, {"url": "https://notes.example/", "title": "What changed in the planner since version nine, and what it means for older queries", "says": "Lists each release and what it made quicker, with the figures."}],
     done_at=timezone.now(),
 )
 
