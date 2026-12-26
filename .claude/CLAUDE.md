@@ -30,7 +30,7 @@ Keeping these short: write a rule only if breaking it would cause harm and the c
 ## Decisions
 
 - **Audience**: Self-host, one owner account per install. Licence AGPL-3.0.
-- **Platform**: Web at desktop width (min 920px), no phone layout. Native iPhone app in `apps/ios`, SwiftUI, newest iOS only.
+- **Platform**: Web at desktop width (min 920px), no phone layout. Native iPhone and iPad app in `apps/ios`, SwiftUI, newest iOS only.
 - **Stack**: React, Vite, TypeScript, Tailwind v4. Django with Django Ninja, Pydantic, Postgres. Use what Django provides before writing or adding anything.
 - **API**: REST with a published OpenAPI document. Client types are generated from it, never hand-written.
 - **Jobs**: Queued and scheduled in Postgres. No Redis.

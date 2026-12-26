@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 import HTTPTypes
 import OpenAPIRuntime
 import OpenAPIURLSession
@@ -52,7 +52,7 @@ struct Gate: ClientMiddleware {
         if pretendsNoConnection { throw URLError(.notConnectedToInternet) }
         var request = request
         request.headerFields[.origin] = origin(of: baseURL)
-        request.headerFields[.userAgent] = userAgent
+        request.headerFields[.userAgent] = await userAgent
         if let token = HTTPCookieStorage.shared.cookies(for: baseURL)?.first(where: { $0.name == "csrftoken" })?.value {
             request.headerFields[HTTPField.Name("X-CSRFToken")!] = token
         }
@@ -79,7 +79,10 @@ func origin(of url: URL) -> String {
 }
 
 /// How this app names itself to the server, which lists it among the owner's devices by this.
-let userAgent = "Munim-iOS/\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0") (iPhone)"
+@MainActor let userAgent = "Munim-iOS/\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0") (\(thisDevice))"
+
+/// "iPhone" or "iPad", for wording that names the one in hand.
+@MainActor let thisDevice = UIDevice.current.model
 
 /// The server writes a time with or without a fraction of a second; the app needs neither.
 struct Dates: DateTranscoder {

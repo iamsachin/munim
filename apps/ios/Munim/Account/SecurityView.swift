@@ -45,6 +45,7 @@ struct SecurityView: View {
         .font(.sans(15.5))
         .scrollContentBackground(.hidden)
         .background(theme.bg)
+        .readable()
         .navigationTitle("Security and data")
         .navigationBarTitleDisplayMode(.inline)
         .task {

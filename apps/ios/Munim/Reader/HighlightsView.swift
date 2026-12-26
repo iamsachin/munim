@@ -25,6 +25,7 @@ private struct ShareSheet: UIViewControllerRepresentable {
 struct HighlightsView: View {
     @Environment(Reader.self) private var reader
     @Environment(\.theme) private var theme
+    @Environment(\.pad) private var pad
     let open: (Opened) -> Void
     let go: (Place) -> Void
     @State private var editing: Api.HighlightOut?
@@ -35,46 +36,9 @@ struct HighlightsView: View {
     @State private var preparing = false
 
     var body: some View {
-        List {
-            if let highlights = reader.highlights {
-                if highlights.isEmpty {
-                    Text("Nothing highlighted yet. Select some words in an item and choose Highlight.")
-                        .font(.sans(15))
-                        .foregroundStyle(theme.mute)
-                        .frame(maxWidth: .infinity, minHeight: 120)
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(theme.bg)
-                } else {
-                    let shown = highlights.filter { hasWords($0, typed) }
-                    search
-                    ForEach(shown) { highlight in
-                        row(highlight)
-                    }
-                    if shown.isEmpty {
-                        Text("No highlight has those words.").font(.sans(15)).foregroundStyle(theme.mute)
-                            .listRowSeparator(.hidden).listRowBackground(theme.bg)
-                    } else {
-                        Button(preparing ? "Preparing the file…" : "Share \(shown.count == highlights.count ? "all" : "\(shown.count)") as Markdown") {
-                            preparing = true
-                            Task {
-                                sharing = await reader.markdown(shown.map(\.id)).map(Shared.init)
-                                preparing = false
-                            }
-                        }
-                        .disabled(preparing)
-                        .font(.sans(15, .semibold))
-                        .foregroundStyle(theme.accent)
-                        .frame(minHeight: 44)
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(theme.bg)
-                    }
-                }
-            } else {
-                ProgressView().frame(maxWidth: .infinity, minHeight: 120).listRowSeparator(.hidden).listRowBackground(theme.bg)
-            }
+        Group {
+            if pad == nil { list } else { cards }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
         .background(theme.bg)
         .navigationTitle("Highlights")
         .navigationBarTitleDisplayMode(.inline)
@@ -91,6 +55,91 @@ struct HighlightsView: View {
         }
     }
 
+    private var list: some View {
+        List {
+            if let highlights = reader.highlights {
+                if highlights.isEmpty {
+                    none.listRowSeparator(.hidden).listRowBackground(theme.bg)
+                } else {
+                    let shown = highlights.filter { hasWords($0, typed) }
+                    search
+                        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(theme.bg)
+                    ForEach(shown) { highlight in
+                        row(highlight)
+                            .listRowInsets(EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16))
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(theme.bg.overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1).padding(.horizontal, 16) })
+                            .swipeActions(edge: .trailing) {
+                                Button("Note", systemImage: "square.and.pencil") { editing = highlight }.tint(theme.a2)
+                                Button("Tags", systemImage: "tag") { tagging = highlight }.tint(theme.dim)
+                            }
+                    }
+                    share(shown, of: highlights.count).listRowSeparator(.hidden).listRowBackground(theme.bg)
+                }
+            } else {
+                ProgressView().frame(maxWidth: .infinity, minHeight: 120).listRowSeparator(.hidden).listRowBackground(theme.bg)
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+    }
+
+    /// An iPad's: two columns of cards, read across.
+    private var cards: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if let highlights = reader.highlights {
+                    if highlights.isEmpty {
+                        none
+                    } else {
+                        let shown = highlights.filter { hasWords($0, typed) }
+                        search.frame(maxWidth: 420)
+                        HStack(alignment: .top, spacing: 16) {
+                            ForEach(0..<2, id: \.self) { column in
+                                LazyVStack(spacing: 16) {
+                                    ForEach(shown.enumerated().filter { $0.offset % 2 == column }.map(\.element)) { highlight in
+                                        row(highlight).buttonStyle(.plain).padding(.vertical, 4).boxed()
+                                    }
+                                }
+                            }
+                        }
+                        share(shown, of: highlights.count)
+                    }
+                } else {
+                    ProgressView().frame(maxWidth: .infinity, minHeight: 120)
+                }
+            }
+            .padding(16)
+        }
+    }
+
+    private var none: some View {
+        Text("Nothing highlighted yet. Select some words in an item and choose Highlight.")
+            .font(.sans(15))
+            .foregroundStyle(theme.mute)
+            .frame(maxWidth: .infinity, minHeight: 120)
+    }
+
+    @ViewBuilder private func share(_ shown: [Api.HighlightOut], of all: Int) -> some View {
+        if shown.isEmpty {
+            Text("No highlight has those words.").font(.sans(15)).foregroundStyle(theme.mute)
+        } else {
+            Button(preparing ? "Preparing the file…" : "Share \(shown.count == all ? "all" : "\(shown.count)") as Markdown") {
+                preparing = true
+                Task {
+                    sharing = await reader.markdown(shown.map(\.id)).map(Shared.init)
+                    preparing = false
+                }
+            }
+            .disabled(preparing)
+            .font(.sans(15, .semibold))
+            .foregroundStyle(theme.accent)
+            .frame(minHeight: 44)
+        }
+    }
+
     private var search: some View {
         TextField("Search highlights", text: $typed, prompt: Text("Search highlights").foregroundStyle(theme.mute))
             .font(.sans(16))
@@ -102,9 +151,6 @@ struct HighlightsView: View {
             .frame(minHeight: 44)
             .background(theme.card, in: .rect(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.dim))
-            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-            .listRowSeparator(.hidden)
-            .listRowBackground(theme.bg)
     }
 
     private func row(_ highlight: Api.HighlightOut) -> some View {
@@ -142,13 +188,6 @@ struct HighlightsView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
-        }
-        .listRowInsets(EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16))
-        .listRowSeparator(.hidden)
-        .listRowBackground(theme.bg.overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1).padding(.horizontal, 16) })
-        .swipeActions(edge: .trailing) {
-            Button("Note", systemImage: "square.and.pencil") { editing = highlight }.tint(theme.a2)
-            Button("Tags", systemImage: "tag") { tagging = highlight }.tint(theme.dim)
         }
         .contextMenu {
             Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = highlight.quote }

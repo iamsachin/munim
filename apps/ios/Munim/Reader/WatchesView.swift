@@ -104,6 +104,7 @@ struct WatchesView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(theme.bg)
+        .readable()
         .navigationTitle("Watches")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }

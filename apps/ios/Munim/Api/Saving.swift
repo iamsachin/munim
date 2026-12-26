@@ -43,7 +43,7 @@ func firstLink(in text: String) -> URL? {
             close()
         } catch {
             let why = switch refusal(error)?.status {
-            case 401: "Munim has signed this iPhone out. Open the app and sign in."
+            case 401: "Munim has signed this \(thisDevice) out. Open the app and sign in."
             case 423: "Munim is locked. Open the app to unlock it."
             default: reason(error)
             }

@@ -49,6 +49,7 @@ struct ActivityView: View {
         .font(.sans(15.5))
         .scrollContentBackground(.hidden)
         .background(theme.bg)
+        .readable()
         .navigationTitle("Activity")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }

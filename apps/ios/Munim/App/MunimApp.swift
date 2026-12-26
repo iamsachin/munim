@@ -78,20 +78,29 @@ struct RootView: View {
     }
 }
 
-/// The reader's five tabs, which is as many as an iPhone shows. Search is in the Stream's header.
+/// The reader: five tabs, which is as many as an iPhone shows, with Search in the Stream's
+/// header; on an iPad, the sidebar and what it leads to.
 struct MainView: View {
+    @Environment(\.horizontalSizeClass) private var room
     @Environment(Session.self) private var session
     @Environment(Reader.self) private var reader
     @Environment(\.theme) private var theme
     @State private var pressed: Pressed?
     @State private var tab: Screen
+    @State private var screen: PadScreen
     @AppStorage("munim.library") private var shelf = LibraryView.Shelf.later
 
     private enum Screen { case today, stream, library, ask, settings }
 
     /// Opened with no connection, the app starts at what this iPhone keeps (owner's request,
     /// approved 2026-12-25): Today is made of what only the server has.
-    init(offline: Bool) { _tab = State(initialValue: offline ? .library : .today) }
+    init(offline: Bool) {
+        _tab = State(initialValue: offline ? .library : .today)
+        _screen = State(initialValue: offline ? .at(.later) : .today)
+    }
+
+    /// A large iPhone on its side has the room too, and keeps its tabs.
+    private var pad: Bool { UIDevice.current.userInterfaceIdiom == .pad && room == .regular }
 
     var body: some View {
         // With no connection, a line above every tab says so. It stands over the tabs, not in
@@ -100,7 +109,7 @@ struct MainView: View {
             if session.offline {
                 HStack(spacing: 6) {
                     Image(systemName: "wifi.slash")
-                    Text("No connection. Showing what is kept on this iPhone.")
+                    Text("No connection. Showing what is kept on this \(thisDevice).")
                 }
                 .font(.sans(13, .semibold, relativeTo: .footnote))
                 .foregroundStyle(theme.ink)
@@ -123,6 +132,7 @@ struct MainView: View {
         .onChange(of: Push.shared.leads, initial: true) {
             guard let leads = Push.shared.leads else { return }
             tab = leads == .several ? .stream : .today
+            screen = leads == .several ? .stream : .today
             if leads == .several { Push.shared.leads = nil }
         }
         .onAppear { if session.offline, shelf != .saved { shelf = .later } }
@@ -132,12 +142,18 @@ struct MainView: View {
     }
 
     private var tabs: some View {
-        TabView(selection: $tab) {
-            Tab("Today", systemImage: "sun.max", value: .today) { TodayView() }
-            Tab("Stream", systemImage: "list.bullet", value: .stream) { StreamView() }
-            Tab("Library", systemImage: "bookmark", value: .library) { LibraryView() }
-            Tab("Ask", systemImage: "sparkles", value: .ask) { AskView() }
-            Tab("Settings", systemImage: "slider.horizontal.3", value: .settings) { SettingsView() }
+        Group {
+            if pad {
+                PadView(screen: $screen)
+            } else {
+                TabView(selection: $tab) {
+                    Tab("Today", systemImage: "sun.max", value: .today) { TodayView() }
+                    Tab("Stream", systemImage: "list.bullet", value: .stream) { StreamView() }
+                    Tab("Library", systemImage: "bookmark", value: .library) { LibraryView() }
+                    Tab("Ask", systemImage: "sparkles", value: .ask) { AskView() }
+                    Tab("Settings", systemImage: "slider.horizontal.3", value: .settings) { SettingsView() }
+                }
+            }
         }
         // Under the lines below, so that a link in a previewed page asks as well.
         .sheet(item: $pressed) { LinkSheet(url: $0.url) }
@@ -148,12 +164,13 @@ struct MainView: View {
             pressed = Pressed(url: url)
             return .handled
         })
-        .overlay(alignment: .bottom) { UndoBanner() }
+        .overlay(alignment: .bottom) { UndoBanner(above: pad ? 16 : 70) }
     }
 }
 
 /// Says what was just removed, with the way to take it back, above the tab bar.
 private struct UndoBanner: View {
+    let above: CGFloat
     @Environment(Reader.self) private var reader
     @Environment(\.theme) private var theme
 
@@ -176,8 +193,9 @@ private struct UndoBanner: View {
             .frame(minHeight: 56)
             .background(theme.card, in: .rect(cornerRadius: 14))
             .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(theme.line))
+            .frame(maxWidth: 480)
             .padding(.horizontal, 16)
-            .padding(.bottom, 70)
+            .padding(.bottom, above)
         }
     }
 }

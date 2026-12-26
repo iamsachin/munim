@@ -41,6 +41,7 @@ struct AiView: View {
         .font(.sans(15.5))
         .scrollContentBackground(.hidden)
         .background(theme.bg)
+        .readable()
         .navigationTitle("AI")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }

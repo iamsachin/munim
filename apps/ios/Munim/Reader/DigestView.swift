@@ -51,6 +51,7 @@ struct DigestView: View {
         }
         .foregroundStyle(theme.ink)
         .background(theme.bg)
+        .readable()
         .navigationTitle("Digest")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await reader.loadDigests() }
