@@ -62,6 +62,7 @@ struct ConnectionsView: View {
         .font(.sans(16))
         .scrollContentBackground(.hidden)
         .background(theme.bg)
+        .readable()
         .navigationTitle("Connections")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
@@ -247,6 +248,7 @@ struct NewslettersView: View {
         .font(.sans(15.5))
         .scrollContentBackground(.hidden)
         .background(theme.bg)
+        .readable()
         .navigationTitle("Newsletters")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }

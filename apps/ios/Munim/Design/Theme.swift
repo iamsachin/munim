@@ -174,6 +174,8 @@ struct TextLook: Equatable {
         var id: Self { self }
         var name: String { rawValue.capitalized }
         var margin: CGFloat { [.narrow: 16, .normal: 0, .wide: -10][self] ?? 0 }
+        /// On an iPad it is a column's own width.
+        var column: CGFloat { [.narrow: 560, .normal: 660, .wide: 780][self] ?? 660 }
     }
 
     var face = Face.sans

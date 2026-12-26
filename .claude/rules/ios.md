@@ -22,6 +22,12 @@ It follows the web app in look, wording and behaviour; where iOS has its own way
 - A tab's header is the app's `ScreenHeader`, never the system's bar; pushed screens keep the system's.
 - The bar under an open item is the app's own, with words under its icons. A bar floating over text uses `.buttonStyle(TapOnly())`: the system's button takes scroll flicks as presses.
 
+## iPad
+
+- The same app and the same screens in `PadView`, for an iPad window of regular width; narrower ones and every iPhone have the tabs. `\.pad` in the environment says which: nil means tabs.
+- Its sidebar follows the web's. From a screen of the sidebar, lead to a `Place` with `PlaceLink`, not `NavigationLink`, or a list opens with no room for the item beside it.
+- A new form or page of text ends in `.readable()`.
+
 ## Code
 
 - **Draw item text only through `Blocks` or `UnitText`, never SwiftUI's `Text`**: selection, highlights and the owner's text settings depend on it.
@@ -46,4 +52,5 @@ It follows the web app in look, wording and behaviour; where iOS has its own way
 
 - `MunimTests` for logic, `MunimUITests` against the real test server. Parts: SignIn, Stream, Article, Video, Highlights, Library, Offline, Ask, Settings; `Unit` for the unit tests. Run the part a change touches and look at its screens (`TEST_RUNNER_MUNIM_SHOTS=<folder>`).
 - Each part passes on the seed alone and after the ones before it: keep both true.
+- `Pad` is the iPad's part: run it on an iPad simulator (`MUNIM_SIMULATOR`). It runs with animations, or iOS leaves part of a turned screen undrawn.
 - `-munim.still` and `-munim.offline` are launch arguments only the tests pass.

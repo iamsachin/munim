@@ -5,6 +5,7 @@ import SwiftUI
 struct ItemList<Header: View>: View {
     @Environment(Reader.self) private var reader
     @Environment(\.theme) private var theme
+    @Environment(\.pad) private var pad
     let query: Reader.Query
     /// Narrows what the server sent, for the filters it has no notion of.
     var keep: (Api.ItemOut) -> Bool = { _ in true }
@@ -189,7 +190,8 @@ struct ItemList<Header: View>: View {
         // The rule under a row is drawn here: the list's own keeps the colour of the theme it was
         // first drawn in when the owner switches between dark and light.
         .listRowSeparator(.hidden)
-        .listRowBackground(ground(ruled: ruled))
+        .listRowBackground(ground(ruled: ruled, here: pad?.shown == item.id))
+        .accessibilityAddTraits(pad?.shown == item.id ? .isSelected : [])
         .swipeActions(edge: .trailing) {
             save(item).tint(theme.accent)
             later(item).tint(theme.a2)
@@ -206,8 +208,11 @@ struct ItemList<Header: View>: View {
         }
     }
 
-    private func ground(ruled: Bool) -> some View {
-        theme.bg.overlay(alignment: .bottom) { Rectangle().fill(ruled ? theme.line : .clear).frame(height: 1).padding(.horizontal, 16) }
+    /// `here` is the row whose item is open beside the list.
+    private func ground(ruled: Bool, here: Bool = false) -> some View {
+        (here ? theme.card : theme.bg)
+            .overlay(alignment: .leading) { Rectangle().fill(here ? theme.accent : .clear).frame(width: 3) }
+            .overlay(alignment: .bottom) { Rectangle().fill(ruled ? theme.line : .clear).frame(height: 1).padding(.horizontal, 16) }
     }
 
     private func save(_ item: Api.ItemOut) -> some View {
@@ -293,7 +298,7 @@ struct ItemRow: View {
                     if reader.onPhone.contains(item.id) {
                         HStack(spacing: 3) {
                             Image(systemName: "checkmark").font(.system(size: 9, weight: .bold))
-                            Text("On this iPhone").font(.meta(12)).lineLimit(1)
+                            Text("On this \(thisDevice)").font(.meta(12)).lineLimit(1)
                         }
                         .foregroundStyle(theme.ok)
                         .layoutPriority(1)

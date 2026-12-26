@@ -14,34 +14,65 @@ enum Place: Hashable {
     case asking(item: Int)
 }
 
+extension Place {
+    /// What its screen is called.
+    @MainActor var title: String {
+        switch self {
+        case .later: "Read later"
+        case .saved: "Saved"
+        case .highlights: "Highlights"
+        case .feeds: "RSS feeds"
+        case .watches: "Watches"
+        case .digest: "Digest"
+        case .search: "Search"
+        case .activity: "Activity"
+        case .tags: "Tags"
+        case .tagged(let name): name
+        case .feed(_, let title): title
+        case .source(let code): SourceTag.names[code] ?? code
+        case .conversation, .asking: "Ask"
+        }
+    }
+}
+
+/// The screen a place is.
+struct PlaceScreen: View {
+    let place: Place
+    let open: (Opened) -> Void
+    let go: (Place) -> Void
+
+    var body: some View {
+        switch place {
+        case .later: ShelfView(later: true, open: open)
+        case .saved: ShelfView(later: false, open: open)
+        case .search: SearchView(open: open)
+        case .highlights: HighlightsView(open: open, go: go)
+        case .conversation(let first): ConversationView(talk: .conversation(first: first), open: open)
+        case .asking(let item): ConversationView(talk: .about(item: item), open: open)
+        case .feeds: FeedsView()
+        case .watches: WatchesView(open: open)
+        case .digest: DigestView(open: open)
+        case .activity: ActivityView()
+        case .tags: TagsView(go: go)
+        case .tagged(let name): TaggedView(name: name, open: open)
+        case .feed(let id, _):
+            ItemList(query: Reader.Query(feed: id), empty: Empty.articles, open: open, marking: true, unreadChip: true) { EmptyView() }
+                .navigationTitle(place.title)
+                .navigationBarTitleDisplayMode(.inline)
+        case .source(let code):
+            ItemList(query: Reader.Query(source: code), empty: Empty.newItems, open: open) { EmptyView() }
+                .navigationTitle(place.title)
+                .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
 extension View {
     /// Says how every shared screen and an open item are reached, for the stack this is in.
-    func readerPlaces(_ path: Binding<NavigationPath>) -> some View {
-        let open: (Opened) -> Void = { path.wrappedValue.append($0) }
-        let go: (Place) -> Void = { path.wrappedValue.append($0) }
-        return navigationDestination(for: Place.self) { place in
-            switch place {
-            case .later: ShelfView(later: true, open: open)
-            case .saved: ShelfView(later: false, open: open)
-            case .search: SearchView(open: open)
-            case .highlights: HighlightsView(open: open, go: go)
-            case .conversation(let first): ConversationView(talk: .conversation(first: first), open: open)
-            case .asking(let item): ConversationView(talk: .about(item: item), open: open)
-            case .feeds: FeedsView()
-            case .watches: WatchesView(open: open)
-            case .digest: DigestView(open: open)
-            case .activity: ActivityView()
-            case .tags: TagsView(go: go)
-            case .tagged(let name): TaggedView(name: name, open: open)
-            case .feed(let id, let title):
-                ItemList(query: Reader.Query(feed: id), empty: Empty.articles, open: open, marking: true, unreadChip: true) { EmptyView() }
-                    .navigationTitle(title)
-                    .navigationBarTitleDisplayMode(.inline)
-            case .source(let code):
-                ItemList(query: Reader.Query(source: code), empty: Empty.newItems, open: open) { EmptyView() }
-                    .navigationTitle(SourceTag.names[code] ?? code)
-                    .navigationBarTitleDisplayMode(.inline)
-            }
+    /// `open` is where items go instead, for a list that has the open item beside it.
+    func readerPlaces(_ path: Binding<NavigationPath>, open: ((Opened) -> Void)? = nil) -> some View {
+        navigationDestination(for: Place.self) { place in
+            PlaceScreen(place: place, open: open ?? { path.wrappedValue.append($0) }, go: { path.wrappedValue.append($0) })
         }
         .navigationDestination(for: Opened.self) { ItemPager(opened: $0) }
     }
@@ -59,10 +90,9 @@ struct SectionHead: View {
             SectionLabel(title)
             Spacer()
             if let more, let place {
-                NavigationLink(value: place) {
-                    Text(more).font(.sans(14, .semibold, relativeTo: .subheadline)).frame(minHeight: 44).contentShape(.rect)
+                PlaceLink(place: place) {
+                    Text(more).font(.sans(14, .semibold, relativeTo: .subheadline)).foregroundStyle(theme.accent).frame(minHeight: 44).contentShape(.rect)
                 }
-                .tint(theme.accent)
             }
         }
         .frame(minHeight: 44)

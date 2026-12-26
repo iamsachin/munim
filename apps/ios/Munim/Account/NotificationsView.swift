@@ -61,7 +61,7 @@ struct NotificationsView: View {
             if let told = reader.notifications {
                 Section {
                     if told.configured {
-                        Toggle("Send to this iPhone", isOn: Binding { told.here } set: { on in Task { await turn(on) } })
+                        Toggle("Send to this \(thisDevice)", isOn: Binding { told.here } set: { on in Task { await turn(on) } })
                             .tint(theme.accent)
                             .disabled(asking)
                         if told.here {
@@ -110,6 +110,7 @@ struct NotificationsView: View {
         .font(.sans(16))
         .scrollContentBackground(.hidden)
         .background(theme.bg)
+        .readable()
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await reader.loadNotifications() }
@@ -144,7 +145,7 @@ struct NotificationsView: View {
         } header: {
             SectionLabel("Limits")
         } footer: {
-            Text("Any more in a day go into the summary. Notifications reach your iPhone through Apple.")
+            Text("Any more in a day go into the summary. Notifications reach your \(thisDevice) through Apple.")
                 .font(.sans(13, relativeTo: .footnote))
                 .foregroundStyle(theme.mute)
         }
@@ -290,6 +291,7 @@ private struct NotifyGroupView: View {
             .font(.sans(16))
             .scrollContentBackground(.hidden)
             .background(theme.bg)
+            .readable()
             .navigationTitle(group.name)
             .navigationBarTitleDisplayMode(.inline)
         }

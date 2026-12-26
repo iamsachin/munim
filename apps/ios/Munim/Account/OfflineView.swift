@@ -18,7 +18,7 @@ struct OfflineView: View {
             Section {
                 Toggle(isOn: $on) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Keep items on this iPhone")
+                        Text("Keep items on this \(thisDevice)")
                         Text("Read later and Saved, so they open with no connection. Switched off, what is kept is removed.")
                             .font(.sans(13, relativeTo: .footnote))
                             .foregroundStyle(theme.mute)
@@ -34,9 +34,9 @@ struct OfflineView: View {
                     LabeledContent("Room used", value: Int64(room).formatted(.byteCount(style: .file)))
                     LabeledContent("Last brought up to date", value: synced.map { "\(age(of: $0)) ago" } ?? "Not yet")
                 } header: {
-                    SectionLabel("On this iPhone")
+                    SectionLabel("On this \(thisDevice)")
                 } footer: {
-                    Text("Kept items are stored in Munim\u{2019}s own space on this iPhone and are removed when you sign out. They stay on your server either way.")
+                    Text("Kept items are stored in Munim\u{2019}s own space on this \(thisDevice) and are removed when you sign out. They stay on your server either way.")
                         .font(.sans(13, relativeTo: .footnote))
                         .foregroundStyle(theme.mute)
                         .padding(.top, 6)
@@ -47,6 +47,7 @@ struct OfflineView: View {
         }
         .scrollContentBackground(.hidden)
         .background(theme.bg)
+        .readable()
         .navigationTitle("Offline reading")
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: on) {

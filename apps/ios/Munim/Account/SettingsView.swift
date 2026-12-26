@@ -1,10 +1,12 @@
 import SwiftUI
 
-/// The server this app reads from, how it looks, and the way out: the last tab.
+/// The server this app reads from, how it looks, and the way out: the last tab, and on an iPad its two columns.
 struct SettingsView: View {
     @Environment(Session.self) private var session
     @Environment(Look.self) private var look
     @Environment(\.theme) private var theme
+    @Environment(\.pad) private var pad
+    @State private var page = Page.connections
     /// Where the owner is signed in: this app, and every browser. Nil until the server has said.
     @State private var devices: [Api.DeviceOut]?
     @State private var path = NavigationPath()
@@ -14,131 +16,205 @@ struct SettingsView: View {
 
     private var others: [Api.DeviceOut] { (devices ?? []).filter { !$0.current } }
 
+    /// The pages of Settings, which an iPad lists beside the one that is open.
+    private enum Page: String, CaseIterable {
+        case connections = "Connections", ai = "AI", activity = "Activity", muted = "Muted", notifications = "Notifications"
+        case security = "Security and data", offline = "Offline reading", appearance = "Appearance", devices = "Signed in on"
+    }
+
     var body: some View {
-        @Bindable var look = look
+        Group {
+            if pad == nil { phone } else { columns }
+        }
+        .task { await loadDevices() }
+    }
+
+    private var phone: some View {
         NavigationStack(path: $path) {
-            List {
-                Section {
-                    LabeledContent("Address", value: session.server?.host() ?? "")
-                    // Said plainly either way, in the web app's words.
-                    StatusLine(text: connection(to: session.server).says, bad: connection(to: session.server).plain)
-                } header: {
-                    SectionLabel("Your Munim")
-                }
-                .listRowBackground(theme.panel)
-                .listRowSeparatorTint(Theme.rule)
-
-                Section {
-                    NavigationLink("Connections") { ConnectionsView() }
-                    NavigationLink("AI") { AiView() }
-                    NavigationLink("Activity") { ActivityView() }
-                    NavigationLink("Muted") { MutedView() }
-                    NavigationLink("Notifications") { NotificationsView() }
-                    NavigationLink("Security and data") { SecurityView() }
-                    NavigationLink("Offline reading") { OfflineView() }
-                } header: {
-                    SectionLabel("Sources, AI and security")
-                }
-                .listRowBackground(theme.panel)
-                .listRowSeparatorTint(Theme.rule)
-
-                Section {
-                    Picker("Theme", selection: $look.light) {
-                        Text("Dark").tag(false)
-                        Text("Light").tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    HStack(spacing: 8) {
-                        ForEach(Accent.allCases) { accent in
-                            Button {
-                                look.accent = accent
-                            } label: {
-                                VStack(spacing: 6) {
-                                    Circle().fill(accent.tone(light: look.light).color).frame(width: 26, height: 26)
-                                    Text(accent.name).font(.sans(12.5, .semibold, relativeTo: .caption))
-                                }
-                                .frame(maxWidth: .infinity, minHeight: 64)
-                                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(look.accent == accent ? theme.accent : theme.line))
-                                .contentShape(.rect)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(look.accent == accent ? .isSelected : [])
-                        }
-                    }
-                    Picker("Density", selection: $look.density) {
-                        ForEach(Density.allCases) { Text($0.name).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                } header: {
-                    SectionLabel("Appearance")
-                } footer: {
-                    Text("Kept on this iPhone only. Text follows the size you set in iOS.")
-                }
-                .listRowBackground(theme.panel)
-                .listRowSeparatorTint(Theme.rule)
-
-                Section {
-                    ForEach(devices ?? [], id: \.id) { device in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(device.name)
-                                Text(device.current ? "this iPhone" : "last seen \(age(of: device.lastSeen)) ago")
-                                    .font(.meta(12))
-                                    .foregroundStyle(theme.mute)
-                            }
-                            Spacer()
-                            if !device.current {
-                                Button("Sign out") { revoking = device }
-                                    .accessibilityLabel("Sign out \(device.name)")
-                                    .frame(minHeight: 44)
-                                    .contentShape(.rect)
-                                    .tint(theme.a3)
-                                    .buttonStyle(.borderless)
-                                    // Revoking signs a device out at once, so it asks first (owner's
-                                    // request, 2026-12-04). The question opens from the button tapped.
-                                    .confirmationDialog("Sign out \(device.name)?", isPresented: asking(device), titleVisibility: .visible) {
-                                        Button("Sign it out", role: .destructive) { Task { await revoke([device]) } }
-                                    } message: {
-                                        Text("It is signed out at once and has to sign in again.")
-                                    }
-                            }
-                        }
-                        .accessibilityElement(children: .contain)
-                    }
-                    if !others.isEmpty {
-                        Button("Sign out all other devices") { revokingOthers = true }
-                            .tint(theme.a3)
-                            .confirmationDialog(
-                                others.count == 1 ? "Sign out the other device?" : "Sign out the other \(others.count) devices?",
-                                isPresented: $revokingOthers,
-                                titleVisibility: .visible
-                            ) {
-                                Button("Sign them out", role: .destructive) { Task { await revoke(others) } }
-                            } message: {
-                                Text("This iPhone stays signed in. Every other device has to sign in again.")
-                            }
-                    }
-                } header: {
-                    SectionLabel("Signed in on")
-                }
-                .listRowBackground(theme.panel)
-                .listRowSeparatorTint(Theme.rule)
-
-                Section {
-                    Button("Sign out") { Task { await session.signOut() } }
-                    Button("Use another server", action: session.forget).tint(theme.a3)
-                }
-                .listRowBackground(theme.panel)
-                .listRowSeparatorTint(Theme.rule)
-            }
-            .font(.sans(16))
-            .scrollContentBackground(.hidden)
-            .background(theme.bg)
+            styled(List {
+                server
+                links
+                appearance
+                signedIn
+                leaving
+            })
             .navigationTitle("Settings")
             .screenHeader("Settings")
-            .task { await loadDevices() }
             .readerPlaces($path)
         }
+    }
+
+    /// An iPad's: the pages at the left, and the one chosen beside them.
+    private var columns: some View {
+        HStack(spacing: 0) {
+            styled(List {
+                server
+                Section {
+                    ForEach(Page.allCases, id: \.self) { each in
+                        Button {
+                            path = NavigationPath()
+                            page = each
+                        } label: {
+                            Text(each.rawValue)
+                                .foregroundStyle(theme.ink)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(page == each ? .isSelected : [])
+                        .listRowBackground(page == each ? theme.card : theme.panel)
+                    }
+                }
+                .listRowSeparatorTint(Theme.rule)
+                leaving
+            })
+            .screenHeader("Settings")
+            .frame(width: 340)
+            Rectangle().fill(theme.line).frame(width: 1).ignoresSafeArea()
+            NavigationStack(path: $path) { opened.readerPlaces($path) }.id(page)
+        }
+    }
+
+    @ViewBuilder private var opened: some View {
+        switch page {
+        case .connections: ConnectionsView()
+        case .ai: AiView()
+        case .activity: ActivityView()
+        case .muted: MutedView()
+        case .notifications: NotificationsView()
+        case .security: SecurityView()
+        case .offline: OfflineView()
+        case .appearance: styled(List { appearance }).readable().navigationTitle(page.rawValue).navigationBarTitleDisplayMode(.inline)
+        case .devices: styled(List { signedIn }).readable().navigationTitle(page.rawValue).navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private func styled(_ list: some View) -> some View {
+        list.font(.sans(16)).scrollContentBackground(.hidden).background(theme.bg)
+    }
+
+    private var server: some View {
+        Section {
+            LabeledContent("Address", value: session.server?.host() ?? "")
+            // Said plainly either way, in the web app's words.
+            StatusLine(text: connection(to: session.server).says, bad: connection(to: session.server).plain)
+        } header: {
+            SectionLabel("Your Munim")
+        }
+        .listRowBackground(theme.panel)
+        .listRowSeparatorTint(Theme.rule)
+    }
+
+    private var links: some View {
+        Section {
+            NavigationLink("Connections") { ConnectionsView() }
+            NavigationLink("AI") { AiView() }
+            NavigationLink("Activity") { ActivityView() }
+            NavigationLink("Muted") { MutedView() }
+            NavigationLink("Notifications") { NotificationsView() }
+            NavigationLink("Security and data") { SecurityView() }
+            NavigationLink("Offline reading") { OfflineView() }
+        } header: {
+            SectionLabel("Sources, AI and security")
+        }
+        .listRowBackground(theme.panel)
+        .listRowSeparatorTint(Theme.rule)
+    }
+
+    @ViewBuilder private var appearance: some View {
+        @Bindable var look = look
+        Section {
+            Picker("Theme", selection: $look.light) {
+                Text("Dark").tag(false)
+                Text("Light").tag(true)
+            }
+            .pickerStyle(.segmented)
+            HStack(spacing: 8) {
+                ForEach(Accent.allCases) { accent in
+                    Button {
+                        look.accent = accent
+                    } label: {
+                        VStack(spacing: 6) {
+                            Circle().fill(accent.tone(light: look.light).color).frame(width: 26, height: 26)
+                            Text(accent.name).font(.sans(12.5, .semibold, relativeTo: .caption))
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 64)
+                        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(look.accent == accent ? theme.accent : theme.line))
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(look.accent == accent ? .isSelected : [])
+                }
+            }
+            Picker("Density", selection: $look.density) {
+                ForEach(Density.allCases) { Text($0.name).tag($0) }
+            }
+            .pickerStyle(.segmented)
+        } header: {
+            SectionLabel("Appearance")
+        } footer: {
+            Text("Kept on this \(thisDevice) only. Text follows the size you set in iOS.")
+        }
+        .listRowBackground(theme.panel)
+        .listRowSeparatorTint(Theme.rule)
+    }
+
+    private var signedIn: some View {
+        Section {
+            ForEach(devices ?? [], id: \.id) { device in
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(device.name)
+                        Text(device.current ? "this \(thisDevice)" : "last seen \(age(of: device.lastSeen)) ago")
+                            .font(.meta(12))
+                            .foregroundStyle(theme.mute)
+                    }
+                    Spacer()
+                    if !device.current {
+                        Button("Sign out") { revoking = device }
+                            .accessibilityLabel("Sign out \(device.name)")
+                            .frame(minHeight: 44)
+                            .contentShape(.rect)
+                            .tint(theme.a3)
+                            .buttonStyle(.borderless)
+                            // Revoking signs a device out at once, so it asks first (owner's
+                            // request, 2026-12-04). The question opens from the button tapped.
+                            .confirmationDialog("Sign out \(device.name)?", isPresented: asking(device), titleVisibility: .visible) {
+                                Button("Sign it out", role: .destructive) { Task { await revoke([device]) } }
+                            } message: {
+                                Text("It is signed out at once and has to sign in again.")
+                            }
+                    }
+                }
+                .accessibilityElement(children: .contain)
+            }
+            if !others.isEmpty {
+                Button("Sign out all other devices") { revokingOthers = true }
+                    .tint(theme.a3)
+                    .confirmationDialog(
+                        others.count == 1 ? "Sign out the other device?" : "Sign out the other \(others.count) devices?",
+                        isPresented: $revokingOthers,
+                        titleVisibility: .visible
+                    ) {
+                        Button("Sign them out", role: .destructive) { Task { await revoke(others) } }
+                    } message: {
+                        Text("This \(thisDevice) stays signed in. Every other device has to sign in again.")
+                    }
+            }
+        } header: {
+            SectionLabel("Signed in on")
+        }
+        .listRowBackground(theme.panel)
+        .listRowSeparatorTint(Theme.rule)
+    }
+
+    private var leaving: some View {
+        Section {
+            Button("Sign out") { Task { await session.signOut() } }
+            Button("Use another server", action: session.forget).tint(theme.a3)
+        }
+        .listRowBackground(theme.panel)
+        .listRowSeparatorTint(Theme.rule)
     }
 
     private func loadDevices() async {

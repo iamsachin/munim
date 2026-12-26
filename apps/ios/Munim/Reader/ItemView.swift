@@ -224,6 +224,8 @@ struct ItemView: View {
     @Environment(Look.self) private var look
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var presented
+    @Environment(\.pad) private var pad
     let opened: Opened
     let go: (Opened) -> Void
     @State private var problem: String?
@@ -258,9 +260,11 @@ struct ItemView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .safeAreaInset(edge: .top, spacing: 0) { if let pad { bar(pad) } }
         .background(theme.bg)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(.hidden, for: .tabBar)
+        .toolbarVisibility(pad == nil ? .automatic : .hidden, for: .navigationBar)
         .task(load)
         .toolbar {
             if opened.among.count > 1 {
@@ -277,28 +281,125 @@ struct ItemView: View {
         // The passage is brought to where it can be read above its reason.
         .onChange(of: why) { if let why { goToMark(why) } }
         // Low, and the item behind it still moves: each choice is seen at once in the text above.
-        .sheet(isPresented: $setting) {
+        .sheet(isPresented: sheet($setting)) {
             TextSettings()
                 .presentationDetents([.height(430)])
                 .presentationBackgroundInteraction(.enabled)
         }
-        // The item's headings: pressing one puts the list away and moves there.
-        .sheet(isPresented: $listing) {
-            if let item = reader.items[id] {
-                // The heading being read is the last one that has come up to the top of the
-                // text: within a few lines of the bar, or gone above it.
-                ContentsSheet(lines: item.contents, here: item.contents.lastIndex { (jumper.headings[$0.unit] ?? .infinity) < 220 }) { unit in
-                    listing = false
-                    jumper.top?(UnitPlace(reply: nil, unit: unit))
-                }
-                .presentationDetents([.medium, .large])
-            }
+        .sheet(isPresented: sheet($listing)) {
+            if let item = reader.items[id] { contents(item).presentationDetents([.medium, .large]) }
         }
     }
 
     private func step(_ name: String, _ picture: String, _ by: Int) -> some View {
         let next = opened.step(by)
-        return Button(name, systemImage: picture) { if let next { go(next) } }.disabled(next == nil)
+        return Button { if let next { go(next) } } label: {
+            if pad == nil { Label(name, systemImage: picture) } else { Label(name, systemImage: picture).modifier(BarFace()) }
+        }
+        .disabled(next == nil)
+        .opacity(pad != nil && next == nil ? 0.4 : 1)
+    }
+
+    /// An iPhone's sheet: on an iPad the same opens from its button in the bar.
+    private func sheet(_ up: Binding<Bool>) -> Binding<Bool> {
+        Binding { up.wrappedValue && pad == nil } set: { up.wrappedValue = $0 }
+    }
+
+    /// What can be done with the item: each says what it does in a word under its picture; what
+    /// is read out is longer.
+    @ViewBuilder private func buttons(_ item: Api.ItemDetail) -> some View {
+        Button {
+            Task { await reader.change(id, saved: item.savedAt == nil) }
+        } label: {
+            Label(item.savedAt == nil ? "Save" : "Saved", systemImage: item.savedAt == nil ? "bookmark" : "bookmark.fill").modifier(BarFace())
+        }
+        .accessibilityLabel(item.savedAt == nil ? "Save" : "Saved")
+        .foregroundStyle(pad != nil && item.savedAt == nil ? theme.mute : theme.accent)
+        Button {
+            Task { await reader.change(id, later: item.laterAt == nil) }
+        } label: {
+            Label("Later", systemImage: item.laterAt == nil ? "clock" : "clock.fill").modifier(BarFace())
+        }
+        .accessibilityLabel(item.laterAt == nil ? "Read later" : "In Read later")
+        .foregroundStyle(pad != nil && item.laterAt == nil ? theme.mute : theme.accent)
+        // Nothing is summarised automatically: a summary is one question away, and costs
+        // tokens only when asked for.
+        NavigationLink(value: Place.asking(item: id)) { Label("Ask", systemImage: "sparkles").modifier(BarFace()) }
+            .accessibilityLabel("Ask about this")
+        if let url = URL(string: item.url), ["http", "https"].contains(url.scheme) {
+            ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up").modifier(BarFace()) }
+            // Opened at once, not asked about: Save and Read later are in this same bar
+            // (owner's decision, 2026-12-04).
+            Button {
+                UIApplication.shared.open(url)
+            } label: {
+                Label("Original", systemImage: "safari").modifier(BarFace())
+            }
+            .accessibilityLabel("Open the original")
+        }
+    }
+
+    /// An iPad's bar: what an iPhone has above the item and under it, in one row at the top.
+    private func bar(_ pad: Pad) -> some View {
+        HStack(spacing: 0) {
+            // Opened from another screen, or over its list.
+            if presented || pad.covers {
+                Button { leave() } label: { Label("Back", systemImage: "chevron.left").modifier(BarFace()) }
+            }
+            if let fill = pad.fill {
+                Button(action: fill) {
+                    Label(pad.filled ? "Show list" : "Fill", systemImage: pad.filled ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right").modifier(BarFace())
+                }
+                .accessibilityLabel(pad.filled ? "Show the lists again" : "Fill the window")
+            }
+            Spacer(minLength: 0)
+            if let item = reader.items[id] {
+                buttons(item)
+                if item.source == .web || item.source == .nl {
+                    Button {
+                        reader.removeLater(id, email: item.source == .nl)
+                        leave()
+                    } label: { Label("Remove", systemImage: "trash").modifier(BarFace()) }
+                    .accessibilityLabel("Remove from Munim")
+                }
+                Spacer(minLength: 0)
+                if !item.contents.isEmpty {
+                    Button { listing = true } label: { Label("Contents", systemImage: "list.bullet").modifier(BarFace()) }
+                        .popover(isPresented: $listing) { over(contents(item), height: 480) }
+                }
+                Button { setting = true } label: { Label("Text", systemImage: "textformat.size").modifier(BarFace()) }
+                    .popover(isPresented: $setting) { over(TextSettings(), height: 430) }
+            }
+            if opened.among.count > 1 {
+                step("Previous", "chevron.up", -1)
+                step("Next", "chevron.down", 1)
+            }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(theme.mute)
+        .padding(.horizontal, 8)
+        .frame(minHeight: 60)
+        .background(theme.bg)
+        .overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1) }
+    }
+
+    /// What opens from a button of the bar, which is not drawn as the bar's buttons are.
+    private func over(_ view: some View, height: CGFloat) -> some View {
+        view.buttonStyle(.automatic).foregroundStyle(theme.ink).frame(width: 380, height: height)
+    }
+
+    private func leave() {
+        if !presented, let leave = pad?.leave { leave() } else { dismiss() }
+    }
+
+    /// The item's headings: pressing one puts the list away and moves there.
+    private func contents(_ item: Api.ItemDetail) -> some View {
+        // The heading being read is the last one that has come up to the top of the text:
+        // within a few lines of the bar, or gone above it.
+        ContentsSheet(lines: item.contents, here: item.contents.lastIndex { (jumper.headings[$0.unit] ?? .infinity) < 220 }) { unit in
+            listing = false
+            jumper.top?(UnitPlace(reply: nil, unit: unit))
+        }
     }
 
     /// Brings one of a model's marks on screen.
@@ -432,9 +533,12 @@ struct ItemView: View {
                         }
                     }
                 }
-                // The text's width is the owner's: on a phone, the margin at either side of it.
-                .padding(.horizontal, 20 + look.text.width.margin)
-                .padding(.vertical, 16)
+                // The text's width is the owner's: on a phone, the margin at either side of it; on an
+                // iPad, a column's own.
+                .padding(.horizontal, pad == nil ? 20 + look.text.width.margin : 24)
+                .padding(.vertical, pad == nil ? 16 : 24)
+                .frame(maxWidth: pad == nil ? .infinity : look.text.width.column + 48)
+                .frame(maxWidth: .infinity)
                 // An item's own text and its replies are set as the owner chose; nothing else is.
                 .environment(\.textLook, look.text)
             }
@@ -506,46 +610,19 @@ struct ItemView: View {
         // back. The bar is the app's own, so that each picture has its word under it: the
         // system's bar draws the pictures alone (owner's decision, 2026-12-06).
         .safeAreaInset(edge: .bottom) {
-            HStack(spacing: 0) {
-            // Each says what it does in a word under its picture; what is read out is longer.
-            Button {
-                Task { await reader.change(id, saved: item.savedAt == nil) }
-            } label: {
-                Label(item.savedAt == nil ? "Save" : "Saved", systemImage: item.savedAt == nil ? "bookmark" : "bookmark.fill").labelStyle(Stacked()).frame(maxWidth: .infinity, minHeight: 48).contentShape(.rect)
+            if pad == nil {
+                HStack(spacing: 0) { buttons(item) }
+                .buttonStyle(TapOnly())
+                .foregroundStyle(theme.accent)
+                .padding(.horizontal, 8)
+                .frame(minHeight: 56)
+                // The glass alone let the text behind it through, tangled with the words (found on
+                // the simulator, 2026-12-06), so it has the panel's colour under it.
+                .background(theme.panel.opacity(0.9), in: .capsule)
+                .glassEffect(.regular, in: .capsule)
+                .padding(.horizontal, 36)
+                .padding(.bottom, 2)
             }
-            .accessibilityLabel(item.savedAt == nil ? "Save" : "Saved")
-            Button {
-                Task { await reader.change(id, later: item.laterAt == nil) }
-            } label: {
-                Label("Later", systemImage: item.laterAt == nil ? "clock" : "clock.fill").labelStyle(Stacked()).frame(maxWidth: .infinity, minHeight: 48).contentShape(.rect)
-            }
-            .accessibilityLabel(item.laterAt == nil ? "Read later" : "In Read later")
-            // Nothing is summarised automatically: a summary is one question away, and costs
-            // tokens only when asked for.
-            NavigationLink(value: Place.asking(item: id)) { Label("Ask", systemImage: "sparkles").labelStyle(Stacked()).frame(maxWidth: .infinity, minHeight: 48).contentShape(.rect) }
-                .accessibilityLabel("Ask about this")
-            if let url = URL(string: item.url), ["http", "https"].contains(url.scheme) {
-                ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up").labelStyle(Stacked()).frame(maxWidth: .infinity, minHeight: 48).contentShape(.rect) }
-                // Opened at once, not asked about: Save and Read later are in this same bar
-                // (owner's decision, 2026-12-04).
-                Button {
-                    UIApplication.shared.open(url)
-                } label: {
-                    Label("Original", systemImage: "safari").labelStyle(Stacked()).frame(maxWidth: .infinity, minHeight: 48).contentShape(.rect)
-                }
-                .accessibilityLabel("Open the original")
-            }
-            }
-            .buttonStyle(TapOnly())
-            .foregroundStyle(theme.accent)
-            .padding(.horizontal, 8)
-            .frame(minHeight: 56)
-            // The glass alone let the text behind it through, tangled with the words (found on
-            // the simulator, 2026-12-06), so it has the panel's colour under it.
-            .background(theme.panel.opacity(0.9), in: .capsule)
-            .glassEffect(.regular, in: .capsule)
-            .padding(.horizontal, 36)
-            .padding(.bottom, 2)
         }
         .toolbar {
             ToolbarItem(placement: .principal) {
@@ -580,6 +657,18 @@ struct ItemView: View {
                 }
             }
         }
+    }
+}
+
+/// How a button of an item's bar is drawn: a share of an iPhone's bar, or its own width in an iPad's.
+private struct BarFace: ViewModifier {
+    @Environment(\.pad) private var pad
+
+    func body(content: Content) -> some View {
+        content
+            .labelStyle(Stacked(even: pad != nil))
+            .frame(minWidth: pad == nil ? 0 : 48, maxWidth: pad == nil ? .infinity : 60, minHeight: 48)
+            .contentShape(.rect)
     }
 }
 

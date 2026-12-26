@@ -27,7 +27,7 @@ struct TextSettings: View {
             row("Size", $look.text.size) { .sans(14 * $0.scale, .semibold, relativeTo: .subheadline) }
             row("Spacing", $look.text.spacing)
             row("Width", $look.text.width)
-            Text("For the text of an item and its replies. Kept on this iPhone only, on top of the text size set in iOS.")
+            Text("For the text of an item and its replies. Kept on this \(thisDevice) only, on top of the text size set in iOS.")
                 .font(.meta(12))
                 .foregroundStyle(theme.mute)
                 .fixedSize(horizontal: false, vertical: true)

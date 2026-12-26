@@ -5,6 +5,7 @@ import SwiftUI
 struct TodayView: View {
     @Environment(Reader.self) private var reader
     @Environment(\.theme) private var theme
+    @Environment(\.pad) private var pad
     @Environment(Session.self) private var session
     @State private var path = NavigationPath()
 
@@ -15,13 +16,31 @@ struct TodayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     checked
-                    digest
-                    fresh
-                    videos
-                    watches
-                    later
-                    highlights
-                    begun
+                    if pad != nil {
+                        HStack(alignment: .top, spacing: 16) {
+                            VStack(spacing: 16) {
+                                digest
+                                videos
+                                watches.boxed()
+                                begun
+                            }
+                            .frame(maxWidth: .infinity)
+                            VStack(spacing: 16) {
+                                fresh.boxed()
+                                later.boxed()
+                                highlights.boxed()
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    } else {
+                        digest
+                        fresh
+                        videos
+                        watches
+                        later
+                        highlights
+                        begun
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
@@ -101,6 +120,7 @@ struct TodayView: View {
                 }
                 .scrollIndicators(.hidden)
             }
+            .boxed()
         }
     }
 
@@ -113,7 +133,7 @@ struct TodayView: View {
     /// the activity log.
     @ViewBuilder private var checked: some View {
         if let checked = reader.checked {
-            NavigationLink(value: Place.activity) {
+            PlaceLink(place: .activity) {
                 HStack(spacing: 8) {
                     Circle().fill(checked.problems > 0 ? theme.a3 : theme.ok).frame(width: 7, height: 7)
                     Text("Last checked \(age(of: checked.at)) ago" + (checked.problems == 0 ? "" : " · \(checked.problems) \(checked.problems == 1 ? "source has" : "sources have") a problem"))
@@ -154,7 +174,7 @@ struct TodayView: View {
     }
 
     private func opening(_ words: String?, ai: Bool) -> some View {
-        NavigationLink(value: Place.digest) {
+        PlaceLink(place: .digest) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     if ai { AIBadge() }
@@ -203,7 +223,7 @@ struct TodayView: View {
                     ScrollView(.horizontal) {
                         HStack(spacing: 14) {
                             ForEach(groups, id: \.0) { code, count in
-                                NavigationLink(value: Place.source(code)) {
+                                PlaceLink(place: .source(code)) {
                                     Text("\(SourceTag.names[code] ?? code) \(count)").font(.meta(12.5)).foregroundStyle(theme.mute)
                                         .frame(minHeight: 44)
                                         .contentShape(.rect)
@@ -271,6 +291,7 @@ struct TodayView: View {
                 }
                 .scrollIndicators(.hidden)
             }
+            .boxed()
         }
     }
 

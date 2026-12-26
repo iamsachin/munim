@@ -133,6 +133,7 @@ struct AskView: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .background(theme.bg)
+            .readable()
             .screenHeader("Ask")
             .refreshable { await reader.loadAsks() }
             .task { await reader.loadAsks() }
@@ -237,6 +238,7 @@ struct ConversationView: View {
         }
         .foregroundStyle(theme.ink)
         .background(theme.bg)
+        .readable()
         .navigationTitle("Ask")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(.hidden, for: .tabBar)
@@ -255,6 +257,7 @@ struct ConversationView: View {
             AskBar(prompt: group.isEmpty ? "Ask about this" : "Ask a follow-up", busy: busy, send: ask)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
+                .readable()
                 .background(theme.panel)
         }
         .task {

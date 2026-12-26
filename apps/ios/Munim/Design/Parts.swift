@@ -222,6 +222,7 @@ struct Problem: View {
 /// 2026-12-04): the system's large title scrolls away, and leaves an empty bar above itself.
 struct ScreenHeader<Trailing: View, Below: View>: View {
     @Environment(\.theme) private var theme
+    @Environment(\.pad) private var pad
     let title: String
     @ViewBuilder var trailing: Trailing
     @ViewBuilder var below: Below
@@ -229,8 +230,18 @@ struct ScreenHeader<Trailing: View, Below: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
+                // The sidebar's own button, where an iPad's window has no room for it.
+                if let menu = pad?.menu {
+                    Button("Menu", systemImage: "sidebar.left", action: menu)
+                        .labelStyle(.iconOnly)
+                        .font(.system(size: 19, weight: .medium))
+                        .foregroundStyle(theme.ink)
+                        .frame(width: 44, height: 44, alignment: .leading)
+                        .contentShape(.rect)
+                        .buttonStyle(.plain)
+                }
                 Text(title)
-                    .font(.sans(30, .semibold, relativeTo: .largeTitle))
+                    .font(pad == nil ? .sans(30, .semibold, relativeTo: .largeTitle) : .sans(24, .semibold, relativeTo: .title))
                     .foregroundStyle(.primary)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
@@ -243,6 +254,9 @@ struct ScreenHeader<Trailing: View, Below: View>: View {
         .padding(.top, 4)
         .padding(.bottom, 10)
         .background(theme.bg)
+        .overlay(alignment: .bottom) {
+            if pad != nil { Rectangle().fill(theme.line).frame(height: 1) }
+        }
     }
 }
 
@@ -258,9 +272,12 @@ extension View {
 /// An icon with its word under it, for a bar of actions: a picture alone is a guess until tried
 /// (owner's decision, 2026-12-06).
 struct Stacked: LabelStyle {
+    /// Gives every picture the same height, so that the words of a row stand level.
+    var even = false
+
     func makeBody(configuration: Configuration) -> some View {
         VStack(spacing: 2) {
-            configuration.icon
+            configuration.icon.frame(height: even ? 22 : nil)
             configuration.title.font(.meta(10.5, .semibold)).lineLimit(1).fixedSize()
         }
     }

@@ -17,7 +17,9 @@ import XCTest
     override func setUp() async throws {
         continueAfterFailure = false
         let server = ProcessInfo.processInfo.environment["MUNIM_SERVER"] ?? "http://localhost:8001"
-        app.launchArguments = ["-munim.server", server, "-munim.still"]
+        // An iPad's part turns the screen, and with nothing allowed to move iOS leaves part of a
+        // turned screen undrawn.
+        app.launchArguments = ["-munim.server", server] + (UIDevice.current.userInterfaceIdiom == .pad ? [] : ["-munim.still"])
         app.launch()
     }
 
@@ -888,6 +890,123 @@ import XCTest
         app.swipeUp()
         app.buttons["Sign out"].tap()
         XCTAssert(app.secureTextFields["Passphrase"].waitForExistence(timeout: 10))
+    }
+
+    /// The iPad's own shell: the sidebar, a list with the item beside it, and both ways up. Run
+    /// on an iPad simulator (`MUNIM_SIMULATOR`); on an iPhone there is nothing of it to try.
+    func testPad() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "an iPad's part")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        if !signedIn() { shot("pad-00-sign-in") }
+        open()
+        XCTAssertFalse(app.tabBars.firstMatch.exists)
+        XCTAssert(app.staticTexts["This morning's digest"].waitForExistence(timeout: 10))
+        shot("pad-01-today")
+
+        // The Stream, and an item beside it: the list stays, with its other rows to press.
+        side("Stream").tap()
+        XCTAssert(app.staticTexts["Choose something to read."].waitForExistence(timeout: 5))
+        XCTAssert(row("A year of running").waitForExistence(timeout: 10))
+        row("A year of running").tap()
+        XCTAssert(app.buttons["Fill the window"].waitForExistence(timeout: 10))
+        XCTAssert(row("What finally got you").isHittable)
+        XCTAssertFalse(app.buttons["Back"].exists)
+        shot("pad-02-stream")
+        app.buttons["Next"].tap()
+        XCTAssert(app.buttons["Previous"].isEnabled)
+        app.buttons["Previous"].tap()
+
+        // Filling the window, and the lists again.
+        app.buttons["Fill the window"].tap()
+        XCTAssertFalse(side("Stream").exists)
+        shot("pad-03-filled")
+        app.buttons["Text"].tap()
+        XCTAssert(app.buttons["Serif"].waitForExistence(timeout: 5))
+        shot("pad-04-text")
+        app.buttons["Done"].tap()
+        app.buttons["Show the lists again"].tap()
+        XCTAssert(side("Stream").waitForExistence(timeout: 5))
+
+        // What is asked about an item opens over it, and leads back to it.
+        app.buttons["Ask about this"].tap()
+        XCTAssert(app.buttons["send-question"].waitForExistence(timeout: 5))
+        shot("pad-05-ask-about")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssert(app.buttons["Fill the window"].waitForExistence(timeout: 5))
+
+        // A model's reason for a mark, over the text it is about.
+        row("Postgres 19").tap()
+        let claim = words("Postgres has always been slow")
+        XCTAssert(claim.waitForExistence(timeout: 10))
+        claim.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.25)).tap()
+        XCTAssert(app.staticTexts["A sweeping claim with no example."].waitForExistence(timeout: 5))
+        shot("pad-05b-reason")
+        app.buttons["Hide marks"].tap()
+        row("A year of running").tap()
+        XCTAssert(words("Twelve months ago").waitForExistence(timeout: 10))
+
+        // Upright: the open item keeps the window, Back leads to its list, and the sidebar is on a button.
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssert(app.buttons["Back"].waitForExistence(timeout: 5))
+        XCTAssertFalse(side("Stream").exists)
+        shot("pad-06-upright-item")
+        app.buttons["Back"].tap()
+        XCTAssert(app.buttons["Menu"].waitForExistence(timeout: 5))
+        shot("pad-07-upright-list")
+        app.buttons["Menu"].tap()
+        XCTAssert(side("Read later").waitForExistence(timeout: 5))
+        shot("pad-08-upright-menu")
+        side("Today").tap()
+        XCTAssert(app.staticTexts["This morning's digest"].waitForExistence(timeout: 10))
+        XCTAssertFalse(side("Read later").exists)
+        shot("pad-09-upright-today")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssert(side("Stream").waitForExistence(timeout: 5))
+
+        // Searching from the sidebar, and back to where the owner was once it is cleared.
+        app.textFields["Search"].tap()
+        app.textFields["Search"].typeText("optional")
+        XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
+        shot("pad-10-search")
+        app.buttons["Clear"].tap()
+        XCTAssert(app.staticTexts["This morning's digest"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.keyboards.firstMatch.exists && app.keyboards.firstMatch.isHittable)
+
+        // An item opened from a screen that is not a list has the room, and a Back.
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "How to do great work", "min left")).firstMatch.tap()
+        XCTAssert(app.buttons["Back"].waitForExistence(timeout: 10))
+        shot("pad-11-from-today")
+        app.buttons["Back"].tap()
+
+        for (n, name) in ["Read later", "Saved", "Highlights", "Digest", "Watches", "Ask", "Settings"].enumerated() {
+            side(name).tap()
+            XCTAssert(app.staticTexts[name].waitForExistence(timeout: 5))
+            sleep(1)
+            shot("pad-\(12 + n)-\(name.lowercased().replacingOccurrences(of: " ", with: "-"))")
+        }
+        // Settings lists its pages beside the one that is open.
+        app.buttons["Signed in on"].tap()
+        XCTAssert(app.staticTexts["Munim app on iPad"].waitForExistence(timeout: 10))
+        app.buttons["Appearance"].tap()
+        shot("pad-18b-appearance")
+        app.buttons["Light"].tap()
+        // It stays as it was left, by a run before this one too.
+        if !side("RSS feeds").exists { side("Sources").tap() }
+        side("RSS feeds").tap()
+        XCTAssert(app.staticTexts["RSS feeds"].waitForExistence(timeout: 5))
+        shot("pad-19-feeds")
+        side("Stream").tap()
+        row("What finally got you").tap()
+        XCTAssert(app.buttons["Fold reply by tin_orchard"].waitForExistence(timeout: 10))
+        shot("pad-20-light")
+        side("Settings").tap()
+        app.buttons["Appearance"].tap()
+        app.buttons["Dark"].tap()
+    }
+
+    /// A row of the iPad's sidebar, which may end in a count.
+    private func side(_ name: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label MATCHES %@", "\(name)(, [0-9]+)?")).firstMatch
     }
 
     /// A Munim nobody has set up: the first person to open it chooses its passphrase. It needs a

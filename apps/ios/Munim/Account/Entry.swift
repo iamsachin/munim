@@ -3,6 +3,7 @@ import SwiftUI
 /// The frame every screen before the reader shares: the wordmark, a question, and what answers it.
 private struct EntryPage<Content: View>: View {
     @Environment(\.theme) private var theme
+    @Environment(\.horizontalSizeClass) private var room
     let title: String
     let lead: String
     @ViewBuilder var content: Content
@@ -17,9 +18,11 @@ private struct EntryPage<Content: View>: View {
                 }
                 content
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            // A column of its own, or an iPad draws the field and its button from edge to edge.
+            .frame(maxWidth: 400, alignment: .leading)
+            .frame(maxWidth: .infinity)
             .padding(.horizontal, 24)
-            .padding(.top, 56)
+            .padding(.top, room == .regular ? 120 : 56)
         }
         .scrollBounceBehavior(.basedOnSize)
         .background(theme.bg)
