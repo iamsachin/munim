@@ -76,8 +76,10 @@ extension View {
     func readerPlaces(_ path: Binding<NavigationPath>, open: ((Opened) -> Void)? = nil) -> some View {
         navigationDestination(for: Place.self) { place in
             PlaceScreen(place: place, open: open ?? { path.wrappedValue.append($0) }, go: { path.wrappedValue.append($0) })
+                .modifier(KeyboardRoom())
         }
-        .navigationDestination(for: Opened.self) { ItemPager(opened: $0) }
+        .navigationDestination(for: Opened.self) { ItemPager(opened: $0).modifier(KeyboardRoom()) }
+        .modifier(KeyboardRoom())
     }
 }
 

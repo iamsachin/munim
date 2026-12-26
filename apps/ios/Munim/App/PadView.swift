@@ -15,6 +15,8 @@ struct Pad {
     /// is when it needs a Back.
     var leave: (() -> Void)?
     var covers = false
+    /// Whether a keyboard is up, for which a page makes room (`KeyboardRoom`).
+    var keyboard = false
     /// Goes to a screen of the sidebar's, in place of the one shown.
     var go: (Place) -> Void = { _ in }
 }
@@ -57,16 +59,6 @@ struct PadView: View {
     /// Where the owner was when they began to search.
     @State private var before = PadScreen.today
 
-    /// Has SwiftUI measure the window anew: turned while a keyboard is up, it goes on with the
-    /// room it had before, though iOS says otherwise (measured 2026-12-27).
-    private func measure() {
-        for scene in UIApplication.shared.connectedScenes {
-            guard let root = (scene as? UIWindowScene)?.keyWindow?.rootViewController else { continue }
-            root.additionalSafeAreaInsets.bottom = 1
-            Task { root.additionalSafeAreaInsets.bottom = 0 }
-        }
-    }
-
     var body: some View {
         GeometryReader { window in
             // On its side an iPad is at least 1133 pt wide, and upright at most 1032.
@@ -94,7 +86,6 @@ struct PadView: View {
         .ignoresSafeArea(.keyboard, edges: keyboard ? [] : .bottom)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboard = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboard = false }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in measure() }
         .background(theme.bg)
         .onChange(of: screen) { old, new in
             if new == .search { before = old } else { typed = "" }
@@ -120,6 +111,7 @@ struct PadView: View {
             menu: wide ? (fills ? { filled = false } : nil) : { move { menu = true } },
             filled: fills,
             fill: wide ? { filled.toggle() } : nil,
+            keyboard: keyboard,
             go: { screen = .at($0) }
         )
     }
@@ -375,6 +367,17 @@ struct PlaceLink<Label: View>: View {
         } else {
             NavigationLink(value: place) { label }
         }
+    }
+}
+
+/// Room for a keyboard only while there is one. SwiftUI goes on keeping the place of one that is
+/// gone, though iOS tells every view the right room, and each stack's pages have to be told
+/// themselves: what is said around the stack does not reach into it (measured 2026-12-27).
+struct KeyboardRoom: ViewModifier {
+    @Environment(\.pad) private var pad
+
+    func body(content: Content) -> some View {
+        content.ignoresSafeArea(.keyboard, edges: pad == nil || pad?.keyboard == true ? [] : .bottom)
     }
 }
 
