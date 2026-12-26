@@ -19,7 +19,7 @@ struct SettingsView: View {
     /// The pages of Settings, which an iPad lists beside the one that is open.
     private enum Page: String, CaseIterable {
         case connections = "Connections", ai = "AI", activity = "Activity", muted = "Muted", notifications = "Notifications"
-        case security = "Security and data", offline = "Offline reading", appearance = "Appearance", devices = "Signed in on"
+        case security = "Security and data", pencil = "Pencil and notes", offline = "Offline reading", appearance = "Appearance", devices = "Signed in on"
     }
 
     var body: some View {
@@ -84,6 +84,7 @@ struct SettingsView: View {
         case .notifications: NotificationsView()
         case .security: SecurityView()
         case .offline: OfflineView()
+        case .pencil: styled(List { pencil }).readable().navigationTitle(page.rawValue).navigationBarTitleDisplayMode(.inline)
         case .appearance: styled(List { appearance }).readable().navigationTitle(page.rawValue).navigationBarTitleDisplayMode(.inline)
         case .devices: styled(List { signedIn }).readable().navigationTitle(page.rawValue).navigationBarTitleDisplayMode(.inline)
         }
@@ -154,6 +155,38 @@ struct SettingsView: View {
             SectionLabel("Appearance")
         } footer: {
             Text("Kept on this \(thisDevice) only. Text follows the size you set in iOS.")
+        }
+        .listRowBackground(theme.panel)
+        .listRowSeparatorTint(Theme.rule)
+    }
+
+    /// How the Pencil works, and how what it made looks (an iPad's alone).
+    @ViewBuilder private var pencil: some View {
+        @Bindable var look = look
+        Group {
+            Section {
+                Picker("Your marks", selection: $look.pencil.drawn) {
+                    Text("As I drew them").tag(true)
+                    Text("Tidied").tag(false)
+                }
+                .pickerStyle(.segmented)
+            } header: { SectionLabel("Your marks") } footer: { Text("How a circle or a line looks once you lift the Pencil.") }
+            Section {
+                Picker("Handwritten notes", selection: $look.pencil.writing) {
+                    Text("Show my writing").tag(true)
+                    Text("Show the words").tag(false)
+                }
+                .pickerStyle(.segmented)
+            } header: { SectionLabel("Handwritten notes") } footer: { Text("Your writing is always read into words, so that search finds it.") }
+            Section {
+                Text("Kept as words. The recording is not kept.")
+            } header: { SectionLabel("Spoken notes") }
+            Section {
+                Toggle("Draw with a finger", isOn: $look.pencil.finger).tint(theme.accent)
+            } footer: { Text("Off: a finger scrolls and only the Pencil marks. On: one finger draws and two scroll.") }
+            Section {
+                Text("Double-tap goes between the pen and the eraser. Squeeze shows the tools at the tip. Both follow what you chose in the iPad's own settings.")
+            } header: { SectionLabel("Double-tap and squeeze") }
         }
         .listRowBackground(theme.panel)
         .listRowSeparatorTint(Theme.rule)

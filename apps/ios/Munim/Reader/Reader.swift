@@ -368,28 +368,38 @@ import UIKit
         await call { api in
             let place = Api.HighlightIn(reply: reply, unit: unit, start: start, end: end, quote: quote)
             let made = try await api.readerApiAddHighlight(path: .init(itemId: id), body: .json(place)).created.body.json
-            self.changes += 1
-            self.items[id]?.highlights.append(.init(id: made.id, reply: made.reply, unit: made.unit, start: made.start, end: made.end, quote: made.quote))
-            self.highlights?.insert(made, at: 0)
+            self.took(made)
         }
         await loadCounts()
+    }
+
+    /// A highlight as the server now has it, put wherever it is held.
+    func took(_ now: Api.HighlightOut) {
+        changes += 1
+        if let at = highlights?.firstIndex(where: { $0.id == now.id }) { highlights?[at] = now } else { highlights?.insert(now, at: 0) }
+        guard let item = now.itemId else { return }
+        if let at = items[item]?.highlights.firstIndex(where: { $0.id == now.id }) { items[item]?.highlights[at] = now.place } else { items[item]?.highlights.append(now.place) }
+        if let whole = items[item], store.items.contains(item) { store.keep(whole) }
+    }
+
+    func dropped(highlight id: Int) {
+        changes += 1
+        highlights?.removeAll { $0.id == id }
+        todaysHighlights?.removeAll { $0.id == id }
+        for item in items.keys { items[item]?.highlights.removeAll { $0.id == id } }
     }
 
     /// Writes, changes or (with nothing) clears a highlight's note.
     func note(_ id: Int, _ note: String) async {
         await call { api in
-            let now = try await api.readerApiChangeHighlight(path: .init(highlightId: id), body: .json(.init(note: note))).ok.body.json
-            if let at = self.highlights?.firstIndex(where: { $0.id == id }) { self.highlights?[at] = now }
+            self.took(try await api.readerApiChangeHighlight(path: .init(highlightId: id), body: .json(.init(note: note))).ok.body.json)
         }
     }
 
     func removeHighlight(_ id: Int) async {
         await call { api in
             _ = try await api.readerApiRemoveHighlight(path: .init(highlightId: id)).noContent
-            self.highlights?.removeAll { $0.id == id }
-            self.todaysHighlights?.removeAll { $0.id == id }
-            self.changes += 1
-            for item in self.items.keys { self.items[item]?.highlights.removeAll { $0.id == id } }
+            self.dropped(highlight: id)
         }
         await loadCounts()
     }

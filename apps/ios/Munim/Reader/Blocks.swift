@@ -177,6 +177,9 @@ struct Blocks: View {
     var marks: [Marks] = []
     var actions: TextActions?
     @State private var zoomed: Zoomed?
+    @Environment(\.paper) private var paper
+    @Environment(\.markedOn) private var on
+    @Environment(\.drawings) private var drawings
 
     var body: some View {
         // The number of each block's first unit: a highlight is stored by its unit's number.
@@ -265,13 +268,41 @@ struct Blocks: View {
                 }
             }
         case .image(let src, let alt):
-            // A tap opens the picture large, to look at closely.
-            Button {
-                if let url = address(src) { zoomed = Zoomed(url: url) }
-            } label: {
+            // A tap opens the picture large, to look at closely. What was drawn on it lies over it.
+            let n = reply == nil ? Int(src.split(separator: "/").last ?? "") : nil
+            let own = drawings.filter { $0.unit == n }
+            let zoom = { if let url = address(src) { zoomed = Zoomed(url: url) } }
+            if let paper, let on, let n {
                 picture(src, alt: alt)
+                    .overlay { Drawing(strokes: own.flatMap { $0.strokes ?? [] }) }
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Paper.space)) } action: { paper.placed(picture: Spot(on: on, unit: n), at: $0) }
+                    .contentShape(.rect)
+                    // A tap on a line of a drawing is for its note.
+                    .onTapGesture(coordinateSpace: .named(Paper.space)) { place in
+                        if let id = paper.drawing(at: place) { paper.open(id) } else if paper.active != nil { paper.open(nil) } else { zoom() }
+                    }
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction(.default, zoom)
+                    .id(UnitPlace(picture: n))
+            } else {
+                Button(action: zoom) { picture(src, alt: alt).overlay { Drawing(strokes: own.flatMap { $0.strokes ?? [] }) } }
+                    .buttonStyle(.plain)
+                    .overlay(alignment: .topTrailing) {
+                        HStack(spacing: 0) {
+                            ForEach(own) { drawing in
+                                Button("Open the drawing's note", systemImage: drawing.noted ? drawing.made.picture : "scribble") { actions?.open(drawing.id) }
+                                    .labelStyle(.iconOnly)
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(theme.accent)
+                                    .frame(width: 32, height: 32)
+                                    .background(theme.bg.opacity(0.9), in: .rect(cornerRadius: 6))
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(.rect)
+                            }
+                        }
+                    }
+                    .id(UnitPlace(picture: n ?? 0))
             }
-            .buttonStyle(.plain)
         case .video(let src, let alt, let video):
             // Only the still is shown, which came through the owner's Munim, until Play is
             // pressed: that is the owner's own choice to load the source's player.
@@ -378,6 +409,12 @@ struct Described<Content: View>: View {
 struct UnitPlace: Hashable {
     var reply: Int?
     var unit: Int
+}
+
+extension UnitPlace {
+    /// A picture's place, by its number among the item's pictures: below the units, whose
+    /// numbers begin at nought.
+    init(picture: Int) { self.init(reply: nil, unit: -1 - picture) }
 }
 
 private struct Zoomed: Identifiable {

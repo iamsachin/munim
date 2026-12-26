@@ -246,6 +246,8 @@ struct ItemView: View {
     /// is being shown.
     @State private var marked = true
     @State private var why: Int?
+    /// What the Pencil draws on, on an iPad.
+    @State private var paper = Paper()
 
     private var id: Int { opened.id }
 
@@ -429,16 +431,29 @@ struct ItemView: View {
         }
     }
 
+    /// The text's width is the owner's: on a phone, the margin at either side of it; on an iPad,
+    /// a column's own, with a margin beside it for notes.
+    @ViewBuilder private func paged(_ text: some View) -> some View {
+        if pad == nil {
+            text.padding(.horizontal, 20 + look.text.width.margin).padding(.vertical, 16)
+        } else {
+            PencilPage(paper: paper, column: look.text.width.column) { text }
+        }
+    }
+
     private func page(_ item: Api.ItemDetail) -> some View {
         let links = Dictionary(item.links.map { ($0.href, $0) }, uniquingKeysWith: { first, _ in first })
         // What to mark in the item's own text, then in each reply.
-        let marks = marksFor(parts: [item.blocks.map(\.block)] + item.comments.map { $0.blocks.map(\.block) }, highlights: item.highlights, found: item.found, cited: opened.quote.isEmpty ? nil : (opened.reply, opened.quote))
+        // On an iPad they are the page's own, which has those not yet sent as well.
+        let places = pad == nil ? item.highlights : paper.drawn.map(\.place)
+        let marks = marksFor(parts: [item.blocks.map(\.block)] + item.comments.map { $0.blocks.map(\.block) }, highlights: places, found: item.found, cited: opened.quote.isEmpty ? nil : (opened.reply, opened.quote))
             .with(marked ? reader.worths[.item(id)] : nil, chosen: why)
         let actions = TextActions(
-            highlight: { reply, unit, start, end, quote in
+            highlight: { [pad, paper] reply, unit, start, end, quote in
+                if pad != nil { return _ = paper.add(.highlight, on: Spot(on: .item(id), reply: reply, unit: unit), range: start..<end, quote: quote) }
                 Task { await reader.highlight(item: id, reply: reply, unit: unit, start: start, end: end, quote: quote) }
             },
-            open: { editing = Editing(id: $0) },
+            open: { [pad, paper] in if pad == nil { editing = Editing(id: $0) } else { paper.open($0) } },
             why: { why = $0 },
             jump: { [jumper] unit in jumper.to?(UnitPlace(reply: nil, unit: unit)) },
             heading: { [jumper] unit, top in jumper.headings[unit] = top }
@@ -456,7 +471,7 @@ struct ItemView: View {
         let kept = tracked(minutes: item.minutes, video: video)
         return ScrollViewReader { scroll in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
+                paged(LazyVStack(alignment: .leading, spacing: 12) {
                     Text(item.title)
                         .font(.sans(22, .semibold, relativeTo: .title2))
                         .accessibilityAddTraits(.isHeader)
@@ -533,15 +548,13 @@ struct ItemView: View {
                         }
                     }
                 }
-                // The text's width is the owner's: on a phone, the margin at either side of it; on an
-                // iPad, a column's own.
-                .padding(.horizontal, pad == nil ? 20 + look.text.width.margin : 24)
-                .padding(.vertical, pad == nil ? 16 : 24)
-                .frame(maxWidth: pad == nil ? .infinity : look.text.width.column + 48)
-                .frame(maxWidth: .infinity)
                 // An item's own text and its replies are set as the owner chose; nothing else is.
                 .environment(\.textLook, look.text)
+                .environment(\.markedOn, .item(id))
+                .environment(\.drawings, places.filter { $0.mark == .picture }))
             }
+            .pencilTools(pad == nil ? nil : paper, column: look.text.width.column)
+            .onChange(of: item.highlights, initial: true) { paper.take(item.highlights, on: .item(id)) }
             .scrollPosition($position)
             .contentMargins(.bottom, why == nil ? 0 : ReasonSheet.height, for: .scrollContent)
             .onScrollGeometryChange(for: [CGFloat].self) { scrolled in
@@ -582,8 +595,9 @@ struct ItemView: View {
             }
             .task(id: item.id) {
                 // Once: brought to the highlight it was opened at, or to what the search found.
-                if !shownFocus, opened.highlight != nil || !opened.search.isEmpty || !opened.quote.isEmpty, let place = focus(in: marks, highlight: opened.highlight) {
+                if !shownFocus, opened.highlight != nil || !opened.search.isEmpty || !opened.quote.isEmpty, let place = focus(in: marks, highlight: opened.highlight) ?? item.highlights.first(where: { $0.id == opened.highlight }).map({ UnitPlace(picture: $0.unit) }) {
                     shownFocus = true
+                    if pad != nil, let highlight = opened.highlight { paper.open(paper.number(of: highlight)) }
                     // A reply far down is not drawn yet: the list is brought to it first, then to the words.
                     if let reply = place.reply { scroll.scrollTo(reply, anchor: .top) }
                     try? await Task.sleep(for: .milliseconds(150))

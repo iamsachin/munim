@@ -29,6 +29,10 @@
 	</dict>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Unlocks Munim without typing your passphrase.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Writes down the notes you speak. The recording is not kept.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Writes down the notes you speak. The recording is not kept.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>IBMPlexSans-Regular.ttf</string>

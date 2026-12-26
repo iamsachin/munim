@@ -3,8 +3,63 @@ import SwiftUI
 /// Whether a highlight has every word typed: in its words, its note, its tags, or what it is
 /// from. The web's rule (`hasWords` in `reader/units.ts`), with its cases.
 func hasWords(_ highlight: Api.HighlightOut, _ typed: String) -> Bool {
-    let all = ([highlight.quote, highlight.note, highlight.title, highlight.origin] + highlight.tags).joined(separator: "\n").lowercased()
+    let all = ([highlight.quote, highlight.note ?? "", highlight.title, highlight.origin] + highlight.tags).joined(separator: "\n").lowercased()
     return typed.lowercased().split(whereSeparator: \.isWhitespace).allSatisfy { all.contains($0) }
+}
+
+/// Which highlights are listed. The web's `KINDS`.
+enum Noted: String, CaseIterable {
+    case all = "All", noted = "With a note", written = "Handwritten", spoken = "Spoken"
+
+    func has(_ highlight: Api.HighlightOut) -> Bool {
+        let place = highlight.place
+        return switch self {
+        case .all: true
+        case .noted: place.noted
+        case .written: place.ink != nil
+        case .spoken: place.noted && place.made == .spoken
+        }
+    }
+}
+
+/// The marked words as they are marked: filled, underlined, ringed or barred at the side. A
+/// drawing is shown on its picture, and a note by itself needs no words.
+struct QuoteMarked: View {
+    @Environment(\.theme) private var theme
+    @Environment(Session.self) private var session
+    let place: Api.HighlightPlace
+    var picture: String?
+    var size: CGFloat = 16
+
+    var body: some View {
+        let words = Text(place.quote).font(.sans(size)).foregroundStyle(theme.ink)
+        switch place.mark {
+        case .highlight:
+            words.padding(.horizontal, 3).background(theme.mark, in: .rect(cornerRadius: 2)).multilineTextAlignment(.leading)
+        case .underline: words.underline(color: theme.accent).multilineTextAlignment(.leading)
+        case .circle:
+            words.padding(.horizontal, 10).padding(.vertical, 3).multilineTextAlignment(.leading)
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(theme.accent, lineWidth: 2))
+        case .bar:
+            words.multilineTextAlignment(.leading).padding(.leading, 11)
+                .overlay(alignment: .leading) { Rectangle().fill(theme.accent).frame(width: 3) }
+        case .picture:
+            if let picture, let server = session.server {
+                AsyncImage(url: URL(string: picture, relativeTo: server)) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFit().overlay { Drawing(strokes: place.strokes ?? []) }
+                    } else {
+                        Rectangle().fill(theme.card).frame(height: 140)
+                            .overlay { if phase.error != nil { Text("Picture not available").font(.meta(12)).foregroundStyle(theme.mute) } }
+                    }
+                }
+                .frame(maxWidth: 420, maxHeight: 280, alignment: .leading)
+                .clipShape(.rect(cornerRadius: 6))
+                .accessibilityLabel("Your drawing on a picture")
+            }
+        case .note: EmptyView()
+        }
+    }
 }
 
 /// A file to hand to iOS's share sheet, once it has been made.
@@ -32,6 +87,7 @@ struct HighlightsView: View {
     /// The highlight whose tags are being changed.
     @State private var tagging: Api.HighlightOut?
     @State private var typed = ""
+    @State private var kind = Noted.all
     @State private var sharing: Shared?
     @State private var preparing = false
 
@@ -61,8 +117,8 @@ struct HighlightsView: View {
                 if highlights.isEmpty {
                     none.listRowSeparator(.hidden).listRowBackground(theme.bg)
                 } else {
-                    let shown = highlights.filter { hasWords($0, typed) }
-                    search
+                    let shown = highlights.filter { kind.has($0) && hasWords($0, typed) }
+                    VStack(alignment: .leading, spacing: 8) { search; kinds }
                         .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                         .listRowSeparator(.hidden)
                         .listRowBackground(theme.bg)
@@ -94,8 +150,8 @@ struct HighlightsView: View {
                     if highlights.isEmpty {
                         none
                     } else {
-                        let shown = highlights.filter { hasWords($0, typed) }
-                        search.frame(maxWidth: 420)
+                        let shown = highlights.filter { kind.has($0) && hasWords($0, typed) }
+                        HStack(spacing: 12) { search.frame(maxWidth: 420); kinds }
                         HStack(alignment: .top, spacing: 16) {
                             ForEach(0..<2, id: \.self) { column in
                                 LazyVStack(spacing: 16) {
@@ -116,7 +172,7 @@ struct HighlightsView: View {
     }
 
     private var none: some View {
-        Text("Nothing highlighted yet. Select some words in an item and choose Highlight.")
+        Text(pad == nil ? "Nothing highlighted yet. Select some words in an item and choose Highlight." : "Nothing here yet. Circle, underline or highlight something you read.")
             .font(.sans(15))
             .foregroundStyle(theme.mute)
             .frame(maxWidth: .infinity, minHeight: 120)
@@ -124,7 +180,7 @@ struct HighlightsView: View {
 
     @ViewBuilder private func share(_ shown: [Api.HighlightOut], of all: Int) -> some View {
         if shown.isEmpty {
-            Text("No highlight has those words.").font(.sans(15)).foregroundStyle(theme.mute)
+            Text(typed.isEmpty ? "No highlight is of that kind." : "No highlight has those words.").font(.sans(15)).foregroundStyle(theme.mute)
         } else {
             Button(preparing ? "Preparing the file…" : "Share \(shown.count == all ? "all" : "\(shown.count)") as Markdown") {
                 preparing = true
@@ -138,6 +194,15 @@ struct HighlightsView: View {
             .foregroundStyle(theme.accent)
             .frame(minHeight: 44)
         }
+    }
+
+    private var kinds: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(Noted.allCases, id: \.self) { each in Chip(title: each.rawValue, on: kind == each) { kind = each } }
+            }
+        }
+        .scrollIndicators(.hidden)
     }
 
     private var search: some View {
@@ -160,18 +225,13 @@ struct HighlightsView: View {
                 open(Opened(id: item, highlight: highlight.id))
             } else if let ask = highlight.askId, let first = conversations(reader.asks ?? []).first(where: { $0.contains { $0.id == ask } })?.first {
                 go(.conversation(first: first.id))
+            } else if let kind = highlight.digestKind, let day = highlight.digestDay {
+                go(.digestOf(kind: kind.rawValue, day: day))
             }
         } label: {
             VStack(alignment: .leading, spacing: 8) {
-                Text(highlight.quote)
-                    .font(.sans(16))
-                    .foregroundStyle(theme.ink)
-                    .padding(.horizontal, 3)
-                    .background(theme.mark, in: .rect(cornerRadius: 2))
-                    .multilineTextAlignment(.leading)
-                if !highlight.note.isEmpty {
-                    Text(highlight.note).font(.sans(14.5, relativeTo: .subheadline)).foregroundStyle(theme.mute).multilineTextAlignment(.leading)
-                }
+                QuoteMarked(place: highlight.place, picture: highlight.picture)
+                if highlight.place.noted { NoteSaid(place: highlight.place) }
                 HStack(spacing: 8) {
                     if let source = highlight.source {
                         SourceTag(source: source.rawValue, icon: highlight.icon, size: 14)
@@ -214,12 +274,17 @@ struct NoteSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text(highlight?.quote ?? " ")
-                        .font(.sans(16))
-                        .padding(.horizontal, 3)
-                        .background(theme.mark, in: .rect(cornerRadius: 2))
+                    if let highlight { QuoteMarked(place: highlight.place, picture: highlight.picture) }
+                    if let ink = highlight?.ink {
+                        InkPicture(ink: ink, words: highlight?.note ?? "")
+                            .padding(12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(theme.card, in: .rect(cornerRadius: 8))
+                    }
                     SectionLabel("Note")
-                    Text("What you want to remember about it").font(.sans(13.5, relativeTo: .footnote)).foregroundStyle(theme.mute)
+                    // What was written or said is read into words, which can be put right here.
+                    Text(highlight?.ink != nil ? "Read from your handwriting. Changing the words leaves the ink as it is."
+                        : highlight?.how == .spoken ? "Written down from your voice." : "What you want to remember about it").font(.sans(13.5, relativeTo: .footnote)).foregroundStyle(theme.mute)
                     TextField("", text: $note, axis: .vertical)
                         .accessibilityLabel("Note")
                         .lineLimit(3...8)

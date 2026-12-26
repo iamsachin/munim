@@ -31,8 +31,62 @@ struct ItemList<Header: View>: View {
     /// How many have been asked for, and the list as it was before more were.
     @State private var limit = Reader.page
     @State private var before: Reader.Query?
+    /// The rows circled with the Pencil, the ring while it is drawn, and where each row's title is.
+    @State private var circled: Set<Int> = []
+    @State private var ring: [CGPoint] = []
+    @State private var titles = Titles()
+    @Environment(Look.self) private var look
+    private final class Titles { var at: [Int: CGFloat] = [:] }
 
     var body: some View {
+        if pad == nil {
+            list
+        } else {
+            list
+                .coordinateSpace(.named("munim.rows"))
+                .gesture(PencilStroke(finger: look.pencil.finger, moved: { ring = $0 }, ended: pick))
+                .overlay(alignment: .topLeading) {
+                    Path(Shapes.path(ring)).stroke(theme.accent, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round)).allowsHitTesting(false)
+                }
+                .safeAreaInset(edge: .bottom) { if !circled.isEmpty { picked } }
+        }
+    }
+
+    /// Circling rows picks them, whichever tool is chosen.
+    private func pick(_ points: [CGPoint]?) {
+        ring = []
+        guard let points else { return }
+        guard Shapes.closed(points) else { return reader.say("Circle rows to pick them.") }
+        let box = Shapes.bounds(points)
+        let shown = Set(reader.lists[asked]?.map(\.id) ?? [])
+        circled = Set(titles.at.filter { shown.contains($0.key) && $0.value > box.minY && $0.value < box.maxY }.keys)
+    }
+
+    /// What can be done with the rows circled.
+    private var picked: some View {
+        let ids = Array(circled)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("\(ids.count) picked").font(.sans(15, .semibold))
+                Spacer()
+                tool("Done") { circled = [] }
+            }
+            HStack(spacing: 8) {
+                tool("Read later") { for id in ids { Task { await reader.change(id, later: true) } }; circled = [] }
+                tool("Save") { for id in ids { Task { await reader.change(id, saved: true) } }; circled = [] }
+                tool("Mark as read") { Task { await reader.markRead(ids: ids) }; circled = [] }
+            }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(theme.ink)
+        .padding(12)
+        .background(theme.card, in: .rect(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(theme.dim))
+        .padding(.horizontal, 8)
+        .padding(.bottom, 8)
+    }
+
+    private var list: some View {
         List {
             header
                 .listRowSeparator(.hidden)
@@ -184,13 +238,15 @@ struct ItemList<Header: View>: View {
             // A list of newsletters alone has no envelope on every row (owner's request,
             // 2026-12-09): it said nothing the screen's name had not.
             ItemRow(item: item, ticked: selected.map { $0.contains(item.id) }, icon: query.source != "NL")
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("munim.rows")).midY } action: { titles.at[item.id] = $0 }
+                .onDisappear { titles.at[item.id] = nil }
         }
         // Room at the left for the dot of an unread row, 8 pt clear of the icon.
         .listRowInsets(EdgeInsets(top: theme.rowPadding, leading: 22, bottom: theme.rowPadding, trailing: 16))
         // The rule under a row is drawn here: the list's own keeps the colour of the theme it was
         // first drawn in when the owner switches between dark and light.
         .listRowSeparator(.hidden)
-        .listRowBackground(ground(ruled: ruled, here: pad?.shown == item.id))
+        .listRowBackground(ground(ruled: ruled, here: pad?.shown == item.id, circled: circled.contains(item.id)))
         .accessibilityAddTraits(pad?.shown == item.id ? .isSelected : [])
         .swipeActions(edge: .trailing) {
             save(item).tint(theme.accent)
@@ -209,8 +265,9 @@ struct ItemList<Header: View>: View {
     }
 
     /// `here` is the row whose item is open beside the list.
-    private func ground(ruled: Bool, here: Bool = false) -> some View {
+    private func ground(ruled: Bool, here: Bool = false, circled: Bool = false) -> some View {
         (here ? theme.card : theme.bg)
+            .overlay { if circled { theme.mark } }
             .overlay(alignment: .leading) { Rectangle().fill(here ? theme.accent : .clear).frame(width: 3) }
             .overlay(alignment: .bottom) { Rectangle().fill(ruled ? theme.line : .clear).frame(height: 1).padding(.horizontal, 16) }
     }

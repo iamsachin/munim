@@ -41,6 +41,24 @@ struct Composed {
             return piece.exact ? NSRange(location: piece.drawn.location + low - piece.source.location, length: high - low) : piece.drawn
         }
     }
+
+    /// Puts something that is no part of the unit's text after some of its characters. The
+    /// pieces go round it, so that places in the text are still found.
+    mutating func insert(_ extra: NSAttributedString, after end: Int) {
+        guard let n = pieces.firstIndex(where: { $0.source.length > 0 && end > $0.source.location && end <= NSMaxRange($0.source) }) else { return }
+        let piece = pieces[n]
+        let before = piece.exact ? end - piece.source.location : piece.drawn.length
+        let at = piece.drawn.location + before
+        text.insert(extra, at: at)
+        for later in pieces.indices where later > n { pieces[later].drawn.location += extra.length }
+        pieces[n].drawn.length = before
+        if piece.exact { pieces[n].source.length = before }
+        var added = [Piece(drawn: NSRange(location: at, length: extra.length), source: NSRange(location: end, length: 0), exact: false)]
+        if before < piece.drawn.length {
+            added.append(Piece(drawn: NSRange(location: at + extra.length, length: piece.drawn.length - before), source: NSRange(location: end, length: NSMaxRange(piece.source) - end), exact: true))
+        }
+        pieces.insert(contentsOf: added, at: n + 1)
+    }
 }
 
 /// IBM Plex at a size that follows the text size set in iOS.
@@ -78,7 +96,8 @@ private let cites = try! NSRegularExpression(pattern: #"\[(\d+)\]"#)
     icons: [String: UIImage] = [:],
     marks: Marks = Marks(),
     look: TextLook = TextLook(),
-    cited: Bool = false
+    cited: Bool = false,
+    signs: Bool = false
 ) -> Composed {
     var composed = Composed()
     let ink = UIColor(quiet ? theme.mute : theme.ink)
@@ -100,7 +119,7 @@ private let cites = try! NSRegularExpression(pattern: #"\[(\d+)\]"#)
         let link = span.href.flatMap(URL.init(string:)).flatMap { ["http", "https"].contains($0.scheme) ? $0 : nil }
 
         if let link, let href = span.href, let icon = icons[href] {
-            let picture = NSTextAttachment(image: icon)
+            let picture = InLine(icon, name: "\(href) \(theme.light)")
             let side = icon.size.width
             picture.bounds = CGRect(x: 0, y: -side * 0.15, width: side, height: side)
             let drawn = NSMutableAttributedString(attachment: picture)
@@ -160,7 +179,9 @@ private let cites = try! NSRegularExpression(pattern: #"\[(\d+)\]"#)
     // What a model said of passages, under whatever else is marked in them. A link keeps its own
     // look and is still a link.
     for judged in marks.judged {
-        for range in composed.drawn(of: judged.range) {
+        // Two lines under the same words would read as one: the owner's own is the one drawn.
+        let own = [.good, .selling].contains(judged.kind) && marks.marked.contains { ![.bar, .note].contains($0.kind) && $0.range.overlaps(judged.range) }
+        for range in own ? [] : composed.drawn(of: judged.range) {
             composed.text.enumerateAttribute(.link, in: range) { link, part, _ in
                 guard link == nil else { return }
                 var look: [NSAttributedString.Key: Any] = [.why: judged.n]
@@ -186,10 +207,48 @@ private let cites = try! NSRegularExpression(pattern: #"\[(\d+)\]"#)
     for mark in marks.marked {
         for range in composed.drawn(of: mark.range) {
             // The tag makes the highlight something that can be tapped, to add a note or remove it.
-            composed.text.addAttributes([.backgroundColor: UIColor(theme.mark), .textItemTag: "mark:\(mark.id)"], range: range)
+            // The other marks are lines, which the text view draws round the words.
+            if mark.kind == .highlight { composed.text.addAttribute(.backgroundColor, value: UIColor(theme.mark), range: range) }
+            if mark.kind != .note { composed.text.addAttribute(.textItemTag, value: "mark:\(mark.id)", range: range) }
+        }
+    }
+    // Where there is no margin for a note, a small sign after the words says there is one. It
+    // stands in the line, so it covers nothing.
+    if signs {
+        for mark in marks.marked.sorted(by: { $0.range.upperBound > $1.range.upperBound }) {
+            guard let how = mark.how, let picture = UIImage(systemName: how.picture, withConfiguration: UIImage.SymbolConfiguration(pointSize: size * 0.82, weight: .semibold))?.withTintColor(UIColor(theme.accent), renderingMode: .alwaysOriginal) else { continue }
+            let sign = InLine(picture, name: "\(how.name) \(theme.accent)")
+            sign.bounds = CGRect(x: 0, y: -size * 0.12, width: picture.size.width, height: picture.size.height)
+            sign.accessibilityLabel = "\(how.name) note"
+            let drawn = NSMutableAttributedString(string: "\u{2009}\u{2009}")
+            drawn.append(NSAttributedString(attachment: sign))
+            drawn.append(NSAttributedString(string: "\u{2009}"))
+            drawn.addAttributes([.textItemTag: "mark:\(mark.id)", .paragraphStyle: spacing, .font: plex(size, face: look.face)], range: NSRange(location: 0, length: drawn.length))
+            composed.insert(drawn, after: mark.range.upperBound)
         }
     }
     return composed
+}
+
+/// A small picture in a line of text. Two of the same are equal: otherwise a text with one in it
+/// is new each time it is composed, and setting it anew loses what was being selected.
+final class InLine: NSTextAttachment {
+    private let name: String
+
+    init(_ picture: UIImage, name: String) {
+        self.name = name
+        super.init(data: nil, ofType: nil)
+        image = picture
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func isEqual(_ other: Any?) -> Bool {
+        guard let other = other as? InLine else { return false }
+        return name == other.name && bounds == other.bounds
+    }
+
+    override var hash: Int { name.hashValue }
 }
 
 /// What a reader can do in a piece of text: keep a selection as a highlight, and open one.
@@ -248,13 +307,20 @@ struct UnitText: View {
     /// An answer's text, whose numbers in brackets are its sources.
     var cited = false
     @State private var icons: [String: UIImage] = [:]
+    @Environment(Look.self) private var chosen
+    @Environment(\.paper) private var paper
+    @Environment(\.markedOn) private var on
 
     var body: some View {
         // Read so that the text is drawn again when the text size set in iOS changes.
         let _ = typeSize
-        let composed = compose(spans, size: size, theme: theme, quiet: quiet, heading: heading, links: links, icons: icons, marks: marks, look: look, cited: cited)
-        Drawn(composed: composed, own: spans.map(\.text).joined() as NSString, marks: marks, place: place, actions: actions)
+        let composed = compose(spans, size: size, theme: theme, quiet: quiet, heading: heading, links: links, icons: icons, marks: marks, look: look, cited: cited, signs: paper == nil)
+        let spot = paper == nil ? nil : on.flatMap { on in place.map { Spot(on: on, reply: $0.reply, unit: $0.unit) } }
+        Drawn(composed: composed, own: spans.map(\.text).joined() as NSString, marks: marks, place: place, actions: actions, accent: UIColor(theme.accent), asDrawn: paper != nil && chosen.pencil.drawn, paper: paper, spot: spot)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGRect?.self) { spot == nil ? nil : $0.frame(in: .named(Paper.space)) } action: { frame in
+                if let spot, let frame { paper?.placed(spot, at: frame) }
+            }
             .task(id: [wanted.description, "\(theme.light)"]) {
                 for (href, path) in wanted {
                     guard let server = session.server, let url = URL(string: path, relativeTo: server) else { continue }
@@ -274,6 +340,92 @@ private extension NSAttributedString.Key {
     static let why = NSAttributedString.Key("munim.why")
 }
 
+/// The text view of a unit, which draws the owner's lines round its words as well.
+final class MarkedText: UITextView {
+    var composed = Composed()
+    /// The unit's own text, which places in it are counted in.
+    var own: NSString = ""
+    var marked: [Marked] = [] { didSet { if marked != oldValue { setNeedsLayout() } } }
+    /// Whether marks are as the owner drew them, where their words still lie as they did.
+    var asDrawn = false { didSet { if asDrawn != oldValue { setNeedsLayout() } } }
+    var accent = UIColor.tintColor { didSet { if accent != oldValue { setNeedsLayout() } } }
+    /// The mark whose note is open: its line is heavier.
+    var chosen: Int? { didSet { if chosen != oldValue, marked.contains(where: { [chosen, oldValue].contains($0.id) }) { setNeedsLayout() } } }
+    /// Each mark's lines as they are drawn now.
+    private(set) var outlines: [Int: [[CGPoint]]] = [:]
+    weak var paper: Paper?
+    private let thin = CAShapeLayer()
+    private let heavy = CAShapeLayer()
+
+    /// Where some of the unit's own characters are drawn: the letters, not the space between lines.
+    func boxes(of source: Range<Int>) -> [CGRect] {
+        guard let manager = textLayoutManager, let content = manager.textContentManager else { return [] }
+        var boxes: [CGRect] = []
+        for range in composed.drawn(of: source) where NSMaxRange(range) <= textStorage.length {
+            guard range.length > 0, let from = content.location(content.documentRange.location, offsetBy: range.location),
+                  let to = content.location(from, offsetBy: range.length), let words = NSTextRange(location: from, end: to) else { continue }
+            let size = (textStorage.attribute(.font, at: range.location, effectiveRange: nil) as? UIFont)?.pointSize ?? 17
+            manager.enumerateTextSegments(in: words, type: .standard, options: []) { _, frame, base, _ in
+                if frame.width > 0 { boxes.append(CGRect(x: frame.minX, y: frame.minY + base - size * 0.95, width: frame.width, height: size * 1.23)) }
+                return true
+            }
+        }
+        return boxes
+    }
+
+    /// Every word, by the spaces between them, and where it is drawn.
+    func words() -> [WordBox] {
+        var words: [WordBox] = []
+        var at = 0
+        while at < own.length {
+            let gap = own.rangeOfCharacter(from: .whitespacesAndNewlines, range: NSRange(location: at, length: own.length - at))
+            let end = gap.location == NSNotFound ? own.length : gap.location
+            if end > at { words.append(WordBox(range: at..<end, boxes: boxes(of: at..<end))) }
+            at = max(end + 1, at + 1)
+        }
+        return words
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        paper?.settleSoon()
+        outlines = [:]
+        let (light, strong) = (CGMutablePath(), CGMutablePath())
+        for mark in marked where [.underline, .circle, .bar].contains(mark.kind) {
+            let lines = asDrawn ? hand(mark) : nil
+            outlines[mark.id] = lines ?? Shapes.neat(mark.kind, Shapes.lines(boxes(of: mark.range)), seed: mark.range.lowerBound)
+            for line in outlines[mark.id] ?? [] { (mark.id == chosen ? strong : light).addPath(Shapes.path(line)) }
+        }
+        guard !outlines.isEmpty || thin.superlayer != nil else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (layer, path, width) in [(thin, light, 2.2), (heavy, strong, 3.2)] {
+            if layer.superlayer == nil { self.layer.addSublayer(layer) }
+            layer.path = path
+            layer.fillColor = nil
+            layer.strokeColor = accent.cgColor
+            layer.lineWidth = width
+            (layer.lineCap, layer.lineJoin) = (.round, .round)
+        }
+        CATransaction.commit()
+    }
+
+    /// A mark's lines as they were drawn, if the words of each still lie on as many lines of text.
+    private func hand(_ mark: Marked) -> [[CGPoint]]? {
+        guard !mark.strokes.isEmpty else { return nil }
+        // Words found again elsewhere in the text take their lines with them.
+        let first = mark.strokes.compactMap(\.start).min() ?? 0
+        var lines: [[CGPoint]] = []
+        for stroke in mark.strokes {
+            guard let start = stroke.start, let end = stroke.end, start < end else { return nil }
+            let words = Shapes.lines(boxes(of: (mark.range.lowerBound + start - first)..<(mark.range.lowerBound + end - first)))
+            guard !words.isEmpty, words.count == stroke.lines else { return nil }
+            lines.append(Shapes.points(stroke.points, in: Shapes.union(words)))
+        }
+        return lines
+    }
+}
+
 private struct Drawn: UIViewRepresentable {
     /// How the app opens a link: one that leaves Munim asks first.
     @Environment(\.openURL) var openURL
@@ -283,9 +435,15 @@ private struct Drawn: UIViewRepresentable {
     let marks: Marks
     let place: (reply: Int?, unit: Int)?
     let actions: TextActions?
+    let accent: UIColor
+    let asDrawn: Bool
+    let paper: Paper?
+    let spot: Spot?
 
-    func makeUIView(context: Context) -> UITextView {
-        let view = UITextView()
+    func makeUIView(context: Context) -> MarkedText {
+        let view = MarkedText()
+        // A ring goes a little outside its words.
+        view.clipsToBounds = false
         view.isEditable = false
         view.isScrollEnabled = false
         view.backgroundColor = .clear
@@ -303,8 +461,18 @@ private struct Drawn: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ view: UITextView, context: Context) {
+    static func dismantleUIView(_ view: MarkedText, coordinator: Coordinator) {
+        if let spot = coordinator.parent.spot { coordinator.parent.paper?.gone(spot, view) }
+    }
+
+    func updateUIView(_ view: MarkedText, context: Context) {
         context.coordinator.parent = self
+        (view.composed, view.own, view.accent, view.asDrawn, view.paper) = (composed, own, accent, asDrawn, paper)
+        view.marked = marks.marked
+        if let spot, let paper {
+            paper.placed(spot, view)
+            view.chosen = paper.chosen
+        }
         if !view.attributedText.isEqual(to: composed.text) { view.attributedText = composed.text }
         // What a tap does, for whoever cannot see where to tap.
         view.accessibilityCustomActions = marks.judged.map { judged in
@@ -315,7 +483,7 @@ private struct Drawn: UIViewRepresentable {
         }
     }
 
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: MarkedText, context: Context) -> CGSize? {
         guard let width = proposal.width, width > 0, width.isFinite else { return nil }
         return CGSize(width: width, height: ceil(uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height))
     }
@@ -353,7 +521,7 @@ private struct Drawn: UIViewRepresentable {
             let quote = selected.trimmingCharacters(in: .whitespacesAndNewlines)
             let start = chosen.lowerBound + selected.prefix { $0.isWhitespace }.utf16.count
             let end = start + (quote as NSString).length
-            guard !quote.isEmpty, !parent.marks.marked.contains(where: { $0.range.overlaps(start..<end) }) else { return nil }
+            guard !quote.isEmpty, !parent.marks.marked.contains(where: { $0.kind == .highlight && $0.range.overlaps(start..<end) }) else { return nil }
             let highlight = UIAction(title: "Highlight", image: UIImage(systemName: "highlighter")) { _ in
                 keep(place.reply, place.unit, start, end, quote)
                 view.selectedRange = NSRange(location: 0, length: 0)

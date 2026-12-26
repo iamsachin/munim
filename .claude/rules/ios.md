@@ -48,9 +48,15 @@ It follows the web app in look, wording and behaviour; where iOS has its own way
 - Face ID is offered only where sign-in is by passphrase. The passphrase is in the keychain, behind the enrolled faces, and is removed on sign-out, on a change of server, and when the server refuses it.
 - `MunimShare` is an action extension, not in the row of apps. It has the API client and theme and nothing else of the app; what it does is in `Api/Saving.swift` so that a unit test can run it.
 
+## Pencil
+
+- A page that can be drawn on is a `PencilPage` with a `Paper`. The text reads only `Paper.drawn`: nothing that changes while the Pencil moves may reach what draws an item's text.
+- A finger scrolls and never draws, unless the owner chose so. Marks are kept on the iPad until the server has them.
+- A recording is never kept or sent: speech is turned into words on the device.
+
 ## Tests
 
 - `MunimTests` for logic, `MunimUITests` against the real test server. Parts: SignIn, Stream, Article, Video, Highlights, Library, Offline, Ask, Settings; `Unit` for the unit tests. Run the part a change touches and look at its screens (`TEST_RUNNER_MUNIM_SHOTS=<folder>`).
 - Each part passes on the seed alone and after the ones before it: keep both true.
-- `Pad` is the iPad's part: run it on an iPad simulator (`MUNIM_SIMULATOR`). It runs with animations, or iOS leaves part of a turned screen undrawn.
+- `Pad` and `Pencil` are the iPad's parts (in `Pencil` a finger draws): run them on an iPad simulator (`MUNIM_SIMULATOR`). It runs with animations, or iOS leaves part of a turned screen undrawn.
 - `-munim.still` and `-munim.offline` are launch arguments only the tests pass.

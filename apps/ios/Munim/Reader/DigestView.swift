@@ -8,10 +8,25 @@ struct DigestView: View {
     let open: (Opened) -> Void
     @State private var weekly = false
     @State private var refused: String?
+    /// An earlier digest, for a highlight made in one: by its kind and its day.
+    var past: (kind: Api.DigestOut.KindPayload, day: String)?
+    @State private var earlier: Api.DigestOut?
+    @Environment(\.pad) private var pad
+    @State private var paper = Paper()
+    /// The highlight whose note is open, on an iPhone.
+    @State private var editing: Editing?
+
+    private struct Editing: Identifiable { let id: Int }
+
+    /// The one shown now.
+    private var digest: Api.DigestOut? { past == nil ? (weekly ? reader.digests?.weekly : reader.digests?.daily) : earlier }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            paged(VStack(alignment: .leading, spacing: 18) {
+              if past != nil {
+                if let earlier { written(earlier) } else { ProgressView().frame(maxWidth: .infinity, minHeight: 120) }
+              } else {
                 Picker("Which digest", selection: $weekly) {
                     Text("Daily").tag(false)
                     Text("Weekly").tag(true)
@@ -37,7 +52,7 @@ struct DigestView: View {
                     .tint(theme.accent)
                     if let refused { StatusLine(text: refused, bad: true) }
 
-                    if let digest = weekly ? digests.weekly : digests.daily {
+                    if let digest {
                         written(digest)
                         if !digests.on { Quiet(Empty.digestOff) }
                     } else {
@@ -46,16 +61,52 @@ struct DigestView: View {
                 } else {
                     ProgressView().frame(maxWidth: .infinity, minHeight: 120)
                 }
-            }
-            .padding(16)
+              }
+            })
         }
+        .pencilTools(pad == nil ? nil : paper, column: 660)
         .foregroundStyle(theme.ink)
         .background(theme.bg)
-        .readable()
+        .sheet(item: $editing) { NoteSheet(id: $0.id) }
+        .onChange(of: marked, initial: true) { if let digest, reader.highlights != nil { paper.take(marked, on: .digest(kind: digest.kind.rawValue, day: digest.day)) } }
         .navigationTitle("Digest")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await reader.loadDigests() }
-        .task { await reader.loadDigests() }
+        .task {
+            async let digests: Void = reader.loadDigests()
+            async let highlights: Void = reader.loadHighlights()
+            async let old: Void = loadEarlier()
+            _ = await (digests, highlights, old)
+        }
+    }
+
+    private var marked: [Api.HighlightPlace] { (reader.highlights ?? []).filter { $0.digestId == digest?.id }.map(\.place) }
+
+    private func loadEarlier() async {
+        guard let past else { return }
+        await reader.call { earlier = try await $0.readerApiGetDigest(path: .init(kind: .init(rawValue: past.kind.rawValue) ?? .daily, day: past.day)).ok.body.json }
+    }
+
+    @ViewBuilder private func paged(_ text: some View) -> some View {
+        if pad == nil { text.padding(16) } else { PencilPage(paper: paper, column: 660) { text } }
+    }
+
+    /// A run of the digest's words, which can be marked as an item's can. They are numbered: its
+    /// lead, then each section's heading and its text.
+    private func words(_ text: String, _ unit: Int, of digest: Api.DigestOut, size: CGFloat, heading: Bool = false) -> some View {
+        let on = MarkedOn.digest(kind: digest.kind.rawValue, day: digest.day)
+        let highlights = pad == nil ? (reader.highlights ?? []).filter { $0.digestId == digest.id }.map(\.place) : paper.drawn.filter { $0.on == on }.map(\.place)
+        return UnitText(
+            spans: [Api.Span(text: text)], size: size, heading: heading, marks: lineMarks(text, unit: unit, highlights), place: (nil, unit),
+            actions: TextActions(
+                highlight: { [pad, paper] _, unit, start, end, quote in
+                    if pad != nil { return _ = paper.add(.highlight, on: Spot(on: on, unit: unit), range: start..<end, quote: quote) }
+                    Task { await reader.highlight(digest: on, unit: unit, start: start, end: end, quote: quote) }
+                },
+                open: { [pad, paper] in if pad == nil { editing = Editing(id: $0) } else { paper.open($0) } }
+            )
+        )
+        .environment(\.markedOn, on)
     }
 
     @ViewBuilder private func written(_ digest: Api.DigestOut) -> some View {
@@ -70,13 +121,13 @@ struct DigestView: View {
                     AIBadge()
                     Text("Written from your stream").font(.meta(12)).foregroundStyle(theme.mute)
                 }
-                Text(digest.lead).font(.sans(17)).lineSpacing(6)
+                words(digest.lead, 0, of: digest, size: 17)
             } under: {}
         }
-        ForEach(Array(digest.sections.enumerated()), id: \.offset) { _, section in
+        ForEach(Array(digest.sections.enumerated()), id: \.offset) { n, section in
             AISheet {
-                Text(section.head).font(.sans(16, .semibold)).accessibilityAddTraits(.isHeader)
-                Text(section.text).font(.sans(16)).lineSpacing(5)
+                words(section.head, 1 + 2 * n, of: digest, size: 16, heading: true).accessibilityAddTraits(.isHeader)
+                words(section.text, 2 + 2 * n, of: digest, size: 16)
             } under: {
                 // What a claim rests on: every item the section drew on, to open and check.
                 if !section.cites.isEmpty {
