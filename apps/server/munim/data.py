@@ -20,6 +20,7 @@ from reader.models import (
     Channel,
     Connection,
     Digest,
+    FactCheck,
     Feed,
     Highlight,
     Item,
@@ -49,6 +50,7 @@ highlights.json   your highlights, notes and tags, each with the id of its item,
                   whose answer it is from or its digest, and what you drew and wrote by hand
 asks.json         what you asked, what was answered, and the items each answer cited
 worth.json        what a model said when you asked whether something is worth reading
+fact-checks.json  the words you had checked, and what was found, with its sources
 digests.json      the digests written for you, and the items each names
 watches.json      your watches, and the items that matched each
 senders.json      who your newsletters come from, and which of them you blocked
@@ -188,6 +190,21 @@ def export() -> IO[bytes]:
         )
         _rows(
             archive,
+            "fact-checks.json",
+            (
+                {
+                    "item": f.item_id,
+                    "words": f.quote,
+                    "verdict": f.verdict or f.problem,
+                    "why": f.why,
+                    "sources": f.sources,
+                    "asked_at": f.asked_at,
+                }
+                for f in FactCheck.objects.iterator()
+            ),
+        )
+        _rows(
+            archive,
             "digests.json",
             (
                 {
@@ -294,6 +311,7 @@ def delete_all() -> None:
     with transaction.atomic():
         Ask.objects.all().delete()
         Worth.objects.all().delete()
+        FactCheck.objects.all().delete()
         Digest.objects.all().delete()
         Watch.objects.all().delete()
         Sender.objects.all().delete()

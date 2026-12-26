@@ -2291,6 +2291,129 @@
         ]
       }
     },
+    "/api/items/{item_id}/facts": {
+      "get": {
+        "operationId": "reader_api_list_facts",
+        "summary": "List Facts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FactOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "What was checked in an item. Nothing is sent to a model by asking this.",
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "reader_api_check_fact",
+        "summary": "Check Fact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FactOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Has a model check some words of an item against the web; the worker does the asking. The\nsame words are answered from what was kept and never paid for twice, unless that failed.\nWhat stops it being asked at all is its answer at once, and is not kept.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FactIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/facts/{check_id}": {
+      "delete": {
+        "operationId": "reader_api_stop_fact",
+        "summary": "Stop Fact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "schema": {
+              "title": "Check Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "description": "Stops one that is being checked: the worker sees that it is gone and hangs up. One that\nwas answered is kept.",
+        "tags": ["reader"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
     "/api/digests": {
       "get": {
         "operationId": "reader_api_list_digests",
@@ -3547,7 +3670,7 @@
             "in": "path",
             "name": "feature",
             "schema": {
-              "enum": ["digest", "ask", "watch", "worth"],
+              "enum": ["digest", "ask", "watch", "worth", "fact"],
               "title": "Feature",
               "type": "string"
             },
@@ -5886,6 +6009,130 @@
         "title": "WorthStep",
         "type": "object"
       },
+      "FactOut": {
+        "description": "Words the owner asked to have checked, placed as a highlight is, and what was found.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "reply": {
+            "title": "Reply",
+            "type": "integer"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "integer"
+          },
+          "start": {
+            "title": "Start",
+            "type": "integer"
+          },
+          "end": {
+            "title": "End",
+            "type": "integer"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "status": {
+            "enum": ["asked", "done", "failed"],
+            "title": "Status",
+            "type": "string"
+          },
+          "verdict": {
+            "default": "",
+            "enum": ["", "supported", "contradicted", "partly", "opinion", "unfound"],
+            "title": "Verdict",
+            "type": "string"
+          },
+          "says": {
+            "default": "",
+            "title": "Says",
+            "type": "string"
+          },
+          "why": {
+            "default": "",
+            "title": "Why",
+            "type": "string"
+          },
+          "sources": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FactSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "problem": {
+            "default": "",
+            "title": "Problem",
+            "type": "string"
+          },
+          "needs": {
+            "default": "",
+            "enum": ["", "model", "limit"],
+            "title": "Needs",
+            "type": "string"
+          }
+        },
+        "required": ["id", "unit", "start", "end", "quote", "status"],
+        "title": "FactOut",
+        "type": "object"
+      },
+      "FactSource": {
+        "description": "A page a fact check rests on, and what it says about the words.",
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "says": {
+            "title": "Says",
+            "type": "string"
+          }
+        },
+        "required": ["url", "title", "says"],
+        "title": "FactSource",
+        "type": "object"
+      },
+      "FactIn": {
+        "properties": {
+          "reply": {
+            "title": "Reply",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unit": {
+            "minimum": 0,
+            "title": "Unit",
+            "type": "integer"
+          },
+          "start": {
+            "minimum": 0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "end": {
+            "exclusiveMinimum": 0,
+            "title": "End",
+            "type": "integer"
+          },
+          "quote": {
+            "maxLength": 5000,
+            "title": "Quote",
+            "type": "string"
+          }
+        },
+        "required": ["unit", "start", "end", "quote"],
+        "title": "FactIn",
+        "type": "object"
+      },
       "DigestCite": {
         "description": "An item a digest names, with what it is, as it is now: the first words of its own text,\nits first picture if it has one (an article's as well as a video's still), and how many\nreplied. Empty for an item that has gone.",
         "properties": {
@@ -6826,7 +7073,7 @@
         "description": "The model a feature runs on. Both null: none chosen, so the feature is off.",
         "properties": {
           "feature": {
-            "enum": ["digest", "ask", "watch", "worth"],
+            "enum": ["digest", "ask", "watch", "worth", "fact"],
             "title": "Feature",
             "type": "string"
           },
@@ -6947,7 +7194,7 @@
       "UsageRow": {
         "properties": {
           "feature": {
-            "enum": ["digest", "ask", "watch", "worth"],
+            "enum": ["digest", "ask", "watch", "worth", "fact"],
             "title": "Feature",
             "type": "string"
           },

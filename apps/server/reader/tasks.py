@@ -14,6 +14,7 @@ from reader import (
     activity,
     ask,
     digest,
+    facts,
     feeds,
     hackernews,
     images,
@@ -142,6 +143,13 @@ def judge_worth(worth_id: int) -> None:
     """When the owner asks whether something is worth reading. Run again after a crash, it
     leaves one already judged alone."""
     worth.judge(worth_id)
+
+
+@app.task
+def check_fact(check_id: int) -> None:
+    """When the owner asks for some words to be checked. Run again after a crash, it leaves
+    one already checked alone."""
+    facts.check(check_id)
 
 
 @app.periodic(cron="0 * * * *")

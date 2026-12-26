@@ -7,6 +7,7 @@ from itertools import islice
 import anthropic
 import httpx2
 import openai
+from openai.types.responses import ResponseOutputItem
 
 from ai.models import Provider
 
@@ -35,6 +36,8 @@ TRANSPORT: httpx2.BaseTransport | None = None
 # An answer may take a model a while, and may not be endless.
 ANSWER_TIMEOUT_SECONDS = 180
 MAX_ANSWER_TOKENS = 8000
+# Each search is charged for by itself, beside the tokens.
+MOST_SEARCHES = 5
 
 
 @dataclass(frozen=True)
@@ -55,10 +58,14 @@ def answer(
     instructions: str,
     prompt: str,
     heard: Callable[[str], None],
+    found: Callable[[dict[str, str]], None] | None = None,
 ) -> Answer:
     """What the model says to the prompt, and the tokens that took. The answer is streamed:
-    `heard` is given each piece as it arrives, so it can be shown while it is written. One
-    call, no retries: a call that may have been paid for is not made twice."""
+    `heard` is given each piece as it arrives, so it can be shown while it is written, and
+    nothing ("") while the model is at something else. One call, no retries: a call that may
+    have been paid for is not made twice. With `found`, the provider
+    searches the web for it, and `found` is given the pages as they are found: their titles,
+    where told, by their addresses."""
     name = provider.label
     text = ""
     used = (0, 0)
@@ -78,6 +85,9 @@ def answer(
                     # The owner's reading is not left with OpenAI for longer than the call.
                     store=False,
                     stream=True,
+                    tools=[{"type": "web_search"}] if found else openai.omit,
+                    max_tool_calls=MOST_SEARCHES if found else openai.omit,
+                    include=["web_search_call.action.sources"] if found else openai.omit,
                 )
                 for event in events:
                     if event.type == "response.output_text.delta":
@@ -88,8 +98,14 @@ def answer(
                     elif event.type in ("response.completed", "response.incomplete"):
                         usage = event.response.usage
                         used = (usage.input_tokens, usage.output_tokens) if usage else used
+                        if found:
+                            found(_pages(event.response.output))
                     elif event.type in ("response.failed", "error"):
                         raise Failed(f"{name} stopped before finishing its answer.")
+                    elif found and event.type == "response.output_item.done":
+                        found(_pages([event.item]))
+                    else:
+                        heard("")
         else:
             with (
                 anthropic.Anthropic(
@@ -103,10 +119,27 @@ def answer(
                     max_tokens=MAX_ANSWER_TOKENS,
                     system=instructions,
                     messages=[{"role": "user", "content": prompt}],
+                    # The search every model listed has: the later ones need newer models.
+                    tools=[
+                        {
+                            "type": "web_search_20250305",
+                            "name": "web_search",
+                            "max_uses": MOST_SEARCHES,
+                        }
+                    ]
+                    if found
+                    else anthropic.omit,
                 ) as stream,
             ):
-                for piece in stream.text_stream:
-                    heard(piece)
+                for piece in stream:
+                    heard(piece.text if piece.type == "text" else "")
+                    if found and piece.type == "content_block_stop":
+                        block = piece.content_block
+                        # A search that failed has an error where its results would be.
+                        if block.type == "web_search_tool_result" and isinstance(
+                            block.content, list
+                        ):
+                            found({page.url: page.title for page in block.content})
                 message = stream.get_final_message()
                 if message.stop_reason == "refusal":
                     raise Failed(f"{name} declined to answer that.")
@@ -115,6 +148,11 @@ def answer(
     except (openai.AuthenticationError, anthropic.AuthenticationError):
         raise Failed(f"{name} rejected the key. Replace it under AI.") from None
     except (openai.APIStatusError, anthropic.APIStatusError) as problem:
+        if found and problem.status_code == 400:
+            raise Failed(
+                f"{name} refused the question. The model you chose may not be able to search "
+                "the web: choose another for Fact check under AI."
+            ) from None
         raise Failed(f"{name} answered {problem.status_code}, so there is no answer.") from None
     except (openai.APIConnectionError, anthropic.APIConnectionError):
         raise Failed(f"{name} could not be reached, so there is no answer.") from None
@@ -124,6 +162,23 @@ def answer(
     if not text.strip():
         raise Failed(f"{name} gave no answer.")
     return Answer(text.strip(), *used)
+
+
+def _pages(output: list[ResponseOutputItem]) -> dict[str, str]:
+    """The pages OpenAI searched. It gives titles only of those it cites in the text."""
+    pages: dict[str, str] = {}
+    for item in output:
+        if item.type == "web_search_call":
+            if item.action.type == "search":
+                pages |= {source.url: "" for source in item.action.sources or []}
+            elif item.action.url:
+                pages.setdefault(item.action.url, "")
+        elif item.type == "message":
+            for part in item.content:
+                for cited in part.annotations if part.type == "output_text" else []:
+                    if cited.type == "url_citation":
+                        pages[cited.url] = cited.title
+    return pages
 
 
 class Unreachable(Exception):

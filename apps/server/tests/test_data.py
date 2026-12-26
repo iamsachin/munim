@@ -14,7 +14,7 @@ from account.models import Device, Preferences
 from ai import spend
 from ai.models import FeatureModel, ModelPrice, ProviderKey, Usage
 from munim import vault
-from reader.models import Ask, Connection, Feed, Highlight, Item, Worth
+from reader.models import Ask, Connection, FactCheck, Feed, Highlight, Item, Worth
 
 from .conftest import PASSPHRASE, post
 
@@ -52,6 +52,7 @@ def filled(owner_client: Client, settings: Any) -> Client:
     FeatureModel.objects.create(feature="ask", provider="openai", model="gpt-example")
     ModelPrice.objects.create(provider="openai", model="gpt-example", input=2, output=8)
     spend.record("ask", "openai", "gpt-example", 1_000_000, 0)
+    FactCheck.objects.create(item=saved, unit=0, start=0, end=4, quote="Sync", verdict="partly")
     Worth.objects.create(item=saved, verdict="skim", why="Half of it.", done_at=timezone.now())
     Ask.objects.create(
         question="What is wrong with sync?",
@@ -83,6 +84,7 @@ def test_the_export_holds_everything_the_owner_put_in_and_no_secrets(filled: Cli
         "ai-usage.json",
         "asks.json",
         "digests.json",
+        "fact-checks.json",
         "feeds.json",
         "highlights.json",
         "items.json",
