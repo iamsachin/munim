@@ -365,6 +365,9 @@ class HighlightPlace(Schema):
     unit: int
     start: int
     end: int
+    # The unit it ends in, if that is a later one: `end` is counted there.
+    end_unit: int | None = None
+    # Its words; those of several units are on a line each.
     quote: str
     kind: MarkKind = "highlight"
     strokes: list[Stroke] = []
@@ -374,6 +377,15 @@ class HighlightPlace(Schema):
 
 
 Strokes = Annotated[list[Stroke], Field(max_length=300)]
+
+
+def _nothing(place: "HighlightIn | FactIn | Highlight") -> bool:
+    """Whether a place has no characters in it. One that ends in a later unit has some."""
+    if place.end_unit is None:
+        return place.end <= place.start
+    return place.end_unit <= place.unit
+
+
 _Note = Annotated[str, Field(max_length=2000)]
 
 
@@ -382,6 +394,7 @@ class HighlightIn(Schema):
     unit: int = Field(ge=0)
     start: int = Field(ge=0)
     end: int = Field(gt=0)
+    end_unit: int | None = Field(None, ge=0)
     # Empty only for a drawing on a picture.
     quote: str = Field(max_length=5000)
     kind: MarkKind = "highlight"
@@ -1394,6 +1407,7 @@ def _mark(
         "unit": body.unit,
         "start": body.start,
         "end": body.end,
+        "end_unit": body.end_unit,
     }
     if body.kind == "picture":
         try:
@@ -1403,7 +1417,7 @@ def _mark(
         except images.ImageProblem:
             return Status(422, Error(detail="There is no such picture to draw on."))
         return Status(201, _highlight(Highlight.objects.create(**place, **{**made, "quote": ""})))
-    if body.end <= body.start or not quote:
+    if _nothing(body) or not quote:
         return Status(422, Error(detail="A highlight needs some text."))
     if body.kind == "note":
         if not said["note"] and not said["ink"]:
@@ -1463,7 +1477,7 @@ def change_highlight(
         given["ink"] = _written(body.ink)
     for name, value in given.items():
         setattr(highlight, name, value.strip() if name in ("note", "quote") else value)
-    if highlight.end <= highlight.start or not (highlight.quote or highlight.kind == "picture"):
+    if _nothing(highlight) or not (highlight.quote or highlight.kind == "picture"):
         return Status(422, Error(detail="A highlight needs some text."))
     # What stands without handwriting and was not spoken was typed, as in the web app.
     if (
@@ -1881,6 +1895,7 @@ class FactOut(Schema):
     unit: int
     start: int
     end: int
+    end_unit: int | None = None
     quote: str
     # `asked`: a model is searching. `done`, or `failed` (`problem` says why).
     status: Literal["asked", "done", "failed"]
@@ -1900,6 +1915,7 @@ class FactIn(Schema):
     unit: int = Field(ge=0)
     start: int = Field(ge=0)
     end: int = Field(gt=0)
+    end_unit: int | None = Field(None, ge=0)
     quote: str = Field(max_length=5000)
 
 
@@ -1915,7 +1931,7 @@ def check_fact(request: HttpRequest, item_id: int, body: FactIn) -> dict[str, An
     same words are answered from what was kept and never paid for twice, unless that failed.
     What stops it being asked at all is its answer at once, and is not kept."""
     quote = body.quote.strip()
-    if not quote or body.end <= body.start:
+    if not quote or _nothing(body):
         return Status(422, Error(detail="Select some words to check."))
     if len(quote) > facts.LONGEST:
         return Status(422, Error(detail="That is too much to check at once. Select less."))

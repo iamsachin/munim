@@ -3192,6 +3192,7 @@
           "unit": { "title": "Unit", "type": "integer" },
           "start": { "title": "Start", "type": "integer" },
           "end": { "title": "End", "type": "integer" },
+          "end_unit": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "End Unit" },
           "quote": { "title": "Quote", "type": "string" },
           "kind": {
             "default": "highlight",
@@ -3460,6 +3461,7 @@
           "unit": { "title": "Unit", "type": "integer" },
           "start": { "title": "Start", "type": "integer" },
           "end": { "title": "End", "type": "integer" },
+          "end_unit": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "End Unit" },
           "quote": { "title": "Quote", "type": "string" },
           "kind": {
             "default": "highlight",
@@ -3578,6 +3580,10 @@
           "unit": { "minimum": 0, "title": "Unit", "type": "integer" },
           "start": { "minimum": 0, "title": "Start", "type": "integer" },
           "end": { "exclusiveMinimum": 0, "title": "End", "type": "integer" },
+          "end_unit": {
+            "anyOf": [{ "minimum": 0, "type": "integer" }, { "type": "null" }],
+            "title": "End Unit"
+          },
           "quote": { "maxLength": 5000, "title": "Quote", "type": "string" },
           "kind": {
             "default": "highlight",
@@ -3885,6 +3891,7 @@
           "unit": { "title": "Unit", "type": "integer" },
           "start": { "title": "Start", "type": "integer" },
           "end": { "title": "End", "type": "integer" },
+          "end_unit": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "End Unit" },
           "quote": { "title": "Quote", "type": "string" },
           "status": { "enum": ["asked", "done", "failed"], "title": "Status", "type": "string" },
           "verdict": {
@@ -3933,6 +3940,10 @@
           "unit": { "minimum": 0, "title": "Unit", "type": "integer" },
           "start": { "minimum": 0, "title": "Start", "type": "integer" },
           "end": { "exclusiveMinimum": 0, "title": "End", "type": "integer" },
+          "end_unit": {
+            "anyOf": [{ "minimum": 0, "type": "integer" }, { "type": "null" }],
+            "title": "End Unit"
+          },
           "quote": { "maxLength": 5000, "title": "Quote", "type": "string" }
         },
         "required": ["unit", "start", "end", "quote"],

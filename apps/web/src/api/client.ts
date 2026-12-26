@@ -210,8 +210,9 @@ export const api = {
   addHighlight: ({
     of,
     ...place
-  }: Pick<Schemas['HighlightIn'], 'reply' | 'unit' | 'start' | 'end' | 'quote'> & { of: string }) =>
-    call<Highlight>('POST', `${of}/highlights`, place),
+  }: Pick<Schemas['HighlightIn'], 'reply' | 'unit' | 'start' | 'end' | 'end_unit' | 'quote'> & {
+    of: string;
+  }) => call<Highlight>('POST', `${of}/highlights`, place),
   noteHighlight: ({ id, note }: { id: number; note: string }) =>
     call<Highlight>('PATCH', `highlights/${String(id)}`, {
       note,

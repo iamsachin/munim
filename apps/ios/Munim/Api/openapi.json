@@ -4925,6 +4925,10 @@
             "title": "End",
             "type": "integer"
           },
+          "end_unit": {
+            "title": "End Unit",
+            "type": "integer"
+          },
           "quote": {
             "title": "Quote",
             "type": "string"
@@ -5367,6 +5371,10 @@
             "title": "End",
             "type": "integer"
           },
+          "end_unit": {
+            "title": "End Unit",
+            "type": "integer"
+          },
           "quote": {
             "title": "Quote",
             "type": "string"
@@ -5550,6 +5558,11 @@
           "end": {
             "exclusiveMinimum": 0,
             "title": "End",
+            "type": "integer"
+          },
+          "end_unit": {
+            "title": "End Unit",
+            "minimum": 0,
             "type": "integer"
           },
           "quote": {
@@ -6032,6 +6045,10 @@
             "title": "End",
             "type": "integer"
           },
+          "end_unit": {
+            "title": "End Unit",
+            "type": "integer"
+          },
           "quote": {
             "title": "Quote",
             "type": "string"
@@ -6121,6 +6138,11 @@
           "end": {
             "exclusiveMinimum": 0,
             "title": "End",
+            "type": "integer"
+          },
+          "end_unit": {
+            "title": "End Unit",
+            "minimum": 0,
             "type": "integer"
           },
           "quote": {

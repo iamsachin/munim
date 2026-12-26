@@ -133,6 +133,23 @@ def test_what_stops_it_is_said_and_it_can_be_tried_again(
     assert (failed["status"], failed["problem"]) == ("failed", facts.UNREADABLE)
 
 
+def test_a_passage_may_run_over_several_units(owner_client: Client, item: Item) -> None:
+    on()
+    over = {"unit": 1, "start": 9, "end_unit": 3, "end": 4, "quote": "steps.\nThen\nmore"}
+    assert ask(owner_client, item, **over).json()["end_unit"] == 3
+    assert ask(owner_client, item, **{**over, "end_unit": 1}).status_code == 422
+    where = f"/api/items/{item.pk}/highlights"
+    made = owner_client.post(where, over, content_type="application/json").json()
+    assert (made["unit"], made["end_unit"], made["quote"]) == (1, 3, over["quote"])
+    noted = owner_client.patch(
+        f"/api/highlights/{made['id']}", {"note": "Yes"}, content_type="application/json"
+    )
+    assert noted.status_code == 200
+    # The same words again are the same highlight.
+    again = owner_client.post(where, over, content_type="application/json").json()
+    assert again["id"] == made["id"]
+
+
 def test_x_too_much_and_nothing_are_refused(owner_client: Client, item: Item) -> None:
     on()
     assert ask(owner_client, item, quote=" ").status_code == 422
