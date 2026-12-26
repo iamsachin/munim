@@ -98,15 +98,19 @@ struct DigestView: View {
         let highlights = pad == nil ? (reader.highlights ?? []).filter { $0.digestId == digest.id }.map(\.place) : paper.drawn.filter { $0.on == on }.map(\.place)
         return UnitText(
             spans: [Api.Span(text: text)], size: size, heading: heading, marks: lineMarks(text, unit: unit, highlights), place: (nil, unit),
-            actions: TextActions(
-                highlight: { [pad, paper] _, unit, start, end, quote in
-                    if pad != nil { return _ = paper.add(.highlight, on: Spot(on: on, unit: unit), range: start..<end, quote: quote) }
-                    Task { await reader.highlight(digest: on, unit: unit, start: start, end: end, quote: quote) }
-                },
-                open: { [pad, paper] in if pad == nil { editing = Editing(id: $0) } else { paper.open($0) } }
-            )
+            actions: actions(on)
         )
         .environment(\.markedOn, on)
+    }
+
+    private func actions(_ on: MarkedOn) -> TextActions {
+        TextActions(
+            highlight: { [pad, paper] passage in
+                if pad != nil { return _ = paper.add(.highlight, on: on, passage) }
+                Task { await reader.highlight(digest: on, passage) }
+            },
+            open: { [pad, paper] in if pad == nil { editing = Editing(id: $0) } else { paper.open($0) } }
+        )
     }
 
     @ViewBuilder private func written(_ digest: Api.DigestOut) -> some View {
@@ -126,8 +130,11 @@ struct DigestView: View {
         }
         ForEach(Array(digest.sections.enumerated()), id: \.offset) { n, section in
             AISheet {
-                words(section.head, 1 + 2 * n, of: digest, size: 16, heading: true).accessibilityAddTraits(.isHeader)
-                words(section.text, 2 + 2 * n, of: digest, size: 16)
+                VStack(alignment: .leading, spacing: 10) {
+                    words(section.head, 1 + 2 * n, of: digest, size: 16, heading: true).accessibilityAddTraits(.isHeader)
+                    words(section.text, 2 + 2 * n, of: digest, size: 16)
+                }
+                .choosing(actions(.digest(kind: digest.kind.rawValue, day: digest.day)))
             } under: {
                 // What a claim rests on: every item the section drew on, to open and check.
                 if !section.cites.isEmpty {

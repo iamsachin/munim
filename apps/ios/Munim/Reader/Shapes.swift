@@ -31,11 +31,26 @@ extension Api.HighlightPlace: Identifiable {
     var noted: Bool { !words.isEmpty || ink != nil }
 }
 
+extension Api.HighlightPlace {
+    init(id: Int, _ passage: Passage, kind: MarkKind = .highlight, strokes: [Api.Stroke] = []) {
+        self.init(
+            id: id, reply: passage.reply, unit: passage.unit, start: passage.start, end: passage.end, endUnit: passage.endUnit, quote: passage.quote,
+            kind: .init(rawValue: kind.rawValue), strokes: strokes
+        )
+    }
+}
+
+extension Api.HighlightIn {
+    init(_ passage: Passage) {
+        self.init(reply: passage.reply, unit: passage.unit, start: passage.start, end: passage.end, endUnit: passage.endUnit, quote: passage.quote)
+    }
+}
+
 extension Api.HighlightOut {
     /// The highlight as the text it is in has it.
     var place: Api.HighlightPlace {
         .init(
-            id: id, reply: reply, unit: unit, start: start, end: end, quote: quote,
+            id: id, reply: reply, unit: unit, start: start, end: end, endUnit: endUnit, quote: quote,
             kind: kind.flatMap { .init(rawValue: $0.rawValue) }, strokes: strokes, note: note,
             how: how.flatMap { .init(rawValue: $0.rawValue) }, ink: ink
         )

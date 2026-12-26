@@ -11,8 +11,9 @@ struct Marked: Equatable {
 }
 
 extension Marked {
-    init(_ place: Api.HighlightPlace, at range: Range<Int>) {
-        self.init(range: range, id: place.id, kind: place.mark, strokes: place.strokes ?? [], how: place.noted ? place.made : nil)
+    /// `last` is whether its words end here: its note is told of once, there.
+    init(_ place: Api.HighlightPlace, at range: Range<Int>, last: Bool = true) {
+        self.init(range: range, id: place.id, kind: place.mark, strokes: place.strokes ?? [], how: place.noted && last ? place.made : nil)
     }
 }
 
@@ -41,6 +42,46 @@ func unitsOf(_ blocks: [Block]) -> [[Api.Span]] {
     }
 }
 
+extension Api.HighlightPlace {
+    var passage: Passage { Passage(reply: reply, unit: unit, start: start, end: end, endUnit: endUnit, quote: quote) }
+}
+
+extension Passage {
+    /// The characters of a unit it has where it was made, if they are still its words (the web's
+    /// `rangeIn`, `reader/units.ts`).
+    func range(in unit: Int, _ text: NSString) -> Range<Int>? {
+        let last = endUnit ?? self.unit
+        guard unit >= self.unit, unit <= last else { return nil }
+        let (from, to) = (unit == self.unit ? start : 0, unit == last ? end : text.length)
+        guard from >= 0, from < to, to <= text.length else { return nil }
+        let words = text.substring(with: NSRange(location: from, length: to - from))
+        return (last == self.unit ? words == quote : quote.contains(words)) ? from..<to : nil
+    }
+}
+
+/// Where a passage is now, a piece for each unit it is in: where it was made, or if the text has
+/// changed since, wherever its words are (the web's `locate`).
+func locate(_ texts: [[NSString]], _ passage: Passage) -> [(part: Int, unit: Int, range: Range<Int>)] {
+    let part = passage.reply.map { $0 + 1 } ?? 0
+    let last = passage.endUnit ?? passage.unit
+    if texts.indices.contains(part), passage.unit >= 0, passage.unit <= last, last < texts[part].count {
+        let made = (passage.unit...last).map { ($0, passage.range(in: $0, texts[part][$0])) }
+        if made.first?.1 != nil, made.last?.1 != nil { return made.compactMap { unit, range in range.map { (part, unit, $0) } } }
+    }
+    let words = passage.quote.lowercased()
+    for (p, units) in texts.enumerated() {
+        let found = (units.map { $0 as String }.joined(separator: "\n").lowercased() as NSString).range(of: words)
+        if found.location == NSNotFound { continue }
+        var at = 0
+        return units.enumerated().compactMap { unit, text in
+            let (from, to) = (max(found.location - at, 0), min(found.location + found.length - at, text.length))
+            at += text.length + 1
+            return from < to ? (p, unit, from..<to) : nil
+        }
+    }
+    return []
+}
+
 /// What to mark, for every unit of every part of an item. The parts are its own text, then each
 /// reply in turn.
 ///
@@ -52,31 +93,18 @@ func marksFor(parts: [[Block]], highlights: [Api.HighlightPlace], found: [[Strin
     let texts = parts.map { unitsOf($0).map { $0.map(\.text).joined() as NSString } }
     var marks = texts.map { $0.map { _ in Marks() } }
 
-    /// The part and unit some words are in now, and where in it.
-    func locate(_ reply: Int?, _ unit: Int, _ start: Int, _ end: Int, _ quote: String) -> (Int, Int, Range<Int>)? {
-        let part = reply.map { $0 + 1 } ?? 0
-        if texts.indices.contains(part), texts[part].indices.contains(unit), start >= 0, start < end, end <= texts[part][unit].length,
-           texts[part][unit].substring(with: NSRange(location: start, length: end - start)) == quote
-        {
-            return (part, unit, start..<end)
-        }
-        let words = quote.lowercased()
-        for (p, units) in texts.enumerated() {
-            for (u, text) in units.enumerated() {
-                let at = (text.lowercased as NSString).range(of: words)
-                if at.location != NSNotFound { return (p, u, at.location..<(at.location + (quote as NSString).length)) }
-            }
-        }
-        return nil
-    }
     // A drawing on a picture is on no words.
     for highlight in highlights where highlight.mark != .picture {
-        guard let (p, u, range) = locate(highlight.reply, highlight.unit, highlight.start, highlight.end, highlight.quote) else { continue }
-        marks[p][u].marked.append(Marked(highlight, at: range))
+        let at = locate(texts, highlight.passage)
+        for (n, piece) in at.enumerated() {
+            marks[piece.part][piece.unit].marked.append(Marked(highlight, at: piece.range, last: n == at.count - 1))
+        }
     }
     for fact in facts {
-        guard let (p, u, range) = locate(fact.reply, fact.unit, fact.start, fact.end, fact.quote) else { continue }
-        marks[p][u].checked.append(Checked(range: range, fact: fact, open: fact.id == open))
+        let at = locate(texts, Passage(reply: fact.reply, unit: fact.unit, start: fact.start, end: fact.end, endUnit: fact.endUnit, quote: fact.quote))
+        for (n, piece) in at.enumerated() {
+            marks[piece.part][piece.unit].checked.append(Checked(range: piece.range, fact: fact, open: fact.id == open, first: n == 0, last: n == at.count - 1))
+        }
     }
 
     // The search looks in the replies as well as the item's own text: all the units as one

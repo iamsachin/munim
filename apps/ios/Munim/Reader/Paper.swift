@@ -149,7 +149,11 @@ extension EnvironmentValues {
             for unit in units.values {
                 guard let view = unit.view else { continue }
                 for mark in view.marked where shown.contains(mark.id) {
-                    if let line = Shapes.lines(view.boxes(of: mark.range)).first { now[mark.id] = line.offsetBy(dx: unit.frame.minX, dy: unit.frame.minY) }
+                    if let line = Shapes.lines(view.boxes(of: mark.range)).first {
+                        // Of one over several paragraphs, where it begins.
+                        let line = line.offsetBy(dx: unit.frame.minX, dy: unit.frame.minY)
+                        if now[mark.id].map({ line.minY < $0.minY }) ?? true { now[mark.id] = line }
+                    }
                 }
             }
             for mark in marks where mark.place.mark == .picture && shown.contains(mark.id) {
@@ -217,17 +221,18 @@ extension EnvironmentValues {
 
     /// Marks words, as the text's own menu does. The same words marked the same way are one mark.
     @discardableResult
-    func add(_ kind: MarkKind, on spot: Spot, range: Range<Int>, quote: String, strokes: [Api.Stroke] = [], opens: Bool = true) -> Int {
+    func add(_ kind: MarkKind, on: MarkedOn, _ passage: Passage, strokes: [Api.Stroke] = [], opens: Bool = true) -> Int {
         if kind != .note, kind != .picture, let same = marks.first(where: {
-            self.spot(of: $0) == spot && $0.place.mark == kind && $0.place.start == range.lowerBound && $0.place.end == range.upperBound
+            let place = $0.place
+            return $0.on == on && place.mark == kind && (place.reply, place.unit, place.start) == (passage.reply, passage.unit, passage.start)
+                && (place.end, place.endUnit) == (passage.end, passage.endUnit)
         }) {
             if opens { open(same.id) }
             return same.id
         }
         next -= 1
         let id = next
-        let place = Api.HighlightPlace(id: id, reply: spot.reply, unit: spot.unit, start: range.lowerBound, end: range.upperBound, quote: quote, kind: .init(rawValue: kind.rawValue), strokes: strokes)
-        change { $0.append(Mark(on: spot.on, place: place)) }
+        change { $0.append(Mark(on: on, place: .init(id: id, passage, kind: kind, strokes: strokes))) }
         if opens { open(id) }
         return id
     }
@@ -353,7 +358,7 @@ extension EnvironmentValues {
                 }
                 made = id
             } else {
-                let id = add(struck.kind, on: spot, range: struck.range, quote: String(own.prefix(5000)), strokes: struck.kind == .highlight ? [] : [stroke], opens: false)
+                let id = add(struck.kind, on: spot.on, Passage(reply: spot.reply, unit: spot.unit, start: struck.range.lowerBound, end: struck.range.upperBound, quote: String(own.prefix(5000))), strokes: struck.kind == .highlight ? [] : [stroke], opens: false)
                 made = made ?? id
             }
         }
@@ -365,7 +370,7 @@ extension EnvironmentValues {
     /// Whether a line under the next words, drawn soon after, carries the open mark on: a
     /// sentence takes more than one line.
     private func goesOn(_ spot: Spot, _ struck: Struck, _ text: NSString) -> Bool {
-        guard struck.kind == .underline || struck.kind == .highlight, let last = active.flatMap({ self[$0] }), !last.place.noted,
+        guard struck.kind == .underline || struck.kind == .highlight, let last = active.flatMap({ self[$0] }), !last.place.noted, last.place.endUnit == nil,
               last.place.mark == struck.kind, self.spot(of: last) == spot, struck.range.lowerBound >= last.place.start else { return false }
         let gap = struck.range.lowerBound - last.place.end
         guard gap > 0 else { return true }
@@ -384,7 +389,7 @@ extension EnvironmentValues {
         if let last = active.flatMap({ self[$0] }), last.place.mark == .picture, self.spot(of: last) == spot {
             change(last.id) { $0.strokes = ($0.strokes ?? []) + [stroke] }
         } else {
-            add(.picture, on: spot, range: 0..<1, quote: "", strokes: [stroke])
+            add(.picture, on: spot.on, Passage(reply: spot.reply, unit: spot.unit, start: 0, end: 1, quote: ""), strokes: [stroke])
         }
     }
 
@@ -655,7 +660,7 @@ extension Reader {
     func mark(_ mark: Mark) async throws -> Int {
         let place = mark.place
         let new = Api.HighlightIn(
-            reply: place.reply, unit: place.unit, start: place.start, end: place.end, quote: place.quote,
+            reply: place.reply, unit: place.unit, start: place.start, end: place.end, endUnit: place.endUnit, quote: place.quote,
             kind: place.kind.flatMap { .init(rawValue: $0.rawValue) }, strokes: place.strokes,
             note: place.words, how: place.how.flatMap { .init(rawValue: $0.rawValue) }, ink: place.ink
         )

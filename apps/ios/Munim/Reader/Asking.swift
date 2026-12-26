@@ -43,10 +43,9 @@ extension Reader {
     }
 
     /// Keeps some words of a finished answer as a highlight: its line, and the characters within it.
-    func highlight(answer id: Int, unit: Int, start: Int, end: Int, quote: String) async {
+    func highlight(answer id: Int, _ passage: Passage) async {
         await call { api in
-            let place = Api.HighlightIn(unit: unit, start: start, end: end, quote: quote)
-            _ = try await api.readerApiAddAnswerHighlight(path: .init(askId: id), body: .json(place)).created
+            _ = try await api.readerApiAddAnswerHighlight(path: .init(askId: id), body: .json(.init(passage))).created
         }
         await loadHighlights()
         await loadCounts()
@@ -55,9 +54,9 @@ extension Reader {
 
 extension Reader {
     /// Keeps some words of a digest as a highlight.
-    func highlight(digest: MarkedOn, unit: Int, start: Int, end: Int, quote: String) async {
+    func highlight(digest: MarkedOn, _ passage: Passage) async {
         do {
-            _ = try await mark(Mark(on: digest, place: .init(id: 0, unit: unit, start: start, end: end, quote: quote)))
+            _ = try await mark(Mark(on: digest, place: .init(id: 0, passage)))
         } catch { say(reason(error)) }
         await loadCounts()
     }
@@ -115,12 +114,14 @@ func answerMarks(_ line: String, unit: Int, ask: Int, highlights: [Api.Highlight
 func lineMarks(_ line: String, unit: Int, _ highlights: [Api.HighlightPlace]) -> Marks {
     let text = line as NSString
     var marks = Marks()
-    for highlight in highlights where highlight.unit == unit {
-        let length = (highlight.quote as NSString).length
-        let there = highlight.start >= 0 && highlight.end <= text.length && highlight.start < highlight.end
-            && text.substring(with: NSRange(location: highlight.start, length: highlight.end - highlight.start)) == highlight.quote
-        let at = there ? highlight.start : text.range(of: highlight.quote).location
-        if at != NSNotFound { marks.marked.append(Marked(highlight, at: at..<(at + length))) }
+    for highlight in highlights {
+        let passage = highlight.passage
+        if let range = passage.range(in: unit, text) {
+            marks.marked.append(Marked(highlight, at: range, last: unit == passage.endUnit ?? passage.unit))
+        } else if passage.unit == unit, passage.endUnit == nil {
+            let at = text.range(of: highlight.quote)
+            if at.location != NSNotFound { marks.marked.append(Marked(highlight, at: at.location..<NSMaxRange(at))) }
+        }
     }
     return marks
 }

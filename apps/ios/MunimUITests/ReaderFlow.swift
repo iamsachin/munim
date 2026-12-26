@@ -428,6 +428,36 @@ import XCTest
         app.navigationBars.buttons.firstMatch.tap()
     }
 
+    /// Words chosen over several paragraphs are one highlight.
+    func test5Across() {
+        open()
+        app.tabBars.buttons["Stream"].tap()
+        app.buttons["All"].firstMatch.tap()
+        XCTAssert(row("A year of running").waitForExistence(timeout: 10))
+        row("A year of running").tap()
+        let first = words("Twelve months ago"), later = words("Instead, the thing I maintain")
+        XCTAssert(first.waitForExistence(timeout: 10))
+        first.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2)).press(forDuration: 1, thenDragTo: later.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
+        shot("08g-across")
+        let highlight = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Highlight'")).firstMatch
+        XCTAssert(highlight.waitForExistence(timeout: 5))
+        highlight.tap()
+        sleep(1)
+        shot("08g-across-kept")
+        app.navigationBars.buttons.firstMatch.tap()
+        library()
+        shelf("Highlights").tap()
+        let kept = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "one small server at home", "Instead, the thing")).firstMatch
+        XCTAssert(kept.waitForExistence(timeout: 10))
+        shot("08g-across-list")
+        // Taken away again, it goes from every paragraph at once.
+        kept.press(forDuration: 1)
+        app.buttons["Note, or remove"].tap()
+        app.buttons["Remove highlight"].tap()
+        app.buttons["Remove it"].firstMatch.tap()
+        XCTAssert(kept.waitForNonExistence(timeout: 10))
+    }
+
     /// Highlights: the one the seed made, its note, and one made by selecting words.
     func test5Highlights() {
         open()
@@ -484,6 +514,7 @@ import XCTest
         shot("08d-at-highlight")
         // A note made on an iPad has a sign after its words here, which opens it.
         let circled = words("Two feeds changed their address")
+        XCTAssertEqual(app.textViews.containing(NSPredicate(format: "value CONTAINS %@", "Two feeds changed")).count, 1, "it is read out once")
         XCTAssert(circled.waitForExistence(timeout: 5))
         shot("08d-circled")
 
@@ -491,7 +522,7 @@ import XCTest
         let paragraph = words("Two feeds changed their address")
         // Its first words: the middle is circled already.
         paragraph.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.15)).press(forDuration: 1.2)
-        let highlight = app.menuItems["Highlight"].exists ? app.menuItems["Highlight"] : app.buttons["Highlight"]
+        let highlight = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Highlight'")).firstMatch
         XCTAssert(highlight.waitForExistence(timeout: 5))
         shot("08e-select")
         highlight.tap()

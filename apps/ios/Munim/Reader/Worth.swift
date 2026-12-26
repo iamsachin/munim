@@ -29,6 +29,39 @@ enum WorthKind: String, CaseIterable {
     }
 }
 
+/// What a model said of an item when the owner asked if it is worth reading, as a small picture in
+/// a list (owner's request, mocked and approved 2026-12-27; the web's `VerdictIcon`). An item
+/// never asked about has none.
+struct VerdictIcon: View {
+    @Environment(\.theme) private var theme
+    let verdict: String
+
+    var body: some View {
+        switch verdict {
+        case "Read it all": page([1, 1, 1, 1], theme.ok)
+        case "Skim it": page([1, 0.3, 1, 0.3], theme.accent)
+        case "Skip it":
+            page([0.55, 0.55, 0.55, 0.55], theme.dim)
+                .overlay { Path { $0.move(to: CGPoint(x: 1, y: 14)); $0.addLine(to: CGPoint(x: 14, y: 1)) }.stroke(theme.dim, lineWidth: 1.8) }
+        case "Read the replies":
+            Image(systemName: "bubble.left").font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.a2).accessibilityLabel(verdict)
+        default: EmptyView()
+        }
+    }
+
+    /// Four lines of text, each as lit as the owner would read it.
+    private func page(_ lit: [Double], _ tone: Color) -> some View {
+        VStack(alignment: .leading, spacing: 1.6) {
+            ForEach(lit.indices, id: \.self) { n in
+                Capsule().fill(tone.opacity(lit[n])).frame(width: n == 3 ? 9 : 15, height: 2.2)
+            }
+        }
+        .frame(width: 15, height: 15)
+        .accessibilityElement()
+        .accessibilityLabel(verdict)
+    }
+}
+
 /// A passage a model marked: `n` is which of the answer's marks it is.
 struct Judged: Equatable {
     var range: Range<Int>

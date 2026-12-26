@@ -287,6 +287,7 @@ struct ItemRow: View {
                         .multilineTextAlignment(.leading)
                 }
                 HStack(spacing: 6) {
+                    if let verdict = item.verdict { VerdictIcon(verdict: verdict) }
                     if begun {
                         // A long item that was begun: how much of it is read, as a short bar.
                         Capsule().fill(theme.line).frame(width: 40, height: 3)

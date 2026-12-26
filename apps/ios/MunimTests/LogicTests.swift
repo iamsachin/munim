@@ -275,6 +275,24 @@ import UIKit
         #expect(marks[1][0].checked == [Checked(range: 5..<11, fact: fact, open: true)])
     }
 
+    /// The web's cases (`units.test.ts`).
+    @Test func aHighlightOverSeveralUnitsHasAPieceInEachAndIsFoundAgainAsOne() {
+        let over = Api.HighlightPlace(id: 3, reply: nil, unit: 1, start: 6, end: 5, endUnit: 3, quote: "weekly\nKeep a log\nWrong", note: "Yes")
+        let made = marksFor(parts: [article], highlights: [over], found: [])[0]
+        #expect(made.map { $0.marked.map(\.range) } == [[], [6..<12], [0..<10], [0..<5]])
+        #expect(made.map { $0.marked.contains { $0.how != nil } } == [false, false, false, true])
+        var moved = over
+        (moved.unit, moved.endUnit) = (0, 2)
+        #expect(marksFor(parts: [article], highlights: [moved], found: [])[0].map { $0.marked.map(\.range) } == [[], [6..<12], [0..<10], [0..<5]])
+    }
+
+    @Test func whatIsChosenBeginsAndEndsWithWords() {
+        let chosen = Passage(reply: 2, [(4, 9, "  "), (5, 0, " One two"), (6, 0, ""), (7, 0, "three  "), (8, 0, "\n")])
+        #expect(chosen == Passage(reply: 2, unit: 5, start: 1, end: 5, endUnit: 7, quote: "One two\n\nthree"))
+        #expect(Passage(reply: nil, [(4, 3, "a word ")]) == Passage(reply: nil, unit: 4, start: 3, end: 9, quote: "a word"))
+        #expect(Passage(reply: nil, [(4, 3, " ")]) == nil)
+    }
+
     /// The web's cases (`shapes.test.ts`).
     @Test func linesShareNoLaneWhereTheyShareALineOfText() {
         func span(_ top: CGFloat, _ bottom: CGFloat) -> CGRect { CGRect(x: 0, y: top, width: 9, height: bottom - top) }

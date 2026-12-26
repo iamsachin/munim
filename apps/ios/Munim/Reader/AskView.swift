@@ -364,27 +364,31 @@ private struct Exchange: View {
         }
         // Each line is a unit, as a paragraph of an item is: once the answer is finished,
         // words in one can be highlighted.
-        ForEach(Array(answerLines(asked, plain: plain).enumerated()), id: \.offset) { unit, line in
-            // The model's own knowledge cites nothing, so it stands apart from what does.
-            if line.hasPrefix(general) { theme.dim.frame(height: 1) }
-            UnitText(
-                spans: [Api.Span(text: line)],
-                size: 16,
-                marks: paper.map { lineMarks(line, unit: unit, $0.drawn.filter { $0.on == .ask(asked.id) }.map(\.place)) }
-                    ?? answerMarks(line, unit: unit, ask: asked.id, highlights: reader.highlights ?? []),
-                place: asked.status == .answered ? (nil, unit) : nil,
-                actions: TextActions(
-                    highlight: { [paper] _, unit, start, end, quote in
-                        if let paper { return _ = paper.add(.highlight, on: Spot(on: .ask(asked.id), unit: unit), range: start..<end, quote: quote) }
-                        Task { await reader.highlight(answer: asked.id, unit: unit, start: start, end: end, quote: quote) }
-                    },
-                    open: { [paper] in if let paper { paper.open($0) } else { editing = $0 } },
-                    cite: { if asked.cites.indices.contains($0 - 1) { show(asked.cites[$0 - 1]) } }
-                ),
-                cited: true
-            )
-            .environment(\.markedOn, .ask(asked.id))
+        let actions = TextActions(
+            highlight: { [paper] passage in
+                if let paper { return _ = paper.add(.highlight, on: .ask(asked.id), passage) }
+                Task { await reader.highlight(answer: asked.id, passage) }
+            },
+            open: { [paper] in if let paper { paper.open($0) } else { editing = $0 } },
+            cite: { if asked.cites.indices.contains($0 - 1) { show(asked.cites[$0 - 1]) } }
+        )
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(Array(answerLines(asked, plain: plain).enumerated()), id: \.offset) { unit, line in
+                // The model's own knowledge cites nothing, so it stands apart from what does.
+                if line.hasPrefix(general) { theme.dim.frame(height: 1) }
+                UnitText(
+                    spans: [Api.Span(text: line)],
+                    size: 16,
+                    marks: paper.map { lineMarks(line, unit: unit, $0.drawn.filter { $0.on == .ask(asked.id) }.map(\.place)) }
+                        ?? answerMarks(line, unit: unit, ask: asked.id, highlights: reader.highlights ?? []),
+                    place: asked.status == .answered ? (nil, unit) : nil,
+                    actions: actions,
+                    cited: true
+                )
+                .environment(\.markedOn, .ask(asked.id))
+            }
         }
+        .choosing(asked.status == .answered ? actions : nil)
     }
 
     private func show(_ cite: Api.Cite) {
