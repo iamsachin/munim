@@ -303,6 +303,8 @@ def test_what_a_pencil_drew_and_wrote_is_kept_changed_and_taken_away(
     # The line goes on under the word before.
     longer = change(strokes=[LINE, LINE], start=52, end=72, quote="it is wrong silently")
     assert (longer["start"], len(longer["strokes"]), longer["ink"]) == (52, 2, INK)
+    assert change(ink={**INK, "lines": []})["ink"] is None
+    change(ink=INK)
     gone = change(note="", ink=None)
     assert (gone["note"], gone["ink"], gone["how"]) == ("", None, "typed")
 
@@ -332,7 +334,8 @@ def test_a_picture_is_drawn_on_and_only_one_that_is_there(
         {"strokes": [{"points": [0, 1e9]}]},
         {"strokes": [{"points": [0.0] * 4001}]},
         {"strokes": [LINE] * 301},
-        {"ink": {**INK, "lines": []}},
+        {"ink": {**INK, "lines": [[]]}},
+        {"kind": "note", "ink": {**INK, "lines": []}},
         {"ink": {**INK, "width": 0}},
         {"kind": "scribble"},
         {"kind": "note"},

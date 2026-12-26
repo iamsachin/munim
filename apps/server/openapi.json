@@ -3135,7 +3135,7 @@
         "type": "object"
       },
       "Ink": {
-        "description": "A handwritten note: the size it was written at, and its lines.",
+        "description": "A handwritten note: the size it was written at, and its lines. With no lines it is none:\nsent so, it takes the handwriting away (the iPad's client cannot send a null).",
         "properties": {
           "width": { "exclusiveMinimum": 0, "maximum": 2000, "title": "Width", "type": "number" },
           "height": {
@@ -3152,7 +3152,6 @@
               "type": "array"
             },
             "maxItems": 1500,
-            "minItems": 1,
             "title": "Lines",
             "type": "array"
           }

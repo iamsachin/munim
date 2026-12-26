@@ -2164,7 +2164,8 @@ export interface components {
     };
     /**
      * Ink
-     * @description A handwritten note: the size it was written at, and its lines.
+     * @description A handwritten note: the size it was written at, and its lines. With no lines it is none:
+     *     sent so, it takes the handwriting away (the iPad's client cannot send a null).
      */
     Ink: {
       /** Width */
