@@ -57,6 +57,16 @@ struct PadView: View {
     /// Where the owner was when they began to search.
     @State private var before = PadScreen.today
 
+    /// Has SwiftUI measure the window anew: turned while a keyboard is up, it goes on with the
+    /// room it had before, though iOS says otherwise (measured 2026-12-27).
+    private func measure() {
+        for scene in UIApplication.shared.connectedScenes {
+            guard let root = (scene as? UIWindowScene)?.keyWindow?.rootViewController else { continue }
+            root.additionalSafeAreaInsets.bottom = 1
+            Task { root.additionalSafeAreaInsets.bottom = 0 }
+        }
+    }
+
     var body: some View {
         GeometryReader { window in
             // On its side an iPad is at least 1133 pt wide, and upright at most 1032.
@@ -84,6 +94,7 @@ struct PadView: View {
         .ignoresSafeArea(.keyboard, edges: keyboard ? [] : .bottom)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboard = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboard = false }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in measure() }
         .background(theme.bg)
         .onChange(of: screen) { old, new in
             if new == .search { before = old } else { typed = "" }
