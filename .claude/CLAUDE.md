@@ -38,7 +38,7 @@ Keeping these short: write a rule only if breaking it would cause harm and the c
 - **Search**: Postgres full-text. Room for pgvector later; no embeddings now.
 - **Scope**: Code organised by module; the reader is the first. No plugin framework until a second module exists. Undesigned modules get one line of words on Connections, no row or button.
 - **Sources**: RSS, Hacker News, YouTube (own OAuth client), newsletters through Resend, pages saved by address, and X for watches only. Reddit and Instagram are dropped.
-- **Official APIs only**: No scraping, bridges or crawling. The only exceptions: a page the owner saves or previews, a video's transcript, the pages a Hacker News post links to once the owner opens it, and the web search the AI provider makes when the owner presses Fact check.
+- **Official APIs only**: No scraping, bridges or crawling. The only exceptions: a page the owner saves or previews, a video's transcript, the pages a Hacker News post links to once the owner opens it, the preview picture of an item a digest names or Today can offer (its page asked once), and the web search the AI provider makes when the owner presses Fact check.
 - **Writing back**: None: no source allows it today. No reply control is shown.
 - **Saving**: Full text, whole comment thread, pictures. Never download video.
 - **AI**: OpenAI and Anthropic by their official SDKs, owner's keys. Digest, Ask, Watch matching, Worth reading and Fact check, each with its own model. Nothing is summarised automatically. No LiteLLM, no agent framework.

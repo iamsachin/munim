@@ -1,19 +1,29 @@
 """A page's own preview picture, for an item that has no picture of its own.
 
-Only for the items a digest names (owner's decision, 2026-12-04): each such item's page is
-fetched once, through `download()`, and the address of the picture it publishes for link
-previews is kept. The picture itself is then served like any other, through this server. A
-screenshot of the page is not possible: that needs a headless browser in the install.
+Only for the items a digest names (owner's decision, 2026-12-04) and those Today can offer
+(2026-12-27): each such item's page is fetched once, through `download()`, and the address of the
+picture it publishes for link previews is kept. The picture itself is then served like any
+other, through this server. A screenshot of the page is not possible: that needs a headless
+browser in the install.
 """
 
 import logging
+from datetime import timedelta
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 
-from reader import feeds, links
-from reader.models import Digest, Item, Source
+from django.db.models import Q, QuerySet
+from django.utils import timezone
+
+from reader import feeds, links, mutes
+from reader.models import FINISHED, STARTED, Digest, Item, Source
 
 logger = logging.getLogger(__name__)
+
+# Of each source's new items, how many Today is given pictures for, the most discussed first.
+MOST_NEW = 40
+# Of what is queued or begun, how many are looked at in one pass: the next pass goes on.
+MOST_KEPT = 40
 
 
 class _Shared(HTMLParser):
@@ -82,7 +92,26 @@ def fill() -> None:
         for section in digest.sections
         for cite in section["cites"]
     }
-    waiting = Item.objects.filter(pk__in=named, preview__isnull=True)
+    _look_at(Item.objects.filter(pk__in=named, preview__isnull=True))
+
+
+def fill_today() -> None:
+    """The same for what Today can offer: what is new and unread, what is queued and what is
+    begun. Not for a newsletter: its page's address can tell the sender it was opened. X is
+    never asked, and a video has its still."""
+    items = mutes.visible(Item.objects.filter(source__in=(Source.HACKER_NEWS, Source.RSS)))
+    day = items.filter(published_at__gte=timezone.now() - timedelta(days=1), read_at__isnull=True)
+    chosen: set[int] = set()
+    for source in (Source.HACKER_NEWS, Source.RSS):
+        new = day.filter(source=source).order_by("-replies", "-published_at")
+        chosen.update(new.values_list("pk", flat=True)[:MOST_NEW])
+    begun = Q(progress__gt=STARTED, progress__lt=FINISHED)
+    kept = items.filter(Q(later_at__isnull=False) | begun, preview__isnull=True)
+    chosen.update(kept.order_by("-pk").values_list("pk", flat=True)[:MOST_KEPT])
+    _look_at(Item.objects.filter(pk__in=chosen, preview__isnull=True))
+
+
+def _look_at(waiting: QuerySet[Item]) -> None:
     for item in waiting.defer("comments", "search", "folded"):
         if has_picture(item):
             continue

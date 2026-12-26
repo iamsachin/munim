@@ -26,6 +26,7 @@ paths:
 
 - The browser never asks a publisher for anything. Pictures, icons and previews come through Munim's endpoints, which serve only what an item, feed or held page really has, so they cannot be used to fetch any address. Icons are never SVG.
 - The one exception is a video's embedded player (YouTube's no-cookie address), loaded only when Play is pressed.
+- Preview pictures (`previews.py`) are looked for once a page, only for items a digest names and those Today can offer, at most `MOST_NEW` a source. Never for X, nor for Today for a newsletter: its page's address can tell the sender it was opened.
 - Saving an item fetches all its pictures. `images.sweep` removes pictures no item names: a new place that keeps one under `images/` needs an item naming it or a folder of its own.
 
 ## Hacker News

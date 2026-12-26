@@ -1,3 +1,4 @@
+from datetime import timedelta
 from typing import Any
 
 import httpx
@@ -5,8 +6,8 @@ from django.test import Client
 from django.utils import timezone
 
 from reader import previews
-from reader.models import Digest, Item
-from reader.tasks import write_digests
+from reader.models import Digest, Item, Mute
+from reader.tasks import picture_today, write_digests
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 
@@ -130,3 +131,58 @@ def test_a_digests_items_get_their_pages_preview_picture_once(
     assert asked[-1] == "https://cdn.example/a.png"
     assert owner_client.get(f"/api/items/{plain.pk}/preview").status_code == 404
     assert Client().get(f"/api/items/{story.pk}/preview").status_code == 401
+
+
+def test_what_today_can_offer_gets_its_pages_picture_once(db: None, web: Any) -> None:
+    now = timezone.now()
+
+    def item(guid: str, hours: int = 1, **more: Any) -> Item:
+        more = {"source": "RSS", "url": f"https://{guid}.example/post", **more}
+        when = now - timedelta(hours=hours)
+        return Item.objects.create(guid=guid, title=guid, published_at=when, **more)
+
+    item("new")
+    item("story", source="HN", blocks=[linked("https://story.example/post")])
+    item("queued", 900, later_at=now, read_at=now)
+    item("begun", 900, progress=0.4, read_at=now)
+    # None of these is Today's to show, or may be asked for.
+    item("read", read_at=now)
+    item("old", 900)
+    item("letter", source="NL")
+    item("post", source="X")
+    item("muted")
+    Mute.objects.create(kind="word", name="muted")
+    item("own", blocks=[{"type": "image", "src": "https://own.example/a.png", "alt": ""}])
+    asked: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.host)
+        shared = '<meta property="og:image" content="/a.png">'
+        return httpx.Response(200, content=page(shared), headers={"Content-Type": "text/html"})
+
+    web(handler)
+    picture_today(timestamp=0)
+    assert sorted(asked) == ["begun.example", "new.example", "queued.example", "story.example"]
+    assert Item.objects.get(guid="new").preview == "https://new.example/a.png"
+    picture_today(timestamp=0)
+    assert len(asked) == 4
+
+
+def test_a_busy_day_does_not_send_munim_to_every_page(db: None, web: Any, monkeypatch: Any) -> None:
+    monkeypatch.setattr(previews, "MOST_NEW", 2)
+    for n in range(5):
+        Item.objects.create(
+            source="HN", guid=str(n), title=str(n), replies=n, published_at=timezone.now(),
+            blocks=[linked(f"https://s{n}.example/")],
+        )  # fmt: skip
+    asked: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.host)
+        return httpx.Response(500)
+
+    web(handler)
+    for _ in range(3):
+        picture_today(timestamp=0)
+    # The most discussed, and no more of them on the next pass.
+    assert sorted(asked) == ["s3.example", "s4.example"]

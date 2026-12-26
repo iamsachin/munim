@@ -91,6 +91,15 @@ def collect_newsletters(timestamp: int) -> None:
         )
 
 
+# A few minutes after the sources are asked, so that what has just come has its picture.
+@app.periodic(cron="6-59/15 * * * *")
+@app.task(queueing_lock="picture_today", lock="picture_today")
+def picture_today(timestamp: int) -> None:
+    """Every fifteen minutes: what Today can offer and has no picture gets the one its page
+    publishes. Run again, it looks at no page twice."""
+    previews.fill_today()
+
+
 # Hourly, not every quarter: each pass costs Google allowance (see reader/youtube.py).
 @app.periodic(cron="7 * * * *")
 @app.task(queueing_lock="poll_youtube", lock="poll_youtube")
