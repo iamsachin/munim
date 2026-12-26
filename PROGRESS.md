@@ -219,7 +219,7 @@ The iPhone app on an iPad, and one thing more: the Apple Pencil. Drawn first as 
 
 - [x] The layout: a sidebar, the list and the open item beside it; upright, the item over its list; an item can fill the window
 - [x] The server: marks that are circles, underlines and drawings on pictures, their ink, and marks in the Digest
-- [x] The Pencil: circle, underline, highlight, draw on pictures; notes written, spoken or typed in the margin; circling rows of a list
+- [x] The Pencil: circle, underline, highlight, draw on pictures; notes written, spoken or typed in the margin beside what was marked, in a box that can be pulled larger
 - [x] The marks and notes on the web and the iPhone
 
 ## Found and asked for (2026-12-26)

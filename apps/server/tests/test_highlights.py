@@ -17,7 +17,7 @@ PLAIN: dict[str, Any] = {
     "ink": None,
 }
 LINE = {"points": [0, 1, 1, 1.02], "start": 58, "end": 72, "lines": 1, "broad": False}
-INK = {"width": 216, "height": 92, "lines": [[10, 20, 30.5, 22]]}
+INK = {"width": 216, "height": 92, "lines": [[10, 20, 30.5, 22]], "tidy": "strong"}
 
 
 @pytest.fixture
@@ -303,6 +303,9 @@ def test_what_a_pencil_drew_and_wrote_is_kept_changed_and_taken_away(
     # The line goes on under the word before.
     longer = change(strokes=[LINE, LINE], start=52, end=72, quote="it is wrong silently")
     assert (longer["start"], len(longer["strokes"]), longer["ink"]) == (52, 2, INK)
+    # One from before each note kept its own tidying is as it was written.
+    old = {name: value for name, value in INK.items() if name != "tidy"}
+    assert change(ink=old)["ink"] == {**INK, "tidy": "off"}
     assert change(ink={**INK, "lines": []})["ink"] is None
     change(ink=INK)
     gone = change(note="", ink=None)
@@ -337,6 +340,7 @@ def test_a_picture_is_drawn_on_and_only_one_that_is_there(
         {"ink": {**INK, "lines": [[]]}},
         {"kind": "note", "ink": {**INK, "lines": []}},
         {"ink": {**INK, "width": 0}},
+        {"ink": {**INK, "tidy": "very"}},
         {"kind": "scribble"},
         {"kind": "note"},
     ],

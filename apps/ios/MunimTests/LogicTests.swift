@@ -547,9 +547,32 @@ import UIKit
     }
 
     @Test func aLetterThatHangsBelowTheLineStillDoes() {
-        let hanging = [letter(0, foot: 30), letter(12, foot: 30), letter(24, foot: 40, tall: 26), letter(36, foot: 30)]
+        let hanging = [letter(0, foot: 30), letter(12, foot: 30), letter(24, foot: 40, tall: 26), letter(36, foot: 30)].enumerated().map { n, line in line.map { CGPoint(x: $0.x - Double(n) * 6, y: $0.y) } }
         let tidy = feet(Tidy.writing(hanging, amount: 1))
         #expect(tidy[2] - tidy[1] > 8)
+    }
+
+    /// Joined writing: small letters in one stroke, as many humps as said, climbing by `climb`.
+    private func joined(_ x: Double, foot: Double, humps: Int, tall: Double = 12, climb: Double = 0) -> [CGPoint] {
+        (0...humps * 12).map { n in
+            let along = Double(n) / 12
+            return CGPoint(x: x + along * tall * 0.8, y: foot - (1 - cos(along * 2 * .pi)) / 2 * tall - along * tall * 0.8 * climb)
+        }
+    }
+
+    @Test func joinedWordsStandLevelInOneSizeFromOneEdge() {
+        let written = [joined(0, foot: 30, humps: 5, climb: 0.15), joined(62, foot: 22, humps: 4, tall: 16, climb: 0.15), joined(24, foot: 74, humps: 5, climb: 0.15)]
+        let boxes = Tidy.writing(written, amount: 1).map { Shapes.bounds($0) }
+        #expect(abs(boxes[0].maxY - boxes[1].maxY) < 2.5)
+        #expect(boxes[0].height < 16 && boxes[1].height / boxes[0].height < 1.25)
+        #expect(abs(boxes[0].minX - boxes[2].minX) < 2)
+        #expect(boxes[1].minX > boxes[0].maxX + 5)
+    }
+
+    @Test func aNoteKeepsTheTidyingItWasGiven() {
+        for how in Tidying.allCases { #expect(Tidying(Api.Ink(width: 1, height: 1, lines: [], tidy: how.kept)) == how) }
+        // One from before there was a choice is as it was written.
+        #expect(Tidying(Api.Ink(width: 1, height: 1, lines: [])) == .off)
     }
 
     @Test func nothingWrittenOrOneDotIsNoTrouble() {

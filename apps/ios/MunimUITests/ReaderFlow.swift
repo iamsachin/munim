@@ -911,6 +911,13 @@ import XCTest
     }
 
     /// Marks and notes on an iPad.
+    /// The Pencil's tools are a thin line until it is pressed, and for a while after.
+    private func tool(_ name: String) {
+        let line = app.buttons["Pencil tools"].firstMatch
+        if !app.buttons[name].firstMatch.exists, line.waitForExistence(timeout: 6) { line.tap() }
+        app.buttons[name].firstMatch.tap()
+    }
+
     func testPencil() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "an iPad's part")
         pencil()
@@ -941,28 +948,43 @@ import XCTest
 
         // The highlighter, and Undo and Redo.
         let second = words("Instead, the thing I maintain")
-        app.buttons["Highlighter"].tap()
+        tool("Highlighter")
         draw(second.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 4, dy: 12)), 200, 0)
         XCTAssert(app.buttons["Speak"].waitForExistence(timeout: 5))
         shot("pencil-04-highlighted")
-        app.buttons["Undo"].tap()
+        tool("Undo")
         XCTAssert(app.buttons["Speak"].waitForNonExistence(timeout: 5))
-        app.buttons["Redo"].tap()
+        tool("Redo")
 
-        // Writing in the margin makes a note by itself, and more can be written in it.
-        app.buttons["Pen"].tap()
-        let margin = app.coordinate(withNormalizedOffset: CGVector(dx: 0.84, dy: 0.62))
-        draw(margin, 60, 12)
+        // The margin takes no lines: notes are for what was marked.
+        tool("Pen")
+        draw(app.coordinate(withNormalizedOffset: CGVector(dx: 0.84, dy: 0.62)), 60, 12)
+        XCTAssertFalse(app.buttons["Speak"].waitForExistence(timeout: 2))
+
+        // An open note is pulled larger by its corner, written in, and tidied by itself.
+        let third = words("Instead, the thing I maintain")
+        draw(third.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 4, dy: 24)), 120, 1)
         XCTAssert(app.buttons["Speak"].waitForExistence(timeout: 5))
-        shot("pencil-05-margin")
-        done.tap()
+        let paper = app.descendants(matching: .any)["Write here with the Pencil"].firstMatch
+        let small = paper.frame
+        let corner = app.descendants(matching: .any)["Size of the note"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.6))
+        corner.press(forDuration: 0.1, thenDragTo: corner.withOffset(CGVector(dx: -220, dy: 160)))
+        XCTAssertGreaterThan(paper.frame.width, small.width + 150)
+        XCTAssertGreaterThan(paper.frame.height, small.height + 100)
+        let ink = paper.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.2))
+        draw(ink, 260, 14)
+        shot("pencil-05-larger")
+        app.buttons["Tidy"].tap()
+        app.buttons["Strong"].firstMatch.tap()
+        XCTAssert(app.buttons["Speak"].waitForNonExistence(timeout: 5))
+        shot("pencil-05b-tidied")
 
         // The eraser takes the underline away, with its note.
-        app.buttons["Eraser"].tap()
+        tool("Eraser")
         draw(top.withOffset(CGVector(dx: 30, dy: 2)), 12, 24)
         XCTAssert(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Since when?")).firstMatch.waitForNonExistence(timeout: 5))
         shot("pencil-06-erased")
-        app.buttons["Undo"].tap()
+        tool("Undo")
         XCTAssert(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Since when?")).firstMatch.waitForExistence(timeout: 5))
         sleep(3)
 
@@ -1004,7 +1026,7 @@ import XCTest
         side("Digest").tap()
         let lead = words("Six new items")
         XCTAssert(lead.waitForExistence(timeout: 10))
-        app.buttons["Pen"].tap()
+        tool("Pen")
         draw(lead.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 4, dy: 24)), 110, 1)
         XCTAssert(app.buttons["Speak"].waitForExistence(timeout: 5))
         shot("pencil-08-digest")
@@ -1012,16 +1034,18 @@ import XCTest
         // An answer too, in its conversation.
         side("Ask").tap()
         app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "What did I save about archives")).firstMatch.tap()
-        XCTAssert(app.buttons["Pen"].waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Pencil tools"].waitForExistence(timeout: 10))
         shot("pencil-08b-answer")
 
-        // A line over the rows of a list that is no circle picks nothing, and says how to.
+        // Over a list the Pencil scrolls and presses as a finger does.
         side("Stream").tap()
         // What a part before this one read is listed too.
         app.buttons["All"].firstMatch.tap()
         XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
-        draw(row("What finally got you").coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)), 80, 2)
-        XCTAssert(app.staticTexts["Circle rows to pick them."].waitForExistence(timeout: 5))
+        draw(row("What finally got you").coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)), -160, 0)
+        XCTAssert(app.buttons["Save"].firstMatch.waitForExistence(timeout: 5))
+        shot("pencil-13-list")
+        row("What finally got you").tap()
         side("Highlights").tap()
         XCTAssert(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Slower here")).firstMatch.waitForExistence(timeout: 10))
         sleep(1)

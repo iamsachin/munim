@@ -32,6 +32,16 @@ struct Spot: Hashable {
     var unit: Int
 }
 
+extension Tidying {
+    /// As it is kept with a note.
+    var kept: Api.Ink.TidyPayload { .init(rawValue: "\(self)") ?? .off }
+
+    init(_ ink: Api.Ink) { self = Tidying.allCases.first { $0.kept == ink.tidy } ?? .off }
+}
+
+/// How far out of the open note, and into it, its edges can be taken hold of.
+enum Pull { static let out: CGFloat = 16, within: CGFloat = 6 }
+
 extension EnvironmentValues {
     /// The page this text is on, where a Pencil can draw on it: only an iPad's.
     @Entry var paper: Paper?
@@ -72,6 +82,9 @@ extension EnvironmentValues {
     var mode = Mode.write
     /// How far the open note was dragged from its place in the margin.
     var loose = CGSize.zero
+    /// How much wider than the margin the open note was pulled, and how tall what is written on.
+    var grown: CGFloat = 0
+    var tall: CGFloat = 0
     private(set) var live: [CGPoint] = []
     private(set) var trace = Trace.pen
     /// Where the words of each mark that shows a note are, and where its card is.
@@ -193,6 +206,9 @@ extension EnvironmentValues {
             mode = .write
             active = id
             let place = id.flatMap { self[$0]?.place }
+            // Written in a wide box, it opens as wide again.
+            (grown, tall) = (0, 0)
+            if let ink = place?.ink { grow(to: CGSize(width: ink.width, height: 0)) }
             known = (place?.words ?? "", place?.ink?.lines.count ?? 0)
             writing = nil
         }
@@ -222,6 +238,7 @@ extension EnvironmentValues {
         active = nil
         mode = .write
         loose = .zero
+        (grown, tall) = (0, 0)
     }
 
     /// Sets the open note's words, as typed or as heard.
@@ -260,18 +277,35 @@ extension EnvironmentValues {
 
     enum Start { case ignore, now, moved }
 
+    /// Pulls the open note to a size: to the left as far as the page goes, its right edge stays.
+    func grow(to size: CGSize) {
+        guard margin.width > 0 else { return }
+        grown = min(max(size.width - margin.width, 0), max(margin.minX + loose.width - 8, 0))
+        tall = max(size.height, 0)
+    }
+
+    /// Whether a point is on the edges the open note is pulled by.
+    private func pulls(_ point: CGPoint) -> Bool {
+        guard writing != nil, let card = active.flatMap({ cards[$0] }), card.insetBy(dx: -Pull.out, dy: -Pull.out).contains(point) else { return false }
+        return point.x < card.minX + Pull.within || point.y > card.maxY - Pull.within
+    }
+
+
     /// Whether a touch may draw: at once where a note is written, so that a dot is a dot; not on
-    /// a card's buttons; anywhere else once it moves, so that a touch is still a touch.
+    /// a card's buttons; on the text once it moves, so that a touch is still a touch. Anywhere
+    /// else the Pencil scrolls and presses as a finger does.
     func starts(at point: CGPoint) -> Start {
-        if let writing, active != nil, mode == .write, writing.contains(point) { return .now }
-        return cards.values.contains { $0.contains(point) } ? .ignore : .moved
+        if pulls(point) { return .ignore }
+        if writes(point) { return .now }
+        if cards.values.contains(where: { $0.contains(point) }) { return .ignore }
+        // A circle round the first word of a line begins a little outside the text.
+        return column.insetBy(dx: -24, dy: -24).contains(point) ? .moved : .ignore
     }
 
     func moved(_ points: [CGPoint]) {
         guard let first = points.first else { return }
         if live.isEmpty {
-            let inks = writes(first) || first.x > column.maxX + 4
-            trace = tool == .eraser ? .eraser : inks ? .ink : tool == .highlighter ? .highlighter : .pen
+            trace = tool == .eraser ? .eraser : writes(first) ? .ink : tool == .highlighter ? .highlighter : .pen
         }
         live = points
     }
@@ -283,7 +317,6 @@ extension EnvironmentValues {
         guard let points, let first = points.first else { return }
         if writes(first) { return ink(points) }
         if tool == .eraser { return erase(points) }
-        if first.x > column.maxX + 4 { return scribble(points) }
         if let (spot, frame) = picture(under: points) { return draw(points, on: spot, frame) }
         strike(points)
     }
@@ -396,40 +429,20 @@ extension EnvironmentValues {
         if active.map({ self[$0] == nil }) == true { open(nil) }
     }
 
-    /// Written straight into the margin: a note for the mark just made if it has none, or else
-    /// one by itself, beside the line it was written at.
-    private func scribble(_ points: [CGPoint]) {
-        let box = Shapes.bounds(points)
-        let top = box.minY - 14
-        let line = points.map { CGPoint(x: $0.x - margin.minX, y: $0.y - top) }
-        var id = active.flatMap { self[$0]?.place.noted == false ? $0 : nil }
-        let alone = id == nil
-        if alone {
-            func far(_ frame: CGRect) -> CGFloat { max(frame.minY - box.minY, box.minY - frame.maxY, 0) }
-            guard let (spot, unit) = units.filter({ $0.value.view != nil }).min(by: { far($0.value.frame) < far($1.value.frame) }), let view = unit.view, view.own.length > 0 else { return }
-            let words = view.words()
-            let here = words.last { ($0.boxes.first?.minY ?? 0) + unit.frame.minY <= box.midY && $0.boxes.first.map { $0.minX < 40 } == true } ?? words.first
-            let start = here?.range.lowerBound ?? 0
-            let quote = String(view.own.substring(from: start).prefix(5000))
-            id = add(.note, on: spot, range: start..<(start + (quote as NSString).length), quote: quote)
-        }
-        guard let id else { return }
-        let height = max(92, ((box.height + 40) / 36).rounded(.up) * 36)
-        change(id) { place in
-            place.ink = Api.Ink(width: margin.width, height: height, lines: [Shapes.flat(Shapes.thinned(line, far: 0.25), places: 10)])
-            place.how = .written
-        }
-        // Making the note and writing its first line are one step.
-        if alone { past = past.dropLast() }
-        open(id)
-        readSoon()
+    /// Writing keeps its size in a box as wide as it was written in or wider, and shrinks to fit
+    /// a narrower one.
+    static func scale(_ ink: Api.Ink, in width: CGFloat) -> CGFloat { min(1, width / ink.width) }
+
+    /// Sets how much the open note's writing is tidied, and puts the note away to show it.
+    func tidy(_ id: Int, _ how: Tidying) {
+        change(id) { $0.ink?.tidy = how.kept }
+        open(nil)
     }
 
     /// Writes in the open note, or rubs out there.
     private func ink(_ points: [CGPoint]) {
         guard let id = active, let place = self[id]?.place, let writing else { return }
-        // The note may have been begun in a margin of another width.
-        let scale = place.ink.map { writing.width / $0.width } ?? 1
+        let scale = place.ink.map { Paper.scale($0, in: writing.width) } ?? 1
         let here = points.map { CGPoint(x: ($0.x - writing.minX) / scale, y: ($0.y - writing.minY) / scale) }
         if tool == .eraser {
             let all = Shapes.dense(here)
@@ -445,7 +458,8 @@ extension EnvironmentValues {
             // A dot is a line of no length.
             let line = here.count == 1 ? here + [CGPoint(x: here[0].x + 0.5, y: here[0].y)] : Shapes.thinned(here, far: 0.25)
             change(id) { place in
-                var ink = place.ink ?? Api.Ink(width: writing.width, height: writing.height, lines: [])
+                var ink = place.ink ?? Api.Ink(width: writing.width, height: writing.height, lines: [], tidy: look?.pencil.hand.kept)
+                (ink.width, ink.height) = (max(ink.width, writing.width / scale), max(ink.height, writing.height / scale))
                 ink.lines.append(Shapes.flat(line, places: 10))
                 if Shapes.bounds(line).maxY > ink.height - 26 { ink.height = Shapes.bounds(line).maxY + 60 }
                 place.ink = ink

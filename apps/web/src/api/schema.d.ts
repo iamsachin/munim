@@ -2174,6 +2174,12 @@ export interface components {
       height: number;
       /** Lines */
       lines: number[][];
+      /**
+       * Tidy
+       * @default off
+       * @enum {string}
+       */
+      tidy: 'off' | 'light' | 'medium' | 'strong' | 'neat';
     };
     /**
      * ItemDetail

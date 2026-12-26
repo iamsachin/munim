@@ -136,16 +136,17 @@ struct Drawing: View {
     }
 }
 
-/// Handwriting, cut to what was written and never larger than it was, tidied as the owner chose.
+/// Handwriting, cut to what was written and never larger than it was. It is tidied, as was chosen
+/// for this note, on the iPad alone (owner's decision).
 struct InkPicture: View {
     @Environment(\.theme) private var theme
-    @Environment(Look.self) private var look
     let ink: Api.Ink
     /// The words read from it.
     let words: String
+    private var tidying: Tidying { UIDevice.current.userInterfaceIdiom == .pad ? Tidying(ink) : .off }
 
     var body: some View {
-        if look.pencil.hand == .neat, !words.isEmpty {
+        if tidying == .neat, !words.isEmpty {
             Text(words).font(.custom("BradleyHandITCTT-Bold", size: 18, relativeTo: .body)).foregroundStyle(theme.ink).multilineTextAlignment(.leading)
         } else {
             drawn
@@ -153,7 +154,7 @@ struct InkPicture: View {
     }
 
     @ViewBuilder private var drawn: some View {
-        let lines = Tidy.writing(ink.lines.map { Shapes.points($0) }, amount: look.pencil.hand.amount)
+        let lines = Tidy.writing(ink.lines.map { Shapes.points($0) }, amount: tidying.amount)
         let box = Shapes.bounds(lines.flatMap(\.self)).insetBy(dx: -3, dy: -3)
         InkShape(lines: lines, box: box)
             .stroke(theme.ink, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
@@ -299,6 +300,7 @@ extension View {
 }
 
 private struct PencilTools: ViewModifier {
+    @Environment(\.theme) private var theme
     @Environment(Look.self) private var look
     @Environment(Reader.self) private var reader
     @Environment(Session.self) private var session
@@ -309,6 +311,10 @@ private struct PencilTools: ViewModifier {
     @State private var width: CGFloat = 0
     /// Where the tools were brought to by a squeeze.
     @State private var tip: CGPoint?
+    /// The tools are a thin line until the Pencil is near, or the line is pressed.
+    @State private var out = false
+    @State private var near = false
+    @State private var folding: Task<Void, Never>?
 
     func body(content: Content) -> some View {
         if let paper {
@@ -322,7 +328,10 @@ private struct PencilTools: ViewModifier {
                         if let hint = paper.hint {
                             Text(hint).modifier(Hint())
                         }
-                        Tools(paper: paper)
+                        // One set of tools: at the tip, or here.
+                        if tip == nil {
+                            if out { Tools(paper: paper, chosen: fold).transition(.opacity) } else { line }
+                        }
                     }
                     // Under the text, not under the margin.
                     .padding(.trailing, PencilPage<EmptyView>.margin(width, column: column) + 22)
@@ -330,10 +339,20 @@ private struct PencilTools: ViewModifier {
                 }
                 .overlay(alignment: .topLeading) {
                     if let tip {
-                        Tools(paper: paper) { self.tip = nil }
+                        Tools(paper: paper) { withAnimation { self.tip = nil } }
                             .fixedSize()
-                            .position(x: min(max(tip.x, 210), max(210, width - 210)), y: max(tip.y - 60, 40))
+                            .position(x: min(max(tip.x, 150), max(150, width - 150)), y: max(tip.y - 60, 40))
                             .transition(.opacity)
+                    }
+                }
+                .onContinuousHover { phase in
+                    if case .active = phase {
+                        guard !near else { return }
+                        near = true
+                        unfold()
+                    } else {
+                        near = false
+                        fold()
                     }
                 }
                 .onPencilDoubleTap { _ in act(tap, at: nil) }
@@ -351,6 +370,32 @@ private struct PencilTools: ViewModifier {
         }
     }
 
+    private var line: some View {
+        Button { unfold(); fold() } label: {
+            Capsule().fill(theme.accent).frame(width: 64, height: 6).frame(width: 120, height: 44).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Pencil tools")
+        .transition(.opacity)
+    }
+
+    private func unfold() {
+        folding?.cancel()
+        withAnimation(.snappy(duration: 0.18)) { out = true }
+    }
+
+    /// Puts the tools away once the Pencil has been gone for a while: it leaves for a moment
+    /// with every line drawn. With VoiceOver they stay, or they would go while being read out.
+    private func fold() {
+        folding?.cancel()
+        guard !UIAccessibility.isVoiceOverRunning else { return }
+        folding = Task {
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled, !near else { return }
+            withAnimation(.snappy(duration: 0.18)) { (out, tip) = (false, nil) }
+        }
+    }
+
     /// What the owner chose for it in the iPad's own settings.
     private func act(_ action: PencilPreferredAction, at place: CGPoint?) {
         switch action {
@@ -358,7 +403,9 @@ private struct PencilTools: ViewModifier {
         case .switchPrevious: look.pencil.tool = look.pencil.before
         case .ignore, .runSystemShortcut: break
         // The palettes: Munim has one, which stands in view unless it is brought to the tip.
-        default: withAnimation { tip = tip == nil ? place : nil }
+        default:
+            withAnimation { tip = tip == nil ? place : nil }
+            fold()
         }
     }
 }
@@ -375,28 +422,27 @@ private struct Hint: ViewModifier {
     }
 }
 
-/// Pen, Highlighter and Eraser, and the way back: each a picture with its word.
+/// Pen, Highlighter and Eraser, and the way back, in pictures.
 private struct Tools: View {
     @Environment(\.theme) private var theme
     @Environment(Look.self) private var look
     let paper: Paper
-    /// Called once one was chosen, for the tools that came to the Pencil's tip.
+    /// Called once one was chosen.
     var chosen: () -> Void = {}
 
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 4) {
             tool(.pen, "Pen", "pencil.tip")
             tool(.highlighter, "Highlighter", "highlighter")
             tool(.eraser, "Eraser", "eraser")
-            Rectangle().fill(theme.line).frame(width: 1, height: 26).padding(.horizontal, 6)
+            Rectangle().fill(theme.line).frame(width: 1, height: 22).padding(.horizontal, 5)
             step("Undo", "arrow.uturn.backward", !paper.past.isEmpty, paper.undo)
             step("Redo", "arrow.uturn.forward", !paper.ahead.isEmpty, paper.redo)
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 4)
-        .background(theme.card, in: .capsule)
-        .overlay(Capsule().strokeBorder(theme.dim))
+        .padding(5)
+        .background(theme.card, in: .rect(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(theme.line))
         .shadow(color: .black.opacity(0.3), radius: 12, y: 5)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Pencil")
@@ -408,24 +454,26 @@ private struct Tools: View {
             look.pencil.tool = tool
             chosen()
         } label: {
-            face(name, picture, width: 76)
-                .foregroundStyle(on ? theme.ink : theme.mute)
-                .background(on ? theme.mark : .clear, in: .capsule)
+            face(picture)
+                .foregroundStyle(on ? theme.bg : theme.mute)
+                .background(on ? theme.accent : .clear, in: .rect(cornerRadius: 10))
         }
+        .accessibilityLabel(name)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func step(_ name: String, _ picture: String, _ can: Bool, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) { face(name, picture, width: 54).foregroundStyle(theme.mute) }.disabled(!can).opacity(can ? 1 : 0.4)
+        Button {
+            act()
+            chosen()
+        } label: { face(picture).foregroundStyle(theme.mute) }
+            .accessibilityLabel(name)
+            .disabled(!can)
+            .opacity(can ? 1 : 0.4)
     }
 
-    private func face(_ name: String, _ picture: String, width: CGFloat) -> some View {
-        VStack(spacing: 2) {
-            Image(systemName: picture).font(.system(size: 17)).frame(height: 21)
-            Text(name).font(.meta(11.5))
-        }
-        .frame(width: width, height: 46)
-        .contentShape(.capsule)
+    private func face(_ picture: String) -> some View {
+        Image(systemName: picture).font(.system(size: 18)).frame(width: 46, height: 44).contentShape(.rect)
     }
 }
 
@@ -455,11 +503,12 @@ private struct Margin: View {
                         .onDisappear { paper.cards[mark.id] = nil }
                         .layoutValue(key: Beside.Top.self, value: paper.anchors[mark.id]?.minY ?? 0)
                         .layoutValue(key: Beside.Loose.self, value: open ? paper.loose : .zero)
+                        .layoutValue(key: Beside.Grown.self, value: open ? paper.grown : 0)
                         .zIndex(open ? 1 : 0)
                 }
             }
             // The cards alone: the threads follow where the cards are.
-            .animation(still || paper.loose != .zero ? nil : .snappy(duration: 0.26), value: paper.active)
+            .animation(still || paper.loose != .zero || paper.grown > 0 ? nil : .snappy(duration: 0.26), value: paper.active)
         }
     }
 
@@ -495,6 +544,7 @@ private struct Margin: View {
 private struct Beside: Layout {
     struct Top: LayoutValueKey { static let defaultValue: CGFloat = 0 }
     struct Loose: LayoutValueKey { static let defaultValue = CGSize.zero }
+    struct Grown: LayoutValueKey { static let defaultValue: CGFloat = 0 }
     let left: CGFloat
     let width: CGFloat
 
@@ -505,8 +555,9 @@ private struct Beside: Layout {
         for view in subviews.sorted(by: { $0[Top.self] < $1[Top.self] }) {
             let top = max(view[Top.self] - 4, free)
             let loose = view[Loose.self]
+            let width = width + view[Grown.self]
             let height = view.sizeThatFits(.init(width: width, height: nil)).height
-            view.place(at: CGPoint(x: bounds.minX + max(8, left + loose.width), y: bounds.minY + max(8, top + loose.height)), proposal: .init(width: width, height: height))
+            view.place(at: CGPoint(x: bounds.minX + max(8, left + loose.width - view[Grown.self]), y: bounds.minY + max(8, top + loose.height)), proposal: .init(width: width, height: height))
             if loose == .zero { free = top + height + 10 }
         }
     }
@@ -520,6 +571,8 @@ private struct NoteCard: View {
     let mark: Mark
     @State private var typed = ""
     @State private var held: CGSize?
+    /// The size it had when an edge was taken hold of.
+    @State private var pulled: CGSize?
     @State private var refused: String?
     @State private var asked: Place?
     @FocusState private var typing: Bool
@@ -534,6 +587,40 @@ private struct NoteCard: View {
         .clipShape(.rect(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(paper.active == mark.id ? theme.accent : theme.line))
         .shadow(color: .black.opacity(paper.active == mark.id ? 0.3 : 0), radius: held == nil ? 14 : 24, y: 8)
+        .overlay { if paper.active == mark.id, paper.mode == .write, place.ink != nil || place.words.isEmpty { edges } }
+    }
+
+    /// What the open note is pulled larger by: its left edge, its bottom edge and the corner
+    /// between them. The right edge stays at the margin's.
+    private var edges: some View {
+        let thick = Pull.out + Pull.within
+        return ZStack(alignment: .bottomLeading) {
+            Capsule().frame(width: 5, height: 40)
+                .frame(width: thick).frame(maxHeight: .infinity).contentShape(.rect).highPriorityGesture(pull(1, 0))
+            Capsule().frame(width: 40, height: 5)
+                .frame(height: thick).frame(maxWidth: .infinity).contentShape(.rect).highPriorityGesture(pull(0, 1))
+            UnevenRoundedRectangle(bottomLeadingRadius: 12).stroke(lineWidth: 4).frame(width: 36, height: 36).offset(x: 18, y: -18)
+                .mask(alignment: .bottomLeading) { Rectangle().frame(width: 20, height: 20).offset(x: 14, y: -14) }
+                .frame(width: 44, height: 44, alignment: .bottomLeading).contentShape(.rect).highPriorityGesture(pull(1, 1))
+                .accessibilityElement()
+                .accessibilityLabel("Size of the note")
+                .accessibilityAdjustableAction { way in
+                    let step: CGFloat = way == .increment ? 80 : -80
+                    paper.grow(to: CGSize(width: paper.margin.width + paper.grown + step, height: (paper.writing?.height ?? 92) + step))
+                }
+        }
+        .foregroundStyle(theme.accent)
+        .padding([.leading, .bottom], -Pull.out)
+    }
+
+    private func pull(_ across: CGFloat, _ down: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 1, coordinateSpace: .named(Paper.space))
+            .onChanged { drag in
+                let from = pulled ?? CGSize(width: paper.margin.width + paper.grown, height: paper.writing?.height ?? 92)
+                pulled = from
+                paper.grow(to: CGSize(width: from.width - across * drag.translation.width, height: from.height + down * drag.translation.height))
+            }
+            .onEnded { _ in pulled = nil }
     }
 
     private var closed: some View {
@@ -610,7 +697,7 @@ private struct NoteCard: View {
     @ViewBuilder private var written: some View {
         if place.ink != nil || place.words.isEmpty {
             GeometryReader { room in
-                let scale = place.ink.map { room.size.width / $0.width } ?? 1
+                let scale = place.ink.map { Paper.scale($0, in: room.size.width) } ?? 1
                 ZStack(alignment: .topLeading) {
                     Path { path in
                         for y in stride(from: 36, to: room.size.height, by: 36) {
@@ -630,7 +717,7 @@ private struct NoteCard: View {
                     }
                 }
             }
-            .frame(height: place.ink.map { max(92, $0.height * scale(of: $0)) } ?? 92)
+            .frame(height: max(92, paper.tall, place.ink.map { $0.height * Paper.scale($0, in: paper.margin.width + paper.grown) } ?? 0))
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Paper.space)) } action: { paper.writing = $0 }
             .onDisappear { paper.writing = nil }
             .accessibilityLabel(place.ink == nil ? "Write here with the Pencil" : "Handwriting")
@@ -643,8 +730,6 @@ private struct NoteCard: View {
                 .padding(.vertical, 9)
         }
     }
-
-    private func scale(of ink: Api.Ink) -> CGFloat { paper.margin.width > 0 ? paper.margin.width / ink.width : 1 }
 
     private var heard: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -687,6 +772,13 @@ private struct NoteCard: View {
                 }
                 action("Type", "keyboard") { paper.mode = .type }
                 if place.mark != .note, place.mark != .picture { action("Ask", "sparkles") { paper.mode = .ask } }
+                if let ink = place.ink {
+                    Menu {
+                        Picker("Tidy this note", selection: Binding(get: { Tidying(ink) }, set: { paper.tidy(mark.id, $0) })) {
+                            ForEach(Tidying.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        }
+                    } label: { face("Tidy", "wand.and.sparkles") }
+                }
                 action("Remove", "trash", tone: theme.a3) { paper.remove(mark.id) }
             }
         }
@@ -695,15 +787,17 @@ private struct NoteCard: View {
     }
 
     private func action(_ name: String, _ picture: String, tone: Color? = nil, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) {
-            VStack(spacing: 2) {
-                Image(systemName: picture).font(.system(size: 16)).frame(height: 20)
-                Text(name).font(.meta(11.5))
-            }
-            .foregroundStyle(tone ?? theme.mute)
-            .frame(maxWidth: .infinity, minHeight: 50)
-            .contentShape(.rect)
+        Button(action: act) { face(name, picture, tone: tone) }
+    }
+
+    private func face(_ name: String, _ picture: String, tone: Color? = nil) -> some View {
+        VStack(spacing: 2) {
+            Image(systemName: picture).font(.system(size: 16)).frame(height: 20)
+            Text(name).font(.meta(11.5))
         }
+        .foregroundStyle(tone ?? theme.mute)
+        .frame(maxWidth: .infinity, minHeight: 50)
+        .contentShape(.rect)
     }
 
     private func keep(close: Bool = false) {

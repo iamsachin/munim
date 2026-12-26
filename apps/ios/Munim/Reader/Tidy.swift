@@ -22,13 +22,176 @@ enum Tidy {
         return zip(drawn, goal).map { CGPoint(x: $0.x + ($1.x - $0.x) * amount, y: $0.y + ($1.y - $0.y) * amount) }
     }
 
-    /// Handwriting made calmer: its lines level, its letters on them, its words of a size, its
-    /// slant less and its strokes smooth. The letters stay the writer's own.
+    /// Handwriting put in order, all the way or part of it: words stand level on straight lines
+    /// an equal way apart, in one size, with one slant and an even space between them, and the
+    /// shake is taken out of the strokes. The letters stay the writer's own.
+    ///
+    /// It goes by words and not by strokes: whoever joins their letters writes a word in one.
     static func writing(_ lines: [[CGPoint]], amount: Double) -> [[CGPoint]] {
         guard amount > 0 else { return lines }
+        let words = rows(lines).map { row in
+            let slope = climb(row, lines)
+            return split(row, lines).map { Word($0, lines, slope: slope) }
+        }
+        let sure = words.joined().filter(\.sure)
+        let size = middle((sure.isEmpty ? Array(words.joined()) : sure).map(\.size))
+        guard size > 2 else { return lines }
+        let left = words.compactMap { $0.first?.box.minX }.min() ?? 0
+        let feet = words.map { row in middle((row.contains(where: \.sure) ? row.filter(\.sure) : row).map(\.foot)) }
+        let apart = max(middle(zip(feet, feet.dropFirst()).map { $1 - $0 }), size * 2.4)
+        let gaps = words.flatMap { row in zip(row, row.dropFirst()).map { Double($1.box.minX - $0.box.maxX) } }
+        let gap = min(max(middle(gaps), size * 1.2), size * 1.8)
+
+        let wide = (words.joined().map(\.box.maxX).max() ?? 0) - left
+        // One hand leans one way: a word alone is too short to tell.
+        let leaning = middle(sure.map(\.lean))
+
         var tidy = lines
-        for row in rows(lines) { order(row, in: &tidy, amount: amount) }
+        for (n, row) in words.enumerated() {
+            let foot = (feet.first ?? 0) + Double(n) * apart
+            // A line set far in was meant to be.
+            let start = row.first?.box.minX ?? left
+            var x = start - left < wide * 0.4 ? left : start
+            let usual = middle(row.filter(\.sure).map(\.size))
+            for (at, word) in row.enumerated() {
+                // An "I" or a "?" says nothing of its own size: it goes by the words beside it.
+                let scale = min(max((size / (word.sure ? word.size : usual > 0 ? usual : size)).squareRoot(), 0.8), 1.25)
+                let slope = word.slope
+                let lean = word.sure ? min(max(word.lean, leaning - 0.15), leaning + 0.15) - 0.1 : 0
+                func place(_ p: CGPoint) -> CGPoint {
+                    let up = p.y - word.foot - slope * (p.x - word.box.midX)
+                    return CGPoint(x: (p.x - word.box.minX + up * lean) * scale, y: foot + up * scale)
+                }
+                let smoothed = word.strokes.map { smooth(lines[$0], by: size * 0.16) }
+                let placed = smoothed.map { $0.map(place) }
+                let box = Shapes.bounds(placed.flatMap(\.self))
+                for (stroke, (from, to)) in zip(word.strokes, zip(smoothed, placed)) {
+                    let calm = smooth(lines[stroke], by: size * 0.16 * amount)
+                    let base = calm.count == from.count ? calm : from
+                    tidy[stroke] = zip(base, to).map { CGPoint(x: $0.x + (x + $1.x - box.minX - $0.x) * amount, y: $0.y + ($1.y - $0.y) * amount) }
+                }
+                let next = at + 1 < row.count ? row[at + 1].box.minX - word.box.maxX : gap
+                // A question mark stays with its word.
+                x += box.width + min(next, gap)
+            }
+        }
         return tidy
+    }
+
+    /// A word as it was written: the line its letters stand on, how tall the small ones are, how
+    /// it climbs and how it leans.
+    private struct Word {
+        let strokes: [Int]
+        let box: CGRect
+        var foot = 0.0
+        var size = 0.0
+        var slope = 0.0
+        var lean = 0.0
+        /// Whether there is enough of it to tell.
+        var sure = false
+
+        init(_ strokes: [Int], _ lines: [[CGPoint]], slope: Double) {
+            self.strokes = strokes
+            self.slope = slope
+            box = Shapes.bounds(strokes.flatMap { lines[$0] })
+            (foot, size) = (box.maxY, box.height / 2)
+            let middle = box.midX
+            // Dots and other small things say nothing of where the letters stand.
+            let inks = strokes.map { Shapes.dense(lines[$0]) }.filter { Shapes.bounds($0).height > box.height * 0.2 }
+            let points = inks.flatMap(\.self)
+            guard points.count > 8, box.height > 4 else { return }
+            sure = box.width > box.height * 0.9
+            let level = points.map { CGPoint(x: $0.x, y: $0.y - slope * ($0.x - middle)) }
+            // It leans the way that gathers its ink into the fewest upright lines.
+            lean = Tidy.sharpest(-0.3...0.7, bin: box.height / 12) { lean in level.map { $0.x + $0.y * lean } }
+            // The small letters are the band that most strokes cross.
+            let bins = 32
+            let (top, bottom) = (level.map(\.y).min() ?? 0, level.map(\.y).max() ?? 0)
+            let step = max((bottom - top) / Double(bins), 0.1)
+            var crossed = [Double](repeating: 0, count: bins)
+            for ink in inks {
+                for (a, b) in zip(ink, ink.dropFirst()) {
+                    let (from, to) = (a.y - slope * (a.x - middle) - top, b.y - slope * (b.x - middle) - top)
+                    // Spread over all the heights it goes through.
+                    let parts = max(1, Int((abs(to - from) / step).rounded(.up)))
+                    for part in 0..<parts {
+                        let y = from + (to - from) * (Double(part) + 0.5) / Double(parts)
+                        crossed[min(max(Int(y / step), 0), bins - 1)] += abs(to - from) / Double(parts) / step
+                    }
+                }
+            }
+            let even = crossed.indices.map { n in
+                let near = crossed[max(0, n - 1)...min(bins - 1, n + 1)]
+                return near.reduce(0, +) / Double(near.count)
+            }
+            guard let most = even.max(), let peak = even.firstIndex(of: most) else { return }
+            var (from, to) = (peak, peak)
+            while from > 0, even[from - 1] > most * 0.5 { from -= 1 }
+            while to < bins - 1, even[to + 1] > most * 0.5 { to += 1 }
+            // A letter alone, with nothing beside it, does not tell a tall one from a small.
+            if sure { size = Double(to + 1 - from) * step }
+            // Letters stand where most strokes turn up again; tails go lower, and count for less.
+            let feet = strokes.flatMap { Tidy.feet(lines[$0], least: box.height * 0.12) }.map { Double($0.y - slope * ($0.x - middle)) }
+            let edge = top + Double(to + 1) * step
+            func close(_ y: Double) -> [Double] { feet.filter { abs($0 - y) < box.height * 0.13 } }
+            func worth(_ y: Double) -> Double { Double(close(y).count) - abs(y - edge) / box.height * 2 }
+            foot = feet.max { worth($0) < worth($1) }.map { Tidy.middle(close($0)) } ?? edge
+        }
+    }
+
+    /// Of the values tried, the one by which the places fall into the fewest heaps. One near
+    /// nothing is preferred, for what is too short to tell.
+    private static func sharpest(_ values: ClosedRange<Double>, bin: Double, _ places: (Double) -> [CGFloat]) -> Double {
+        var best = (value: 0.0, score: 0.0)
+        for value in stride(from: values.lowerBound, through: values.upperBound, by: 0.05) {
+            var heaps: [Int: Double] = [:]
+            for place in places(value) { heaps[Int((place / bin).rounded(.down)), default: 0] += 1 }
+            let score = heaps.values.reduce(0) { $0 + $1 * $1 } * (1 - abs(value) * 0.3)
+            if score > best.score { best = (value, score) }
+        }
+        return best.value
+    }
+
+    /// The lowest points of a stroke, where it turns up again or ends.
+    private static func feet(_ line: [CGPoint], least: Double) -> [CGPoint] {
+        guard var far = line.first else { return [] }
+        var (feet, down): ([CGPoint], Bool?) = ([], nil)
+        for point in smooth(line, by: 1.5) {
+            guard let way = down else {
+                if abs(point.y - far.y) > least { (down, far) = (point.y > far.y, point) }
+                continue
+            }
+            if way ? point.y >= far.y : point.y <= far.y { far = point } else if abs(point.y - far.y) > least {
+                if way { feet.append(far) }
+                (far, down) = (point, !way)
+            }
+        }
+        return down == true ? feet + [far] : feet
+    }
+
+    /// How a row climbs or falls: the middle of the ways between the feet of its letters.
+    private static func climb(_ row: [Int], _ lines: [[CGPoint]]) -> Double {
+        let tall = middle(row.map { Double(Shapes.bounds(lines[$0]).height) }.filter { $0 > 4 })
+        let feet = row.flatMap { feet(lines[$0], least: tall * 0.12) }
+        var ways: [Double] = []
+        for (n, a) in feet.enumerated() {
+            for b in feet.dropFirst(n + 1) where abs(b.x - a.x) > tall * 1.5 { ways.append((b.y - a.y) / (b.x - a.x)) }
+        }
+        return min(max(middle(ways), -0.3), 0.3)
+    }
+
+    /// A row's strokes in words, by the space between them.
+    private static func split(_ row: [Int], _ lines: [[CGPoint]]) -> [[Int]] {
+        let boxes = Dictionary(uniqueKeysWithValues: row.map { ($0, Shapes.bounds(lines[$0])) })
+        func box(_ n: Int) -> CGRect { boxes[n] ?? .zero }
+        let tall = middle(row.map { Double(box($0).height) }.filter { $0 > 4 })
+        var words: [[Int]] = []
+        var end = -Double.infinity
+        for n in row.sorted(by: { box($0).minX < box($1).minX }) {
+            if box(n).minX - end > max(tall * 0.38, 5) { words.append([n]) } else { words[words.count - 1].append(n) }
+            end = max(end, box(n).maxX)
+        }
+        return words
     }
 
     /// Which strokes stand in one line of writing. A stroke belongs with the one nearest to it
@@ -45,70 +208,6 @@ enum Tidy {
             if let near, near.off < 24 { rows[near.at].append(n) } else { rows.append([n]) }
         }
         return rows
-    }
-
-    private static func order(_ row: [Int], in lines: inout [[CGPoint]], amount: Double) {
-        let boxes = Dictionary(uniqueKeysWithValues: row.map { ($0, Shapes.bounds(lines[$0])) })
-        func box(_ n: Int) -> CGRect { boxes[n] ?? .zero }
-        let tall = middle(row.map { Double(box($0).height) }.filter { $0 > 4 })
-        guard tall > 0 else { return }
-        // Letters stand on the line; dots and cross strokes go with the letter beside them.
-        let letters = row.filter { box($0).height > tall * 0.5 }
-        guard !letters.isEmpty else { return }
-
-        // The line they stand on: the middle one of the slopes between them, which a letter that
-        // hangs below it (g, y) does not pull down.
-        var slopes: [Double] = []
-        for (n, a) in letters.enumerated() {
-            for b in letters.dropFirst(n + 1) where abs(box(b).midX - box(a).midX) > tall { slopes.append((box(b).maxY - box(a).maxY) / (box(b).midX - box(a).midX)) }
-        }
-        let slope = min(max(middle(slopes), -0.5), 0.5)
-        let left = row.map { box($0).minX }.min() ?? 0
-        let foot = middle(letters.map { box($0).maxY - slope * (box($0).midX - left) })
-        let level = foot + slope * ((row.map { box($0).maxX }.max() ?? left) - left) / 2
-        func off(_ n: Int) -> Double {
-            let off = box(n).maxY - foot - slope * (box(n).midX - left)
-            return abs(off) < tall * 0.35 ? off : 0
-        }
-
-        // How far upright strokes lean.
-        var lean = (across: 0.0, down: 0.0)
-        for n in letters {
-            for (a, b) in zip(lines[n], lines[n].dropFirst()) where abs(b.y - a.y) > abs(b.x - a.x) {
-                let way: Double = b.y > a.y ? 1 : -1
-                lean.across += (b.x - a.x) * way
-                lean.down += (b.y - a.y) * way
-            }
-        }
-        let slant = lean.down > 0 ? min(max(lean.across / lean.down, -0.6), 0.6) : 0
-
-        // Words, by the space between them, each brought towards the size of the others.
-        var words: [[Int]] = []
-        var end = -Double.infinity
-        for n in row.sorted(by: { box($0).minX < box($1).minX }) {
-            if box(n).minX - end > tall * 0.6 { words.append([n]) } else { words[words.count - 1].append(n) }
-            end = max(end, box(n).maxX)
-        }
-        var moved = 0.0
-        for word in words {
-            let own = letters.filter(word.contains).map { Double(box($0).height) }
-            // A few letters say nothing of a word's size: "at" is taller than "on".
-            let size = own.count < 3 ? 1 : pow(min(max(tall / middle(own), 0.75), 1.33), amount * 0.7)
-            let start = word.map { box($0).minX }.min() ?? 0
-            for n in word {
-                let beside = letters.min { abs(box($0).midX - box(n).midX) < abs(box($1).midX - box(n).midX) } ?? n
-                let lift = off(letters.contains(n) ? n : beside)
-                lines[n] = smooth(lines[n], by: amount * tall * 0.07).map { point in
-                    let line = foot + slope * (point.x - left)
-                    let up = (point.y - line - lift * amount) * size
-                    return CGPoint(
-                        x: start + moved + (point.x - start) * size - up * slant * 0.6 * amount,
-                        y: line + (level - line) * amount + up
-                    )
-                }
-            }
-            moved += ((word.map { box($0).maxX }.max() ?? start) - start) * (size - 1)
-        }
     }
 
     private static func middle(_ values: [Double]) -> Double { values.isEmpty ? 0 : values.sorted()[values.count / 2] }
