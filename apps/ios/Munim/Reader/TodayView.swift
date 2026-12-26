@@ -130,46 +130,53 @@ struct TodayView: View {
 
     /// The morning's digest: what a model wrote, so it is marked and tinted as that. Under it, the
     /// items it says it drew on, each once, to open from here.
-    private var digest: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            NavigationLink(value: Place.digest) {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) {
-                        AIBadge()
-                        // Said as this morning's only if it is today's.
-                        Text(reader.digests?.daily.map { $0.day == dayWritten() } == false ? "The last digest" : "This morning's digest")
-                            .font(.sans(16, .semibold))
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.dim)
+    @ViewBuilder private var digest: some View {
+        let picks = picked(reader.digests?.daily?.sections.flatMap(\.cites) ?? [])
+        if let lead = reader.digests?.daily?.lead, !lead.isEmpty {
+            AISheet { opening(lead, ai: true) } under: {
+                if !picks.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        SectionLabel("Drawn from")
+                        ForEach(picks, id: \.id) { pick in
+                            NavigationLink(value: Opened(id: pick.id)) {
+                                Cited(cite: pick.cite)
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
-                    if let digests = reader.digests {
-                        Text(digests.daily.map { $0.lead.isEmpty ? $0.problem : $0.lead } ?? (digests.on ? Empty.digest : "Digest is off. Switch it on under Digest."))
-                            .font(.sans(15, relativeTo: .subheadline))
-                            .lineSpacing(4)
-                            .multilineTextAlignment(.leading)
-                    } else {
-                        ProgressView()
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            let picks = picked(reader.digests?.daily?.sections.flatMap(\.cites) ?? [])
-            if !picks.isEmpty {
-                SectionLabel("Drawn from")
-                ForEach(picks, id: \.id) { pick in
-                    NavigationLink(value: Opened(id: pick.id)) {
-                        Cited(cite: pick.cite)
-                    }
-                    .buttonStyle(.plain)
+                    .padding(.vertical, 14)
                 }
             }
+        } else {
+            opening(reader.digests.map { $0.daily?.problem ?? ($0.on ? Empty.digest : "Digest is off. Switch it on under Digest.") }, ai: false)
+                .modifier(PlainCard())
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(theme.aiFill, in: .rect(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(theme.aiLine))
+    }
+
+    private func opening(_ words: String?, ai: Bool) -> some View {
+        NavigationLink(value: Place.digest) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    if ai { AIBadge() }
+                    // Said as this morning's only if it is today's.
+                    Text(reader.digests?.daily.map { $0.day == dayWritten() } == false ? "The last digest" : "This morning's digest")
+                        .font(.sans(16, .semibold))
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.dim)
+                }
+                if let words {
+                    Text(words)
+                        .font(.sans(15, relativeTo: .subheadline))
+                        .lineSpacing(4)
+                        .multilineTextAlignment(.leading)
+                } else {
+                    ProgressView()
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
     }
 
     /// The items a digest cites, each once, the first four.

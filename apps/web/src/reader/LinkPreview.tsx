@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, reason, sessionOver } from '../api/client';
-import { AiBadge, Kbd, SourceTag } from '../ui/atoms';
+import { Kbd, SourceTag } from '../ui/atoms';
 import { Button, buttonClass } from '../ui/Button';
 import { Wrong } from '../ui/Field';
 import { Modal } from '../ui/Modal';
@@ -85,12 +85,8 @@ export function LinkPreview({ href, onClose }: { href: string; onClose: () => vo
             {!none && keeps('saved', 'Save', 'Saved')}
             {!none && keeps('later', 'Read later', 'In Read later')}
             {worth.data && (stands === 'ready' || stands === 'failed') && (
-              <Button
-                className="border-ai-line! bg-ai-fill"
-                title={sends(worth.data, 'page')}
-                onClick={worth.ask}
-              >
-                <AiBadge /> Is it worth reading?
+              <Button variant="ai" title={sends(worth.data, 'page')} onClick={worth.ask}>
+                Is it worth reading?
               </Button>
             )}
             <Wrong>{keep.isError && !sessionOver(keep.error) ? reason(keep.error) : null}</Wrong>

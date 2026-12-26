@@ -58,29 +58,39 @@ struct DigestView: View {
     }
 
     @ViewBuilder private func written(_ digest: Api.DigestOut) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                AIBadge()
-                Text("Written from your stream").font(.meta(12)).foregroundStyle(theme.mute)
-            }
-            Text(digestTitle(kind: digest.kind, day: digest.day))
-                .font(.sans(22, .semibold, relativeTo: .title2))
-                .accessibilityAddTraits(.isHeader)
-            Text(digest.lead.isEmpty ? digest.problem : digest.lead).font(.sans(17)).lineSpacing(6)
+        Text(digestTitle(kind: digest.kind, day: digest.day))
+            .font(.sans(22, .semibold, relativeTo: .title2))
+            .accessibilityAddTraits(.isHeader)
+        if digest.lead.isEmpty {
+            Text(digest.problem).font(.sans(17)).lineSpacing(6)
+        } else {
+            AISheet {
+                HStack(spacing: 8) {
+                    AIBadge()
+                    Text("Written from your stream").font(.meta(12)).foregroundStyle(theme.mute)
+                }
+                Text(digest.lead).font(.sans(17)).lineSpacing(6)
+            } under: {}
         }
         ForEach(Array(digest.sections.enumerated()), id: \.offset) { _, section in
-            VStack(alignment: .leading, spacing: 8) {
-                SectionLabel(section.head)
+            AISheet {
+                Text(section.head).font(.sans(16, .semibold)).accessibilityAddTraits(.isHeader)
                 Text(section.text).font(.sans(16)).lineSpacing(5)
+            } under: {
                 // What a claim rests on: every item the section drew on, to open and check.
-                ForEach(Array(section.cites.enumerated()), id: \.offset) { _, cite in
-                    Button {
-                        if let item = cite.itemId { open(Opened(id: item)) }
-                    } label: {
-                        Cited(cite: cite)
+                if !section.cites.isEmpty {
+                    VStack(spacing: 8) {
+                        ForEach(Array(section.cites.enumerated()), id: \.offset) { _, cite in
+                            Button {
+                                if let item = cite.itemId { open(Opened(id: item)) }
+                            } label: {
+                                Cited(cite: cite)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(cite.itemId == nil)
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .disabled(cite.itemId == nil)
+                    .padding(.vertical, 14)
                 }
             }
         }

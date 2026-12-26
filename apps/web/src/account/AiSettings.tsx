@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { api, reason, sessionOver, type AiPrice } from '../api/client';
 import { EMPTY } from '../reader/copy';
 import { ScreenHeader } from '../shell/ScreenHeader';
-import { AiBadge, SectionLabel, StatusDot } from '../ui/atoms';
+import { SectionLabel, StatusDot } from '../ui/atoms';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { Confirm } from '../ui/Confirm';
@@ -81,6 +81,11 @@ export function AiSettings() {
   const month = useQuery({ queryKey: ['ai-usage', 'this'], queryFn: () => api.aiUsage('this') });
   const usage = useQuery({ queryKey: ['ai-usage', period], queryFn: () => api.aiUsage(period) });
 
+  const spentOn = (f: Feature) =>
+    (month.data?.rows ?? [])
+      .filter((row) => row.feature === f)
+      .reduce((sum, row) => sum + (row.cost ?? 0), 0);
+
   // What can be chosen from: the models of each provider whose key was accepted.
   const usable = (stored.data ?? []).filter((key) => key.ok);
   // The models in use, once each: these are the ones a price is asked for.
@@ -92,6 +97,11 @@ export function AiSettings() {
     ).values(),
   ];
   const limit = spend.data?.limit ?? null;
+  // What each feature has cost this month, the dearest first.
+  const costs = (Object.keys(FEATURES) as Feature[])
+    .map((f) => [f, spentOn(f)] as const)
+    .filter(([, cost]) => cost > 0)
+    .sort((a, b) => b[1] - a[1]);
   const limitShown = limitText ?? String(limit ?? 10);
   /** Sends what was typed as the limit, if it is an amount and not what is already set. */
   const commitLimit = () => {
@@ -102,12 +112,30 @@ export function AiSettings() {
 
   return (
     <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <ScreenHeader title="AI" before={<AiBadge />}>
+      <ScreenHeader title="AI">
         <span className={`${META} ml-auto`}>
           {spend.data &&
             `${usd(spend.data.spent)}${limit !== null ? ` of ${usd(limit)}` : ''} this month`}
         </span>
       </ScreenHeader>
+      {limit !== null && limit > 0 && month.data && (
+        <div className="px-16 pt-16">
+          <div
+            role="img"
+            aria-label={`Spent this month, of ${usd(limit)}: ${costs.map(([f, cost]) => `${FEATURES[f].name} ${usd(cost)}`).join(', ') || 'nothing'}`}
+            className="flex h-8 max-w-1200 gap-2 overflow-hidden rounded-2 bg-line"
+          >
+            {costs.map(([f, cost]) => (
+              <span
+                key={f}
+                title={`${FEATURES[f].name} ${usd(cost)}`}
+                className="shrink-0 bg-ai"
+                style={{ width: `${String((cost / limit) * 100)}%` }}
+              />
+            ))}
+          </div>
+        </div>
+      )}
 
       {spend.data?.paused && (
         <div
@@ -276,9 +304,7 @@ export function AiSettings() {
             const f: Feature = choice.feature;
             const { name, note } = FEATURES[f];
             const model = modelFor(choice, stored.data);
-            const spent = (month.data?.rows ?? [])
-              .filter((row) => row.feature === f)
-              .reduce((sum, row) => sum + (row.cost ?? 0), 0);
+            const spent = spentOn(f);
             const failed = choose.isError && choose.variables.feature === f;
             return (
               <TableRow key={f} pad={6} hover={false} className={`${MODEL_COLS} items-center`}>

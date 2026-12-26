@@ -160,8 +160,6 @@ export function Watches() {
             </Cell>
             <Cell className="flex items-center gap-8 text-note text-mute">
               {KINDS[w.kind].name}
-              {/* A topic's matches are a model's judgement. */}
-              {w.kind === 'topic' && <AiBadge />}
             </Cell>
             <Cell className={`${META} text-right`}>{w.week}</Cell>
             <Cell className={META}>{w.last ? `${age(w.last, now)} ago` : 'No matches'}</Cell>

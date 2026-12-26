@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useAsk, useFeeds } from '../reader/queries';
 import { useReader } from '../reader/store';
-import { AiBadge, Kbd } from '../ui/atoms';
+import { Kbd } from '../ui/atoms';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 
@@ -52,7 +52,7 @@ export function AskBar() {
               setAsking(true);
             }}
           >
-            Ask <AiBadge />
+            Ask
           </Chip>
         </div>
         <input
@@ -79,7 +79,7 @@ export function AskBar() {
                   ? (feeds.data?.find((feed) => feed.id === state.feed)?.title ?? 'a feed')
                   : state.scope.toLowerCase()}
             </span>
-            <Button type="submit" variant="primary">
+            <Button type="submit" variant="ai">
               Ask
             </Button>
           </>

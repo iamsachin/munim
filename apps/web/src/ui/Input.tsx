@@ -8,20 +8,18 @@ const SIZE = {
 };
 
 /**
- * Text field. Focus is shown by the accent border, as designed. `ai` is the field inside an AI card.
+ * Text field. Focus is shown by the accent border, as designed.
  * Callers must supply a label or aria-label.
  */
 export function Input({
   size = 'sm',
-  tone = 'field',
   className,
   ...rest
-}: Omit<ComponentProps<'input'>, 'size'> & { size?: keyof typeof SIZE; tone?: 'field' | 'ai' }) {
+}: Omit<ComponentProps<'input'>, 'size'> & { size?: keyof typeof SIZE }) {
   return (
     <input
       className={cx(
-        'min-w-0 rounded-5 border text-ink outline-none placeholder:text-mute focus:border-accent',
-        tone === 'ai' ? 'border-ai-line bg-bg' : 'border-dim bg-card',
+        'min-w-0 rounded-5 border border-dim bg-card text-ink outline-none placeholder:text-mute focus:border-accent',
         SIZE[size],
         className,
       )}

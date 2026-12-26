@@ -1,25 +1,23 @@
 import { itemPlace } from './links';
 import { PaneEdge, PaneFill, usePane } from '../ui/pane';
 import { useMutationState } from '@tanstack/react-query';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link } from 'react-router';
 import type { Ask as Asked, Highlight } from '../api/client';
 import { useTheme } from '../settings';
 import { useKeys } from '../shell/keys';
 import { ScreenHeader } from '../shell/ScreenHeader';
-import { AiBadge, SectionLabel, SourceTag } from '../ui/atoms';
-import { Button } from '../ui/Button';
-import { Card } from '../ui/Card';
+import { AiBadge, SectionLabel, SourceTag, Writing } from '../ui/atoms';
+import { AiSheet, Card } from '../ui/Card';
 import { Chip, SuggestChip } from '../ui/Chip';
-import { CitationRow } from '../ui/CitationRow';
+import { CITE, CitationRow } from '../ui/CitationRow';
 import { cx } from '../ui/cx';
-import { Field } from '../ui/Field';
-import { Input } from '../ui/Input';
 import { Older, useOlder } from '../ui/Older';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { Cell, RowButton, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
+import { AskField } from './AskField';
 import { EMPTY } from './copy';
-import type { Range } from './found';
+import { within, type Range } from './found';
 import { Marked } from './Marked';
 import { age, conversations, useAsk, useAsks, useFeeds, useHighlights, useTags } from './queries';
 import { RemoveConversation } from './RemoveConversation';
@@ -82,16 +80,76 @@ function Answer({
       className="flex max-w-[60ch] flex-col gap-8 text-prose leading-prose text-pretty"
     >
       {lines.map((line, unit) => (
-        <p key={unit} data-unit={unit}>
-          <Marked
+        <p
+          key={unit}
+          data-unit={unit}
+          // The model's own knowledge cites nothing, so it stands apart from what does.
+          className={cx(line.startsWith(GENERAL) && 'border-t border-dashed border-dim pt-8')}
+        >
+          <Line
             text={line}
-            found={[]}
             marked={own.filter((h) => h.unit === unit).flatMap((h) => placed(line, h))}
+            cite={(n) => citeId(asked.id, n)}
           />
+          {asked.status === 'pending' && unit === lines.length - 1 && <Writing />}
         </p>
       ))}
     </div>
   );
+}
+
+const GENERAL = 'From general knowledge:';
+const citeId = (ask: number, n: number) => `cite-${String(ask)}-${String(n)}`;
+
+/**
+ * A line of an answer, with each source's number a link to it below. The brackets stay in the
+ * text, unseen: a highlight is kept by the line's own characters.
+ */
+function Line({
+  text,
+  marked,
+  cite,
+}: {
+  text: string;
+  marked: readonly Range[];
+  cite: (n: number) => string;
+}) {
+  let at = 0;
+  return text.split(/(\[\d+\]|^From general knowledge:)/).map((piece, k) => {
+    const from = at;
+    at += piece.length;
+    const n = /^\[(\d+)\]$/.exec(piece)?.[1];
+    if (n) {
+      const id = cite(Number(n));
+      return (
+        <Fragment key={k}>
+          <span className="sr-only">[</span>
+          <a
+            href={`#${id}`}
+            aria-label={`Source ${n}`}
+            onClick={(e) => {
+              e.preventDefault();
+              document.getElementById(id)?.focus();
+            }}
+            className={cx(CITE, 'no-underline hover:bg-ai hover:text-bg')}
+          >
+            {n}
+          </a>
+          <span className="sr-only">]</span>
+        </Fragment>
+      );
+    }
+    const words = (
+      <Marked key={k} text={piece} found={[]} marked={within(marked, from, piece.length)} />
+    );
+    return piece === GENERAL ? (
+      <strong key={k} className="font-semibold">
+        {words}
+      </strong>
+    ) : (
+      words
+    );
+  });
 }
 
 /**
@@ -107,78 +165,62 @@ function Exchange({
   highlights: readonly Highlight[];
   plain: boolean;
 }) {
+  const cites = asked.cites.flatMap((cite, i) =>
+    // Said plainly, a citation with no words to show would only repeat the post.
+    !plain || cite.quote
+      ? [
+          <CitationRow
+            key={i}
+            id={citeId(asked.id, i + 1)}
+            index={i + 1}
+            src={cite.source}
+            icon={cite.icon}
+            title={plain ? undefined : cite.title}
+            quote={cite.quote}
+            // Words from a reply are said with who wrote them.
+            from={cite.who || cite.origin}
+            to={cite.item_id === null ? undefined : place(cite)}
+          />,
+        ]
+      : [],
+  );
   return (
     <>
       <div className="max-w-4/5 self-end rounded-8 bg-card px-16 py-8 text-prose">
         {asked.question}
       </div>
-      <Card tone="ai" className="gap-8">
-        <div className="flex items-center gap-8">
-          <AiBadge />
-          {!plain && <span className="text-code text-mute">{from(asked)}</span>}
-          {asked.status === 'pending' && asked.answer && (
-            <span role="status" className="text-code text-mute">
-              · writing
-            </span>
-          )}
-        </div>
-        {asked.answer ? (
-          <Answer asked={asked} highlights={highlights} plain={plain} />
-        ) : asked.problem ? (
-          <div className="text-prose leading-prose text-pretty">{asked.problem}</div>
-        ) : (
-          <div role="status" className="text-prose text-mute">
-            Waiting for the answer.
+      {asked.answer ? (
+        <AiSheet under={cites.length > 0 && <div>{cites}</div>}>
+          <div className="flex items-center gap-8">
+            <AiBadge />
+            {!plain && (
+              <span className="text-code text-mute">
+                {from(asked)}
+                {cites.length > 0 &&
+                  ` · ${String(cites.length)} ${cites.length === 1 ? 'source' : 'sources'}`}
+              </span>
+            )}
+            {asked.status === 'pending' && (
+              <span role="status" className="text-code text-mute">
+                · writing
+              </span>
+            )}
           </div>
-        )}
-        {asked.cites.map(
-          (cite, i) =>
-            // Said plainly, a citation with no words to show would only repeat the post.
-            (!plain || cite.quote) && (
-              <CitationRow
-                key={i}
-                index={i + 1}
-                src={cite.source}
-                icon={cite.icon}
-                title={plain ? undefined : cite.title}
-                quote={cite.quote}
-                // Words from a reply are said with who wrote them.
-                from={cite.who || cite.origin}
-                to={cite.item_id === null ? undefined : place(cite)}
-              />
-            ),
-        )}
-      </Card>
+          <Answer asked={asked} highlights={highlights} plain={plain} />
+        </AiSheet>
+      ) : (
+        // Munim's own words, not a model's: no badge and no ground.
+        <Card>
+          {asked.problem ? (
+            <div className="text-prose leading-prose text-pretty">{asked.problem}</div>
+          ) : (
+            <div role="status" className="flex items-center gap-8 text-prose text-mute">
+              <Writing /> Waiting for the answer.
+            </div>
+          )}
+        </Card>
+      )}
     </>
-  );
-}
-
-/** The field under a conversation that carries it on, asked of the same items. */
-function FollowUp({ about, onAsk }: { about: string; onAsk: (question: string) => boolean }) {
-  const [question, setQuestion] = useState('');
-  return (
-    <form
-      className="flex items-end gap-8"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (onAsk(question)) setQuestion('');
-      }}
-    >
-      <Field label="Ask a follow-up" className="flex-1">
-        <Input
-          size="md"
-          tone="ai"
-          aria-label={`Ask a follow-up to: ${about}`}
-          value={question}
-          onChange={(e) => {
-            setQuestion(e.target.value);
-          }}
-        />
-      </Field>
-      <Button type="submit" size="md">
-        Ask
-      </Button>
-    </form>
   );
 }
 
@@ -232,7 +274,7 @@ export function Ask() {
 
   return (
     <main className="flex min-h-0 flex-1 flex-col">
-      <ScreenHeader title="Ask" before={<AiBadge />}>
+      <ScreenHeader title="Ask">
         <span className="mr-4 text-sm text-mute">Ask about</span>
         {SCOPES.map((s) => (
           <Chip
@@ -453,10 +495,11 @@ export function Ask() {
               </div>
               {/* Once the last answer is in, the conversation can be carried on. */}
               {last.status !== 'pending' && (
-                <FollowUp
+                <AskField
                   // Emptied when another conversation is opened.
                   key={first.id}
-                  about={first.about?.title ?? first.question}
+                  label="Ask a follow-up"
+                  name={`Ask a follow-up to: ${first.about?.title ?? first.question}`}
                   onAsk={(question) => ask(question, undefined, undefined, last)}
                 />
               )}

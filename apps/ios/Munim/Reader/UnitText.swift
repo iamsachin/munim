@@ -61,6 +61,10 @@ struct Composed {
     return UIFontMetrics(forTextStyle: .body).scaledFont(for: UIFont(descriptor: face, size: size))
 }
 
+/// How an answer begins a paragraph of the model's own knowledge, which cites nothing.
+let general = "From general knowledge:"
+private let cites = try! NSRegularExpression(pattern: #"\[(\d+)\]"#)
+
 /// Draws a unit's runs: their bold, italic and code, a link underlined with its site's icon
 /// before it, a bare address as its page's title on the card colour, and over all of it the
 /// owner's highlights and what a search matched.
@@ -73,7 +77,8 @@ struct Composed {
     links: [String: Api.LinkOut] = [:],
     icons: [String: UIImage] = [:],
     marks: Marks = Marks(),
-    look: TextLook = TextLook()
+    look: TextLook = TextLook(),
+    cited: Bool = false
 ) -> Composed {
     var composed = Composed()
     let ink = UIColor(quiet ? theme.mute : theme.ink)
@@ -136,6 +141,22 @@ struct Composed {
         at += length
     }
 
+    if cited {
+        // A source's number is a chip that opens it. Its brackets are there, unseen: a highlight
+        // is kept by the text's own characters.
+        let whole = composed.text.string as NSString
+        for found in cites.matches(in: composed.text.string, range: NSRange(location: 0, length: whole.length)) {
+            guard let link = Cite.address(whole.substring(with: found.range(at: 1))) else { continue }
+            composed.text.addAttributes([.link: link, .font: plex(size * 0.8, bold: true), .foregroundColor: UIColor(theme.ai), .backgroundColor: UIColor(theme.aiChip)], range: found.range)
+            for at in [found.range.location, NSMaxRange(found.range) - 1] {
+                composed.text.addAttribute(.foregroundColor, value: UIColor.clear, range: NSRange(location: at, length: 1))
+            }
+        }
+        if whole.hasPrefix(general) {
+            composed.text.addAttribute(.font, value: plex(size, bold: true), range: NSRange(location: 0, length: (general as NSString).length))
+        }
+    }
+
     // What a model said of passages, under whatever else is marked in them. A link keeps its own
     // look and is still a link.
     for judged in marks.judged {
@@ -182,6 +203,8 @@ struct TextActions {
     var why: (_ mark: Int) -> Void = { _ in }
     /// A link to another place in the same text was pressed: the unit it leads to.
     var jump: (_ unit: Int) -> Void = { _ in }
+    /// A source's number in an answer was pressed.
+    var cite: (_ number: Int) -> Void = { _ in }
     /// A heading of the item's own text is at this height of the screen, as the text moves:
     /// its unit, and its top. For the contents to say which heading is being read.
     var heading: (_ unit: Int, _ top: CGFloat) -> Void = { _, _ in }
@@ -193,6 +216,15 @@ enum Within {
     static let scheme = "munim-unit"
     static func address(_ unit: Int) -> URL? { URL(string: "\(scheme):\(unit)") }
     static func unit(_ url: URL) -> Int? {
+        url.scheme == scheme ? Int(url.absoluteString.dropFirst(scheme.count + 1)) : nil
+    }
+}
+
+/// A source's number in an answer, carried as an address of a kind of its own.
+enum Cite {
+    static let scheme = "munim-cite"
+    static func address(_ number: String) -> URL? { URL(string: "\(scheme):\(number)") }
+    static func number(_ url: URL) -> Int? {
         url.scheme == scheme ? Int(url.absoluteString.dropFirst(scheme.count + 1)) : nil
     }
 }
@@ -213,12 +245,14 @@ struct UnitText: View {
     /// Which reply this is in, and which unit of it: nil where nothing can be highlighted.
     var place: (reply: Int?, unit: Int)?
     var actions: TextActions?
+    /// An answer's text, whose numbers in brackets are its sources.
+    var cited = false
     @State private var icons: [String: UIImage] = [:]
 
     var body: some View {
         // Read so that the text is drawn again when the text size set in iOS changes.
         let _ = typeSize
-        let composed = compose(spans, size: size, theme: theme, quiet: quiet, heading: heading, links: links, icons: icons, marks: marks, look: look)
+        let composed = compose(spans, size: size, theme: theme, quiet: quiet, heading: heading, links: links, icons: icons, marks: marks, look: look, cited: cited)
         Drawn(composed: composed, own: spans.map(\.text).joined() as NSString, marks: marks, place: place, actions: actions)
             .frame(maxWidth: .infinity, alignment: .leading)
             .task(id: [wanted.description, "\(theme.light)"]) {
@@ -338,6 +372,10 @@ private struct Drawn: UIViewRepresentable {
                 if let unit = Within.unit(url) {
                     let jump = parent.actions?.jump
                     return UIAction { _ in jump?(unit) }
+                }
+                if let number = Cite.number(url) {
+                    let cite = parent.actions?.cite
+                    return UIAction { _ in cite?(number) }
                 }
                 let open = parent.openURL
                 return UIAction { _ in open(url) }

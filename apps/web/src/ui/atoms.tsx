@@ -35,8 +35,19 @@ export const SOURCES = {
 
 export type Source = keyof typeof SOURCES;
 
+/** Marks words a model wrote or a match it judged, never a feature or a control. */
 export function AiBadge() {
-  return <span className="rounded-4 bg-accent px-4 py-2 text-label font-semibold text-bg">AI</span>;
+  return <span className="rounded-4 bg-ai px-4 py-2 text-label font-semibold text-bg">AI</span>;
+}
+
+/** A model is at work: a cursor, still for whoever asked for less motion. */
+export function Writing() {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-block h-14 w-6 flex-none animate-pulse rounded-2 bg-ai align-middle motion-reduce:animate-none"
+    />
+  );
 }
 
 export function SectionLabel({

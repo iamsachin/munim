@@ -2,9 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { api, reason, sessionOver, type Worth, type WorthOf } from '../api/client';
-import { AiBadge } from '../ui/atoms';
+import { AiBadge, Writing } from '../ui/atoms';
 import { Button, buttonClass } from '../ui/Button';
-import { Card } from '../ui/Card';
+import { AiSheet, Card } from '../ui/Card';
 import { cx } from '../ui/cx';
 import { Wrong } from '../ui/Field';
 import { Toggle } from '../ui/Toggle';
@@ -161,122 +161,116 @@ export function WorthCard({ worth }: { worth: AskedWorth }) {
     return wrong ? <Wrong>{wrong}</Wrong> : null;
   }
   const good = data.marks.find((mark) => mark.kind === 'good');
+  const lead = data.lead && <span className="text-note">{data.lead}</span>;
   return (
-    <Card tone="ai" aria-label="Is it worth reading" data-worth className="gap-16">
+    <section aria-label="Is it worth reading" data-worth className="flex flex-col gap-8">
       {data.status === 'asked' && (
-        <>
-          <div className="flex flex-col gap-8" role="status">
-            <div className="flex items-center gap-8">
-              <AiBadge />
-              <strong className="font-semibold">
+        <Card>
+          <div className="flex items-center gap-8">
+            <Writing />
+            <span role="status" className="text-mute">
+              <strong className="font-semibold text-ink">
                 Reading {data.words.toLocaleString('en')} words…
-              </strong>
-            </div>
-            <span className="text-mute">
-              You can go on reading. The marks appear when it is done.
+              </strong>{' '}
+              You can go on reading.
             </span>
+            <Button className="ml-auto" onClick={stop}>
+              Stop
+            </Button>
           </div>
-          <Button className="self-start" onClick={stop}>
-            Stop
-          </Button>
-        </>
+        </Card>
       )}
       {data.status === 'failed' && (
-        <>
-          <div className="flex flex-col gap-8" role="alert">
-            <div className="flex items-center gap-8">
-              <AiBadge />
-              <strong className="font-semibold">
+        <Card>
+          <div className="flex flex-wrap items-center gap-8">
+            <span role="alert" className="text-mute">
+              <strong className="font-semibold text-ink">
                 {data.needs === 'model'
-                  ? 'No model is chosen for this'
+                  ? 'No model is chosen for this.'
                   : data.needs === 'limit'
-                    ? 'AI is paused'
-                    : 'Nothing was marked'}
-              </strong>
-            </div>
-            <span className="text-mute">{data.problem}</span>
+                    ? 'AI is paused.'
+                    : 'Nothing was marked.'}
+              </strong>{' '}
+              {data.problem}
+            </span>
+            {data.needs ? (
+              <Link to="/ai" className={cx(buttonClass(), 'ml-auto')}>
+                Open AI settings
+              </Link>
+            ) : (
+              <Button className="ml-auto" onClick={ask}>
+                Try again
+              </Button>
+            )}
           </div>
-          {data.needs ? (
-            <Link to="/ai" className={cx(buttonClass(), 'self-start')}>
-              Open AI settings
-            </Link>
-          ) : (
-            <Button className="self-start" onClick={ask}>
-              Try again
-            </Button>
-          )}
-        </>
+        </Card>
       )}
       {data.status === 'done' && (
-        <>
+        <AiSheet
+          under={
+            data.marks.length > 0 ? (
+              <>
+                {lead}
+                <div
+                  role="img"
+                  aria-label="Where each kind is, from the start to the end"
+                  className="flex h-12 gap-2"
+                >
+                  {data.strip.map(({ kind, size }, n) => (
+                    <span key={n} className={cx('rounded-2', BAR[kind])} style={{ flex: size }} />
+                  ))}
+                </div>
+                <div className="flex flex-wrap gap-x-16 gap-y-4 text-note">
+                  {(Object.keys(KINDS) as Kind[]).map((kind) => {
+                    const many = data.marks.filter((mark) => mark.kind === kind).length;
+                    return many ? (
+                      <span key={kind}>
+                        {many}{' '}
+                        <span className={cx(LOOK[kind], kind === 'low' && 'px-4')}>
+                          {KINDS[kind]}
+                        </span>
+                      </span>
+                    ) : null;
+                  })}
+                </div>
+                <div className="flex flex-wrap items-center gap-8">
+                  {good && on && (
+                    <Button
+                      onClick={(event) => {
+                        goToGood(event.currentTarget);
+                      }}
+                    >
+                      Go to the first good {good.reply === null ? 'part' : 'reply'}
+                    </Button>
+                  )}
+                  <span className="ml-auto flex min-h-28 items-center gap-8 text-note">
+                    <span aria-hidden="true">Marks</span>
+                    <Toggle on={on} label="Marks" onChange={setOn} />
+                  </span>
+                </div>
+              </>
+            ) : (
+              lead
+            )
+          }
+        >
           <div className="flex flex-col gap-8" role="status">
-            <div className="flex flex-wrap items-center gap-8">
+            <div className="flex items-center gap-8">
               <AiBadge />
               <strong className="text-headline leading-headline font-semibold">
                 {data.verdict}
               </strong>
-              <span className="text-mute">{data.lead}</span>
             </div>
             <p className="max-w-[60ch] text-prose text-pretty">{data.why}</p>
           </div>
-          {good && on && (
-            <Button
-              variant="primary"
-              compact
-              className="self-start"
-              onClick={(event) => {
-                goToGood(event.currentTarget);
-              }}
-            >
-              Go to the first good {good.reply === null ? 'part' : 'reply'}
-            </Button>
-          )}
-          {data.marks.length > 0 && (
-            <div className="flex flex-col gap-8">
-              <div
-                role="img"
-                aria-label="Where each kind is, from the start to the end"
-                className="flex h-12 gap-2"
-              >
-                {data.strip.map(({ kind, size }, n) => (
-                  <span key={n} className={cx('rounded-2', BAR[kind])} style={{ flex: size }} />
-                ))}
-              </div>
-              <div
-                aria-hidden="true"
-                className="flex justify-between text-meta leading-none text-mute"
-              >
-                <span>Start</span>
-                <span>End</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-x-16 gap-y-8 text-note">
-                {(Object.keys(KINDS) as Kind[]).map((kind) => {
-                  const many = data.marks.filter((mark) => mark.kind === kind).length;
-                  return many ? (
-                    <span key={kind}>
-                      {many}{' '}
-                      <span className={cx(LOOK[kind], kind === 'low' && 'px-4')}>
-                        {KINDS[kind]}
-                      </span>
-                    </span>
-                  ) : null;
-                })}
-                <span className="ml-auto flex min-h-28 items-center gap-8">
-                  <span aria-hidden="true">Marks</span>
-                  <Toggle on={on} label="Marks" onChange={setOn} />
-                </span>
-              </div>
-            </div>
-          )}
           <p className="text-meta text-mute">
             {data.partly > 0 &&
               `Only its first ${data.partly.toLocaleString('en')} words were read, of ${data.words.toLocaleString('en')}. `}
-            A model’s opinion of the words; the facts are not checked. Kept, so opening this again
-            costs nothing.
+            A model’s opinion of the words; the facts are not checked.
           </p>
-        </>
+        </AiSheet>
       )}
       {wrong && <Wrong>{wrong}</Wrong>}
-    </Card>
+    </section>
   );
 }

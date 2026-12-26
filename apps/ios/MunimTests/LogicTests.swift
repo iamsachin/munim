@@ -62,8 +62,9 @@ import UIKit
     @Test func mixAsCssDoes() {
         let mixed = Oklch(0.82, 0.13, 75).mixed(0.09, into: Oklch(0.225, 0.008, 255))
         #expect(abs(mixed.l - 0.27855) < 0.0001)
-        // The hue goes the short way round: from 255 back towards 75 is 180 either way, here down.
-        #expect(Oklch(0.5, 0.1, 350).mixed(0.5, into: Oklch(0.5, 0.1, 10)).h == 0)
+        // In oklab the two pull across the wheel: mostly gray, it still takes the colour's hue.
+        #expect(abs(mixed.h - 75) < 0.0001 && abs(mixed.c - 0.00442) < 0.0001)
+        #expect(abs(Oklch(0.5, 0.1, 350).mixed(0.5, into: Oklch(0.5, 0.1, 10)).h) < 0.0001)
     }
 }
 

@@ -31,7 +31,7 @@ struct WatchesView: View {
                 }
                 .pickerStyle(.segmented)
                 // A topic's matches are a model's judgement, so its hint carries the badge.
-                Field(label: "Watch for", hint: Self.how[kind.rawValue], ai: kind == .topic, wrong: refused) {
+                Field(label: "Watch for", hint: Self.how[kind.rawValue], wrong: refused) {
                   HStack(spacing: 8) {
                     TextField("", text: $name)
                         .textInputAutocapitalization(.never)
@@ -135,12 +135,9 @@ struct WatchesView: View {
                             Text(watch.name).font(.sans(16, .semibold)).foregroundStyle(watch.on ? theme.ink : theme.mute)
                             if watch.week > 0 { Text("\(watch.week) new").font(.meta(12.5)).foregroundStyle(theme.accent) }
                         }
-                        HStack(spacing: 6) {
-                            if watch.kind == .topic { AIBadge() }
-                            Text("\(watch.kind.rawValue.capitalized) · \(watch.last.map { "last match \(age(of: $0)) ago" } ?? "no matches")")
-                                .font(.meta(12))
-                                .foregroundStyle(theme.mute)
-                        }
+                        Text("\(watch.kind.rawValue.capitalized) · \(watch.last.map { "last match \(age(of: $0)) ago" } ?? "no matches")")
+                            .font(.meta(12))
+                            .foregroundStyle(theme.mute)
                     }
                 }
                 .tint(theme.accent)

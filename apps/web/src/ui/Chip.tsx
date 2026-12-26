@@ -24,7 +24,7 @@ export function SuggestChip({ className, ...rest }: ComponentProps<'button'>) {
     <button
       type="button"
       className={cx(
-        'cursor-pointer rounded-pill border border-ai-line px-16 py-4 text-note hover:bg-accent/12',
+        'cursor-pointer rounded-pill border border-ai-line px-16 py-4 text-note hover:bg-ai-chip',
         className,
       )}
       {...rest}

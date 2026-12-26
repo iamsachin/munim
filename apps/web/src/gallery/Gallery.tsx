@@ -14,7 +14,7 @@ import {
   type Source,
 } from '../ui/atoms';
 import { Button } from '../ui/Button';
-import { Card } from '../ui/Card';
+import { AiSheet, Card } from '../ui/Card';
 import { Chip, SuggestChip } from '../ui/Chip';
 import { CitationRow } from '../ui/CitationRow';
 import { cx } from '../ui/cx';
@@ -42,7 +42,9 @@ const COLORS = [
   ['a3', 'bg-a3'],
   ['a4', 'bg-a4'],
   ['ok', 'bg-ok'],
+  ['ai', 'bg-ai'],
   ['ai-fill', 'bg-ai-fill'],
+  ['ai-chip', 'bg-ai-chip'],
   ['mark', 'bg-mark'],
 ] as const;
 
@@ -344,7 +346,24 @@ export function Gallery() {
           </div>
         </Section>
 
-        <Card tone="ai" className="gap-8">
+        <AiSheet
+          under={
+            <>
+              <CitationRow
+                index={1}
+                src="HN"
+                title="What finally got you to move your feeds off five different apps?"
+                from="241 points"
+              />
+              <CitationRow
+                index={2}
+                src="X"
+                title="Rate limits changed again. Summary of what moved"
+                from="@api_watch"
+              />
+            </>
+          }
+        >
           <div className="flex items-center gap-8">
             <AiBadge />
             <h2 className="font-semibold">This morning&apos;s digest</h2>
@@ -355,19 +374,7 @@ export function Gallery() {
             The busiest discussion is the Hacker News thread on a local-first reading archive, and
             three of your watches matched.
           </div>
-          <CitationRow
-            index={1}
-            src="HN"
-            title="What finally got you to move your feeds off five different apps?"
-            from="241 points"
-          />
-          <CitationRow
-            index={2}
-            src="X"
-            title="Rate limits changed again. Summary of what moved"
-            from="@api_watch"
-          />
-        </Card>
+        </AiSheet>
 
         <Card className="gap-4">
           <div className="flex items-center justify-between pb-4">

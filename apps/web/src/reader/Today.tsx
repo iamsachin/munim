@@ -13,7 +13,7 @@ import {
   type Source,
 } from '../ui/atoms';
 import { Button, buttonClass } from '../ui/Button';
-import { Card } from '../ui/Card';
+import { AiSheet, Card } from '../ui/Card';
 import { Cited } from './Cited';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { EMPTY, lastChecked } from './copy';
@@ -154,6 +154,18 @@ export function Today() {
   const log = useQuery({ queryKey: ['activity', 'all'], queryFn: () => api.activity('all') });
   const checked = lastChecked(log.data ?? []);
 
+  const digestHead = (
+    <>
+      <h2 className="font-semibold">
+        {/* Said as this morning's only if it is today's. */}
+        {daily && daily.day !== today ? 'The last digest' : "This morning's digest"}
+      </h2>
+      <Link to="/digest" className={`${buttonClass()} ml-auto`}>
+        Open digest
+      </Link>
+    </>
+  );
+
   return (
     <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <ScreenHeader title="Today">
@@ -174,39 +186,43 @@ export function Today() {
           stood empty): the digest and the videos, then what is new and what the owner keeps. */}
       <div className="grid max-w-1600 grid-cols-2 items-start gap-16 p-16">
         <div className="flex min-w-0 flex-col gap-16">
-          <Card tone="ai" className="gap-8">
-            <div className="flex items-center gap-8">
-              <AiBadge />
-              <h2 className="font-semibold">
-                {/* Said as this morning's only if it is today's. */}
-                {daily && daily.day !== today ? 'The last digest' : "This morning's digest"}
-              </h2>
-              <Link to="/digest" className={`${buttonClass()} ml-auto`}>
-                Open digest
-              </Link>
-            </div>
-            {digests.isPending && <LoadingRows what="the digest" rows={2} />}
-            {digests.isError && (
-              <ErrorState what="the digest" onRetry={() => void digests.refetch()} />
-            )}
-            {digests.data && (
-              <div className="text-prose leading-prose text-pretty">
-                {daily
-                  ? daily.lead || daily.problem
-                  : digests.data.on
-                    ? EMPTY.digest
-                    : 'Digest is off. Switch it on under Digest.'}
+          {daily?.lead ? (
+            <AiSheet
+              under={
+                picks.length > 0 && (
+                  <>
+                    <SectionLabel as="h3">Drawn from</SectionLabel>
+                    {picks.map((cite) => (
+                      <Cited key={cite.item_id} cite={cite} />
+                    ))}
+                  </>
+                )
+              }
+            >
+              <div className="flex items-center gap-8">
+                <AiBadge />
+                {digestHead}
               </div>
-            )}
-            {picks.length > 0 && (
-              <div className="flex flex-col gap-2">
-                <SectionLabel as="h3">Drawn from</SectionLabel>
-                {picks.map((cite) => (
-                  <Cited key={cite.item_id} cite={cite} />
-                ))}
-              </div>
-            )}
-          </Card>
+              <div className="text-prose leading-prose text-pretty">{daily.lead}</div>
+            </AiSheet>
+          ) : (
+            <Card className="gap-8">
+              <div className="flex items-center gap-8">{digestHead}</div>
+              {digests.isPending && <LoadingRows what="the digest" rows={2} />}
+              {digests.isError && (
+                <ErrorState what="the digest" onRetry={() => void digests.refetch()} />
+              )}
+              {digests.data && (
+                <div className="text-prose leading-prose text-pretty">
+                  {daily
+                    ? daily.problem
+                    : digests.data.on
+                      ? EMPTY.digest
+                      : 'Digest is off. Switch it on under Digest.'}
+                </div>
+              )}
+            </Card>
+          )}
 
           {videos.length > 0 && (
             <Section label="New videos" to="/stream/yt" action="Open YouTube">

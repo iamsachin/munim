@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { reason, sessionOver, type Digests } from '../api/client';
 import { ScreenHeader } from '../shell/ScreenHeader';
-import { AiBadge, SectionLabel } from '../ui/atoms';
+import { AiBadge } from '../ui/atoms';
 import { Button } from '../ui/Button';
+import { AiSheet } from '../ui/Card';
 import { Chip } from '../ui/Chip';
 import { Wrong } from '../ui/Field';
 import { Cited } from './Cited';
@@ -141,10 +142,6 @@ export function DigestScreen() {
         {digest && (
           <>
             <div className="flex flex-col gap-8">
-              <div className="flex items-center gap-8">
-                <AiBadge />
-                <span className="text-meta text-mute">Written from your stream</span>
-              </div>
               <h2 className="text-headline leading-headline font-semibold">
                 {digestTitle(digest)}
               </h2>
@@ -179,22 +176,31 @@ export function DigestScreen() {
                   Writing it now.
                 </p>
               ) : (
-                <div className="max-w-[60ch] text-read leading-prose text-pretty">
-                  {digest.lead}
-                </div>
+                <AiSheet>
+                  <div className="flex items-center gap-8">
+                    <AiBadge />
+                    <span className="text-meta text-mute">Written from your stream</span>
+                  </div>
+                  <div className="max-w-[60ch] text-read leading-prose text-pretty">
+                    {digest.lead}
+                  </div>
+                </AiSheet>
               )}
             </div>
             <div className="grid max-w-1600! items-start gap-x-24 gap-y-16 @4xl:grid-cols-2">
               {digest.sections.map((section, n) => (
-                <section key={n} className="flex min-w-0 flex-col gap-8">
-                  <SectionLabel as="h3">{section.head}</SectionLabel>
+                <AiSheet
+                  key={n}
+                  under={
+                    section.cites.length > 0 &&
+                    section.cites.map((cite, i) => <Cited key={i} cite={cite} />)
+                  }
+                >
+                  <h3 className="font-semibold">{section.head}</h3>
                   <div className="max-w-[60ch] text-prose leading-prose text-pretty">
                     {section.text}
                   </div>
-                  {section.cites.map((cite, i) => (
-                    <Cited key={i} cite={cite} />
-                  ))}
-                </section>
+                </AiSheet>
               ))}
             </div>
             {!digests.data?.on && <EmptyState compact>{DIGEST_OFF}</EmptyState>}

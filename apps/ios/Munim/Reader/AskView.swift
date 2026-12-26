@@ -21,9 +21,10 @@ struct AskBar: View {
             Button("Send", systemImage: "arrow.up", action: submit)
                 .labelStyle(.iconOnly)
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(theme.onAccent)
+                .foregroundStyle(theme.ai)
                 .frame(width: 44, height: 44)
-                .background(theme.accent, in: .rect(cornerRadius: 8))
+                .background(theme.aiChip, in: .rect(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.aiLine))
                 .opacity(busy || question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
                 .disabled(busy || question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 // The keyboard has a key of the same name: this says which is the bar's own.
@@ -32,8 +33,8 @@ struct AskBar: View {
         .padding(.leading, 14)
         .padding(.trailing, 6)
         .frame(minHeight: 50)
-        .background(theme.aiFill, in: .rect(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(theme.aiLine))
+        .background(theme.bg, in: .rect(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(theme.dim))
     }
 
     private func submit() {
@@ -132,7 +133,7 @@ struct AskView: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .background(theme.bg)
-            .screenHeader("Ask") { AIBadge() }
+            .screenHeader("Ask")
             .refreshable { await reader.loadAsks() }
             .task { await reader.loadAsks() }
             .readerPlaces($path)
@@ -310,71 +311,88 @@ private struct Exchange: View {
             .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.leading, 48)
 
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                AIBadge()
-                if !plain { Text(asked.scope == .tag ? "From the tag \(asked.named)" : asked.scope == .feed ? "From \(asked.named)" : Self.from[asked.scope.rawValue] ?? "").font(.meta(11.5)).foregroundStyle(theme.mute) }
-                if asked.status == .pending, !asked.answer.isEmpty { Text("· writing").font(.meta(11.5)).foregroundStyle(theme.mute) }
-            }
+        Group {
             if !asked.answer.isEmpty {
-                // Each line is a unit, as a paragraph of an item is: once the answer is finished,
-                // words in one can be highlighted.
-                ForEach(Array(answerLines(asked, plain: plain).enumerated()), id: \.offset) { unit, line in
-                    UnitText(
-                        spans: [Api.Span(text: line)],
-                        size: 16,
-                        marks: answerMarks(line, unit: unit, ask: asked.id, highlights: reader.highlights ?? []),
-                        place: asked.status == .answered ? (nil, unit) : nil,
-                        actions: TextActions(
-                            highlight: { _, unit, start, end, quote in
-                                Task { await reader.highlight(answer: asked.id, unit: unit, start: start, end: end, quote: quote) }
-                            },
-                            open: { editing = $0 }
-                        )
-                    )
-                }
+                AISheet { answer } under: { if !sources.isEmpty { VStack(spacing: 0) { ForEach(sources, id: \.offset) { source($0.offset, $0.element) } }.padding(.vertical, 6) } }
             } else if !asked.problem.isEmpty {
-                Text(asked.problem).font(.sans(16)).lineSpacing(5)
+                Text(asked.problem).font(.sans(16)).lineSpacing(5).modifier(PlainCard())
             } else {
-                Text("Waiting for the answer.").font(.sans(16)).foregroundStyle(theme.mute)
-            }
-            ForEach(Array(asked.cites.enumerated()), id: \.offset) { n, cite in
-                // Said plainly, a citation with no words to show would only repeat the item.
-                if !plain || !(cite.quote ?? "").isEmpty {
-                    Button {
-                        if let item = cite.itemId { open(Opened(id: item, quote: cite.quote ?? "", reply: cite.reply)) }
-                    } label: {
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text("\(n + 1)").font(.meta(12)).foregroundStyle(theme.accent).frame(width: 18, alignment: .leading)
-                            VStack(alignment: .leading, spacing: 4) {
-                                if !plain {
-                                    HStack(spacing: 6) {
-                                        SourceTag(source: cite.source.rawValue, icon: cite.icon, size: 14)
-                                        Text(cite.title).font(.sans(14.5, .semibold, relativeTo: .subheadline)).lineLimit(1)
-                                    }
-                                }
-                                if let quote = cite.quote, !quote.isEmpty {
-                                    Text("\u{201C}\(quote)\u{201D}").font(.sans(14.5, relativeTo: .subheadline)).foregroundStyle(theme.mute).multilineTextAlignment(.leading)
-                                }
-                                // Words from a reply are said with who wrote them.
-                                Text((cite.who ?? "").isEmpty ? cite.origin : cite.who ?? "").font(.meta(12)).foregroundStyle(theme.a2)
-                            }
-                            Spacer(minLength: 0)
-                        }
-                        .padding(10)
-                        .background(theme.bg.opacity(0.5), in: .rect(cornerRadius: 8))
-                        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.line))
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(cite.itemId == nil)
-                }
+                Text("Waiting for the answer.").font(.sans(16)).foregroundStyle(theme.mute).modifier(PlainCard())
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(theme.aiFill, in: .rect(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(theme.aiLine))
         .sheet(item: Binding { editing.map(EditingNote.init) } set: { editing = $0?.id }) { NoteSheet(id: $0.id) }
+    }
+
+    /// Said plainly, a citation with no words to show would only repeat the item.
+    private var sources: [(offset: Int, element: Api.Cite)] {
+        Array(asked.cites.enumerated()).filter { !plain || !($0.element.quote ?? "").isEmpty }
+    }
+
+    @ViewBuilder private var answer: some View {
+        let count = sources.count
+        HStack(spacing: 8) {
+            AIBadge()
+            Text([
+                plain ? nil : asked.scope == .tag ? "From the tag \(asked.named)" : asked.scope == .feed ? "From \(asked.named)" : Self.from[asked.scope.rawValue],
+                !plain && count > 0 ? "\(count) \(count == 1 ? "source" : "sources")" : nil,
+                asked.status == .pending ? "writing" : nil,
+            ].compactMap(\.self).joined(separator: " · ")).font(.meta(11.5)).foregroundStyle(theme.mute)
+        }
+        // Each line is a unit, as a paragraph of an item is: once the answer is finished,
+        // words in one can be highlighted.
+        ForEach(Array(answerLines(asked, plain: plain).enumerated()), id: \.offset) { unit, line in
+            // The model's own knowledge cites nothing, so it stands apart from what does.
+            if line.hasPrefix(general) { theme.dim.frame(height: 1) }
+            UnitText(
+                spans: [Api.Span(text: line)],
+                size: 16,
+                marks: answerMarks(line, unit: unit, ask: asked.id, highlights: reader.highlights ?? []),
+                place: asked.status == .answered ? (nil, unit) : nil,
+                actions: TextActions(
+                    highlight: { _, unit, start, end, quote in
+                        Task { await reader.highlight(answer: asked.id, unit: unit, start: start, end: end, quote: quote) }
+                    },
+                    open: { editing = $0 },
+                    cite: { if asked.cites.indices.contains($0 - 1) { show(asked.cites[$0 - 1]) } }
+                ),
+                cited: true
+            )
+        }
+    }
+
+    private func show(_ cite: Api.Cite) {
+        if let item = cite.itemId { open(Opened(id: item, quote: cite.quote ?? "", reply: cite.reply)) }
+    }
+
+    private func source(_ n: Int, _ cite: Api.Cite) -> some View {
+        Button { show(cite) } label: {
+            HStack(spacing: 8) {
+                Text("\(n + 1)")
+                    .font(.meta(12, .semibold))
+                    .foregroundStyle(theme.ai)
+                    .frame(minWidth: 22, minHeight: 20)
+                    .background(theme.aiChip, in: .rect(cornerRadius: 4))
+                VStack(alignment: .leading, spacing: 4) {
+                    if !plain {
+                        HStack(spacing: 6) {
+                            SourceTag(source: cite.source.rawValue, icon: cite.icon, size: 16)
+                            Text(cite.title).font(.sans(14.5, relativeTo: .subheadline)).lineLimit(1)
+                        }
+                    }
+                    if let quote = cite.quote, !quote.isEmpty {
+                        Text("\u{201C}\(quote)\u{201D}").font(.sans(14.5, relativeTo: .subheadline)).foregroundStyle(theme.mute).multilineTextAlignment(.leading)
+                    }
+                }
+                Spacer(minLength: 0)
+                // Words from a reply are said with who wrote them.
+                Text((cite.who ?? "").isEmpty ? cite.origin : cite.who ?? "").font(.meta(12)).foregroundStyle(theme.mute).lineLimit(1).frame(maxWidth: 110, alignment: .trailing).fixedSize(horizontal: true, vertical: false)
+            }
+            .padding(.vertical, 6)
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(cite.itemId == nil)
     }
 }
 
