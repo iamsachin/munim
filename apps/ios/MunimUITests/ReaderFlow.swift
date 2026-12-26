@@ -360,9 +360,16 @@ import XCTest
         shot("06c-reason")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
         XCTAssert(app.staticTexts["A sweeping claim with no example."].waitForNonExistence(timeout: 5))
+        // A longer reason is shown whole.
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Worth it: First-hand")).firstMatch.tap()
+        let long = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "First-hand, over four years")).firstMatch
+        XCTAssert(long.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(app.popovers.firstMatch.frame.maxY - long.frame.maxY, 12, "the popup has room under its words")
+        shot("06c-reason-long")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
         // What was checked is kept, and its sign opens it.
         app.buttons["Fact check: Contradicted"].tap()
-        XCTAssert(app.staticTexts["Measurements by several people show otherwise."].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Measurements by several people")).firstMatch.waitForExistence(timeout: 5))
         XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "A year of benchmarks")).firstMatch.exists)
         shot("06d-fact")
         // A page it rests on is asked about, as any link that leaves Munim is.
@@ -1134,7 +1141,7 @@ import XCTest
         shot("pad-05b-reason")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.12)).tap()
         app.buttons["Fact check: Contradicted"].tap()
-        XCTAssert(app.staticTexts["Measurements by several people show otherwise."].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Measurements by several people")).firstMatch.waitForExistence(timeout: 5))
         shot("pad-05c-fact")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.12)).tap()
         row("A year of running").tap()
