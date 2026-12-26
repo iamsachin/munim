@@ -44,6 +44,11 @@ FIRST_SIGHT = timedelta(days=7)
 # is that of the player the API describes when it is given a height to fit in.
 SHORT_SECONDS = 180
 DETAILS: dict[str, str | int] = {"part": "snippet,contentDetails,player", "maxHeight": 360}
+# What a video with no length yet says in its place, and for how long and for how many it is
+# asked for again. The newest hundred cost two calls an hour, of ten thousand a day.
+ON_AIR = {"live": "live now", "upcoming": "upcoming"}
+ASKED_AGAIN = timedelta(days=60)
+MOST_ON_AIR = 100
 # In the connection's cursor once the Shorts fetched before then have been removed.
 SWEPT = "no-shorts"
 
@@ -323,7 +328,7 @@ def _store(video: _Video) -> None:
     if item is None and old.past(video.snippet.publishedAt):
         return
     item = item or Item(source=Source.YOUTUBE, guid=video.id)
-    live = {"live": "live now", "upcoming": "upcoming"}.get(video.snippet.liveBroadcastContent)
+    live = ON_AIR.get(video.snippet.liveBroadcastContent)
     long = length(video.contentDetails.duration)
     thumbs = video.snippet.thumbnails
     sizes = ("maxres", "standard", "high", "medium", "default")
@@ -415,6 +420,27 @@ def _fetch(client: httpx.Client, token: str) -> None:
                 _store(video)
 
 
+def _settle(client: httpx.Client, token: str) -> None:
+    """Looks again at the videos that were live or yet to begin: one that has ended has its
+    length by then. YouTube can take a while to tell it, and until it does nothing changes."""
+    waiting = Item.objects.filter(
+        source=Source.YOUTUBE,
+        sub__in=ON_AIR.values(),
+        published_at__gte=timezone.now() - ASKED_AGAIN,
+    )
+    said = dict(waiting.order_by("-published_at").values_list("guid", "sub")[:MOST_ON_AIR])
+    for ids in _chunks(list(said)):
+        for raw in _get(client, token, "videos", id=",".join(ids), **DETAILS).get("items", []):
+            video = _read(_Video, raw)
+            if video is None:
+                continue
+            now = ON_AIR.get(video.snippet.liveBroadcastContent)
+            # "0:00" is what YouTube tells of one it has not measured yet.
+            told = length(video.contentDetails.duration) not in ("", "0:00")
+            if now != said.get(video.id) and (now or told):
+                _store(video)
+
+
 def refresh() -> None:
     """Fetches new videos, if the owner has connected YouTube."""
     found = Connection.objects.filter(source=Source.YOUTUBE, enabled=True).first()
@@ -439,6 +465,7 @@ def refresh() -> None:
                 remove_shorts(client, token)
                 found.cursor = SWEPT
             _fetch(client, token)
+            _settle(client, token)
         found.problem = ""
         found.synced_at = timezone.now()
     except Problem as problem:
