@@ -136,14 +136,24 @@ struct Drawing: View {
     }
 }
 
-/// Handwriting, cut to what was written and never larger than it was.
+/// Handwriting, cut to what was written and never larger than it was, tidied as the owner chose.
 struct InkPicture: View {
     @Environment(\.theme) private var theme
+    @Environment(Look.self) private var look
     let ink: Api.Ink
+    /// The words read from it.
     let words: String
 
     var body: some View {
-        let lines = ink.lines.map { Shapes.points($0) }
+        if look.pencil.hand == .neat, !words.isEmpty {
+            Text(words).font(.custom("BradleyHandITCTT-Bold", size: 18, relativeTo: .body)).foregroundStyle(theme.ink).multilineTextAlignment(.leading)
+        } else {
+            drawn
+        }
+    }
+
+    @ViewBuilder private var drawn: some View {
+        let lines = Tidy.writing(ink.lines.map { Shapes.points($0) }, amount: look.pencil.hand.amount)
         let box = Shapes.bounds(lines.flatMap(\.self)).insetBy(dx: -3, dy: -3)
         InkShape(lines: lines, box: box)
             .stroke(theme.ink, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
@@ -175,7 +185,7 @@ struct NoteSaid: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             let shown = look.pencil.writing ? place.ink : nil
-            if let shown { InkPicture(ink: shown, words: place.words) }
+            if let shown { InkPicture(ink: shown, words: place.made == .written ? place.words : "") }
             // The words read from writing that is shown would only say it twice.
             if !place.words.isEmpty, shown == nil || place.made != .written {
                 Text(place.words).font(.sans(14.5, relativeTo: .subheadline)).foregroundStyle(theme.ink).multilineTextAlignment(.leading)

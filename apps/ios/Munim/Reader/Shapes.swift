@@ -93,12 +93,18 @@ enum Shapes {
     /// A ring round a box, as a hand draws it: not quite even, and its ends cross.
     static func ring(_ box: CGRect, seed: Int) -> [CGPoint] {
         (0...26).map { n in
-            let turn = -2.3 + Double(n) / 24 * .pi * 2
-            let (c, s) = (cos(turn), sin(turn))
-            let x = (c < 0 ? -1 : 1) * pow(abs(c), 0.62) * (box.width / 2 + 7)
-            let y = (s < 0 ? -1 : 1) * pow(abs(s), 0.62) * (box.height / 2 + 4)
-            return CGPoint(x: box.midX + x + wobble(n, seed), y: box.midY + y + wobble(n + 9, seed) - (n > 23 ? 3 : 0))
+            let at = ringed(box, turn: -2.3 + Double(n) / 24 * .pi * 2)
+            return CGPoint(x: at.x + wobble(n, seed), y: at.y + wobble(n + 9, seed) - (n > 23 ? 3 : 0))
         }
+    }
+
+    /// Where an even ring round a box is, in one direction from its middle.
+    static func ringed(_ box: CGRect, turn: Double) -> CGPoint {
+        let (c, s) = (cos(turn), sin(turn))
+        return CGPoint(
+            x: box.midX + (c < 0 ? -1 : 1) * pow(abs(c), 0.62) * (box.width / 2 + 7),
+            y: box.midY + (s < 0 ? -1 : 1) * pow(abs(s), 0.62) * (box.height / 2 + 4)
+        )
     }
 
     /// A mark drawn neatly round its words, given the box of each line of them. One ring goes
