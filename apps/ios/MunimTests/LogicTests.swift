@@ -467,6 +467,78 @@ import UIKit
     }
 }
 
+@Suite struct ShapesTests {
+    private func box(_ left: Double, _ top: Double, _ right: Double, _ bottom: Double) -> CGRect { CGRect(x: left, y: top, width: right - left, height: bottom - top) }
+
+    // The same cases as the web's `shapes.test.ts`.
+    @Test func wordsOnOneLineMakeOneBox() {
+        #expect(Shapes.lines([box(0, 0, 40, 20), box(45, 2, 90, 20), box(0, 30, 50, 50)]) == [box(0, 0, 90, 20), box(0, 30, 50, 50)])
+    }
+
+    @Test func oneRingGoesRoundLinesUnderEachOther() {
+        #expect(Shapes.neat(.circle, [box(0, 0, 100, 20), box(0, 30, 90, 50)], seed: 1).count == 1)
+        #expect(Shapes.neat(.circle, [box(80, 0, 100, 20), box(0, 30, 20, 50)], seed: 1).count == 2)
+        let ring = Shapes.neat(.circle, [box(100, 100, 200, 120)], seed: 7)[0]
+        #expect(Shapes.bounds(ring).minX < 100 && Shapes.bounds(ring).maxX > 200)
+        #expect(Shapes.neat(.circle, [box(100, 100, 200, 120)], seed: 7)[0] == ring)
+    }
+
+    @Test func aLineGoesUnderEachLineAndABarBesideThem() {
+        let lines = [box(20, 0, 100, 20), box(20, 30, 90, 50)]
+        #expect(Shapes.neat(.underline, lines, seed: 1).count == 2)
+        #expect(Shapes.neat(.bar, lines, seed: 1) == [[CGPoint(x: 8, y: 0), CGPoint(x: 6, y: 25), CGPoint(x: 8, y: 50)]])
+        #expect(Shapes.neat(.highlight, lines, seed: 1).isEmpty)
+        #expect(Shapes.neat(.underline, [], seed: 1).isEmpty)
+    }
+
+    /// Two lines of three words, each 40 wide with 10 between them.
+    private var words: [WordBox] {
+        (0..<6).map { n in
+            let (x, y) = (Double(n % 3) * 50, Double(n / 3) * 30)
+            return WordBox(range: n * 5..<n * 5 + 4, boxes: [box(x, y, x + 40, y + 20)])
+        }
+    }
+
+    @Test func aLineUnderWordsUnderlinesThem() {
+        let hit = struck([CGPoint(x: 52, y: 21), CGPoint(x: 135, y: 23)], over: words, highlighter: false)
+        #expect(hit?.struck == Struck(kind: .underline, range: 5..<14))
+        #expect(struck([CGPoint(x: 0, y: 200), CGPoint(x: 90, y: 200)], over: words, highlighter: false) == nil)
+    }
+
+    @Test func aLineThatClosesCirclesTheWordsInIt() {
+        let ring = [CGPoint(x: 45, y: -6), CGPoint(x: 145, y: -6), CGPoint(x: 145, y: 24), CGPoint(x: 45, y: 24), CGPoint(x: 46, y: -4)]
+        #expect(struck(ring, over: words, highlighter: false)?.struck == Struck(kind: .circle, range: 5..<14))
+    }
+
+    @Test func aLineDownTheSideMarksTheParagraph() {
+        #expect(struck([CGPoint(x: -10, y: 0), CGPoint(x: -11, y: 50)], over: words, highlighter: false)?.struck == Struck(kind: .bar, range: 0..<29))
+    }
+
+    @Test func theHighlighterMarksWhatItCrosses() {
+        #expect(struck([CGPoint(x: 5, y: 10), CGPoint(x: 70, y: 10)], over: words, highlighter: true)?.struck == Struck(kind: .highlight, range: 0..<9))
+    }
+
+    @Test func aThinnedLineKeepsItsShape() {
+        let line = (0...100).map { CGPoint(x: Double($0), y: 0) } + [CGPoint(x: 100, y: 50)]
+        #expect(Shapes.thinned(line) == [CGPoint(x: 0, y: 0), CGPoint(x: 100, y: 0), CGPoint(x: 100, y: 50)])
+        let box = CGRect(x: 10, y: 20, width: 200, height: 100)
+        #expect(Shapes.points(Shapes.flat([CGPoint(x: 60, y: 70)], in: box), in: box) == [CGPoint(x: 60, y: 70)])
+    }
+}
+
+@Suite struct SignsInText {
+    /// A sign after noted words is no part of the text: every place in it is still found.
+    @MainActor @Test func aSignMovesNoPlace() {
+        let marks = Marks(marked: [Marked(range: 4..<8, id: 9, kind: .circle, how: .spoken)])
+        let composed = compose([Api.Span(text: "One read state matters.")], size: 17, theme: Theme(), marks: marks, signs: true)
+        let after = composed.drawn(of: 9..<14)
+        #expect(after.map { (composed.text.string as NSString).substring(with: $0) }.joined() == "state")
+        #expect(composed.text.length > 23)
+        // Composed again it is the same text, so that a selection in it is not lost.
+        #expect(composed.text.isEqual(to: compose([Api.Span(text: "One read state matters.")], size: 17, theme: Theme(), marks: marks, signs: true).text))
+    }
+}
+
 @Suite struct Security {
     /// The web app's own words (account/auth.ts).
     @Test func whatIsSealedIsCountedInPlainWords() {
@@ -531,7 +603,7 @@ import UIKit
         forget()
         let after = Saving()
         await after.save(URL(string: "https://lowtech.example/nowhere"), then: {})
-        #expect(after.stage == .failed("Munim has signed this iPhone out. Open the app and sign in."))
+        #expect(after.stage == .failed("Munim has signed this \(thisDevice) out. Open the app and sign in."))
         Handoff.clear()
     }
 

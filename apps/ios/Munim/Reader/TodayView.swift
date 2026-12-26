@@ -370,11 +370,7 @@ struct TodayView: View {
                 if all.isEmpty { Quiet(Empty.highlights) }
                 ForEach(all) { highlight in
                     let said = VStack(alignment: .leading, spacing: 6) {
-                        Text(highlight.quote)
-                            .font(.sans(15.5))
-                            .padding(.horizontal, 3)
-                            .background(theme.mark, in: .rect(cornerRadius: 2))
-                            .multilineTextAlignment(.leading)
+                        QuoteMarked(place: highlight.place, size: 15.5)
                         HStack(spacing: 6) {
                             if highlight.source == nil { AIBadge() }
                             Text("\(highlight.title) · \(highlight.origin)").font(.meta(12)).foregroundStyle(theme.mute).lineLimit(1)

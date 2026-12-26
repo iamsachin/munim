@@ -176,6 +176,9 @@ struct ConversationView: View {
     let open: (Opened) -> Void
     @State private var busy = false
     @State private var refused: String?
+    @Environment(\.pad) private var pad
+    /// What the Pencil draws on, on an iPad: every answer of the conversation is on it.
+    @State private var paper = Paper()
 
     private var group: [Api.AskOut] {
         conversations(reader.asks ?? []).first { group in
@@ -197,7 +200,7 @@ struct ConversationView: View {
         let plain = group.first?.about != nil || { if case .about = talk { true } else { false } }()
         ScrollViewReader { scroll in
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                paged(VStack(alignment: .leading, spacing: 14) {
                     if let about = group.first?.about ?? reader.items[item ?? -1].map(cite(of:)) {
                         Button {
                             if let id = about.itemId { open(Opened(id: id)) }
@@ -226,25 +229,26 @@ struct ConversationView: View {
                         Quiet("Nothing is summarised automatically. A question is sent to the model you chose for Ask, and costs tokens only when asked.")
                     }
                     ForEach(group) { asked in
-                        Exchange(asked: asked, plain: plain, open: open).id(asked.id)
+                        Exchange(asked: asked, plain: plain, paper: pad == nil ? nil : paper, open: open).id(asked.id)
                     }
                     if let refused { StatusLine(text: refused, bad: true) }
-                }
-                .padding(16)
+                })
             }
+            .pencilTools(pad == nil ? nil : paper, column: 660)
+            .onChange(of: reader.highlights, initial: true) { take() }
+            .onChange(of: group.map(\.id)) { take() }
             .onChange(of: group.last?.id) {
                 if let last = group.last?.id { withAnimation { scroll.scrollTo(last, anchor: .top) } }
             }
         }
         .foregroundStyle(theme.ink)
         .background(theme.bg)
-        .readable()
         .navigationTitle("Ask")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(.hidden, for: .tabBar)
         .toolbar {
             // A conversation is the owner's to remove, once there is one: at once, with Undo.
-            if let first = group.first {
+            if !group.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Remove conversation", systemImage: "trash") {
                         reader.removeConversationLater(group.map(\.id))
@@ -254,11 +258,16 @@ struct ConversationView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            AskBar(prompt: group.isEmpty ? "Ask about this" : "Ask a follow-up", busy: busy, send: ask)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .readable()
-                .background(theme.panel)
+            let bar = AskBar(prompt: group.isEmpty ? "Ask about this" : "Ask a follow-up", busy: busy, send: ask)
+            Group {
+                if pad == nil {
+                    bar.padding(.horizontal, 16).padding(.vertical, 10)
+                } else {
+                    // Under the text, as wide as it is.
+                    Columns(column: 660, room: 10) { bar; Color.clear }
+                }
+            }
+            .background(theme.panel)
         }
         .task {
             async let asks: Void = reader.loadAsks()
@@ -272,6 +281,16 @@ struct ConversationView: View {
                 await reader.loadAsks()
             }
         }
+    }
+
+    /// The marks made in each answer.
+    private func take() {
+        guard pad != nil, let all = reader.highlights else { return }
+        for asked in group { paper.take(all.filter { $0.askId == asked.id }.map(\.place), on: .ask(asked.id)) }
+    }
+
+    @ViewBuilder private func paged(_ text: some View) -> some View {
+        if pad == nil { text.padding(16) } else { PencilPage(paper: paper, column: 660) { text } }
     }
 
     /// The item a conversation is about, said as a citation says an item, before anything is asked.
@@ -300,6 +319,8 @@ private struct Exchange: View {
     @Environment(\.theme) private var theme
     let asked: Api.AskOut
     let plain: Bool
+    /// The page it is on, on an iPad.
+    let paper: Paper?
     let open: (Opened) -> Void
     @State private var editing: Int?
 
@@ -349,17 +370,20 @@ private struct Exchange: View {
             UnitText(
                 spans: [Api.Span(text: line)],
                 size: 16,
-                marks: answerMarks(line, unit: unit, ask: asked.id, highlights: reader.highlights ?? []),
+                marks: paper.map { lineMarks(line, unit: unit, $0.drawn.filter { $0.on == .ask(asked.id) }.map(\.place)) }
+                    ?? answerMarks(line, unit: unit, ask: asked.id, highlights: reader.highlights ?? []),
                 place: asked.status == .answered ? (nil, unit) : nil,
                 actions: TextActions(
-                    highlight: { _, unit, start, end, quote in
+                    highlight: { [paper] _, unit, start, end, quote in
+                        if let paper { return _ = paper.add(.highlight, on: Spot(on: .ask(asked.id), unit: unit), range: start..<end, quote: quote) }
                         Task { await reader.highlight(answer: asked.id, unit: unit, start: start, end: end, quote: quote) }
                     },
-                    open: { editing = $0 },
+                    open: { [paper] in if let paper { paper.open($0) } else { editing = $0 } },
                     cite: { if asked.cites.indices.contains($0 - 1) { show(asked.cites[$0 - 1]) } }
                 ),
                 cited: true
             )
+            .environment(\.markedOn, .ask(asked.id))
         }
     }
 

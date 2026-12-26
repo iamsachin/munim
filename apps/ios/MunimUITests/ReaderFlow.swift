@@ -19,7 +19,7 @@ import XCTest
         let server = ProcessInfo.processInfo.environment["MUNIM_SERVER"] ?? "http://localhost:8001"
         // An iPad's part turns the screen, and with nothing allowed to move iOS leaves part of a
         // turned screen undrawn.
-        app.launchArguments = ["-munim.server", server] + (UIDevice.current.userInterfaceIdiom == .pad ? [] : ["-munim.still"])
+        app.launchArguments = ["-munim.server", server] + (UIDevice.current.userInterfaceIdiom == .pad ? ["-munim.pencil.finger", "NO"] : ["-munim.still"])
         app.launch()
     }
 
@@ -354,8 +354,8 @@ import XCTest
         shot("06c-worth")
         // A tap on a marked passage says why it was marked; the next is one tap on.
         let claim = words("Postgres has always been slow")
+        if !claim.exists || !claim.isHittable { app.swipeUp() }
         XCTAssert(claim.waitForExistence(timeout: 5))
-        if !claim.isHittable { app.swipeUp() }
         claim.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.25)).tap()
         XCTAssert(app.staticTexts["A sweeping claim with no example."].waitForExistence(timeout: 5))
         shot("06c-reason")
@@ -420,8 +420,8 @@ import XCTest
         XCTAssert(app.staticTexts["The whole case for self-hosting."].exists)
         // It has a tag of its own, which a swipe changes: every tag in use is there to tick.
         XCTAssert(seeded.label.contains("worth keeping"))
-        // It is found by a word of its note, copied and shared from a long press, and all of
-        // them become one file.
+        // It is found by a word of its note, copied and shared from a long press, and what
+        // is found becomes one file.
         let search = app.textFields["Search highlights"]
         search.tap()
         search.typeText("cheese")
@@ -433,7 +433,7 @@ import XCTest
         XCTAssert(app.buttons["Share"].exists)
         shot("08b-long-press")
         app.buttons["Copy"].tap()
-        app.buttons["Share all as Markdown"].tap()
+        app.buttons["Share 1 as Markdown"].tap()
         // iOS's own sheet, with the file named in it; a touch above it puts it away.
         let sheet = app.otherElements["ActivityListView"]
         XCTAssert(sheet.waitForExistence(timeout: 10))
@@ -463,16 +463,21 @@ import XCTest
         seeded.tap()
         XCTAssert(words("fails quietly").waitForExistence(timeout: 10))
         shot("08d-at-highlight")
+        // A note made on an iPad has a sign after its words here, which opens it.
+        let circled = words("Two feeds changed their address")
+        XCTAssert(circled.waitForExistence(timeout: 5))
+        shot("08d-circled")
 
         // A highlight is made by selecting words and choosing Highlight.
         let paragraph = words("Two feeds changed their address")
-        paragraph.press(forDuration: 1.2)
+        // Its first words: the middle is circled already.
+        paragraph.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.15)).press(forDuration: 1.2)
         let highlight = app.menuItems["Highlight"].exists ? app.menuItems["Highlight"] : app.buttons["Highlight"]
         XCTAssert(highlight.waitForExistence(timeout: 5))
         shot("08e-select")
         highlight.tap()
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssert(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "A year of running")).element(boundBy: 1).waitForExistence(timeout: 10), "the new highlight is listed with the first")
+        XCTAssert(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "A year of running")).element(boundBy: 2).waitForExistence(timeout: 10), "the new highlight is listed with the first")
         shot("08f-two-highlights")
     }
 
@@ -575,7 +580,7 @@ import XCTest
 
         // The digest: its sections, and what each drew on. Its chip is off the edge: the row moves.
         shelf("Digest").tap()
-        XCTAssert(app.staticTexts["Threads worth opening"].waitForExistence(timeout: 10))
+        XCTAssert(words("Threads worth opening").waitForExistence(timeout: 10))
         shot("08i-digest")
 
         // Read later, and a saved page removed from it after a confirmation.
@@ -892,6 +897,141 @@ import XCTest
         XCTAssert(app.secureTextFields["Passphrase"].waitForExistence(timeout: 10))
     }
 
+    /// Starts the app anew with a finger drawing, as Settings allows: a test has no Pencil.
+    private func pencil() {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        app.terminate()
+        app.launchArguments = app.launchArguments.dropLast() + ["YES"]
+        app.launch()
+        open()
+    }
+
+    private func draw(_ from: XCUICoordinate, _ dx: Double, _ dy: Double, hold: Double = 0) {
+        from.press(forDuration: 0.02, thenDragTo: from.withOffset(CGVector(dx: dx, dy: dy)), withVelocity: 400, thenHoldForDuration: hold)
+    }
+
+    /// Marks and notes on an iPad.
+    func testPencil() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "an iPad's part")
+        pencil()
+        side("Stream").tap()
+        // What a part before this one read is listed too.
+        app.buttons["All"].firstMatch.tap()
+        XCTAssert(row("A year of running").waitForExistence(timeout: 10))
+        row("A year of running").tap()
+        let first = words("Twelve months ago")
+        XCTAssert(first.waitForExistence(timeout: 10))
+        app.buttons["Fill the window"].tap()
+        sleep(1)
+        shot("pencil-01-page")
+
+        // A line under words underlines them, and opens a note beside them.
+        let top = first.coordinate(withNormalizedOffset: .zero)
+        draw(top.withOffset(CGVector(dx: 4, dy: 24)), 170, 1, hold: 2)
+        XCTAssert(app.buttons["Speak"].waitForExistence(timeout: 5))
+        shot("pencil-02-underlined")
+        app.buttons["Type"].tap()
+        app.textViews["Note"].exists ? app.textViews["Note"].typeText("Since when?") : app.textFields["Note"].typeText("Since when?")
+        app.buttons["Save note"].tap()
+        // Written on as well.
+        let done = app.buttons["Done"].firstMatch
+        shot("pencil-03-typed")
+        done.tap()
+        XCTAssert(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Since when?")).firstMatch.waitForExistence(timeout: 5))
+
+        // The highlighter, and Undo and Redo.
+        let second = words("Instead, the thing I maintain")
+        app.buttons["Highlighter"].tap()
+        draw(second.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 4, dy: 12)), 200, 0)
+        XCTAssert(app.buttons["Speak"].waitForExistence(timeout: 5))
+        shot("pencil-04-highlighted")
+        app.buttons["Undo"].tap()
+        XCTAssert(app.buttons["Speak"].waitForNonExistence(timeout: 5))
+        app.buttons["Redo"].tap()
+
+        // Writing in the margin makes a note by itself, and more can be written in it.
+        app.buttons["Pen"].tap()
+        let margin = app.coordinate(withNormalizedOffset: CGVector(dx: 0.84, dy: 0.62))
+        draw(margin, 60, 12)
+        XCTAssert(app.buttons["Speak"].waitForExistence(timeout: 5))
+        shot("pencil-05-margin")
+        done.tap()
+
+        // The eraser takes the underline away, with its note.
+        app.buttons["Eraser"].tap()
+        draw(top.withOffset(CGVector(dx: 30, dy: 2)), 12, 24)
+        XCTAssert(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Since when?")).firstMatch.waitForNonExistence(timeout: 5))
+        shot("pencil-06-erased")
+        app.buttons["Undo"].tap()
+        XCTAssert(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Since when?")).firstMatch.waitForExistence(timeout: 5))
+        sleep(3)
+
+        // All of it is on the server: another start of the app has it, and Highlights lists it.
+        app.terminate()
+        app.launch()
+        side("Highlights").tap()
+        XCTAssert(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Since when?")).firstMatch.waitForExistence(timeout: 10))
+        shot("pencil-07-highlights")
+        app.buttons["Handwritten"].tap()
+        XCTAssert(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Since when?")).firstMatch.waitForNonExistence(timeout: 5))
+        app.buttons["All"].tap()
+
+    }
+
+    /// The same everywhere else words are read: on a picture, in a digest and in an answer.
+    func testPencilElsewhere() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "an iPad's part")
+        pencil()
+
+        // Two lines on a picture are one drawing, with one note.
+        side("Stream").tap()
+        // What a part before this one read is listed too.
+        app.buttons["All"].firstMatch.tap()
+        XCTAssert(row("Postgres 19").waitForExistence(timeout: 10))
+        row("Postgres 19").tap()
+        let picture = app.descendants(matching: .any)["Time by version"].firstMatch
+        XCTAssert(picture.waitForExistence(timeout: 10))
+        draw(picture.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3)), 90, 30)
+        XCTAssert(app.buttons["Speak"].waitForExistence(timeout: 5))
+        draw(picture.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.7)), 120, -10)
+        app.buttons["Type"].tap()
+        app.textViews["Note"].exists ? app.textViews["Note"].typeText("Slower here") : app.textFields["Note"].typeText("Slower here")
+        app.buttons["Save note"].tap()
+        shot("pencil-10-picture")
+        app.buttons["Done"].firstMatch.tap()
+
+        // A digest is marked in the same way.
+        side("Digest").tap()
+        let lead = words("Six new items")
+        XCTAssert(lead.waitForExistence(timeout: 10))
+        app.buttons["Pen"].tap()
+        draw(lead.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 4, dy: 24)), 110, 1)
+        XCTAssert(app.buttons["Speak"].waitForExistence(timeout: 5))
+        shot("pencil-08-digest")
+
+        // An answer too, in its conversation.
+        side("Ask").tap()
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "What did I save about archives")).firstMatch.tap()
+        XCTAssert(app.buttons["Pen"].waitForExistence(timeout: 10))
+        shot("pencil-08b-answer")
+
+        // A line over the rows of a list that is no circle picks nothing, and says how to.
+        side("Stream").tap()
+        // What a part before this one read is listed too.
+        app.buttons["All"].firstMatch.tap()
+        XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
+        draw(row("What finally got you").coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)), 80, 2)
+        XCTAssert(app.staticTexts["Circle rows to pick them."].waitForExistence(timeout: 5))
+        side("Highlights").tap()
+        XCTAssert(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Slower here")).firstMatch.waitForExistence(timeout: 10))
+        sleep(1)
+        shot("pencil-11-highlights")
+        side("Settings").tap()
+        app.buttons["Pencil and notes"].tap()
+        XCTAssert(app.switches["Draw with a finger"].waitForExistence(timeout: 5))
+        shot("pencil-09-settings")
+    }
+
     /// The iPad's own shell: the sidebar, a list with the item beside it, and both ways up. Run
     /// on an iPad simulator (`MUNIM_SIMULATOR`); on an iPhone there is nothing of it to try.
     func testPad() throws {
@@ -912,6 +1052,7 @@ import XCTest
         XCTAssert(row("What finally got you").isHittable)
         XCTAssertFalse(app.buttons["Back"].exists)
         shot("pad-02-stream")
+        XCTAssertGreaterThan(app.buttons["Pen"].frame.maxY, app.frame.maxY - 90, "no place is kept for a keyboard that is gone")
         app.buttons["Next"].tap()
         XCTAssert(app.buttons["Previous"].isEnabled)
         app.buttons["Previous"].tap()
@@ -937,6 +1078,8 @@ import XCTest
         // A model's reason for a mark, over the text it is about.
         row("Postgres 19").tap()
         let claim = words("Postgres has always been slow")
+        XCTAssert(app.staticTexts["Read the replies"].waitForExistence(timeout: 10))
+        if !claim.exists || !claim.isHittable { app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.8)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.4))) }
         XCTAssert(claim.waitForExistence(timeout: 10))
         claim.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.25)).tap()
         XCTAssert(app.staticTexts["A sweeping claim with no example."].waitForExistence(timeout: 5))
@@ -999,6 +1142,7 @@ import XCTest
         row("What finally got you").tap()
         XCTAssert(app.buttons["Fold reply by tin_orchard"].waitForExistence(timeout: 10))
         shot("pad-20-light")
+        XCTAssertGreaterThan(app.buttons["Pen"].frame.maxY, app.frame.maxY - 90, "no place is kept for a keyboard that is gone")
         side("Settings").tap()
         app.buttons["Appearance"].tap()
         app.buttons["Dark"].tap()

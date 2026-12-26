@@ -1,9 +1,19 @@
 import Foundation
 
-/// A highlight where it is marked: the characters, and which highlight it is.
+/// A highlight where it is marked: the characters, which highlight it is, how it is marked and
+/// drawn, and how its note was made if it has one.
 struct Marked: Equatable {
     var range: Range<Int>
     var id: Int
+    var kind = MarkKind.highlight
+    var strokes: [Api.Stroke] = []
+    var how: NoteHow?
+}
+
+extension Marked {
+    init(_ place: Api.HighlightPlace, at range: Range<Int>) {
+        self.init(range: range, id: place.id, kind: place.mark, strokes: place.strokes ?? [], how: place.noted ? place.made : nil)
+    }
 }
 
 /// What to mark in one unit of text: the owner's highlights, and what a search matched. Places
@@ -40,14 +50,15 @@ func marksFor(parts: [[Block]], highlights: [Api.HighlightPlace], found: [[Strin
     let texts = parts.map { unitsOf($0).map { $0.map(\.text).joined() as NSString } }
     var marks = texts.map { $0.map { _ in Marks() } }
 
-    for highlight in highlights {
+    // A drawing on a picture is on no words.
+    for highlight in highlights where highlight.mark != .picture {
         let part = highlight.reply.map { $0 + 1 } ?? 0
         let (start, end) = (highlight.start, highlight.end)
         if texts.indices.contains(part), texts[part].indices.contains(highlight.unit), start >= 0, start < end,
            end <= texts[part][highlight.unit].length,
            texts[part][highlight.unit].substring(with: NSRange(location: start, length: end - start)) == highlight.quote
         {
-            marks[part][highlight.unit].marked.append(Marked(range: start..<end, id: highlight.id))
+            marks[part][highlight.unit].marked.append(Marked(highlight, at: start..<end))
             continue
         }
         let words = highlight.quote.lowercased()
@@ -55,7 +66,7 @@ func marksFor(parts: [[Block]], highlights: [Api.HighlightPlace], found: [[Strin
             for (u, text) in units.enumerated() {
                 let at = (text.lowercased as NSString).range(of: words)
                 if at.location == NSNotFound { continue }
-                marks[p][u].marked.append(Marked(range: at.location..<(at.location + (highlight.quote as NSString).length), id: highlight.id))
+                marks[p][u].marked.append(Marked(highlight, at: at.location..<(at.location + (highlight.quote as NSString).length)))
                 break search
             }
         }

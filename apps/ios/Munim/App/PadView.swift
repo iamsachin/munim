@@ -53,6 +53,7 @@ struct PadView: View {
     @State private var menu = false
     @State private var typed = ""
     @FocusState private var typing: Bool
+    @State private var keyboard = false
     /// Where the owner was when they began to search.
     @State private var before = PadScreen.today
 
@@ -78,6 +79,11 @@ struct PadView: View {
             }
             .onChange(of: wide) { menu = false }
         }
+        // Room is made for a keyboard only while there is one: after the iPad was turned, iOS goes
+        // on keeping the place of one that is gone, and the page ended two thirds of the way down.
+        .ignoresSafeArea(.keyboard, edges: keyboard ? [] : .bottom)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboard = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboard = false }
         .background(theme.bg)
         .onChange(of: screen) { old, new in
             if new == .search { before = old } else { typed = "" }

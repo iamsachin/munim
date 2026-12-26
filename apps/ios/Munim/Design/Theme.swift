@@ -184,6 +184,20 @@ struct TextLook: Equatable {
     var width = Width.normal
 }
 
+/// How the Pencil works and how what it made looks, on an iPad.
+struct PencilLook: Equatable {
+    enum Tool: String { case pen, highlighter, eraser }
+    var tool = Tool.pen
+    /// The one before, which a double tap can go back to.
+    var before = Tool.eraser
+    /// Marks as they were drawn, or tidied.
+    var drawn = true
+    /// Handwritten notes as writing, or as the words read from it.
+    var writing = true
+    /// Whether a finger draws as well.
+    var finger = false
+}
+
 /// How the owner wants Munim to look. Kept on this iPhone: it depends on the screen in front of them.
 @MainActor @Observable final class Look {
     var light: Bool { didSet { UserDefaults.standard.set(light, forKey: "munim.light") } }
@@ -199,7 +213,18 @@ struct TextLook: Equatable {
         }
     }
 
+    var pencil: PencilLook {
+        didSet {
+            if pencil.tool != oldValue.tool { pencil.before = oldValue.tool }
+            let kept = UserDefaults.standard
+            kept.set(!pencil.drawn, forKey: "munim.pencil.tidied")
+            kept.set(!pencil.writing, forKey: "munim.pencil.words")
+            kept.set(pencil.finger, forKey: "munim.pencil.finger")
+        }
+    }
+
     init(_ kept: UserDefaults = .standard) {
+        pencil = PencilLook(drawn: !kept.bool(forKey: "munim.pencil.tidied"), writing: !kept.bool(forKey: "munim.pencil.words"), finger: kept.bool(forKey: "munim.pencil.finger"))
         light = kept.bool(forKey: "munim.light")
         accent = Accent(rawValue: kept.string(forKey: "munim.accent") ?? "") ?? .amber
         density = Density(rawValue: kept.string(forKey: "munim.density") ?? "") ?? .comfortable

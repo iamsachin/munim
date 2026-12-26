@@ -184,6 +184,10 @@ quote = "fails quietly"
 unit = 7  # before the quotation come two paragraphs, a heading, a paragraph and three list items
 start = "A reader you run yourself fails quietly, which is the only kind of failure I can live with.".index(quote)
 marked = Highlight.objects.create(item=article, unit=unit, start=start, end=start + len(quote), quote=quote, note="The whole case for self-hosting.")
+# And one as an iPad makes them: circled, with a note that was spoken.
+circled = "one publisher"
+at = "Two feeds changed their address without a redirect, and one publisher began sending only the first paragraph.".index(circled)
+Highlight.objects.create(item=article, unit=3, start=at, end=at + len(circled), quote=circled, kind="circle", note="Ask them for the whole text.", how="spoken")
 # The highlight has a tag of its own, which the Library lists.
 marked.tags.add(Tag.objects.create(name="worth keeping"))
 article.feed = Feed.objects.create(url="https://lowtech.example/feed.xml", title="Low Tech Notes", site_url="https://lowtech.example/", fetched_at=now - timedelta(minutes=14))
@@ -244,11 +248,12 @@ judged = [
     reply("kmarsh", 0, "I maintained the old planner for four years. The change only helps when the join list is short.", 60),
     reply("throwaway88", 0, "Postgres has always been slow, everyone serious moved on years ago.", 59),
 ]
+# With a picture, to draw on. Its address leads nowhere, so its place is shown empty.
 item(
     Source.HACKER_NEWS,
     "hn-judged",
     "Postgres 19: what changed in the planner",
-    "<p>The release notes for the planner, in one place.</p>",
+    '<p>The release notes for the planner, in one place.</p><img src="https://planner.example/chart.png" alt="Time by version">',
     61,
     url="https://news.ycombinator.com/item?id=19",
     origin="planner_fan",

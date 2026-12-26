@@ -12,6 +12,8 @@ enum Place: Hashable {
     /// A conversation with the model, by its first question; or the one about an item.
     case conversation(first: Int)
     case asking(item: Int)
+    /// The digest of one day, by its kind.
+    case digestOf(kind: String, day: String)
 }
 
 extension Place {
@@ -23,7 +25,7 @@ extension Place {
         case .highlights: "Highlights"
         case .feeds: "RSS feeds"
         case .watches: "Watches"
-        case .digest: "Digest"
+        case .digest, .digestOf: "Digest"
         case .search: "Search"
         case .activity: "Activity"
         case .tags: "Tags"
@@ -52,6 +54,7 @@ struct PlaceScreen: View {
         case .feeds: FeedsView()
         case .watches: WatchesView(open: open)
         case .digest: DigestView(open: open)
+        case .digestOf(let kind, let day): DigestView(open: open, past: (.init(rawValue: kind) ?? .daily, day))
         case .activity: ActivityView()
         case .tags: TagsView(go: go)
         case .tagged(let name): TaggedView(name: name, open: open)

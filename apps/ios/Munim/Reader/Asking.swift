@@ -53,6 +53,16 @@ extension Reader {
     }
 }
 
+extension Reader {
+    /// Keeps some words of a digest as a highlight.
+    func highlight(digest: MarkedOn, unit: Int, start: Int, end: Int, quote: String) async {
+        do {
+            _ = try await mark(Mark(on: digest, place: .init(id: 0, unit: unit, start: start, end: end, quote: quote)))
+        } catch { say(reason(error)) }
+        await loadCounts()
+    }
+}
+
 extension Api.AskOut: Identifiable {}
 
 /// The questions as conversations, the one last added to first. The questions about one item
@@ -98,14 +108,19 @@ func answerLines(_ asked: Api.AskOut, plain: Bool) -> [String] {
 /// What to mark in a line of an answer: a highlight where it was made if those are still its
 /// words, or wherever its words now are.
 func answerMarks(_ line: String, unit: Int, ask: Int, highlights: [Api.HighlightOut]) -> Marks {
+    lineMarks(line, unit: unit, highlights.filter { $0.askId == ask }.map(\.place))
+}
+
+/// The same for any text of one line: an answer's, or a part of a digest.
+func lineMarks(_ line: String, unit: Int, _ highlights: [Api.HighlightPlace]) -> Marks {
     let text = line as NSString
     var marks = Marks()
-    for highlight in highlights where highlight.askId == ask && highlight.unit == unit {
+    for highlight in highlights where highlight.unit == unit {
         let length = (highlight.quote as NSString).length
         let there = highlight.start >= 0 && highlight.end <= text.length && highlight.start < highlight.end
             && text.substring(with: NSRange(location: highlight.start, length: highlight.end - highlight.start)) == highlight.quote
         let at = there ? highlight.start : text.range(of: highlight.quote).location
-        if at != NSNotFound { marks.marked.append(Marked(range: at..<(at + length), id: highlight.id)) }
+        if at != NSNotFound { marks.marked.append(Marked(highlight, at: at..<(at + length))) }
     }
     return marks
 }

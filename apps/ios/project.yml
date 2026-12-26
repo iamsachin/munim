@@ -94,6 +94,9 @@ targets:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         NSFaceIDUsageDescription: Unlocks Munim without typing your passphrase.
+        # An iPad's spoken notes.
+        NSMicrophoneUsageDescription: Writes down the notes you speak. The recording is not kept.
+        NSSpeechRecognitionUsageDescription: Writes down the notes you speak. The recording is not kept.
         ITSAppUsesNonExemptEncryption: false
 
   # "Save to Munim": an action in other apps' share sheets. A small program of its own, with
