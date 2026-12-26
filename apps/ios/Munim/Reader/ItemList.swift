@@ -22,7 +22,10 @@ struct ItemList<Header: View>: View {
     @ViewBuilder var header: Header
     /// The rows ticked while selecting; nil when nothing is being selected.
     @State private var selected: Set<Int>?
-    @State private var onlyUnread = false
+    /// Only the unread, unless switched off (owner's request, 2026-12-26). What was opened
+    /// meanwhile stays listed, or it would be gone when the owner comes back from it.
+    @State private var onlyUnread = true
+    @State private var keptOpen: Set<Int> = []
     @State private var muting = false
     /// How many have been asked for, and the list as it was before more were.
     @State private var limit = Reader.page
@@ -36,7 +39,7 @@ struct ItemList<Header: View>: View {
                 .listRowBackground(theme.bg)
             // While older ones are on their way, the list it had stays on screen.
             if let all = reader.lists[asked] ?? before.flatMap({ reader.lists[$0] }) {
-                let rows = all.filter { keep($0) && (!onlyUnread || $0.unread) }
+                let rows = all.filter { keep($0) && (!unreadChip || !onlyUnread || waits($0)) }
                 if marking, !all.isEmpty {
                     tools(rows)
                         .listRowSeparator(.hidden)
@@ -44,7 +47,7 @@ struct ItemList<Header: View>: View {
                         .listRowBackground(theme.bg)
                 }
                 if rows.isEmpty {
-                    quiet(Text(onlyUnread && !all.isEmpty ? Empty.filter : empty))
+                    quiet(Text(unreadChip && onlyUnread && !all.isEmpty ? Empty.filter : empty))
                 } else {
                     ForEach(rows) { item in
                         let also = selected == nil ? item.also ?? [] : []
@@ -105,6 +108,13 @@ struct ItemList<Header: View>: View {
         return asked
     }
 
+    /// Whether a row is still to be read. On Read later one begun and not finished is too:
+    /// opening it marked it read, and it is what waits to be gone on with.
+    private func waits(_ item: Api.ItemOut) -> Bool {
+        item.unread || keptOpen.contains(item.id)
+            || query.show == .later && started(minutes: item.minutes, video: item.media == .video, progress: item.progress)
+    }
+
     private func quiet(_ view: some View) -> some View {
         view
             .font(.sans(15))
@@ -131,7 +141,7 @@ struct ItemList<Header: View>: View {
                 }
                 tool("Done") { self.selected = nil }
             } else {
-                if unreadChip { Chip(title: "Unread", on: onlyUnread) { onlyUnread.toggle() } }
+                if unreadChip { Chip(title: "Unread", on: onlyUnread) { onlyUnread.toggle(); keptOpen = [] } }
                 Spacer(minLength: 0)
                 tool("Mark all as read") {
                     // A search or a filter shows only some of the list: all then means the rows.
@@ -165,6 +175,8 @@ struct ItemList<Header: View>: View {
             if selected != nil {
                 if selected?.remove(item.id) == nil { selected?.insert(item.id) }
             } else {
+                // Any of them may be opened from here, by going on from one to the next.
+                keptOpen.formUnion(rows.map(\.id))
                 open(Opened(id: item.id, search: query.search, among: rows.map(\.id)))
             }
         } label: {

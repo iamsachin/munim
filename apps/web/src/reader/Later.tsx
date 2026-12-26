@@ -7,6 +7,7 @@ import { reason, sessionOver } from '../api/client';
 import { ScreenHeader } from '../shell/ScreenHeader';
 import { SourceTag } from '../ui/atoms';
 import { Button } from '../ui/Button';
+import { Chip } from '../ui/Chip';
 import { Field } from '../ui/Field';
 import { Input } from '../ui/Input';
 import { Older, useOlder } from '../ui/Older';
@@ -23,7 +24,10 @@ export function Later() {
   const items = useItems({ show: 'later', limit: older.ask });
   const change = useChangeItem();
   const [now] = useState(() => Date.now());
-  const rows = items.data ?? [];
+  // Only the unread, unless switched off (owner's request, 2026-12-26). Opening a piece marks
+  // it read, so one begun and not finished is still listed: it is what waits to be gone on with.
+  const [onlyUnread, setOnlyUnread] = useState(true);
+  const rows = (items.data ?? []).filter((item) => !onlyUnread || item.unread || started(item));
   const save = useSavePage();
   const [url, setUrl] = useState('');
   const [missing, setMissing] = useState(false);
@@ -40,10 +44,18 @@ export function Later() {
       <ScreenHeader title="Read later">
         {items.isSuccess && (
           <span className={META}>
-            {rows.length >= older.limit && 'Newest '}
+            {items.data.length >= older.limit && 'Newest '}
             {readingTotal(rows)}
           </span>
         )}
+        <Chip
+          on={onlyUnread}
+          onClick={() => {
+            setOnlyUnread(!onlyUnread);
+          }}
+        >
+          Unread
+        </Chip>
       </ScreenHeader>
       <form
         className="flex flex-col gap-8 border-b border-rule px-16 py-dn-4"
@@ -146,7 +158,9 @@ export function Later() {
           )}
           {items.isSuccess && rows.length === 0 && (
             <div role="row">
-              <Cell className="px-16 py-24 text-mute">{EMPTY.later}</Cell>
+              <Cell className="px-16 py-24 text-mute">
+                {items.data.length > 0 ? EMPTY.filter : EMPTY.later}
+              </Cell>
             </div>
           )}
           <Older older={older} held={items.data?.length} busy={items.isFetching} />

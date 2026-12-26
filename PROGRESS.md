@@ -2,7 +2,7 @@
 
 Status of the build order in `.claude/CLAUDE.md`. Updated in the same commit as the work it describes. "Approved" means the owner has seen it running and said yes.
 
-Last updated: 2026-12-25
+Last updated: 2026-12-26
 
 ## Now
 
@@ -210,6 +210,12 @@ A native app for the newest iOS only, for the owner's own use (owner's decision,
 - [x] Activity: the log of what was fetched, with All, Problems, X and AI
 - [x] Saving from another app's share sheet: "Save to Munim" puts the link shared in Read later
 - [x] Run on the owner's iPhone
+
+## Found and asked for (2026-12-26)
+
+- [x] iPhone: scrolling from the foot of the screen no longer puts what is being read on Read later; the reading place is no longer told once a second
+- [x] The Stream, a feed's articles, Read later and the iPhone's Newsletters begin with what is unread
+- [ ] "Is it worth reading?", on demand, for an item, a discussion or a link's preview: mocked, waiting for the owner's approval
 
 ## Later
 

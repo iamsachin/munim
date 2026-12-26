@@ -55,7 +55,24 @@ async function open(
   // The app draws nothing until the server has said where this browser stands.
   await page.locator('#root > *').first().waitFor();
   await page.evaluate(() => document.fonts.ready);
+  if (state === 'open') await showRead(page);
   return server;
+}
+
+/**
+ * The Stream, RSS and Read later list only what is unread until told otherwise, and most of the
+ * stand-in items are read. A test about anything else begins by asking for all of them; the
+ * press leaves neither the pointer nor the cursor on the chip.
+ */
+async function showRead(page: Page) {
+  const path = new URL(page.url()).pathname;
+  if (!/^\/(stream|rss|later)/.test(path)) return;
+  const name = path.startsWith('/stream') ? 'All' : 'Unread';
+  // The address changes a moment before the screen does.
+  if (path === '/rss') await page.getByRole('heading', { level: 1, name: 'RSS' }).waitFor();
+  const chip = page.getByRole('button', { name, exact: true });
+  // A screen with nothing to list has no chip.
+  await chip.dispatchEvent('click', undefined, { timeout: 2000 }).catch(() => undefined);
 }
 
 async function axeFailures(page: Page) {
@@ -141,6 +158,7 @@ test('rows: what is read says how it begins and how long it takes', async ({ pag
   const server = await open(page, '/stream');
   server.hasOpenings();
   await page.reload();
+  await showRead(page);
   const list = page.getByRole('table', { name: 'Stream' });
   // A feed's article has the line and its minutes; a post, which has replies to say, does not.
   const lines = list.locator('span.text-note');
@@ -157,6 +175,7 @@ test('rows: what is read says how it begins and how long it takes', async ({ pag
 
   // A feed's own list says it too.
   await page.goto('/rss');
+  await showRead(page);
   await expect(page.getByRole('heading', { level: 2 })).toBeVisible();
   await expect(page.locator('button span.text-note').first()).toBeVisible();
   await expect(page).toHaveScreenshot('rss-openings-dark.png');
@@ -168,6 +187,7 @@ test('newsletters: their own list has no envelope on every row', async ({ page }
   server.arrives('A year on paper', 'NL');
   server.hasOpenings();
   await page.reload();
+  await showRead(page);
   const row = page.getByRole('row', { name: /A year on paper/ });
   await expect(row).toBeVisible();
   await expect(row.getByTitle('Newsletters')).toHaveCount(0);
@@ -177,6 +197,7 @@ test('newsletters: their own list has no envelope on every row', async ({ page }
   await expect(row.getByRole('checkbox')).toBeVisible();
   // Every other list keeps its icons.
   await page.goto('/stream');
+  await showRead(page);
   await expect(
     page.getByRole('row', { name: /A year on paper/ }).getByTitle('Newsletters'),
   ).toBeVisible();
@@ -264,6 +285,51 @@ test('suggested feeds: a topic is searched, and a feed it finds is followed', as
   await expect(page.getByRole('alert').filter({ hasText: 'could not read' })).toBeVisible();
   await sites.getByRole('button', { name: 'Back to suggested' }).click();
   await expect(sites).toHaveCount(0);
+});
+
+test('unread: the Stream, RSS and Read later begin with what is unread; a search looks at all', async ({
+  page,
+}) => {
+  const server = await fakeServer(page);
+  await page.clock.setFixedTime(NOW);
+  const unread = page.getByRole('button', { name: 'Unread', exact: true });
+  await page.goto('/stream');
+  await expect(unread).toHaveAttribute('aria-pressed', 'true');
+  const total = FAKE_ITEMS.filter((item) => item.unread).length;
+  await expect(rows(page)).toHaveCount(total + 1);
+  // One opened stays, though it is read now.
+  await rows(page).nth(1).getByRole('button').first().click();
+  await expect(rows(page)).toHaveCount(total + 1);
+  // A search is of everything, and says so; cleared, the unread are back.
+  const search = page.getByLabel('Search the stream');
+  await search.fill('kiln');
+  await expect(page.getByRole('button', { name: 'All', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(rows(page).filter({ hasText: /kiln/i }).first()).toBeVisible();
+  await search.fill('');
+  await expect(unread).toHaveAttribute('aria-pressed', 'true');
+
+  await page.goto('/rss');
+  await expect(unread).toHaveAttribute('aria-pressed', 'true');
+
+  // On Read later what is begun and not finished is still waiting, though it was opened.
+  const begun = FAKE_ITEMS.find(
+    (item) => item.later && !item.unread && item.minutes >= 5 && item.media !== 'Video',
+  );
+  if (!begun) throw new Error('no read item in the queue');
+  await page.goto('/later');
+  await expect(unread).toHaveAttribute('aria-pressed', 'true');
+  const row = page
+    .getByRole('table', { name: 'Read later' })
+    .getByRole('link', { name: begun.title });
+  await expect(row).toHaveCount(0);
+  await unread.click();
+  await expect(row).toBeVisible();
+  server.readSoFar(begun.id, 0.5);
+  await page.reload();
+  await expect(row).toBeVisible();
 });
 
 test('marking: a whole list is marked read at once, and that is taken back', async ({ page }) => {
@@ -486,15 +552,19 @@ test('stream: an empty stream, a failed one, and a failed item each say so', asy
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
   );
   await page.goto('/stream');
+  await showRead(page);
   await expect(
     page.getByText('Nothing here yet. Connect a source and its items appear here.'),
   ).toBeVisible();
   await expect(page).toHaveScreenshot('stream-empty-dark.png');
   await page.getByRole('link', { name: /^Stream/ }).click();
+  await expect(page).toHaveURL(/\/stream/);
+  await showRead(page);
 
   await page.unroute('**/api/items?*');
   await page.route('**/api/items?*', (route) => route.fulfill({ status: 500, body: '' }));
   await page.reload();
+  await showRead(page);
   await expect(page.getByRole('alert')).toContainText('Could not load the stream.');
   await page.unroute('**/api/items?*');
   await page.route('**/api/items/*', (route) => route.fulfill({ status: 500, body: '' }));
@@ -779,12 +849,14 @@ test('youtube: a card opens its video large and playing; the list is one press a
   await expect(rows(page)).toHaveCount(4);
   await expect(page.getByRole('list', { name: 'Stream' })).toHaveCount(0);
   await page.reload();
+  await showRead(page);
   await expect(rows(page)).toHaveCount(4);
   await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Cards' }).click();
   await expect(cards).toHaveCount(3);
 
   // Other sources have no such switch: their pages are lists.
   await page.goto('/stream/hn');
+  await showRead(page);
   await expect(page.getByRole('group', { name: 'View' })).toHaveCount(0);
   await expect(rows(page)).toHaveCount(8);
 });
@@ -939,6 +1011,7 @@ test('ask: a conversation about a post is one chat under a link to the post; a p
 
   // It is still marked after a reload, and is listed with the AI badge and its question.
   await page.reload();
+  await showRead(page);
   await row.getByRole('button').click();
   await expect(pane.locator('mark')).toHaveText(quote);
   await page.getByRole('link', { name: /^Highlights/ }).click();
@@ -952,6 +1025,7 @@ test('ask: a conversation about a post is one chat under a link to the post; a p
   await page.getByRole('link', { name: 'Ask', exact: true }).click();
   await row.getByRole('button').click();
   await cites.nth(1).click();
+  await showRead(page);
   await expect(page).toHaveURL(/\/stream\?item=3&quote=About\+400\+MB\+with\+full\+text&reply=2$/);
   const opened = page.getByRole('complementary', { name: 'Thread' });
   await expect(opened.getByRole('heading', { level: 2 })).toHaveText(thread);
@@ -1140,6 +1214,8 @@ test('nothing is summarised automatically: a summary is one press away, as an As
 
   await unfold(page, 'Sources');
   await page.getByRole('link', { name: /^RSS/ }).click();
+  await expect(page).toHaveURL(/\/rss/);
+  await showRead(page);
   await page.getByRole('button', { name: 'Summarize this article' }).click();
   await expect(page.getByText('Summarize this article')).toBeVisible();
 });
@@ -1476,6 +1552,7 @@ test("links: a bare address is a one-line card with its page's title and icon; a
   await page.getByRole('button', { name: 'Highlight', exact: true }).click();
   await expect(page.getByRole('main').locator('mark')).toHaveText('kept up to date');
   await page.reload();
+  await showRead(page);
   await expect(page.getByRole('main').locator('mark')).toHaveText('kept up to date');
   expect(await axeFailures(page)).toEqual([]);
 });
@@ -1596,6 +1673,8 @@ test('rss: a removed feed is gone, with its articles, except what was kept', asy
 
   // The highlighted article is still in the stream, under the feed's name; the other is not.
   await page.getByRole('link', { name: /^Stream/ }).click();
+  await expect(page).toHaveURL(/\/stream/);
+  await showRead(page);
   await expect(
     page.getByRole('button', { name: /^The case for boring sync protocols/ }),
   ).toBeVisible();
@@ -2523,6 +2602,7 @@ test('highlights: a highlight can cross italic text, and is still there after a 
   await expect(marks).toHaveText(['question ', 'nobody asked', ': what']);
   await expect(page.getByRole('link', { name: /^Highlights/ })).toHaveText(/6$/);
   await page.reload();
+  await showRead(page);
   await expect(marks).toHaveText(['question ', 'nobody asked', ': what']);
   expect(await axeFailures(page)).toEqual([]);
 });
@@ -2680,6 +2760,8 @@ test('stream: a saved page is removed at once, and Undo brings it back', async (
 
   await unfold(page, 'Sources');
   await page.getByRole('link', { name: /^Web pages/ }).click();
+  await expect(page).toHaveURL(/\/stream\/web/);
+  await showRead(page);
   const saved = page.getByRole('row', { name: /A saved example page/ });
   const notice = page.getByRole('status').filter({ hasText: 'Page removed' });
   // It goes at once, nothing is asked, and for ten seconds Undo is offered.
@@ -2703,6 +2785,8 @@ test('stream: a saved page is removed at once, and Undo brings it back', async (
   await expect(page.getByRole('link', { name: /^Read later/ })).toHaveText(/5$/);
   // No other item offers it.
   await page.getByRole('link', { name: /^Stream/ }).click();
+  await expect(page).toHaveURL(/\/stream/);
+  await showRead(page);
   await expect(page.getByRole('button', { name: 'Remove', exact: true })).toHaveCount(0);
 });
 
@@ -2844,9 +2928,12 @@ test('ai tools: the AI box is hidden until its button is pressed, and the choice
 
   // Kept on the server: there after a reload, and on the RSS screen too.
   await page.reload();
+  await showRead(page);
   await expect(page.getByLabel('Ask about this thread')).toBeVisible();
   await unfold(page, 'Sources');
   await page.getByRole('link', { name: /^RSS/ }).click();
+  await expect(page).toHaveURL(/\/rss/);
+  await showRead(page);
   await expect(page.getByLabel('Ask about this article')).toBeVisible();
   await page.getByRole('button', { name: 'AI tools' }).click();
   await expect(page.getByLabel('Ask about this article')).toHaveCount(0);
@@ -2902,6 +2989,8 @@ test('text settings: the font, size, spacing and width of an open item are the o
   await expect(card).toHaveCount(0);
   await unfold(page, 'Sources');
   await page.getByRole('link', { name: /^RSS/ }).click();
+  await expect(page).toHaveURL(/\/rss/);
+  await showRead(page);
   const line = page.getByRole('main').locator('p[data-unit]').first();
   expect(await look(line)).toBe('"IBM Plex Serif" 18px 33.3px');
   // 76 characters of its own size, where the design has 60.
@@ -3285,6 +3374,8 @@ test('progress: a long article opens where it was left, says how much is left, a
   server.readSoFar(18, 0.64);
   await unfold(page, 'Sources');
   await page.getByRole('navigation').getByRole('link', { name: /^RSS/ }).click();
+  await expect(page).toHaveURL(/\/rss/);
+  await showRead(page);
   const pane = page.getByRole('article');
   const bar = page.getByRole('progressbar', { name: 'Read so far' });
   // It was left 64% of the way down: it opens there, and says how long it is and what is left.
@@ -3381,6 +3472,7 @@ test('table: a table in an item is drawn as one, scrolls sideways, and its cells
   const server = await open(page, '/stream');
   server.hasTable(1);
   await page.goto('/stream?item=1');
+  await showRead(page);
   const pane = page.getByRole('complementary', { name: 'Thread' });
   const table = pane.getByRole('table');
   await expect(table.getByRole('columnheader')).toHaveText([
@@ -3414,6 +3506,7 @@ test('table: in the light theme', async ({ page }) => {
   const server = await open(page, '/stream', 'Light');
   server.hasTable(1);
   await page.goto('/stream?item=1');
+  await showRead(page);
   await expect(
     page.getByRole('complementary', { name: 'Thread' }).getByRole('table'),
   ).toBeVisible();
@@ -3518,6 +3611,7 @@ test('contents: a long item lists its headings, marks the one being read, and mo
 
   server.hasChapters(id);
   await page.goto(`/stream?item=${String(id)}`);
+  await showRead(page);
   const heading = (name: string) => thread.getByRole('heading', { name });
   await expect(heading('A year of upkeep')).toBeVisible();
   await thread.getByRole('button', { name: 'Contents' }).click();
@@ -3550,6 +3644,7 @@ test('code: a piece of code says its language and is coloured by its parts', asy
     const server = await open(page, '/stream', theme);
     server.hasCode(FAKE_ITEMS[0]?.id ?? 0);
     await page.goto(`/stream?item=${String(FAKE_ITEMS[0]?.id ?? 0)}`);
+    await showRead(page);
     const code = page.getByRole('complementary', { name: 'Thread' }).locator('pre');
     await expect(code.getByText('Python', { exact: true })).toBeVisible();
     // The words are the code's own, whatever their colours.
@@ -3574,6 +3669,7 @@ test('linked pages: a Hacker News post shows the page it links to, folded, under
   // While the page is being fetched, its place says so, under the post's link to it.
   server.isFetchingLinkedPage(post?.id ?? 0);
   await page.goto(`/stream?item=${String(post?.id ?? 0)}`);
+  await showRead(page);
   const pane = page.getByRole('complementary', { name: 'Thread' });
   await expect(pane.getByRole('status', { name: 'Fetching the linked page' })).toBeVisible();
   await expect(pane.locator('a[href="https://lowtech.example/a-year"]')).toHaveCount(1);
@@ -3582,6 +3678,7 @@ test('linked pages: a Hacker News post shows the page it links to, folded, under
   server.isFetchingLinkedPage(undefined);
   server.hasLinkedPage(post?.id ?? 0);
   await page.reload();
+  await showRead(page);
   await expect(pane.getByRole('status', { name: 'Fetching the linked page' })).toHaveCount(0);
   const linked = pane.getByRole('region', {
     name: 'Linked page: A year of running my own feed reader',
@@ -3628,6 +3725,7 @@ test('video: a long description is four lines until asked for, and the transcrip
   const server = await open(page, '/stream');
   server.hasLongDescription(video?.id ?? 0);
   await page.goto(`/stream?item=${String(video?.id ?? 0)}`);
+  await showRead(page);
   const pane = page.getByRole('complementary', { name: 'Thread' });
   const more = pane.getByRole('button', { name: 'Show more' });
   const end = pane.getByText('Chapters, sponsors and the music are listed');
@@ -3658,6 +3756,7 @@ test('video: a highlight after the description is made where its words are', asy
   const server = await open(page, '/stream');
   server.hasLongDescription(video?.id ?? 0);
   await page.goto(`/stream?item=${String(video?.id ?? 0)}`);
+  await showRead(page);
   const pane = page.getByRole('complementary', { name: 'Thread' });
   // The transcript's second paragraph is the item's unit 4: two of description, the heading, one before it.
   await expect(pane.getByText('measure the doorway before you build it')).toHaveAttribute(
@@ -3679,6 +3778,7 @@ test('video: a transcript that was not fetched is asked for with a button, and c
   const server = await open(page, '/stream');
   server.transcriptIs(video?.id ?? 0, 'missing');
   await page.goto(`/stream?item=${String(video?.id ?? 0)}`);
+  await showRead(page);
   const pane = page.getByRole('complementary', { name: 'Thread' });
   const get = pane.getByRole('button', { name: 'Get transcript' });
   await expect(get).toBeVisible();
@@ -3705,6 +3805,7 @@ test('video: one with no captions, or whose transcript could not be fetched, say
   const server = await open(page, '/stream');
   server.transcriptIs(video?.id ?? 0, 'empty');
   await page.goto(`/stream?item=${String(video?.id ?? 0)}`);
+  await showRead(page);
   const pane = page.getByRole('complementary', { name: 'Thread' });
   await expect(pane.getByRole('status')).toHaveText('This video has no English or Hindi captions.');
   await expect(pane.getByRole('button', { name: 'Try again' })).toBeVisible();
@@ -3758,6 +3859,7 @@ test('reading flow: the list holds still, says where it stops, and brings older 
   // Longer than a page: its end says so, and one press brings the older ones.
   server.hasOlder(230);
   await page.reload();
+  await showRead(page);
   const older = list.getByRole('button', { name: 'Show older' });
   await older.scrollIntoViewIfNeeded();
   await expect(list.getByText('Showing the newest 200')).toBeVisible();
@@ -3801,6 +3903,7 @@ test('reading flow: what is begun ends Today, and an article ends with what is n
 
   // At the end of an article: that it is finished, and the next piece waiting.
   await page.goto('/rss');
+  await showRead(page);
   const end = page.getByRole('region', { name: 'End of this piece' });
   await end.scrollIntoViewIfNeeded();
   await expect(end).toContainText('Finished');
@@ -4133,6 +4236,7 @@ test('one story: it takes one row in the Stream, unfolds, and each place opens',
   const [lead, copy, other] = [pick('HN'), pick('RSS'), pick('RSS', 2)];
   server.oneStory(lead.id, copy.id, other.id);
   await page.reload();
+  await showRead(page);
   const table = page.getByRole('table', { name: 'Stream' });
   const thread = page.getByRole('complementary', { name: 'Thread' });
   await expect(table.getByText(lead.title)).toBeVisible();
@@ -4159,6 +4263,7 @@ test('one story: it takes one row in the Stream, unfolds, and each place opens',
 
   // One source shows everything it has.
   await page.goto('/stream/rss');
+  await showRead(page);
   await expect(table.getByText(copy.title)).toBeVisible();
   await expect(table.getByRole('button', { name: /^Also in/ })).toHaveCount(0);
 });

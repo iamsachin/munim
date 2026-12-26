@@ -94,7 +94,8 @@ struct ShelfView: View {
             empty: later ? "Nothing to read later." : "Nothing saved yet.",
             open: open,
             // Several can be marked read here too; "all" is what the list holds.
-            marking: true
+            marking: true,
+            unreadChip: later
         ) {
             if later, let length {
                 Text(length).font(.meta(12.5)).foregroundStyle(theme.mute)

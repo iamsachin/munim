@@ -7,7 +7,8 @@ struct StreamView: View {
     }
 
     @Environment(\.theme) private var theme
-    @State private var filter = Filter.all
+    /// What is unread, until another is chosen (owner's request, 2026-12-26).
+    @State private var filter = Filter.unread
     @State private var source: String?
     /// Items opened while Unread is on. They stay listed until the filter changes, or opening
     /// one would take it from under the owner's eyes.

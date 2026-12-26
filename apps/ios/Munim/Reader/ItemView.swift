@@ -71,6 +71,9 @@ func focus(in marks: [[Marks]], highlight: Int?) -> UnitPlace? {
     @ObservationIgnored var room: CGFloat = 0
     @ObservationIgnored var settled = false
     @ObservationIgnored var telling: Task<Void, Never>?
+    /// The place last told. Telling it draws the item again, whose height then settles anew:
+    /// without this that was told in turn, once a second for as long as the item was open.
+    @ObservationIgnored var told = -1.0
 }
 
 /// How far through the open item the owner is, as a line under the bar.
@@ -431,9 +434,12 @@ struct ItemView: View {
                 reading.read = at
                 // Told once the scrolling has paused, not for every line that goes by.
                 reading.telling?.cancel()
+                guard abs(at - reading.told) >= 0.01 else { return }
                 reading.telling = Task {
                     try? await Task.sleep(for: .milliseconds(800))
-                    if !Task.isCancelled { await reader.note(id, progress: at) }
+                    guard !Task.isCancelled else { return }
+                    reading.told = at
+                    await reader.note(id, progress: at)
                 }
             }
             .overlay(alignment: .top) {
@@ -503,7 +509,7 @@ struct ItemView: View {
                 .accessibilityLabel("Open the original")
             }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TapOnly())
             .foregroundStyle(theme.accent)
             .padding(.horizontal, 8)
             .frame(minHeight: 56)
