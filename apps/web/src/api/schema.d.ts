@@ -970,6 +970,53 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/items/{item_id}/facts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Facts
+     * @description What was checked in an item. Nothing is sent to a model by asking this.
+     */
+    get: operations['reader_api_list_facts'];
+    put?: never;
+    /**
+     * Check Fact
+     * @description Has a model check some words of an item against the web; the worker does the asking. The
+     *     same words are answered from what was kept and never paid for twice, unless that failed.
+     *     What stops it being asked at all is its answer at once, and is not kept.
+     */
+    post: operations['reader_api_check_fact'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/facts/{check_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Stop Fact
+     * @description Stops one that is being checked: the worker sees that it is gone and hangs up. One that
+     *     was answered is kept.
+     */
+    delete: operations['reader_api_stop_fact'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/digests': {
     parameters: {
       query?: never;
@@ -2720,6 +2767,86 @@ export interface components {
       size: number;
     };
     /**
+     * FactOut
+     * @description Words the owner asked to have checked, placed as a highlight is, and what was found.
+     */
+    FactOut: {
+      /** Id */
+      id: number;
+      /** Reply */
+      reply: number | null;
+      /** Unit */
+      unit: number;
+      /** Start */
+      start: number;
+      /** End */
+      end: number;
+      /** Quote */
+      quote: string;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'asked' | 'done' | 'failed';
+      /**
+       * Verdict
+       * @default
+       * @enum {string}
+       */
+      verdict: '' | 'supported' | 'contradicted' | 'partly' | 'opinion' | 'unfound';
+      /**
+       * Says
+       * @default
+       */
+      says: string;
+      /**
+       * Why
+       * @default
+       */
+      why: string;
+      /**
+       * Sources
+       * @default []
+       */
+      sources: components['schemas']['FactSource'][];
+      /**
+       * Problem
+       * @default
+       */
+      problem: string;
+      /**
+       * Needs
+       * @default
+       * @enum {string}
+       */
+      needs: '' | 'model' | 'limit';
+    };
+    /**
+     * FactSource
+     * @description A page a fact check rests on, and what it says about the words.
+     */
+    FactSource: {
+      /** Url */
+      url: string;
+      /** Title */
+      title: string;
+      /** Says */
+      says: string;
+    };
+    /** FactIn */
+    FactIn: {
+      /** Reply */
+      reply?: number | null;
+      /** Unit */
+      unit: number;
+      /** Start */
+      start: number;
+      /** End */
+      end: number;
+      /** Quote */
+      quote: string;
+    };
+    /**
      * DigestCite
      * @description An item a digest names, with what it is, as it is now: the first words of its own text,
      *     its first picture if it has one (an article's as well as a video's still), and how many
@@ -3230,7 +3357,7 @@ export interface components {
        * Feature
        * @enum {string}
        */
-      feature: 'digest' | 'ask' | 'watch' | 'worth';
+      feature: 'digest' | 'ask' | 'watch' | 'worth' | 'fact';
       /** Provider */
       provider: ('openai' | 'anthropic') | null;
       /** Model */
@@ -3290,7 +3417,7 @@ export interface components {
        * Feature
        * @enum {string}
        */
-      feature: 'digest' | 'ask' | 'watch' | 'worth';
+      feature: 'digest' | 'ask' | 'watch' | 'worth' | 'fact';
       /** Model */
       model: string;
       /** Requests */
@@ -4880,6 +5007,83 @@ export interface operations {
       };
     };
   };
+  reader_api_list_facts: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        item_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FactOut'][];
+        };
+      };
+    };
+  };
+  reader_api_check_fact: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        item_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FactIn'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FactOut'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  reader_api_stop_fact: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        check_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   reader_api_list_digests: {
     parameters: {
       query?: never;
@@ -5726,7 +5930,7 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
-        feature: 'digest' | 'ask' | 'watch' | 'worth';
+        feature: 'digest' | 'ask' | 'watch' | 'worth' | 'fact';
       };
       cookie?: never;
     };

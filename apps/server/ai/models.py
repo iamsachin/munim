@@ -32,6 +32,7 @@ class Feature(models.TextChoices):
     ASK = "ask", "Ask"
     WATCH = "watch", "Watch matching"
     WORTH = "worth", "Worth reading"
+    FACT = "fact", "Fact check"
 
 
 class FeatureModel(models.Model):

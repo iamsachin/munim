@@ -366,6 +366,30 @@ class Worth(models.Model):
         return self.verdict or self.problem or "Being read"
 
 
+class FactCheck(models.Model):
+    """Words of an item the owner asked to have checked, and what a model found on the web (see
+    `reader/facts.py`). Until it has answered `done_at` is empty."""
+
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="checks")
+    # Where the words are, and the words, as a highlight's are.
+    reply = models.PositiveIntegerField(null=True, blank=True)
+    unit = models.PositiveIntegerField()
+    start = models.PositiveIntegerField()
+    end = models.PositiveIntegerField()
+    quote = models.TextField()
+    verdict = models.CharField(max_length=12, blank=True)
+    why = models.TextField(blank=True)
+    # The pages it rests on, as {url, title, says}; until it has answered, those found so far.
+    sources = models.JSONField(default=list, blank=True)
+    # Why there is no verdict, in words for the owner. Empty if there is one.
+    problem = models.CharField(max_length=300, blank=True)
+    asked_at = models.DateTimeField(auto_now_add=True)
+    done_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self) -> str:
+        return self.verdict or self.problem or "Being checked"
+
+
 class Digest(models.Model):
     """What came in, written up by a model for the owner: one a day, and one a week."""
 

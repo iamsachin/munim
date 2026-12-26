@@ -30,6 +30,7 @@ from reader import (
     blocks,
     code,
     digest,
+    facts,
     feeds,
     highlights,
     icons,
@@ -57,6 +58,7 @@ from reader.models import (
     Ask,
     Connection,
     Digest,
+    FactCheck,
     Feed,
     Highlight,
     Item,
@@ -1860,6 +1862,88 @@ def stop_worth(request: HttpRequest, asked: Query[WorthOf]) -> WorthOut:
     if row.pk:
         Worth.objects.filter(pk=row.pk, done_at=None).delete()
     return get_worth(request, asked)
+
+
+class FactSource(Schema):
+    """A page a fact check rests on, and what it says about the words."""
+
+    url: str
+    title: str
+    says: str
+
+
+class FactOut(Schema):
+    """Words the owner asked to have checked, placed as a highlight is, and what was found."""
+
+    # 0 for one that could not be asked, which is not kept.
+    id: int
+    reply: int | None
+    unit: int
+    start: int
+    end: int
+    quote: str
+    # `asked`: a model is searching. `done`, or `failed` (`problem` says why).
+    status: Literal["asked", "done", "failed"]
+    verdict: Literal["", "supported", "contradicted", "partly", "opinion", "unfound"] = ""
+    # The verdict in words ("Partly right"), and what the sources show.
+    says: str = ""
+    why: str = ""
+    # The pages it rests on; while it is `asked`, those found so far.
+    sources: list[FactSource] = []
+    problem: str = ""
+    # What would put the problem right: a model to choose, or the month's limit.
+    needs: Literal["", "model", "limit"] = ""
+
+
+class FactIn(Schema):
+    reply: int | None = Field(None, ge=0)
+    unit: int = Field(ge=0)
+    start: int = Field(ge=0)
+    end: int = Field(gt=0)
+    quote: str = Field(max_length=5000)
+
+
+@router.get("/items/{item_id}/facts", response=list[FactOut])
+def list_facts(request: HttpRequest, item_id: int) -> list[dict[str, Any]]:
+    """What was checked in an item. Nothing is sent to a model by asking this."""
+    return [facts.shown(row) for row in FactCheck.objects.filter(item=item_id).order_by("pk")]
+
+
+@router.post("/items/{item_id}/facts", response={200: FactOut, 422: Error})
+def check_fact(request: HttpRequest, item_id: int, body: FactIn) -> dict[str, Any] | Status[Error]:
+    """Has a model check some words of an item against the web; the worker does the asking. The
+    same words are answered from what was kept and never paid for twice, unless that failed.
+    What stops it being asked at all is its answer at once, and is not kept."""
+    quote = body.quote.strip()
+    if not quote or body.end <= body.start:
+        return Status(422, Error(detail="Select some words to check."))
+    if len(quote) > facts.LONGEST:
+        return Status(422, Error(detail="That is too much to check at once. Select less."))
+    with transaction.atomic():
+        # Held, so that pressed twice at once it is one question.
+        item = get_object_or_404(Item.objects.select_for_update(), pk=item_id)
+        if not facts.can(item):
+            return Status(422, Error(detail="Posts from X are not sent to be checked."))
+        place = {**body.model_dump(), "quote": quote}
+        was = FactCheck.objects.filter(item=item, **place)
+        kept = was.filter(problem="").first()
+        if kept:
+            return facts.shown(kept)
+        problem, needs = facts.refusal()
+        if problem:
+            return {**facts.shown(FactCheck(item=item, problem=problem, **place)), "needs": needs}
+        was.delete()
+        row = FactCheck.objects.create(item=item, **place)
+        tasks.check_fact.defer(check_id=row.pk)
+    return facts.shown(row)
+
+
+@router.delete("/facts/{check_id}", response={204: None})
+def stop_fact(request: HttpRequest, check_id: int) -> Status[None]:
+    """Stops one that is being checked: the worker sees that it is gone and hangs up. One that
+    was answered is kept."""
+    FactCheck.objects.filter(pk=check_id, done_at=None).delete()
+    return Status(204, None)
 
 
 class DigestCite(Cite):
