@@ -339,6 +339,32 @@ def test_videos_stored_before_they_could_be_played_are_read_once_more(
     assert google.asked == ["subscriptions?mine"]
 
 
+def test_a_live_video_gets_its_length_once_it_has_ended(connected: Client, google: Google) -> None:
+    def broadcast(status: str, length: str) -> None:
+        google.videos["vid1"]["snippet"]["liveBroadcastContent"] = status
+        google.videos["vid1"]["contentDetails"]["duration"] = length
+
+    def says() -> str:
+        youtube.refresh()
+        return str(Item.objects.get(guid="vid1").sub)
+
+    broadcast("upcoming", "P0D")
+    assert says() == "upcoming"
+    Item.objects.filter(guid="vid1").update(read_at=timezone.now())
+    broadcast("live", "P0D")
+    assert says() == "live now"
+    # Over, but YouTube does not know yet how long it was: it is asked again the next time.
+    broadcast("none", "P0D")
+    assert says() == "live now"
+    broadcast("none", "PT1H10M5S")
+    assert says() == "video 1:10:05"
+    # What the owner did with it stays, and it is not asked for any more.
+    assert Item.objects.get(guid="vid1").read_at is not None
+    google.asked.clear()
+    youtube.refresh()
+    assert "videos" not in google.asked
+
+
 def test_a_channel_is_read_again_only_when_it_has_a_new_video(
     connected: Client, google: Google
 ) -> None:
