@@ -1909,6 +1909,8 @@ export interface components {
        * @default
        */
       verdict: string;
+      /** Picture */
+      picture?: string | null;
     };
     /** PageIn */
     PageIn: {
@@ -2295,6 +2297,8 @@ export interface components {
        * @default
        */
       verdict: string;
+      /** Picture */
+      picture?: string | null;
       /** Url */
       url: string;
       /** Blocks */

@@ -119,6 +119,10 @@ def test_a_digests_items_get_their_pages_preview_picture_once(
         None,
         f"/api/items/{video.pk}/images/0",
     ]
+    # A list says the same picture of each, for Today.
+    pictures = {row["id"]: row["picture"] for row in owner_client.get("/api/items").json()}
+    assert pictures[story.pk] == f"/api/items/{story.pk}/preview"
+    assert pictures[video.pk] == f"/api/items/{video.pk}/images/0"
     # The picture comes through this server, like any picture; one that was not found cannot
     # be asked for.
     got = owner_client.get(f"/api/items/{story.pk}/preview")

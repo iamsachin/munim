@@ -217,6 +217,9 @@ class ItemOut(Schema):
     # What a model said when the owner asked if it is worth reading ("Skim it"). Empty if they
     # have not asked.
     verdict: str = ""
+    # The picture that stands for it on Today, whatever kind of item it is: its own first one,
+    # or the one its page publishes for link previews, if that was looked for. Null for none.
+    picture: str | None = None
 
 
 class Span(Schema):
@@ -620,6 +623,11 @@ def _picture(item: Item) -> str | None:
 _READ = (Source.NEWSLETTER, Source.RSS, Source.WEB)
 
 
+def _stands_for(item: Item) -> str | None:
+    """Its own picture, or failing that the one its page publishes for link previews."""
+    return _picture(item) or (f"/api/items/{item.pk}/preview" if item.preview else None)
+
+
 def _row(item: Item) -> dict[str, Any]:
     return {
         "icon": icons.address_of(item),
@@ -643,6 +651,7 @@ def _row(item: Item) -> dict[str, Any]:
         "later_at": item.later_at,
         "media": item.media or None,
         "thumb": _thumb(item),
+        "picture": _stands_for(item),
         # From what was fetched with the row, where a list asked for them all at once.
         "tags": sorted(tag.name for tag in item.tags.all()),
         "verdict": worth.VERDICTS.get(item.worth.verdict, "") if hasattr(item, "worth") else "",
@@ -2032,8 +2041,7 @@ def _card(item: Item) -> dict[str, Any]:
     story = item.source == Source.HACKER_NEWS and page
     return {
         "opening": _opening(item),
-        # Its own picture, or failing that the one its page publishes for link previews.
-        "thumb": _picture(item) or (f"/api/items/{item.pk}/preview" if item.preview else None),
+        "thumb": _stands_for(item),
         "replies": item.replies,
         "site": (urlsplit(page).hostname or "").removeprefix("www."),
         # A story's page is its first link, whose site's icon is served as any link's is.

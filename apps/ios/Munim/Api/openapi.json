@@ -4377,6 +4377,10 @@
             "default": "",
             "title": "Verdict",
             "type": "string"
+          },
+          "picture": {
+            "title": "Picture",
+            "type": "string"
           }
         },
         "required": [
@@ -5113,6 +5117,10 @@
           "verdict": {
             "default": "",
             "title": "Verdict",
+            "type": "string"
+          },
+          "picture": {
+            "title": "Picture",
             "type": "string"
           },
           "url": {
