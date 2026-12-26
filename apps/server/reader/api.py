@@ -314,17 +314,62 @@ class Comment(Schema):
     folded: bool
 
 
+MarkKind = Literal["highlight", "underline", "circle", "bar", "picture", "note"]
+NoteHow = Literal["typed", "written", "spoken"]
+DigestKind = Literal["daily", "weekly"]
+# Where a line goes, as x and y in turn. The most a line and a drawing may have is far more than
+# a hand draws, and keeps one highlight from being megabytes.
+Points = Annotated[
+    list[Annotated[float, Field(ge=-10_000, le=10_000, allow_inf_nan=False)]],
+    Field(min_length=2, max_length=4000),
+]
+_Lines = Annotated[int, Field(ge=0, le=1000)]
+
+
+class Stroke(Schema):
+    """A line the owner drew with a Pencil on words or on a picture. Its points are placed
+    within the box round its words, or the picture's own: 0 to 1 across and 0 to 1 down."""
+
+    points: Points
+    # The words it was drawn on, as characters of the unit, and how many lines they took up: on
+    # another number of lines the shape no longer fits, and is drawn neatly instead.
+    start: int = Field(0, ge=0)
+    end: int = Field(0, ge=0)
+    lines: _Lines = 0
+    # Drawn with the highlighter, which is broad and seen through.
+    broad: bool = False
+
+
+class Ink(Schema):
+    """A handwritten note: the size it was written at, and its lines."""
+
+    width: float = Field(gt=0, le=2000, allow_inf_nan=False)
+    height: float = Field(gt=0, le=10_000, allow_inf_nan=False)
+    lines: list[Points] = Field(min_length=1, max_length=1500)
+
+
 class HighlightPlace(Schema):
-    """A highlight as the text it is in needs it: where it is, and its words."""
+    """A highlight as the text it is in needs it: where it is, how it is marked, and its note.
+    An iPhone keeps items offline, so whatever is added here has a default."""
 
     id: int
     # Null for the item's own text, or the number of the reply it is in.
     reply: int | None
-    # Which run of text there (paragraph, heading, list item), and the characters within it.
+    # Which run of text there (paragraph, heading, list item), and the characters within it. For
+    # a drawing on a picture, the picture's number in its address.
     unit: int
     start: int
     end: int
     quote: str
+    kind: MarkKind = "highlight"
+    strokes: list[Stroke] = []
+    note: str = ""
+    how: NoteHow = "typed"
+    ink: Ink | None = None
+
+
+Strokes = Annotated[list[Stroke], Field(max_length=300)]
+_Note = Annotated[str, Field(max_length=2000)]
 
 
 class HighlightIn(Schema):
@@ -332,28 +377,48 @@ class HighlightIn(Schema):
     unit: int = Field(ge=0)
     start: int = Field(ge=0)
     end: int = Field(gt=0)
-    quote: str = Field(min_length=1, max_length=5000)
+    # Empty only for a drawing on a picture.
+    quote: str = Field(max_length=5000)
+    kind: MarkKind = "highlight"
+    strokes: Strokes = []
+    note: _Note = ""
+    how: NoteHow = "typed"
+    ink: Ink | None = None
 
 
 class HighlightOut(HighlightPlace):
-    """A highlight in the list of them all: with its note and what it was taken from."""
+    """A highlight in the list of them all, with what it was taken from."""
 
-    note: str
     created_at: datetime
     # The owner's tags for the highlight itself, by name.
     tags: list[str]
-    # One of these two: the item it is in, or the question whose answer it is in.
+    # One of these three: the item it is in, the question whose answer it is in, or the digest.
     item_id: int | None
     ask_id: int | None
-    # Null for a passage of an answer, which is told by its question: `title` is the question.
+    digest_id: int | None = None
+    digest_kind: DigestKind | None = None
+    digest_day: date | None = None
+    # The picture it is drawn on.
+    picture: str | None = None
+    # Null for a passage of an answer or a digest, which is told by its question or its day.
     source: SourceCode | None
     title: str
     origin: str
     icon: str | None
 
 
-class NoteIn(Schema):
-    note: str = Field(max_length=2000)
+class HighlightChange(Schema):
+    """What to change of a highlight: what is left out stays."""
+
+    note: _Note | None = None
+    how: NoteHow | None = None
+    # Null takes the handwriting away.
+    ink: Ink | None = None
+    # Its lines and the words they are on, all together: one more was drawn, or one rubbed out.
+    strokes: Strokes | None = None
+    start: int | None = Field(None, ge=0)
+    end: int | None = Field(None, gt=0)
+    quote: str | None = Field(None, max_length=5000)
 
 
 class LinkOut(Schema):
@@ -1196,29 +1261,34 @@ def change_item(request: HttpRequest, item_id: int, body: ItemPatch) -> ItemOut:
 
 
 def _highlight(highlight: Highlight) -> HighlightOut:
-    item, asked = highlight.item, highlight.ask
+    item, asked, written = highlight.item, highlight.ask, highlight.digest
+    drawn_on = item and highlight.kind == Highlight.Kind.PICTURE
     return HighlightOut(
-        id=highlight.pk,
-        reply=highlight.reply,
-        unit=highlight.unit,
-        start=highlight.start,
-        end=highlight.end,
-        quote=highlight.quote,
-        note=highlight.note,
+        **HighlightPlace.model_validate(highlight).model_dump(),
         created_at=highlight.created_at,
         tags=sorted(tag.name for tag in highlight.tags.all()),
         item_id=highlight.item_id,
         ask_id=highlight.ask_id,
+        digest_id=highlight.digest_id,
+        digest_kind=written.kind if written else None,  # type: ignore[arg-type]
+        digest_day=written.day if written else None,
+        picture=f"/api/items/{item.pk}/images/{highlight.unit}" if item and drawn_on else None,
         source=item.source if item else None,  # type: ignore[arg-type]
-        title=item.title if item else asked.question if asked else "",
-        origin=(item.feed.title if item.feed else item.origin) if item else "Ask",
+        title=highlights.title_of(highlight),
+        origin=(item.feed.title if item.feed else item.origin)
+        if item
+        else "Ask"
+        if asked
+        else "Digest",
         icon=icons.address_of(item) if item else None,
     )
 
 
 # A highlight shows its item's name and source, never its text.
-_HIGHLIGHTS = Highlight.objects.select_related("item__feed", "ask").defer(
-    *(f"item__{name}" for name in ("comments", "search", "folded", "blocks", "body", "said"))
+_HIGHLIGHTS = Highlight.objects.select_related("item__feed", "ask", "digest").defer(
+    "digest__sections",
+    "digest__lead",
+    *(f"item__{name}" for name in ("comments", "search", "folded", "blocks", "body", "said")),
 )
 
 
@@ -1295,22 +1365,42 @@ def tag_highlight(request: HttpRequest, highlight_id: int, body: TagsIn) -> High
 
 
 def _mark(
-    body: HighlightIn, item: Item | None = None, asked: Ask | None = None
+    body: HighlightIn,
+    item: Item | None = None,
+    asked: Ask | None = None,
+    written: Digest | None = None,
 ) -> Status[HighlightOut] | Status[Error]:
-    """Marks a passage of an item or of an answer. Marking the same place twice gives back
-    the first highlight."""
+    """Marks a passage of an item, an answer or a digest, or draws on one of an item's pictures.
+    Marking the same words twice in the same way gives back the first highlight."""
     quote = body.quote.strip()
+    said = {"note": body.note.strip(), "how": body.how, "ink": body.ink and body.ink.model_dump()}
+    strokes = [stroke.model_dump() for stroke in body.strokes]
+    made = {"quote": quote, "strokes": strokes, **said}
+    place = {
+        "item": item,
+        "ask": asked,
+        "digest": written,
+        "reply": body.reply if item else None,
+        "kind": body.kind,
+        "unit": body.unit,
+        "start": body.start,
+        "end": body.end,
+    }
+    if body.kind == "picture":
+        try:
+            if item is None or body.reply is not None or not strokes:
+                raise images.ImageProblem
+            images.source_of(item, body.unit)
+        except images.ImageProblem:
+            return Status(422, Error(detail="There is no such picture to draw on."))
+        return Status(201, _highlight(Highlight.objects.create(**place, **{**made, "quote": ""})))
     if body.end <= body.start or not quote:
         return Status(422, Error(detail="A highlight needs some text."))
-    highlight, _ = Highlight.objects.get_or_create(
-        item=item,
-        ask=asked,
-        reply=body.reply if item else None,
-        unit=body.unit,
-        start=body.start,
-        end=body.end,
-        defaults={"quote": quote},
-    )
+    if body.kind == "note":
+        if not said["note"] and not said["ink"]:
+            return Status(422, Error(detail="A note needs some words."))
+        return Status(201, _highlight(Highlight.objects.create(**place, **made)))
+    highlight, _ = Highlight.objects.get_or_create(**place, defaults=made)
     return Status(201, _highlight(highlight))
 
 
@@ -1335,13 +1425,45 @@ def add_answer_highlight(
     return _mark(body, asked=asked)
 
 
-@router.patch("/highlights/{highlight_id}", response=HighlightOut)
-def change_highlight(request: HttpRequest, highlight_id: int, body: NoteIn) -> HighlightOut:
-    """Sets the note. An empty note removes it."""
+@router.post("/digests/{kind}/{day}/highlights", response={201: HighlightOut, 422: Error})
+def add_digest_highlight(
+    request: HttpRequest, kind: DigestKind, day: date, body: HighlightIn
+) -> Status[HighlightOut] | Status[Error]:
+    """Marks a passage of a digest. `unit` 0 is its lead; then each section is two, its heading
+    and its text."""
+    written = get_object_or_404(Digest, kind=kind, day=day)
+    # One not yet written is written over when it is.
+    if not written.lead:
+        return Status(422, Error(detail="There is no written digest to highlight."))
+    return _mark(body, written=written)
+
+
+@router.patch("/highlights/{highlight_id}", response={200: HighlightOut, 422: Error})
+def change_highlight(
+    request: HttpRequest, highlight_id: int, body: HighlightChange
+) -> Status[HighlightOut] | Status[Error]:
+    """Changes a highlight's note, or what is drawn. An empty note removes it."""
     highlight = get_object_or_404(_HIGHLIGHTS, pk=highlight_id)
-    highlight.note = body.note.strip()
-    highlight.save(update_fields=["note"])
-    return _highlight(highlight)
+    # Of these only the handwriting may be null: that takes it away.
+    given = {
+        name: value
+        for name, value in body.model_dump(exclude_unset=True).items()
+        if value is not None or name == "ink"
+    }
+    for name, value in given.items():
+        setattr(highlight, name, value.strip() if name in ("note", "quote") else value)
+    if highlight.end <= highlight.start or not (highlight.quote or highlight.kind == "picture"):
+        return Status(422, Error(detail="A highlight needs some text."))
+    # What stands without handwriting and was not spoken was typed, as in the web app.
+    if (
+        "how" not in given
+        and not highlight.ink
+        and (not highlight.note or highlight.how == "written")
+    ):
+        given["how"] = highlight.how = "typed"
+    if given:
+        highlight.save(update_fields=[*given])
+    return Status(200, _highlight(highlight))
 
 
 @router.delete("/highlights/{highlight_id}", response={204: None})
@@ -1753,7 +1875,8 @@ class DigestSection(Schema):
 
 
 class DigestOut(Schema):
-    kind: Literal["daily", "weekly"]
+    id: int
+    kind: DigestKind
     # The date it is for, on the owner's clock.
     day: date
     lead: str
@@ -1833,6 +1956,7 @@ def _told_digest(one: Digest | None) -> DigestOut | None:
     ]
     return DigestOut.model_validate(
         {
+            "id": one.pk,
             "kind": one.kind,
             "day": one.day,
             "lead": one.lead,
@@ -1881,9 +2005,6 @@ def switch_digests(request: HttpRequest, body: DigestSwitch) -> Status[DigestsOu
         except AlreadyEnqueued:
             pass
     return Status(200, _digests())
-
-
-DigestKind = Literal["daily", "weekly"]
 
 
 @router.get("/digests/{kind}/{day}", response=DigestOut)

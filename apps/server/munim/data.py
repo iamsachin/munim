@@ -45,8 +45,8 @@ Everything Munim held when this archive was made.
 feeds.json        the feeds you follow
 items.json        every item: where it came from, what you did with it (your tags
                   included), its text and replies
-highlights.json   your highlights, notes and tags, each with the id of its item, or the question
-                  whose answer it is from
+highlights.json   your highlights, notes and tags, each with the id of its item, the question
+                  whose answer it is from or its digest, and what you drew and wrote by hand
 asks.json         what you asked, what was answered, and the items each answer cited
 worth.json        what a model said when you asked whether something is worth reading
 digests.json      the digests written for you, and the items each names
@@ -115,12 +115,18 @@ def export() -> IO[bytes]:
                 {
                     "item": h.item_id,
                     "asked": h.ask.question if h.ask else None,
+                    "digest": f"{h.digest.kind} {h.digest.day}" if h.digest else None,
+                    "kind": h.kind,
                     "quote": h.quote,
                     "note": h.note,
+                    "note_made": h.how,
+                    # What the owner drew and wrote by hand.
+                    "strokes": h.strokes,
+                    "ink": h.ink,
                     "tags": sorted(tag.name for tag in h.tags.all()),
                     "created_at": h.created_at,
                 }
-                for h in Highlight.objects.select_related("ask").prefetch_related("tags")
+                for h in Highlight.objects.select_related("ask", "digest").prefetch_related("tags")
             ),
         )
         on = set(Connection.objects.filter(enabled=True).values_list("source", flat=True))

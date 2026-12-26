@@ -219,8 +219,24 @@ class Item(models.Model):
 
 
 class Highlight(models.Model):
-    """A passage the owner marked, with an optional note: in an item, or in the answer to a
-    question (`ask`). It is always in exactly one of the two."""
+    """A passage the owner marked, with an optional note: in an item, in the answer to a
+    question (`ask`) or in a digest. It is always in exactly one of the three."""
+
+    class Kind(models.TextChoices):
+        HIGHLIGHT = "highlight", "Highlighted"
+        UNDERLINE = "underline", "Underlined"
+        CIRCLE = "circle", "Circled"
+        # A line down the side of a paragraph.
+        BAR = "bar", "Marked at the side"
+        # Drawn on a picture: `unit` is the picture's number in its address, and there are no words.
+        PICTURE = "picture", "Drawn on a picture"
+        # A note by itself, beside the paragraph `quote` is.
+        NOTE = "note", "A note in the margin"
+
+    class How(models.TextChoices):
+        TYPED = "typed", "Typed"
+        WRITTEN = "written", "Handwritten"
+        SPOKEN = "spoken", "Spoken"
 
     item = models.ForeignKey(
         Item, null=True, blank=True, on_delete=models.CASCADE, related_name="highlights"
@@ -228,18 +244,30 @@ class Highlight(models.Model):
     ask = models.ForeignKey(
         "Ask", null=True, blank=True, on_delete=models.CASCADE, related_name="highlights"
     )
+    digest = models.ForeignKey(
+        "Digest", null=True, blank=True, on_delete=models.CASCADE, related_name="highlights"
+    )
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.HIGHLIGHT)
+    # The lines as the owner drew them with a Pencil (`Stroke` in reader/api.py), each placed
+    # within its own words or its picture, so that it can be drawn again round them.
+    strokes = models.JSONField(default=list, blank=True)
     # Where the passage is. `reply` is null for the item's own text, or the number of the reply
     # it is in. `unit` counts the runs of text there: each paragraph, heading, paragraph of a
-    # quotation and list item is one; in an answer, each of its lines that has words. `start`
-    # and `end` are characters within that run.
+    # quotation and list item is one; in an answer, each of its lines that has words; in a
+    # digest, its lead and then each section's heading and text. `start` and `end` are
+    # characters within that run.
     reply = models.PositiveIntegerField(null=True, blank=True)
     unit = models.PositiveIntegerField()
     start = models.PositiveIntegerField()
     end = models.PositiveIntegerField()
     # The words themselves. If the text has changed since (a feed corrected an article, a
     # discussion grew), the passage is found again by these.
-    quote = models.TextField()
+    quote = models.TextField(blank=True)
     note = models.TextField(blank=True)
+    # How the note was made, and its handwriting if it has any (`Ink` in reader/api.py). The
+    # words read from the handwriting are the note.
+    how = models.CharField(max_length=7, choices=How.choices, default=How.TYPED)
+    ink = models.JSONField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     # The last day it came back on Today (see reader/highlights.py).
     seen_on = models.DateField(null=True, blank=True)
@@ -250,14 +278,15 @@ class Highlight(models.Model):
         ordering = ["-created_at", "-id"]
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(item__isnull=False, ask__isnull=True)
-                | models.Q(item__isnull=True, ask__isnull=False),
-                name="highlight_in_an_item_or_an_answer",
+                condition=models.Q(item__isnull=False, ask__isnull=True, digest__isnull=True)
+                | models.Q(item__isnull=True, ask__isnull=False, digest__isnull=True)
+                | models.Q(item__isnull=True, ask__isnull=True, digest__isnull=False),
+                name="highlight_in_one_place",
             )
         ]
 
     def __str__(self) -> str:
-        return self.quote[:60]
+        return self.quote[:60] or self.note[:60] or self.kind
 
 
 class Ask(models.Model):
