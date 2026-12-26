@@ -16,7 +16,7 @@ import { PaneEdge, PaneFill, usePane } from '../ui/pane';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { AiToolsButton, AskCard } from './AskCard';
 import { useFacts } from './Facts';
-import { useWorth, withWorth, WorthCard } from './Worth';
+import { useWorth, VerdictIcon, withWorth, WorthCard } from './Worth';
 import { TextSettings, TextSettingsButton } from './TextSettings';
 import { Blocks } from './Blocks';
 import { ContentsButton, ContentsCard, useContents } from './Contents';
@@ -352,6 +352,7 @@ export function Rss() {
                   {marking.selected.has(a.id) && '✓'}
                 </span>
               )}
+              <VerdictIcon verdict={a.verdict} />
               {age(a.published_at, now)} ·{' '}
               {started(a) ? <Left item={a} /> : `${String(a.minutes)} min`}
             </span>

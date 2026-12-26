@@ -147,8 +147,8 @@ export function FactCard({ fact, item }: { fact: Fact; item: number }) {
               ) : (
                 <Button
                   onClick={() => {
-                    const { reply, unit, start, end, quote } = fact;
-                    check.mutate({ item, place: { reply, unit, start, end, quote } });
+                    const { reply, unit, start, end, end_unit, quote } = fact;
+                    check.mutate({ item, place: { reply, unit, start, end, end_unit, quote } });
                   }}
                 >
                   Try again

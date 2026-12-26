@@ -159,5 +159,18 @@ test('what was checked is found by its words when they have moved', () => {
     ...{ problem: '', needs: '' as const },
   };
   const marks = marksFor([ARTICLE, [paragraph('Yes. Agreed.')]], [], [], undefined, [fact]);
-  expect(marks[1]?.[0]?.checked).toEqual([{ fact, range: [5, 11] }]);
+  expect(marks[1]?.[0]?.checked).toEqual([{ fact, range: [5, 11], first: true, last: true }]);
+});
+
+// The iPhone has the same cases (`LogicTests.swift`).
+test('a highlight over several units has a piece in each, and is found again as one', () => {
+  const over = { ...place(1, 6, 'weekly\nKeep a log\nWrong'), end_unit: 3, end: 5, note: 'Yes' };
+  const [marks] = marksFor([ARTICLE], [over], []);
+  expect(marks?.map((unit) => unit.marked)).toEqual([[], [[6, 12]], [[0, 10]], [[0, 5]]]);
+  // Its note is told of once, where it ends.
+  expect(marks?.map((unit) => unit.pencilled?.length ?? 0)).toEqual([0, 0, 0, 1]);
+  const [moved] = marksFor([ARTICLE], [{ ...over, unit: 0, end_unit: 2 }], []);
+  expect(moved?.map((unit) => unit.marked)).toEqual([[], [[6, 12]], [[0, 10]], [[0, 5]]]);
+  expect(highlightAt([over], { reply: null, unit: 2 }, 'Keep a log', [0, 10])).toBe(over);
+  expect(highlightAt([over], { reply: null, unit: 1 }, 'Check weekly', [0, 5])).toBeUndefined();
 });

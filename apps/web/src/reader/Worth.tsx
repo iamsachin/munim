@@ -106,6 +106,52 @@ export const TINT: Record<Kind, string> = {
   low: 'bg-a3/20',
 };
 
+const BUBBLE =
+  'M3 2.5h12A1.5 1.5 0 0116.5 4v7a1.5 1.5 0 01-1.5 1.5H8.5L5 16v-3.5H3A1.5 1.5 0 011.5 11V4A1.5 1.5 0 013 2.5z';
+/** Each verdict in a list: its colour, and how lit each line of its small page is. */
+const VERDICT: Record<string, { tone: string; lines?: readonly number[]; struck?: true }> = {
+  'Read it all': { tone: 'text-ok', lines: [1, 1, 1, 1] },
+  'Skim it': { tone: 'text-accent', lines: [1, 0.3, 1, 0.3] },
+  'Skip it': { tone: 'text-dim', lines: [0.55, 0.55, 0.55, 0.55], struck: true },
+  'Read the replies': { tone: 'text-a2' },
+};
+
+/**
+ * What a model said of an item when the owner asked if it is worth reading, as a small picture
+ * in a list (owner's request, mocked and approved 2026-12-27; the iPhone's `VerdictIcon`). An
+ * item never asked about has none.
+ */
+export function VerdictIcon({ verdict }: { verdict: string }) {
+  const look = VERDICT[verdict];
+  if (!look) return null;
+  return (
+    <svg
+      role="img"
+      aria-label={verdict}
+      viewBox="0 0 18 18"
+      className={cx('inline-block size-16 flex-none align-text-bottom', look.tone)}
+    >
+      <title>{verdict}</title>
+      {look.lines?.map((lit, n) => (
+        <rect
+          key={n}
+          x={1}
+          y={1.8 + 4 * n}
+          width={n === 3 ? 10 : 16}
+          height={2.4}
+          rx={1.2}
+          className="fill-current"
+          opacity={lit}
+        />
+      ))}
+      {look.struck && <path d="M2 16.5L16 1.5" className="stroke-current stroke-2" />}
+      {!look.lines && (
+        <path d={BUBBLE} className="fill-none stroke-current stroke-2" strokeLinejoin="round" />
+      )}
+    </svg>
+  );
+}
+
 /** Brings the answer into view, for one pressed above a text that was scrolled. */
 export function showWorth(from: HTMLElement) {
   from

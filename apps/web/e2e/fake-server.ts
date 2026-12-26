@@ -796,6 +796,8 @@ export async function fakeServer(page: Page, start: State = 'open') {
   // the screens were approved with rows one line tall.
   let openings = false;
   const READ = ['NL', 'RSS', 'WEB'];
+  // What a model said of items asked about before.
+  const verdicts = new Map<number, string>();
   const row = (item: Stored) => ({
     id: item.id,
     source: item.source,
@@ -819,6 +821,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
     tags: [...(itemTags.get(item.id) ?? [])].sort(),
     by: ['X', 'YT', 'NL'].includes(item.source) ? item.origin : item.source === 'HN' ? 'ann' : '',
     site: ['RSS', 'HN'].includes(item.source) ? 'paper.example' : '',
+    verdict: verdicts.get(item.id) ?? '',
   });
   // The story a test says is in several places: its items, the one that leads first. A
   // newsletter among them only mentions it, and keeps its row.
@@ -1108,6 +1111,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
         unit: Number(body.unit),
         start: Number(body.start),
         end: Number(body.end),
+        end_unit: (body.end_unit as number | null) ?? null,
         quote: String(body.quote),
         ...PLAIN,
       };
@@ -1132,6 +1136,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
         unit: Number(body.unit),
         start: Number(body.start),
         end: Number(body.end),
+        end_unit: (body.end_unit as number | null) ?? null,
         quote: String(body.quote),
         ...PLAIN,
       };
@@ -2068,6 +2073,10 @@ export async function fakeServer(page: Page, start: State = 'open') {
     /** An item's text has a piece of code in it, coloured as the server colours Python. */
     hasCode(id: number) {
       coded = id;
+    },
+    /** These items were asked about before, and this is what was said. */
+    hasVerdicts(said: Record<number, string>) {
+      for (const [id, verdict] of Object.entries(said)) verdicts.set(Number(id), verdict);
     },
     /** No model is chosen for a feature. */
     hasNoModel(feature: string) {

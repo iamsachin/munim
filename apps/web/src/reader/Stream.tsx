@@ -25,7 +25,7 @@ import { Cell, RowButton, Table, TableBody, TableHeader, TableRow, Th } from '..
 import { AiToolsButton, AskCard } from './AskCard';
 import { LinkedPages } from './LinkedPages';
 import { useFacts } from './Facts';
-import { useWorth, withWorth, WorthCard } from './Worth';
+import { useWorth, VerdictIcon, withWorth, WorthCard } from './Worth';
 import { onlyLinksTo } from './links';
 import { Tags } from './Tags';
 import { TextSettings, TextSettingsButton } from './TextSettings';
@@ -441,9 +441,7 @@ export function Stream() {
                       {/* A long item that was begun says how much of it is left. */}
                       {started(item) && <Left item={item} />}
                       {/* What a model said when the owner asked if it is worth reading. */}
-                      {item.verdict && (
-                        <span className="flex-none text-meta text-mute">{item.verdict}</span>
-                      )}
+                      <VerdictIcon verdict={item.verdict} />
                     </Cell>
                     <Cell className="text-right text-meta text-mute">{item.replies || ''}</Cell>
                     <Cell className="text-right text-meta text-mute">

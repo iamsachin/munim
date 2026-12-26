@@ -19,8 +19,9 @@ export interface Marks {
   found: Range[];
   /** What a model said of passages in it, when the owner asked if it is worth reading. */
   judged?: Judgement[];
-  /** What was checked against the web in it, and where its words are now. */
-  checked?: { fact: Fact; range: Range }[];
+  /** What was checked against the web in it, and where its words are now: whether this is the
+   * first unit they are in, and the last. */
+  checked?: { fact: Fact; range: Range; first: boolean; last: boolean }[];
   /** Marks that are more than a fill: drawn round the words, or with a note. */
   pencilled?: Drawn[];
 }
@@ -36,11 +37,11 @@ export interface Drawn {
 /** Whether the owner wrote, typed or said something to it. */
 export const isNoted = (place: Pick<Place, 'note' | 'ink'>) => Boolean(place.note || place.ink);
 
-/** Puts a highlight on some characters of a unit. */
-function put(marks: Marks | undefined, place: Place, range: Range) {
+/** Puts a highlight on some characters of a unit. Its note is told of once, where it ends. */
+function put(marks: Marks | undefined, place: Place, range: Range, last = true) {
   if (!marks) return;
   if (place.kind === 'highlight') marks.marked.push(range);
-  if (place.kind !== 'highlight' || isNoted(place))
+  if (place.kind !== 'highlight' || (last && isNoted(place)))
     marks.pencilled = [...(marks.pencilled ?? []), { place, range }];
 }
 
@@ -49,12 +50,57 @@ function put(marks: Marks | undefined, place: Place, range: Range) {
 export function lineMarks(line: string, unit: number, places: readonly Place[]): Marks {
   const marks: Marks = { marked: [], found: [] };
   for (const place of places) {
-    if (place.unit !== unit) continue;
-    const at =
-      line.slice(place.start, place.end) === place.quote ? place.start : line.indexOf(place.quote);
-    if (at >= 0) put(marks, place, [at, at + place.quote.length]);
+    const range = rangeIn(place, unit, line);
+    if (range) put(marks, place, range, unit === (place.end_unit ?? place.unit));
+    else if (place.unit === unit && typeof place.end_unit !== 'number') {
+      const at = line.indexOf(place.quote);
+      if (at >= 0) put(marks, place, [at, at + place.quote.length]);
+    }
   }
   return marks;
+}
+
+type Passage = Pick<Place, 'reply' | 'unit' | 'start' | 'end' | 'end_unit' | 'quote'>;
+
+/** The characters of a unit that a passage has where it was made, if they are still its words.
+ * One may run over several units: from a place in the first to a place in the last. */
+export function rangeIn(place: Passage, unit: number, text: string): Range | undefined {
+  const last = place.end_unit ?? place.unit;
+  if (unit < place.unit || unit > last) return undefined;
+  const range: Range = [
+    unit === place.unit ? place.start : 0,
+    unit === last ? place.end : text.length,
+  ];
+  const words = text.slice(...range);
+  const same = last === place.unit ? words === place.quote : place.quote.includes(words);
+  return same && words ? range : undefined;
+}
+
+/** Where a passage is now, a piece for each unit it is in: where it was made, or if the text
+ * has changed since, wherever its words are. */
+function locate(texts: readonly (readonly string[])[], place: Passage) {
+  const part = place.reply === null ? 0 : place.reply + 1;
+  const [first, last] = [place.unit, place.end_unit ?? place.unit];
+  const units = texts[part]?.slice(first, last + 1) ?? [];
+  const made = units.map((text, n) => rangeIn(place, first + n, text));
+  if (made.length === last - first + 1 && made[0] && made.at(-1)) {
+    return made.flatMap((range, n) => (range ? [{ part, unit: first + n, range }] : []));
+  }
+  const words = place.quote.toLowerCase();
+  for (const [p, own] of texts.entries()) {
+    const from = own.join('\n').toLowerCase().indexOf(words);
+    if (from < 0) continue;
+    let at = 0;
+    return own.flatMap((text, unit) => {
+      const range: Range = [
+        Math.max(from - at, 0),
+        Math.min(from + words.length - at, text.length),
+      ];
+      at += text.length + 1;
+      return range[0] < range[1] ? [{ part: p, unit, range }] : [];
+    });
+  }
+  return [];
 }
 
 export interface Judgement {
@@ -106,29 +152,20 @@ export function marksFor(
   );
   const marks = texts.map((units) => units.map((): Marks => ({ marked: [], found: [] })));
 
-  /** The unit some words are in now, and where in it. */
-  const locate = ({ reply, unit, start, end, quote }: Fact | Place) => {
-    const part = reply === null ? 0 : reply + 1;
-    if (texts[part]?.[unit]?.slice(start, end) === quote) {
-      return { on: marks[part]?.[unit], range: [start, end] as Range };
-    }
-    const words = quote.toLowerCase();
-    for (const [p, units] of texts.entries()) {
-      for (const [u, text] of units.entries()) {
-        const at = text.toLowerCase().indexOf(words);
-        if (at >= 0) return { on: marks[p]?.[u], range: [at, at + quote.length] as Range };
-      }
-    }
-    return undefined;
-  };
   for (const place of highlights) {
     // A drawing on a picture is on no words.
-    const found = place.kind === 'picture' ? undefined : locate(place);
-    if (found) put(found.on, place, found.range);
+    const at = place.kind === 'picture' ? [] : locate(texts, place);
+    for (const [n, { part, unit, range }] of at.entries()) {
+      put(marks[part]?.[unit], place, range, n === at.length - 1);
+    }
   }
   for (const fact of facts) {
-    const found = locate(fact);
-    if (found?.on) found.on.checked = [...(found.on.checked ?? []), { fact, range: found.range }];
+    const at = locate(texts, fact);
+    for (const [n, { part, unit, range }] of at.entries()) {
+      const on = marks[part]?.[unit];
+      const said = { fact, range, first: n === 0, last: n === at.length - 1 };
+      if (on) on.checked = [...(on.checked ?? []), said];
+    }
   }
 
   // The search looks in the replies as well as the item's own text, so matches are looked for
@@ -165,18 +202,17 @@ export function highlightAt<T extends Place>(
   text: string,
   [from, to]: Range,
 ): T | undefined {
-  const over = (start: number, end: number) => start < to && end > from;
+  const over = ([start, end]: Range) => start < to && end > from;
   return (
-    highlights.find(
-      (h) =>
-        h.reply === reply &&
-        h.unit === unit &&
-        text.slice(h.start, h.end) === h.quote &&
-        over(h.start, h.end),
-    ) ??
     highlights.find((h) => {
-      const start = text.toLowerCase().indexOf(h.quote.toLowerCase());
-      return start >= 0 && over(start, start + h.quote.length);
+      const range = h.reply === reply && rangeIn(h, unit, text);
+      return range && over(range);
+    }) ??
+    highlights.find((h) => {
+      const words = h.quote.toLowerCase();
+      if (typeof h.end_unit === 'number') return words.includes(text.slice(from, to).toLowerCase());
+      const start = text.toLowerCase().indexOf(words);
+      return start >= 0 && over([start, start + words.length]);
     })
   );
 }
