@@ -15,6 +15,7 @@ import { Older, useOlder } from '../ui/Older';
 import { PaneEdge, PaneFill, usePane } from '../ui/pane';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { AiToolsButton, AskCard } from './AskCard';
+import { useWorth, withWorth, WorthCard } from './Worth';
 import { TextSettings, TextSettingsButton } from './TextSettings';
 import { Blocks } from './Blocks';
 import { ContentsButton, ContentsCard, useContents } from './Contents';
@@ -74,14 +75,20 @@ export function Rss() {
   const current = listed.find((a) => a.id === chosen) ?? listed[0];
   const marking = useMarking({ feed: feed?.id }, listed, false);
   const article = useItem(current?.id);
+  const worth = useWorth(article.data && { item_id: article.data.id });
   // A long article is opened where it was left, on whichever device that was.
   const reading = useRef<HTMLElement>(null);
   // Its headings to move by, if it has enough of them.
   const contents = useContents(article.data?.contents ?? [], reading);
   const read = useProgress(reading, article.data);
   const marks = useMemo(
-    () => (article.data ? marksFor([article.data.blocks], article.data.highlights, [])[0] : []),
-    [article.data],
+    () =>
+      article.data
+        ? withWorth(marksFor([article.data.blocks], article.data.highlights, []), worth)[0]
+        : [],
+    // What it says and whether it is shown, not the object, which is made anew each time.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [article.data, worth.data, worth.on],
   );
 
   // Sites that could be followed. One chosen takes the room of the articles and the article.
@@ -421,7 +428,8 @@ export function Rss() {
                   tag.mutate({ id: current.id, tags });
                 }}
               />
-              {ai.shown && <AskCard what="article" item={current.id} />}
+              {ai.shown && <AskCard what="article" item={current.id} worth={worth} />}
+              <WorthCard worth={worth} />
               {muting && <MuteCard key={current.id} item={current} show={setMuting} />}
               {setting && <TextSettings />}
               <ContentsCard contents={contents} />

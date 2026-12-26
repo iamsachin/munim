@@ -136,6 +136,27 @@ struct Composed {
         at += length
     }
 
+    // What a model said of passages, under whatever else is marked in them. A link keeps its own
+    // look and is still a link.
+    for judged in marks.judged {
+        for range in composed.drawn(of: judged.range) {
+            composed.text.enumerateAttribute(.link, in: range) { link, part, _ in
+                guard link == nil else { return }
+                var look: [NSAttributedString.Key: Any] = [.why: judged.n]
+                switch judged.kind {
+                case .good, .selling:
+                    let line: NSUnderlineStyle = judged.kind == .good ? .thick : [.thick, .patternDash]
+                    look[.underlineStyle] = line.rawValue
+                    look[.underlineColor] = UIColor(judged.kind.tone(theme))
+                case .fluff: look[.foregroundColor] = UIColor(theme.mute)
+                case .low: look[.backgroundColor] = UIColor(theme.low)
+                }
+                // The one whose reason is being shown.
+                if judged.chosen { look[.backgroundColor] = UIColor(judged.kind.tone(theme).opacity(0.35)) }
+                composed.text.addAttributes(look, range: part)
+            }
+        }
+    }
     for found in marks.found {
         for range in composed.drawn(of: found) {
             composed.text.addAttribute(.backgroundColor, value: UIColor(theme.found), range: range)
@@ -154,8 +175,11 @@ struct Composed {
 struct TextActions {
     /// The part of the item (nil for its own text, or a reply's number), the unit, the
     /// characters within it, and their words.
-    var highlight: (_ reply: Int?, _ unit: Int, _ start: Int, _ end: Int, _ quote: String) -> Void
-    var open: (_ highlight: Int) -> Void
+    /// Nil where nothing can be highlighted: a page that is only previewed.
+    var highlight: ((_ reply: Int?, _ unit: Int, _ start: Int, _ end: Int, _ quote: String) -> Void)?
+    var open: (_ highlight: Int) -> Void = { _ in }
+    /// A passage a model marked was tapped: which of its marks, to say why.
+    var why: (_ mark: Int) -> Void = { _ in }
     /// A link to another place in the same text was pressed: the unit it leads to.
     var jump: (_ unit: Int) -> Void = { _ in }
     /// A heading of the item's own text is at this height of the screen, as the text moves:
@@ -211,6 +235,11 @@ struct UnitText: View {
     }
 }
 
+private extension NSAttributedString.Key {
+    /// Which of a model's marks these characters are in.
+    static let why = NSAttributedString.Key("munim.why")
+}
+
 private struct Drawn: UIViewRepresentable {
     /// How the app opens a link: one that leaves Munim asks first.
     @Environment(\.openURL) var openURL
@@ -231,6 +260,11 @@ private struct Drawn: UIViewRepresentable {
         // Links are coloured and underlined by the text itself, so that a card is not underlined.
         view.linkTextAttributes = [:]
         view.delegate = context.coordinator
+        // A passage a model marked takes a tap of its own. As one of the system's text items it
+        // took a hold as well, and holding is for selecting words to highlight.
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped))
+        tap.delegate = context.coordinator
+        view.addGestureRecognizer(tap)
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return view
     }
@@ -238,6 +272,13 @@ private struct Drawn: UIViewRepresentable {
     func updateUIView(_ view: UITextView, context: Context) {
         context.coordinator.parent = self
         if !view.attributedText.isEqual(to: composed.text) { view.attributedText = composed.text }
+        // What a tap does, for whoever cannot see where to tap.
+        view.accessibilityCustomActions = marks.judged.map { judged in
+            UIAccessibilityCustomAction(name: "Why \(judged.kind.name.lowercased())") { [actions] _ in
+                actions?.why(judged.n)
+                return true
+            }
+        }
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
@@ -247,15 +288,31 @@ private struct Drawn: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
-    final class Coordinator: NSObject, UITextViewDelegate {
+    final class Coordinator: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate {
         var parent: Drawn
 
         init(_ parent: Drawn) { self.parent = parent }
 
+        /// The mark at a place in the text, unless a highlight there takes the tap.
+        private func mark(at point: CGPoint, in view: UITextView) -> Int? {
+            guard let range = view.characterRange(at: point), view.firstRect(for: range).insetBy(dx: -4, dy: -4).contains(point) else { return nil }
+            let at = view.offset(from: view.beginningOfDocument, to: range.start)
+            guard at >= 0, at < view.textStorage.length, view.textStorage.attribute(.textItemTag, at: at, effectiveRange: nil) == nil else { return nil }
+            return view.textStorage.attribute(.why, at: at, effectiveRange: nil) as? Int
+        }
+
+        @objc func tapped(_ tap: UITapGestureRecognizer) {
+            guard let view = tap.view as? UITextView, view.selectedRange.length == 0, let n = mark(at: tap.location(in: view), in: view) else { return }
+            parent.actions?.why(n)
+        }
+
+        /// The system's own taps and holds go on as they were beside this one.
+        func gestureRecognizer(_: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith _: UIGestureRecognizer) -> Bool { true }
+
         /// Adds Highlight to what can be done with selected words. Not inside words that are
         /// already highlighted: that would keep a second, redundant highlight.
         func textView(_ view: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
-            guard range.length > 0, let place = parent.place, let actions = parent.actions else { return nil }
+            guard range.length > 0, let place = parent.place, let keep = parent.actions?.highlight else { return nil }
             let chosen = parent.composed.source(of: range)
             guard chosen.upperBound <= parent.own.length else { return nil }
             let selected = parent.own.substring(with: NSRange(location: chosen.lowerBound, length: chosen.count))
@@ -264,7 +321,7 @@ private struct Drawn: UIViewRepresentable {
             let end = start + (quote as NSString).length
             guard !quote.isEmpty, !parent.marks.marked.contains(where: { $0.range.overlaps(start..<end) }) else { return nil }
             let highlight = UIAction(title: "Highlight", image: UIImage(systemName: "highlighter")) { _ in
-                actions.highlight(place.reply, place.unit, start, end, quote)
+                keep(place.reply, place.unit, start, end, quote)
                 view.selectedRange = NSRange(location: 0, length: 0)
             }
             return UIMenu(children: [highlight] + suggestedActions)

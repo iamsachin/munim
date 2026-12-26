@@ -304,6 +304,39 @@ class Ask(models.Model):
         return self.question[:60]
 
 
+class Worth(models.Model):
+    """What a model said when the owner asked whether something is worth reading (see
+    `reader/worth.py`): of an item, or of a page seen in a preview and not kept, which is
+    known by its address until it is kept. Until it is judged `done_at` is empty."""
+
+    item = models.OneToOneField(
+        Item, null=True, blank=True, on_delete=models.CASCADE, related_name="worth"
+    )
+    # The page's address, for one asked of a preview. Empty for an item's.
+    url = models.TextField(blank=True, db_index=True)
+    verdict = models.CharField(max_length=10, blank=True)
+    why = models.TextField(blank=True)
+    # The passages marked: where each is as a highlight's place is (counted in Python's
+    # characters), its words, its kind and the reason.
+    marks = models.JSONField(default=list, blank=True)
+    # How many words were read: a very long text is cut short.
+    read = models.PositiveIntegerField(default=0)
+    # Why there is no verdict, in words for the owner. Empty if there is one.
+    problem = models.CharField(max_length=300, blank=True)
+    asked_at = models.DateTimeField(auto_now_add=True)
+    done_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["url"], condition=models.Q(item=None), name="one_verdict_of_a_page"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return self.verdict or self.problem or "Being read"
+
+
 class Digest(models.Model):
     """What came in, written up by a model for the owner: one a day, and one a week."""
 

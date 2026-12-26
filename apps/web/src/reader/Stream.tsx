@@ -24,6 +24,7 @@ import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { Cell, RowButton, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
 import { AiToolsButton, AskCard } from './AskCard';
 import { LinkedPages } from './LinkedPages';
+import { useWorth, withWorth, WorthCard } from './Worth';
 import { onlyLinksTo } from './links';
 import { Tags } from './Tags';
 import { TextSettings, TextSettingsButton } from './TextSettings';
@@ -437,6 +438,10 @@ export function Stream() {
                       </span>
                       {/* A long item that was begun says how much of it is left. */}
                       {started(item) && <Left item={item} />}
+                      {/* What a model said when the owner asked if it is worth reading. */}
+                      {item.verdict && (
+                        <span className="flex-none text-meta text-mute">{item.verdict}</span>
+                      )}
                     </Cell>
                     <Cell className="text-right text-meta text-mute">{item.replies || ''}</Cell>
                     <Cell className="text-right text-meta text-mute">
@@ -701,6 +706,7 @@ function Thread({
   onOpen: (id: number) => void;
 }) {
   const item = useItem(id, q);
+  const worth = useWorth(item.data && { item_id: id });
   const scroller = useRef<HTMLDivElement>(null);
   const text = useRef<HTMLDivElement>(null);
   // A long item is opened where it was left, unless it is opened at words a search or a
@@ -720,10 +726,10 @@ function Thread({
     const opened = item.data;
     if (!opened) return [];
     const parts = [opened.blocks, ...opened.comments.map((comment) => comment.blocks)];
-    return marksFor(parts, opened.highlights, opened.found, cited);
+    return withWorth(marksFor(parts, opened.highlights, opened.found, cited), worth);
     // The words cited are compared, not the object, which is made anew each time.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item.data, cited?.quote, cited?.reply]);
+  }, [item.data, cited?.quote, cited?.reply, worth.data, worth.on]);
   const change = useChangeItem();
   const fold = useFoldReply();
   const tag = useTagItem();
@@ -842,7 +848,7 @@ function Thread({
         }}
       />
 
-      {ai.shown && <AskCard what={isArticle ? 'article' : 'thread'} item={it.id} />}
+      {ai.shown && <AskCard what={isArticle ? 'article' : 'thread'} item={it.id} worth={worth} />}
       {muting && <MuteCard key={it.id} item={it} show={setMuting} />}
       {setting && <TextSettings />}
       <ContentsCard contents={contents} />
@@ -875,7 +881,10 @@ function Thread({
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
           <AlsoIn also={it.also} onOpen={onOpen} />
-          <div ref={text} className="flex flex-col">
+          <div className="pb-16 empty:hidden">
+            <WorthCard worth={worth} />
+          </div>
+          <div ref={text} className="@container flex flex-col">
             {/* An article is read here, in the reading size the RSS screen uses. */}
             {/* A post that is nothing but a link to a page shown below has no text to draw. */}
             {it.described === 0 && it.blocks.some((block) => !onlyALink(block)) && (

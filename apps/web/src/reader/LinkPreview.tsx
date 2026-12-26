@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, reason, sessionOver } from '../api/client';
-import { Kbd, SourceTag } from '../ui/atoms';
+import { AiBadge, Kbd, SourceTag } from '../ui/atoms';
 import { Button, buttonClass } from '../ui/Button';
 import { Wrong } from '../ui/Field';
 import { Modal } from '../ui/Modal';
 import { Blocks } from './Blocks';
 import { lengthOf } from './progress';
+import { marksFor } from './units';
+import { sends, useWorth, withWorth, WorthCard } from './Worth';
 
 type To = 'saved' | 'later';
 
@@ -24,6 +26,8 @@ export function LinkPreview({ href, onClose }: { href: string; onClose: () => vo
     queryFn: () => api.previewPage(href),
     retry: false,
   });
+  const worth = useWorth(page.data && { url: href });
+  const stands = worth.data?.status;
   const [kept, setKept] = useState<readonly To[]>([]);
   const keep = useMutation({
     mutationFn: (to: To) => api.savePage(href, to),
@@ -80,6 +84,15 @@ export function LinkPreview({ href, onClose }: { href: string; onClose: () => vo
             </a>
             {!none && keeps('saved', 'Save', 'Saved')}
             {!none && keeps('later', 'Read later', 'In Read later')}
+            {worth.data && (stands === 'ready' || stands === 'failed') && (
+              <Button
+                className="border-ai-line! bg-ai-fill"
+                title={sends(worth.data, 'page')}
+                onClick={worth.ask}
+              >
+                <AiBadge /> Is it worth reading?
+              </Button>
+            )}
             <Wrong>{keep.isError && !sessionOver(keep.error) ? reason(keep.error) : null}</Wrong>
           </div>
         </div>
@@ -99,7 +112,15 @@ export function LinkPreview({ href, onClose }: { href: string; onClose: () => vo
             </div>
           )}
           <Wrong>{none ? reason(page.error) : null}</Wrong>
-          {page.data && <Blocks blocks={page.data.page.blocks} marks={undefined} />}
+          {page.data && (
+            <div className="flex flex-col gap-16">
+              <WorthCard worth={worth} />
+              <Blocks
+                blocks={page.data.page.blocks}
+                marks={withWorth(marksFor([page.data.page.blocks], [], []), worth)[0]}
+              />
+            </div>
+          )}
         </div>
       </div>
     </Modal>

@@ -11,6 +11,8 @@ struct Marked: Equatable {
 struct Marks: Equatable {
     var marked: [Marked] = []
     var found: [Range<Int>] = []
+    /// What a model said of passages in it, when the owner asked if it is worth reading.
+    var judged: [Judged] = []
 }
 
 /// The units of some blocks, in reading order: each paragraph, heading, paragraph of a quotation

@@ -18,7 +18,7 @@ from account.auth import OWNER
 from account.models import Device
 from reader import ask, blocks, links
 from ai.models import Usage
-from reader.models import Activity, Ask, Digest, Feed, Highlight, Item, Link, Match, Mute, NotifyRule, Source, Tag, Watch
+from reader.models import Activity, Ask, Digest, Feed, Highlight, Item, Link, Match, Mute, NotifyRule, Source, Tag, Watch, Worth
 
 PASSPHRASE = "four unrelated words"
 
@@ -238,6 +238,39 @@ Usage.objects.create(feature="ask", provider="openai", model="made-up-large", to
 Usage.objects.create(feature="watch", provider="openai", model="made-up-small", tokens_in=2100, tokens_out=40, at=now - timedelta(minutes=60))
 print(Item.objects.count(), "items")
 
+
+# A discussion the owner asked about, with what a model said of it (the test stack has no key).
+judged = [
+    reply("kmarsh", 0, "I maintained the old planner for four years. The change only helps when the join list is short.", 60),
+    reply("throwaway88", 0, "Postgres has always been slow, everyone serious moved on years ago.", 59),
+]
+item(
+    Source.HACKER_NEWS,
+    "hn-judged",
+    "Postgres 19: what changed in the planner",
+    "<p>The release notes for the planner, in one place.</p>",
+    61,
+    url="https://news.ycombinator.com/item?id=19",
+    origin="planner_fan",
+    sub="214 points",
+    replies=len(judged),
+    comments=judged,
+)
+Worth.objects.create(
+    item=Item.objects.get(guid="hn-judged"),
+    verdict="replies",
+    why="The discussion says when the change helps, from people who measured it.",
+    done_at=timezone.now(),
+    read=40,
+    marks=[
+        {"reply": n, "unit": 0, "start": 0, "end": len(words), "words": words, "kind": kind, "why": why}
+        for n, kind, why in (
+            (0, "good", "First-hand, and says when the claim stops being true."),
+            (1, "low", "A sweeping claim with no example."),
+        )
+        for words in [judged[n]["blocks"][0]["spans"][0]["text"]]
+    ],
+)
 
 # The page the first post links to, as the worker would have kept it once the post was opened
 # (the test stack runs no worker): its article, to be read folded under the post.

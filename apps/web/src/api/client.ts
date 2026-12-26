@@ -10,6 +10,9 @@ export type Feed = Schemas['FeedOut'];
 export type Item = Schemas['ItemOut'];
 export type ItemDetail = Schemas['ItemDetail'];
 export type Preview = Schemas['PreviewOut'];
+export type Worth = Schemas['WorthOut'];
+/** What is asked about: an item, or the address of a page that was previewed. */
+export type WorthOf = Schemas['WorthOf'];
 export type Tag = Schemas['TagOut'];
 export type ItemPatch = Schemas['ItemPatch'];
 export type Counts = Schemas['Counts'];
@@ -104,6 +107,9 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 const passphrase = (value: string): Schemas['PassphraseIn'] => ({ passphrase: value });
 
+const worthOf = ({ item_id, url }: WorthOf) =>
+  new URLSearchParams(url ? { url } : { item_id: String(item_id) }).toString();
+
 export const api = {
   session: () => call<Schemas['SessionOut']>('GET', 'session'),
   setup: (value: string) => call<Schemas['SessionOut']>('POST', 'setup', passphrase(value)),
@@ -144,6 +150,10 @@ export const api = {
     call<Item>('POST', 'pages', { url, to } satisfies Schemas['PageIn']),
   previewPage: (url: string) =>
     call<Preview>('POST', 'pages/preview', { url } satisfies Schemas['PreviewIn']),
+  /** Whether something is worth reading, as it stands. Only asking sends anything to a model. */
+  worth: (of: WorthOf) => call<Worth>('GET', `worth?${worthOf(of)}`),
+  askWorth: (of: WorthOf) => call<Worth>('POST', 'worth', of),
+  stopWorth: (of: WorthOf) => call<Worth>('DELETE', `worth?${worthOf(of)}`),
   foldReply: (id: number, reply: number, folded: boolean) =>
     call<undefined>('PATCH', `items/${String(id)}/replies/${String(reply)}`, {
       folded,

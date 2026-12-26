@@ -16,7 +16,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from . import blocks, feeds, images, previews
-from .models import Item, Source
+from .models import Item, Source, Worth
 
 with warnings.catch_warnings():
     # Its own downloader, which Munim never uses, warns that it has no SOCKS support.
@@ -366,4 +366,7 @@ def save(address: str, saved: bool = False) -> Item:
     else:
         item.later_at = item.later_at or now
     item.save()
+    if not Worth.objects.filter(item=item).exists():
+        # What a model said of it in its preview was paid for once, and stays with it.
+        Worth.objects.filter(url=item.guid, item=None).update(item=item)
     return item
