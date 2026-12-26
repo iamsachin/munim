@@ -1,3 +1,4 @@
+import type { Highlight } from '../api/client';
 // How a link in an item's text is shown: a bare address as a small card, a worded link as it is.
 
 const SCHEME = /^https?:\/\//;
@@ -52,3 +53,15 @@ export function itemPlace(item: number, quote = '', reply: number | null = null)
   }
   return `/stream?${at.toString()}`;
 }
+
+/** Where a highlight opens: its item at its words, or the digest it is in. An answer's has no
+ * such place. */
+export const highlightPlace = (
+  h: Pick<Highlight, 'item_id' | 'quote' | 'reply' | 'kind' | 'digest_kind' | 'digest_day'>,
+) =>
+  h.item_id !== null
+    ? // A note by itself is beside a line, not on words of it.
+      itemPlace(h.item_id, h.kind === 'note' ? '' : h.quote, h.reply)
+    : h.digest_day
+      ? `/digest?kind=${String(h.digest_kind)}&day=${h.digest_day}`
+      : null;

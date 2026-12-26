@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { reason, sessionOver, type Digests } from '../api/client';
 import { ScreenHeader } from '../shell/ScreenHeader';
 import { AiBadge } from '../ui/atoms';
@@ -10,7 +11,17 @@ import { Cited } from './Cited';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { Toggle } from '../ui/Toggle';
 import { DIGEST_OFF, EMPTY } from './copy';
-import { isWriting, useDigest, useDigests, useSetDigests, useWriteAgain } from './queries';
+import { Marked } from './Marked';
+import { PencilLines } from './Pencil';
+import {
+  isWriting,
+  useDigest,
+  useDigests,
+  useSetDigests,
+  useHighlights,
+  useWriteAgain,
+} from './queries';
+import { hasLines, lineMarks, type Marks } from './units';
 
 const KINDS = ['Daily', 'Weekly'] as const;
 const DATE = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -41,18 +52,26 @@ export function digestTitle(digest: NonNullable<Digests['daily']>): string {
   return `Week of ${WEEK.format(day)}`;
 }
 
+const Part = ({ text, marks }: { text: string; marks: Marks | undefined }) => (
+  <Marked text={text} marked={marks?.marked ?? []} pencilled={marks?.pencilled} found={[]} />
+);
+
 /**
  * The latest daily or weekly digest, or an earlier one: what came in, written up by the model chosen for Digest,
  * with the items it is about. The worker writes it; nothing is written until the owner
  * switches Digest on here.
  */
 export function DigestScreen() {
-  const [kind, setKind] = useState<(typeof KINDS)[number]>('Daily');
+  // A highlight made in one leads to it by its kind and its day.
+  const [params] = useSearchParams();
+  const [kind, setKind] = useState<(typeof KINDS)[number]>(
+    params.get('kind') === 'weekly' ? 'Weekly' : 'Daily',
+  );
   const digests = useDigests();
   const set = useSetDigests();
   const again = useWriteAgain();
   // An earlier day's, if one was chosen; otherwise the latest.
-  const [chosen, setChosen] = useState<string | undefined>(undefined);
+  const [chosen, setChosen] = useState(params.get('day') ?? undefined);
   const latest = kind === 'Daily' ? digests.data?.daily : digests.data?.weekly;
   const days = (kind === 'Daily' ? digests.data?.daily_days : digests.data?.weekly_days) ?? [];
   const [most, setMost] = useState(WEEK_OF);
@@ -60,6 +79,18 @@ export function DigestScreen() {
   // The latest came with the list: only one that was chosen, or tried again, is asked for.
   const earlier = useDigest(kind === 'Daily' ? 'daily' : 'weekly', chosen);
   const digest = earlier.data ?? (day === latest?.day ? latest : undefined);
+  const highlights = useHighlights();
+  // Its parts are numbered as an item's are, so words in them can be marked: its lead, then the
+  // heading and the text of each section.
+  const parts = useMemo(
+    () =>
+      digest ? [digest.lead, ...digest.sections.flatMap(({ head, text }) => [head, text])] : [],
+    [digest],
+  );
+  const marks = useMemo(() => {
+    const own = highlights.data?.filter((h) => h.digest_id === digest?.id) ?? [];
+    return parts.map((text, unit) => lineMarks(text, unit, own));
+  }, [parts, highlights.data, digest?.id]);
   const [today] = useState(() => new Date().toLocaleDateString('en-CA'));
 
   return (
@@ -140,7 +171,11 @@ export function DigestScreen() {
           <EmptyState compact>{digests.data.on ? EMPTY.digest : DIGEST_OFF}</EmptyState>
         )}
         {digest && (
-          <>
+          <div
+            data-highlight-digest={`${digest.kind}/${digest.day}`}
+            className="relative flex max-w-1600! flex-col gap-16 *:max-w-760"
+          >
+            {marks.some(hasLines) && <PencilLines marks={marks} />}
             <div className="flex flex-col gap-8">
               <h2 className="text-headline leading-headline font-semibold">
                 {digestTitle(digest)}
@@ -181,8 +216,8 @@ export function DigestScreen() {
                     <AiBadge />
                     <span className="text-meta text-mute">Written from your stream</span>
                   </div>
-                  <div className="max-w-[60ch] text-read leading-prose text-pretty">
-                    {digest.lead}
+                  <div data-unit={0} className="max-w-[60ch] text-read leading-prose text-pretty">
+                    <Part text={digest.lead} marks={marks[0]} />
                   </div>
                 </AiSheet>
               )}
@@ -196,15 +231,20 @@ export function DigestScreen() {
                     section.cites.map((cite, i) => <Cited key={i} cite={cite} />)
                   }
                 >
-                  <h3 className="font-semibold">{section.head}</h3>
-                  <div className="max-w-[60ch] text-prose leading-prose text-pretty">
-                    {section.text}
+                  <h3 data-unit={1 + 2 * n} className="font-semibold">
+                    <Part text={section.head} marks={marks[1 + 2 * n]} />
+                  </h3>
+                  <div
+                    data-unit={2 + 2 * n}
+                    className="max-w-[60ch] text-prose leading-prose text-pretty"
+                  >
+                    <Part text={section.text} marks={marks[2 + 2 * n]} />
                   </div>
                 </AiSheet>
               ))}
             </div>
             {!digests.data?.on && <EmptyState compact>{DIGEST_OFF}</EmptyState>}
-          </>
+          </div>
         )}
       </div>
     </main>

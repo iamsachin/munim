@@ -19,6 +19,40 @@ export interface Marks {
   found: Range[];
   /** What a model said of passages in it, when the owner asked if it is worth reading. */
   judged?: Judgement[];
+  /** Marks that are more than a fill: drawn round the words, or with a note. */
+  pencilled?: Drawn[];
+}
+
+/** A mark, and the characters of a unit it is on now. */
+export interface Drawn {
+  place: Place;
+  range: Range;
+  /** Whether it goes on after this piece of the text. */
+  cut?: boolean;
+}
+
+/** Whether the owner wrote, typed or said something to it. */
+export const isNoted = (place: Pick<Place, 'note' | 'ink'>) => Boolean(place.note || place.ink);
+
+/** Puts a highlight on some characters of a unit. */
+function put(marks: Marks | undefined, place: Place, range: Range) {
+  if (!marks) return;
+  if (place.kind === 'highlight') marks.marked.push(range);
+  if (place.kind !== 'highlight' || isNoted(place))
+    marks.pencilled = [...(marks.pencilled ?? []), { place, range }];
+}
+
+/** What to mark in a text of one line: an answer's, or a part of a digest. Each highlight is
+ * where it was made if those are still its words, or wherever its words now are. */
+export function lineMarks(line: string, unit: number, places: readonly Place[]): Marks {
+  const marks: Marks = { marked: [], found: [] };
+  for (const place of places) {
+    if (place.unit !== unit) continue;
+    const at =
+      line.slice(place.start, place.end) === place.quote ? place.start : line.indexOf(place.quote);
+    if (at >= 0) put(marks, place, [at, at + place.quote.length]);
+  }
+  return marks;
 }
 
 export interface Judgement {
@@ -71,10 +105,13 @@ export function marksFor(
   );
   const marks = texts.map((units) => units.map((): Marks => ({ marked: [], found: [] })));
 
-  for (const { reply, unit, start, end, quote } of highlights) {
+  for (const place of highlights) {
+    // A drawing on a picture is on no words.
+    if (place.kind === 'picture') continue;
+    const { reply, unit, start, end, quote } = place;
     const part = reply === null ? 0 : reply + 1;
     if (texts[part]?.[unit]?.slice(start, end) === quote) {
-      marks[part]?.[unit]?.marked.push([start, end]);
+      put(marks[part]?.[unit], place, [start, end]);
       continue;
     }
     const words = quote.toLowerCase();
@@ -82,7 +119,7 @@ export function marksFor(
       for (const [u, text] of units.entries()) {
         const at = text.toLowerCase().indexOf(words);
         if (at < 0) continue;
-        marks[p]?.[u]?.marked.push([at, at + quote.length]);
+        put(marks[p]?.[u], place, [at, at + quote.length]);
         break search;
       }
     }
@@ -150,3 +187,24 @@ export function hasWords(
     .split(/\s+/)
     .every((word) => all.includes(word));
 }
+
+/** Whether a unit has anything drawn round its words. */
+export const hasLines = (unit: Marks) =>
+  unit.pencilled?.some(({ place }) => ['underline', 'circle', 'bar'].includes(place.kind)) ?? false;
+
+/** Whether anything marked in the parts of an item, or drawn on its pictures, has a note. */
+export const hasNotes = (parts: readonly (readonly Marks[])[], drawings: readonly Place[]) =>
+  drawings.some(isNoted) ||
+  parts.some((units) =>
+    units.some((unit) => unit.pencilled?.some(({ place }) => isNoted(place)) ?? false),
+  );
+
+/** The part of each mark that falls inside [from, from + length), counted from `from`. */
+export const drawnWithin = (drawn: readonly Drawn[], from: number, length: number): Drawn[] =>
+  drawn.flatMap(({ place, range: [a, b], cut }) => {
+    const range: Range = [Math.max(a, from) - from, Math.min(b, from + length) - from];
+    return range[0] < range[1] ? [{ place, range, cut: cut || b > from + length }] : [];
+  });
+
+/** What a text whose units can be highlighted is in. */
+export const TEXTS = '[data-highlight-item], [data-highlight-ask], [data-highlight-digest]';

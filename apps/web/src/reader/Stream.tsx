@@ -36,7 +36,8 @@ import { MarkControls, SelectBox, useMarking } from './Marking';
 import { RemovePage } from './RemovePage';
 import { AlsoButton, AlsoIn, AlsoRows } from './Story';
 import { Left, LeftNow, lengthOf, ProgressLine, started, useProgress } from './progress';
-import { marksFor, unitsOf, type Cited } from './units';
+import { MarginNotes } from './Pencil';
+import { hasNotes, marksFor, unitsOf, type Cited } from './units';
 import { Described } from './Described';
 import { Ending } from './Ending';
 import { GetTranscript } from './GetTranscript';
@@ -730,6 +731,12 @@ function Thread({
     // The words cited are compared, not the object, which is made anew each time.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item.data, cited?.quote, cited?.reply, worth.data, worth.on]);
+  // Drawings are on the item's own pictures. Expanded, the pane has a margin for the notes.
+  const drawings = useMemo(
+    () => item.data?.highlights.filter((h) => h.kind === 'picture') ?? [],
+    [item.data],
+  );
+  const beside = pane.filled && hasNotes(marks, drawings);
   const change = useChangeItem();
   const fold = useFoldReply();
   const tag = useTagItem();
@@ -751,7 +758,8 @@ function Thread({
   const frame = cx(
     'relative flex min-h-0 min-w-0 flex-col gap-16 border-l border-line bg-panel p-16',
     // Expanded, the text keeps a line length that is easy to read, in the middle.
-    pane.filled && 'px-[max(14px,calc((100%-88ch)/2))]',
+    pane.filled &&
+      (beside ? 'px-[max(14px,calc((100%-88ch-284px)/2))]' : 'px-[max(14px,calc((100%-88ch)/2))]'),
   );
 
   // Expanded, the list and its heading are put away, so this is the page's main part, and it
@@ -879,156 +887,166 @@ function Thread({
       )}
 
       <div className="relative flex min-h-0 flex-1 flex-col">
-        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
+        {/* As far as the pane's edge, for a bar drawn at the side of a paragraph. */}
+        <div ref={scroller} className="-ml-14 min-h-0 flex-1 overflow-y-auto pl-14">
           <AlsoIn also={it.also} onOpen={onOpen} />
           <div className="pb-16 empty:hidden">
             <WorthCard worth={worth} />
           </div>
-          <div ref={text} className="@container flex flex-col">
-            {/* An article is read here, in the reading size the RSS screen uses. */}
-            {/* A post that is nothing but a link to a page shown below has no text to draw. */}
-            {it.described === 0 && it.blocks.some((block) => !onlyALink(block)) && (
-              <Blocks
-                blocks={it.blocks}
-                where={{ item: it.id, reply: null }}
-                marks={marks[0]}
-                links={it.links}
-                without={shownBelow}
-                className="pb-16"
-              />
-            )}
-            {/* A video with a long description: the player, the description folded to a few
-                lines, then whatever follows it, which is the transcript. */}
-            {it.described > 0 && (
-              <div className="flex flex-col gap-16 pb-16">
+          <div className="flex gap-24" data-notes={beside || undefined}>
+            <div ref={text} className="@container flex min-w-0 flex-1 flex-col">
+              {/* An article is read here, in the reading size the RSS screen uses. */}
+              {/* A post that is nothing but a link to a page shown below has no text to draw. */}
+              {it.described === 0 && it.blocks.some((block) => !onlyALink(block)) && (
                 <Blocks
-                  blocks={it.blocks.slice(0, 1)}
+                  blocks={it.blocks}
                   where={{ item: it.id, reply: null }}
                   marks={marks[0]}
+                  drawings={drawings}
+                  links={it.links}
+                  without={shownBelow}
+                  className="pb-16"
                 />
-                <Described
-                  key={it.id}
-                  open={marks[0]
-                    ?.slice(0, unitsOf(it.blocks.slice(0, 1 + it.described)).length)
-                    .some((unit) => unit.marked.length + unit.found.length > 0)}
-                >
+              )}
+              {/* A video with a long description: the player, the description folded to a few
+                lines, then whatever follows it, which is the transcript. */}
+              {it.described > 0 && (
+                <div className="flex flex-col gap-16 pb-16">
                   <Blocks
-                    blocks={it.blocks.slice(1, 1 + it.described)}
+                    blocks={it.blocks.slice(0, 1)}
                     where={{ item: it.id, reply: null }}
                     marks={marks[0]}
+                    drawings={drawings}
+                  />
+                  <Described
+                    key={it.id}
+                    open={marks[0]
+                      ?.slice(0, unitsOf(it.blocks.slice(0, 1 + it.described)).length)
+                      .some((unit) => unit.marked.length + unit.found.length > 0)}
+                  >
+                    <Blocks
+                      blocks={it.blocks.slice(1, 1 + it.described)}
+                      where={{ item: it.id, reply: null }}
+                      marks={marks[0]}
+                      drawings={drawings}
+                      links={it.links}
+                    />
+                  </Described>
+                  <Blocks
+                    blocks={it.blocks.slice(1 + it.described)}
+                    from={unitsOf(it.blocks.slice(0, 1 + it.described)).length}
+                    where={{ item: it.id, reply: null }}
+                    marks={marks[0]}
+                    drawings={drawings}
                     links={it.links}
                   />
-                </Described>
-                <Blocks
-                  blocks={it.blocks.slice(1 + it.described)}
-                  from={unitsOf(it.blocks.slice(0, 1 + it.described)).length}
-                  where={{ item: it.id, reply: null }}
-                  marks={marks[0]}
-                  links={it.links}
-                />
-              </div>
-            )}
-            {it.transcript && it.transcript !== 'kept' && (
-              <GetTranscript id={it.id} state={it.transcript} />
-            )}
-            <LinkedPages pages={it.pages} pending={it.pages_pending} />
-            {isArticle && it.blocks.length > 0 && it.comments.length === 0 && <Ending item={it} />}
-            {it.comments.map((c, n) => {
-              const drawn = folds[n];
-              if (!drawn || drawn.hidden) return null;
-              return (
-                <div key={n} className="flex">
-                  {/* The thread lines: each is the fold control of the reply it runs down
-                      from, here and beside every reply under that one. */}
-                  {lines[n]?.map((owner, level) => {
-                    const own = owner === n;
-                    const lit = hot === owner;
-                    const over = {
-                      onPointerEnter: () => {
-                        setHot(owner);
-                      },
-                      onPointerLeave: () => {
-                        setHot(null);
-                      },
-                    };
-                    const look = cx(
-                      'relative shrink-0 cursor-pointer outline-none before:absolute before:inset-y-0 before:left-0',
-                      lit ? 'before:w-2 before:bg-accent' : 'before:w-px before:bg-line',
-                    );
-                    return own ? (
-                      <button
-                        key={level}
-                        type="button"
-                        aria-expanded={!drawn.folded}
-                        aria-label={`${drawn.folded ? 'Unfold' : 'Fold'} reply by ${c.who}`}
-                        // Folded, a plus stands where the line was.
-                        className={cx(
-                          look,
-                          'w-11 text-left text-code',
-                          drawn.folded && 'before:hidden',
-                          lit ? 'text-accent' : 'text-mute',
-                        )}
-                        onClick={() => {
-                          fold.mutate({ id: it.id, reply: n, folded: !drawn.folded });
-                        }}
-                        // By keyboard the line is lit as it is under the pointer.
-                        onFocus={(e) => {
-                          if (e.currentTarget.matches(':focus-visible')) setHot(n);
-                        }}
-                        onBlur={() => {
-                          setHot(null);
-                        }}
-                        {...over}
-                      >
-                        {drawn.folded && '+'}
-                      </button>
-                    ) : (
-                      // For the pointer: the keyboard has each reply's own line.
-                      <button
-                        key={level}
-                        type="button"
-                        tabIndex={-1}
-                        aria-hidden="true"
-                        className={cx(look, 'w-16')}
-                        onClick={() => {
-                          fold.mutate({ id: it.id, reply: owner, folded: true });
-                        }}
-                        {...over}
-                      />
-                    );
-                  })}
-                  <div className="min-w-0 flex-1 border-b border-b-rule py-dn-4">
-                    <div className="flex items-baseline gap-8">
-                      <span className="font-semibold text-a2">{c.who}</span>
-                      {/* Folded, a reply is this one line; the replies under it go with it. */}
-                      <span className="text-code text-mute">
-                        {c.meta}
-                        {drawn.folded && ` · ${String(drawn.hides)} hidden`}
-                      </span>
-                    </div>
-                    {!drawn.folded && (
-                      <Blocks
-                        compact
-                        blocks={c.blocks}
-                        where={{ item: it.id, reply: n }}
-                        marks={marks[n + 1]}
-                        links={it.links}
-                      />
-                    )}
-                  </div>
                 </div>
-              );
-            })}
-            {/* A feed article has no replies to wait for, so it does not say "none yet". */}
-            {it.comments.length === 0 && !isArticle && (
-              <EmptyState compact>
-                {it.source === 'YT'
-                  ? EMPTY.youtubeComments
-                  : it.source === 'X'
-                    ? X_REPLIES
-                    : EMPTY.replies}
-              </EmptyState>
-            )}
+              )}
+              {it.transcript && it.transcript !== 'kept' && (
+                <GetTranscript id={it.id} state={it.transcript} />
+              )}
+              <LinkedPages pages={it.pages} pending={it.pages_pending} />
+              {isArticle && it.blocks.length > 0 && it.comments.length === 0 && (
+                <Ending item={it} />
+              )}
+              {it.comments.map((c, n) => {
+                const drawn = folds[n];
+                if (!drawn || drawn.hidden) return null;
+                return (
+                  <div key={n} className="flex">
+                    {/* The thread lines: each is the fold control of the reply it runs down
+                      from, here and beside every reply under that one. */}
+                    {lines[n]?.map((owner, level) => {
+                      const own = owner === n;
+                      const lit = hot === owner;
+                      const over = {
+                        onPointerEnter: () => {
+                          setHot(owner);
+                        },
+                        onPointerLeave: () => {
+                          setHot(null);
+                        },
+                      };
+                      const look = cx(
+                        'relative shrink-0 cursor-pointer outline-none before:absolute before:inset-y-0 before:left-0',
+                        lit ? 'before:w-2 before:bg-accent' : 'before:w-px before:bg-line',
+                      );
+                      return own ? (
+                        <button
+                          key={level}
+                          type="button"
+                          aria-expanded={!drawn.folded}
+                          aria-label={`${drawn.folded ? 'Unfold' : 'Fold'} reply by ${c.who}`}
+                          // Folded, a plus stands where the line was.
+                          className={cx(
+                            look,
+                            'w-11 text-left text-code',
+                            drawn.folded && 'before:hidden',
+                            lit ? 'text-accent' : 'text-mute',
+                          )}
+                          onClick={() => {
+                            fold.mutate({ id: it.id, reply: n, folded: !drawn.folded });
+                          }}
+                          // By keyboard the line is lit as it is under the pointer.
+                          onFocus={(e) => {
+                            if (e.currentTarget.matches(':focus-visible')) setHot(n);
+                          }}
+                          onBlur={() => {
+                            setHot(null);
+                          }}
+                          {...over}
+                        >
+                          {drawn.folded && '+'}
+                        </button>
+                      ) : (
+                        // For the pointer: the keyboard has each reply's own line.
+                        <button
+                          key={level}
+                          type="button"
+                          tabIndex={-1}
+                          aria-hidden="true"
+                          className={cx(look, 'w-16')}
+                          onClick={() => {
+                            fold.mutate({ id: it.id, reply: owner, folded: true });
+                          }}
+                          {...over}
+                        />
+                      );
+                    })}
+                    <div className="min-w-0 flex-1 border-b border-b-rule py-dn-4">
+                      <div className="flex items-baseline gap-8">
+                        <span className="font-semibold text-a2">{c.who}</span>
+                        {/* Folded, a reply is this one line; the replies under it go with it. */}
+                        <span className="text-code text-mute">
+                          {c.meta}
+                          {drawn.folded && ` · ${String(drawn.hides)} hidden`}
+                        </span>
+                      </div>
+                      {!drawn.folded && (
+                        <Blocks
+                          compact
+                          blocks={c.blocks}
+                          where={{ item: it.id, reply: n }}
+                          marks={marks[n + 1]}
+                          links={it.links}
+                        />
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+              {/* A feed article has no replies to wait for, so it does not say "none yet". */}
+              {it.comments.length === 0 && !isArticle && (
+                <EmptyState compact>
+                  {it.source === 'YT'
+                    ? EMPTY.youtubeComments
+                    : it.source === 'X'
+                      ? X_REPLIES
+                      : EMPTY.replies}
+                </EmptyState>
+              )}
+            </div>
+            {beside && <MarginNotes marks={marks} pictures={drawings} />}
           </div>
         </div>
         {/* Where the matches are, down the edge of the text. For the pointer: the keyboard has

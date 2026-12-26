@@ -3,21 +3,14 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { api, type Item } from '../api/client';
 import { ScreenHeader } from '../shell/ScreenHeader';
-import {
-  AiBadge,
-  Highlight,
-  SectionLabel,
-  SourceTag,
-  SOURCES,
-  StatusDot,
-  type Source,
-} from '../ui/atoms';
+import { AiBadge, SectionLabel, SourceTag, SOURCES, StatusDot, type Source } from '../ui/atoms';
 import { Button, buttonClass } from '../ui/Button';
 import { AiSheet, Card } from '../ui/Card';
 import { Cited } from './Cited';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { EMPTY, lastChecked } from './copy';
-import { itemPlace } from './links';
+import { highlightPlace, itemPlace } from './links';
+import { Quoted } from './Pencil';
 import { Left, started } from './progress';
 import {
   age,
@@ -381,24 +374,21 @@ export function Today() {
             {highlights.data?.map((h) => {
               const said = (
                 <>
-                  <Highlight>{h.quote}</Highlight>
+                  <Quoted h={h} />
                   <div className="flex items-center gap-8 pt-4 text-code text-mute">
                     {!h.source && <AiBadge />}
                     {h.title} · {h.origin}
                   </div>
                 </>
               );
-              // An item's highlight opens the item at it; an answer's has no such place.
-              return h.item_id === null ? (
+              // An answer's highlight has no place to open.
+              const to = highlightPlace(h);
+              return to === null ? (
                 <div key={h.id} className="p-8">
                   {said}
                 </div>
               ) : (
-                <Link
-                  key={h.id}
-                  to={itemPlace(h.item_id, h.quote, h.reply)}
-                  className="block rounded-5 p-8 text-ink hover:bg-card"
-                >
+                <Link key={h.id} to={to} className="block rounded-5 p-8 text-ink hover:bg-card">
                   {said}
                 </Link>
               );

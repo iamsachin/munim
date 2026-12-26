@@ -17,8 +17,10 @@ import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { Cell, RowButton, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
 import { AskField } from './AskField';
 import { EMPTY } from './copy';
-import { within, type Range } from './found';
+import { within } from './found';
 import { Marked } from './Marked';
+import { PencilLines, Sign } from './Pencil';
+import { drawnWithin, hasLines, isNoted, lineMarks, type Marks } from './units';
 import { age, conversations, useAsk, useAsks, useFeeds, useHighlights, useTags } from './queries';
 import { RemoveConversation } from './RemoveConversation';
 import { SCOPES, useReader } from './store';
@@ -68,17 +70,13 @@ function Answer({
         : line,
     )
     .filter((line) => line.trim());
-  // Where a highlight is in a line: where it was made if those are still its words, or
-  // wherever its words now are.
-  const placed = (line: string, h: Highlight): Range[] => {
-    const at = line.slice(h.start, h.end) === h.quote ? h.start : line.indexOf(h.quote);
-    return at < 0 ? [] : [[at, at + h.quote.length]];
-  };
+  const marks = lines.map((line, unit) => lineMarks(line, unit, own));
   return (
     <div
       data-highlight-ask={asked.status === 'answered' ? asked.id : undefined}
-      className="flex max-w-[60ch] flex-col gap-8 text-prose leading-prose text-pretty"
+      className="relative flex max-w-[60ch] flex-col gap-8 text-prose leading-prose text-pretty"
     >
+      {marks.some(hasLines) && <PencilLines marks={marks} />}
       {lines.map((line, unit) => (
         <p
           key={unit}
@@ -86,11 +84,7 @@ function Answer({
           // The model's own knowledge cites nothing, so it stands apart from what does.
           className={cx(line.startsWith(GENERAL) && 'border-t border-dashed border-dim pt-8')}
         >
-          <Line
-            text={line}
-            marked={own.filter((h) => h.unit === unit).flatMap((h) => placed(line, h))}
-            cite={(n) => citeId(asked.id, n)}
-          />
+          <Line text={line} marks={marks[unit]} cite={(n) => citeId(asked.id, n)} />
           {asked.status === 'pending' && unit === lines.length - 1 && <Writing />}
         </p>
       ))}
@@ -107,11 +101,11 @@ const citeId = (ask: number, n: number) => `cite-${String(ask)}-${String(n)}`;
  */
 function Line({
   text,
-  marked,
+  marks,
   cite,
 }: {
   text: string;
-  marked: readonly Range[];
+  marks: Marks | undefined;
   cite: (n: number) => string;
 }) {
   let at = 0;
@@ -121,6 +115,10 @@ function Line({
     const n = /^\[(\d+)\]$/.exec(piece)?.[1];
     if (n) {
       const id = cite(Number(n));
+      // Words with a note can end at a source: its sign stands after the number.
+      const ends = drawnWithin(marks?.pencilled ?? [], from, piece.length).filter(
+        (mark) => !mark.cut && isNoted(mark.place),
+      );
       return (
         <Fragment key={k}>
           <span className="sr-only">[</span>
@@ -136,11 +134,20 @@ function Line({
             {n}
           </a>
           <span className="sr-only">]</span>
+          {ends.map(({ place }) => (
+            <Sign key={place.id} place={place} />
+          ))}
         </Fragment>
       );
     }
     const words = (
-      <Marked key={k} text={piece} found={[]} marked={within(marked, from, piece.length)} />
+      <Marked
+        key={k}
+        text={piece}
+        found={[]}
+        marked={within(marks?.marked ?? [], from, piece.length)}
+        pencilled={drawnWithin(marks?.pencilled ?? [], from, piece.length)}
+      />
     );
     return piece === GENERAL ? (
       <strong key={k} className="font-semibold">

@@ -3,15 +3,18 @@ import { createPortal } from 'react-dom';
 import type { Highlight } from '../api/client';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
-import { Input } from '../ui/Input';
+import { TextArea } from '../ui/Input';
 import { CopyQuote } from './Highlights';
+import { Ink } from './Pencil';
 import { useHighlights, useNoteHighlight, useRemoveHighlight, useTagHighlight } from './queries';
 import { Tags } from './Tags';
-import { highlightAt } from './units';
+import { highlightAt, TEXTS } from './units';
 
-/** The words of a highlight in a text, or nothing if what was pressed is not in one. */
+/** The words of a highlight in a text, or the sign or the note beside them, or nothing if what was pressed is not in one. */
 const markOf = (target: EventTarget | null) =>
-  target instanceof Element ? target.closest<HTMLElement>('mark[data-pressable]') : null;
+  target instanceof Element
+    ? target.closest<HTMLElement>('mark[data-pressable], [data-highlight-id]')
+    : null;
 
 /**
  * A highlight pressed in the text it was made in opens a card under it (owner's request,
@@ -72,6 +75,12 @@ function HighlightCard({ mark, onClose }: { mark: HTMLElement; onClose: () => vo
   const key = useEffectEvent((event: KeyboardEvent) => {
     // While it is open the keys are its own (Escape in the Stream closes the open item).
     event.stopPropagation();
+    // Which the field itself therefore never hears of: Enter saves, Shift with it is a new line.
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+      if (!(event.target instanceof HTMLTextAreaElement)) return;
+      event.preventDefault();
+      event.target.form?.requestSubmit();
+    }
     if (event.key !== 'Escape') return;
     event.preventDefault();
     mark.focus();
@@ -92,14 +101,15 @@ function HighlightCard({ mark, onClose }: { mark: HTMLElement; onClose: () => vo
 
   const found = h !== undefined;
   useEffect(() => {
-    if (found) box.current?.querySelector('input')?.focus({ preventScroll: true });
+    if (found) box.current?.querySelector('textarea')?.focus({ preventScroll: true });
   }, [found]);
 
   if (!h) return null;
   // Under the highlight, or above it where there is no room below. It follows the words, so
   // its place is computed, not a design value.
   const at = mark.getBoundingClientRect();
-  const above = at.bottom + 220 > window.innerHeight;
+  const tall = h.ink ? 380 : 250;
+  const above = at.bottom + tall > window.innerHeight && at.top > tall;
   const place = {
     left: Math.max(8, Math.min(at.left, window.innerWidth - 368)),
     top: above ? at.top - 4 : at.bottom + 4,
@@ -121,9 +131,21 @@ function HighlightCard({ mark, onClose }: { mark: HTMLElement; onClose: () => vo
           onClose();
         }}
       >
-        <Field label="Note">
-          <Input
-            size="md"
+        {h.ink && (
+          <div className="mb-16 max-h-160 overflow-y-auto rounded-5 bg-card p-8">
+            <Ink ink={h.ink} words={h.note} />
+          </div>
+        )}
+        <Field
+          label="Note"
+          hint={
+            h.ink
+              ? 'Read from your handwriting. Changing the words leaves the ink as it is.'
+              : h.note && h.how === 'spoken' && 'Written down from your voice.'
+          }
+        >
+          <TextArea
+            rows={h.how === 'spoken' ? 3 : 2}
             value={typed ?? h.note}
             onChange={(e) => {
               setTyped(e.target.value);
@@ -142,7 +164,7 @@ function HighlightCard({ mark, onClose }: { mark: HTMLElement; onClose: () => vo
         <Button type="submit" form="highlight-note" variant="primary" compact>
           Save note
         </Button>
-        <CopyQuote quote={h.quote} />
+        {h.quote && <CopyQuote quote={h.quote} />}
         <Button
           danger
           className="ml-auto"
@@ -161,16 +183,29 @@ function HighlightCard({ mark, onClose }: { mark: HTMLElement; onClose: () => vo
 
 /** Which highlight the marked words belong to, told from where they are in the text. */
 function pressedIn(mark: HTMLElement, all: readonly Highlight[]) {
+  if (mark.dataset.highlightId) return all.find((h) => h.id === Number(mark.dataset.highlightId));
   const unit = mark.closest<HTMLElement>('[data-unit]');
-  const text = unit?.closest<HTMLElement>('[data-highlight-item], [data-highlight-ask]');
+  const text = unit?.closest<HTMLElement>(TEXTS);
   if (!unit || !text) return undefined;
   const { highlightItem: item, highlightAsk: ask, highlightReply: reply } = text.dataset;
+  const digest = text.dataset.highlightDigest;
   const before = document.createRange();
   before.selectNodeContents(unit);
   before.setEndBefore(mark);
   const start = before.toString().length;
   return highlightAt(
-    all.filter((h) => (ask ? h.ask_id === Number(ask) : h.item_id === Number(item))),
+    all
+      .filter((h) =>
+        digest
+          ? h.digest_day && `${String(h.digest_kind)}/${h.digest_day}` === digest
+          : ask
+            ? h.ask_id === Number(ask)
+            : h.item_id === Number(item),
+      )
+      // Of marks on the same words, the one on the fewest was meant: a bar is on a whole
+      // paragraph, whatever is marked within it.
+      .filter((h) => h.kind !== 'note' && h.kind !== 'picture')
+      .sort((a, b) => a.quote.length - b.quote.length),
     { reply: reply ? Number(reply) : null, unit: Number(unit.dataset.unit) },
     unit.textContent,
     [start, start + mark.textContent.length],

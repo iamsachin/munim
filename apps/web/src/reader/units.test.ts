@@ -25,6 +25,10 @@ const place = (unit: number, start: number, quote: string, reply: number | null 
   start,
   end: start + quote.length,
   quote,
+  kind: 'highlight',
+  strokes: [],
+  note: '',
+  how: 'typed',
 });
 
 const ARTICLE: Block[] = [

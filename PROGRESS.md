@@ -16,7 +16,7 @@ Milestone 5 has begun: a web page can be saved by its address and removed again.
 
 Milestone 6 has begun: a native iPhone app (`apps/ios`) signs in, reads the Stream and an item with its discussion, and keeps things for later. It runs on the owner's iPhone against their live server.
 
-Milestone 7 has begun: the same app on an iPad, whose layout is built. Next is what the server keeps of a Pencil mark.
+Milestone 7 has begun: the same app on an iPad, with the Apple Pencil: marks and notes made there show on the web and the iPhone. Drawing with a real Pencil and speaking a note wait for the owner to try them on the iPad.
 
 ## 0. Preparation
 
@@ -218,9 +218,9 @@ A native app for the newest iOS only, for the owner's own use (owner's decision,
 The iPhone app on an iPad, and one thing more: the Apple Pencil. Drawn first as two working mocks, one for the iPad and one for how its marks show on the web and the iPhone (both approved by the owner, 2026-12-26). Marks stay as they were drawn, with a switch to tidy them; a spoken note keeps its words and no recording.
 
 - [x] The layout: a sidebar, the list and the open item beside it; upright, the item over its list; an item can fill the window
-- [ ] The server: marks that are circles, underlines and drawings on pictures, their ink, and marks in the Digest
-- [ ] The Pencil: circle, underline, highlight, draw on pictures; notes written, spoken or typed in the margin; circling rows of a list
-- [ ] The marks and notes on the web and the iPhone
+- [x] The server: marks that are circles, underlines and drawings on pictures, their ink, and marks in the Digest
+- [x] The Pencil: circle, underline, highlight, draw on pictures; notes written, spoken or typed in the margin; circling rows of a list
+- [x] The marks and notes on the web and the iPhone
 
 ## Found and asked for (2026-12-26)
 
