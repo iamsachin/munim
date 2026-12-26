@@ -341,11 +341,12 @@ class Stroke(Schema):
 
 
 class Ink(Schema):
-    """A handwritten note: the size it was written at, and its lines."""
+    """A handwritten note: the size it was written at, and its lines. With no lines it is none:
+    sent so, it takes the handwriting away (the iPad's client cannot send a null)."""
 
     width: float = Field(gt=0, le=2000, allow_inf_nan=False)
     height: float = Field(gt=0, le=10_000, allow_inf_nan=False)
-    lines: list[Points] = Field(min_length=1, max_length=1500)
+    lines: list[Points] = Field(max_length=1500)
 
 
 class HighlightPlace(Schema):
@@ -412,7 +413,7 @@ class HighlightChange(Schema):
 
     note: _Note | None = None
     how: NoteHow | None = None
-    # Null takes the handwriting away.
+    # Null, or one with no lines, takes the handwriting away.
     ink: Ink | None = None
     # Its lines and the words they are on, all together: one more was drawn, or one rubbed out.
     strokes: Strokes | None = None
@@ -1364,6 +1365,10 @@ def tag_highlight(request: HttpRequest, highlight_id: int, body: TagsIn) -> High
     return _highlight(highlight)
 
 
+def _written(ink: Ink | None) -> dict[str, Any] | None:
+    return ink.model_dump() if ink and ink.lines else None
+
+
 def _mark(
     body: HighlightIn,
     item: Item | None = None,
@@ -1373,7 +1378,7 @@ def _mark(
     """Marks a passage of an item, an answer or a digest, or draws on one of an item's pictures.
     Marking the same words twice in the same way gives back the first highlight."""
     quote = body.quote.strip()
-    said = {"note": body.note.strip(), "how": body.how, "ink": body.ink and body.ink.model_dump()}
+    said = {"note": body.note.strip(), "how": body.how, "ink": _written(body.ink)}
     strokes = [stroke.model_dump() for stroke in body.strokes]
     made = {"quote": quote, "strokes": strokes, **said}
     place = {
@@ -1450,6 +1455,8 @@ def change_highlight(
         for name, value in body.model_dump(exclude_unset=True).items()
         if value is not None or name == "ink"
     }
+    if "ink" in given:
+        given["ink"] = _written(body.ink)
     for name, value in given.items():
         setattr(highlight, name, value.strip() if name in ("note", "quote") else value)
     if highlight.end <= highlight.start or not (highlight.quote or highlight.kind == "picture"):
