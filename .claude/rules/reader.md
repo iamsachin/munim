@@ -8,7 +8,7 @@ paths:
 
 # How reading behaves, in both apps
 
-**Rules written twice, with the same test cases; change both:** the shapes of marks (`shapes.ts` / `Shapes.swift`), units and highlight places (`units.ts`, `found.ts` / `unitsOf`, `marksFor`, `locate`), folds (`foldsOf`), progress (`progress.tsx` / `Following.swift`), Today (`topOf`, `lastChecked`), `isBare` and `nameOf`, `onlyLinksTo` / `onlyLinks`, `lostInTheDark`, `tagTone`, `hasWords`, source icons, and the wording of empty lists, removals and digest titles. Places in text are counted in UTF-16 units everywhere.
+**Rules written twice, with the same test cases; change both:** the shapes of marks (`shapes.ts` / `Shapes.swift`), units and highlight places (`units.ts`, `found.ts` / `unitsOf`, `marksFor`, `locate`), folds (`foldsOf`), progress (`progress.tsx` / `Following.swift`), Today (`sitting.ts` / `Sitting.swift`, `lastChecked`), `isBare` and `nameOf`, `onlyLinksTo` / `onlyLinks`, `lostInTheDark`, `tagTone`, `hasWords`, source icons, and the wording of empty lists, removals and digest titles. Places in text are counted in UTF-16 units everywhere.
 
 ## Lists
 
@@ -55,7 +55,9 @@ paths:
 
 ## Today and Digest
 
-- Today asks for nothing beyond what the app already reads and the activity log. What is begun and unfinished stands last.
+- Today asks for nothing beyond what the app already reads and the activity log.
+- It opens on a sitting: the time the owner has, filled with what is begun, then the most discussed, then what is new or queued. Plain sums, never a model. What comes in never changes a sitting already made, and what was opened from it stays in its place, dimmed.
+- The handle stays round while it is held: a squeeze was tried and found ugly.
 
 ## Removing
 
