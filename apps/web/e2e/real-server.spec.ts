@@ -265,7 +265,8 @@ test('a fresh install, from set-up to the admin, against the real server', async
       await page.getByRole('textbox', { name: 'Note' }).fill('That was too many.');
       await page.getByRole('button', { name: 'Save note' }).click();
       await page.reload();
-      await expect(page.getByText('That was too many.')).toBeVisible();
+      // Exact: the sample of the Markdown under the list has the same words in it.
+      await expect(page.getByText('That was too many.', { exact: true })).toBeVisible();
       await page.getByRole('button', { name: /^Remove:/ }).click();
       await expect(page.getByText('No highlights yet.')).toBeVisible();
       await page.goto('/rss');
