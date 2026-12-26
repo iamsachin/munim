@@ -209,7 +209,7 @@ struct PencilLook: Equatable {
     var tool = Tool.pen
     /// The one before, which a double tap can go back to.
     var before = Tool.eraser
-    /// How much marks are tidied, and handwriting where it is shown as such.
+    /// How much marks are tidied, and notes written from now on: each note keeps its own.
     var marks = Tidying.off
     var hand = Tidying.off
     /// Handwritten notes as writing, or as the words read from it.

@@ -184,7 +184,7 @@ struct SettingsView: View {
                     }
                     .pickerStyle(.segmented)
                 } header: { SectionLabel("Tidy your writing") } footer: {
-                    Text("Seen once a note is closed; what you wrote is kept as it is. Neat hand writes out the words read from it, so a word that was misread shows wrong.")
+                    Text("For notes you write from now on. Tidy, in an open note, changes that note alone. What you wrote is kept as it is. Neat hand writes out the words read from it, so a word that was misread shows wrong.")
                 }
             }
             Section {
@@ -194,7 +194,7 @@ struct SettingsView: View {
                 Toggle("Draw with a finger", isOn: $look.pencil.finger).tint(theme.accent)
             } footer: { Text("Off: a finger scrolls and only the Pencil marks. On: one finger draws and two scroll.") }
             Section {
-                Text("Double-tap goes between the pen and the eraser. Squeeze shows the tools at the tip. Both follow what you chose in the iPad's own settings.")
+                Text("Double-tap goes between the pen and the eraser. Squeeze brings the tools to the tip. Both follow what you chose in the iPad's own settings.")
             } header: { SectionLabel("Double-tap and squeeze") }
         }
         .listRowBackground(theme.panel)

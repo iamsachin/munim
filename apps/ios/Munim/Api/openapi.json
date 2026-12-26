@@ -4868,6 +4868,12 @@
             "maxItems": 1500,
             "title": "Lines",
             "type": "array"
+          },
+          "tidy": {
+            "default": "off",
+            "enum": ["off", "light", "medium", "strong", "neat"],
+            "title": "Tidy",
+            "type": "string"
           }
         },
         "required": ["width", "height", "lines"],

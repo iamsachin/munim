@@ -2051,6 +2051,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
           [52, 32, 60, 28, 64, 40, 54, 44, 52, 34],
           [76, 44, 78, 30, 88, 30, 90, 44, 100, 40],
         ],
+        tidy: 'off' as const,
       };
       const of = { reply: null, ask_id: null, start: 0, end: 0, unit: 0 };
       const made = (more: Partial<Highlight> & { quote: string }) => ({

@@ -347,6 +347,8 @@ class Ink(Schema):
     width: float = Field(gt=0, le=2000, allow_inf_nan=False)
     height: float = Field(gt=0, le=10_000, allow_inf_nan=False)
     lines: list[Points] = Field(max_length=1500)
+    # How much it is tidied where the iPad shows it: each note keeps what was chosen for it.
+    tidy: Literal["off", "light", "medium", "strong", "neat"] = "off"
 
 
 class HighlightPlace(Schema):
