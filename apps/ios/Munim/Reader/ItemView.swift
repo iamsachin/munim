@@ -122,7 +122,7 @@ private struct Ending: View {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(next.title).font(.sans(16, .semibold)).lineLimit(2).multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
-                            Text("\(next.minutes) min").font(.meta(12)).foregroundStyle(theme.mute)
+                            Text(Piece(next).time).font(.meta(12)).foregroundStyle(theme.mute)
                             Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.mute)
                         }
                         .frame(minHeight: 44)

@@ -392,7 +392,7 @@ import UIKit
     @Test func anItemTakesItsOwnTime() {
         #expect(Piece(id: 1, minutes: 3, video: true, sub: "video 18:24").takes == 19)
         #expect(Piece(id: 1, minutes: 3, video: true, sub: "video 1:02:33").takes == 63)
-        #expect(Piece(id: 1, minutes: 3, video: true, sub: "live now").takes == 3)
+        #expect(Piece(id: 1, minutes: 3, video: true, sub: "video").takes == 3)
         #expect(Piece(id: 1, minutes: 11, progress: 0.75).takes == 3)
         #expect(Piece(id: 1, minutes: 0).takes == 1)
     }
@@ -400,6 +400,14 @@ import UIKit
     @Test func whatIsBegunComesFirstThenTheBusiestThenPicturesThenWhatWaits() {
         #expect(all.map(\.id) == [2, 1, 3, 4, 5, 7, 6])
         #expect(Sitting.choices(begun: begun, fresh: fresh + begun, later: begun).count == 6)
+    }
+
+    @Test func aVideoWithNoLengthYetIsNeverInASittingAndSaysWhatItIs() {
+        let live = Piece(id: 8, minutes: 9, video: true, sub: "live now", replies: 500, picture: true)
+        let soon = Piece(id: 9, minutes: 9, video: true, sub: "upcoming", later: true)
+        #expect(Sitting.choices(begun: [], fresh: [live], later: [soon]).isEmpty)
+        #expect([live, soon].map(\.time) == ["Live now", "Upcoming"])
+        #expect(Piece(id: 4, minutes: 3, video: true, sub: "video 55:21").time == "56 min")
     }
 
     @Test func theTimeIsFilledAndNeverPassed() {

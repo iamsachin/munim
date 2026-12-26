@@ -15,6 +15,7 @@ import { ErrorState, LoadingRows } from '../ui/States';
 import { Cell, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
 import { EMPTY } from './copy';
 import { age, PAGE, readingTotal, useChangeItem, useItems, useSavePage } from './queries';
+import { onAir, takes, timeOf } from './sitting';
 import { VerdictIcon } from './Worth';
 
 const COLS = 'grid-cols-[24px_minmax(0,1fr)_160px_70px_90px_130px]';
@@ -46,7 +47,7 @@ export function Later() {
         {items.isSuccess && (
           <span className={META}>
             {items.data.length >= older.limit && 'Newest '}
-            {readingTotal(rows)}
+            {readingTotal(rows.map((item) => (onAir(item) ? 0 : takes(item))))}
           </span>
         )}
         <Chip
@@ -129,7 +130,7 @@ export function Later() {
               </Cell>
               <Cell className={`${META} truncate`}>{item.origin}</Cell>
               <Cell className={`${META} flex justify-end`}>
-                {started(item) ? <Left item={item} /> : `${String(item.minutes)} min`}
+                {started(item) ? <Left item={item} /> : timeOf(item)}
               </Cell>
               <Cell className={META}>{item.later_at ? age(item.later_at, now) : ''}</Cell>
               <Cell className="justify-self-end">

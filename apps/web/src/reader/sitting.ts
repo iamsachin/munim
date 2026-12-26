@@ -31,6 +31,10 @@ export interface Sitting {
   passed: number[];
 }
 
+/** A video that is live or has yet to begin: it has no length, so it cannot be planned for. */
+export const onAir = (item: Pick<Item, 'media' | 'sub'>) =>
+  item.media === 'Video' && (item.sub === 'live now' || item.sub === 'upcoming');
+
 /** How long an item takes from here: a video by its own length, what is begun by what is left. */
 export function takes(item: Piece): number {
   // "video 18:24" or "video 1:02:33". Its `minutes` are those of its description.
@@ -40,6 +44,12 @@ export function takes(item: Piece): number {
     return Math.max(1, Math.ceil(seconds / 60));
   }
   return started(item) ? minutesLeft(item) : Math.max(1, item.minutes);
+}
+
+/** That, in words: "12 min", or what a video with no length yet is. */
+export function timeOf(item: Piece): string {
+  if (onAir(item)) return item.sub === 'upcoming' ? 'Upcoming' : 'Live now';
+  return `${String(takes(item))} min`;
 }
 
 function rank(item: Piece, fresh: ReadonlySet<number>): number {
@@ -52,7 +62,7 @@ function rank(item: Piece, fresh: ReadonlySet<number>): number {
 /**
  * What a sitting may be filled with, the first choice first: what is begun, the nearest to its
  * end first; the day's big discussions, the busiest first; what is new and has a picture; what
- * waits in Read later; the rest. Among the last three the longest leads, so that a few good
+ * waits in Read later; the rest. Never a video that is live or yet to begin. Among the last three the longest leads, so that a few good
  * pieces fill the time and not many scraps.
  */
 export function choices<T extends Piece>(lists: {
@@ -62,13 +72,15 @@ export function choices<T extends Piece>(lists: {
 }): T[] {
   const fresh = new Set(lists.fresh.map((item) => item.id));
   const each = new Map([...lists.begun, ...lists.fresh, ...lists.later].map((i) => [i.id, i]));
-  return [...each.values()].sort((a, b) => {
-    const by = rank(a, fresh) - rank(b, fresh);
-    if (by) return by;
-    if (started(a)) return takes(a) - takes(b);
-    if (rank(a, fresh) === 1) return b.replies - a.replies;
-    return takes(b) - takes(a);
-  });
+  return [...each.values()]
+    .filter((item) => !onAir(item))
+    .sort((a, b) => {
+      const by = rank(a, fresh) - rank(b, fresh);
+      if (by) return by;
+      if (started(a)) return takes(a) - takes(b);
+      if (rank(a, fresh) === 1) return b.replies - a.replies;
+      return takes(b) - takes(a);
+    });
 }
 
 const ids = (items: readonly Piece[]) => items.map((item) => item.id);

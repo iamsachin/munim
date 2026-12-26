@@ -16,6 +16,12 @@ struct Piece: Equatable {
 
     var begun: Bool { started(minutes: minutes, video: video, progress: progress) }
 
+    /// A video that is live or has yet to begin: it has no length, so it cannot be planned for.
+    var onAir: Bool { video && (sub == "live now" || sub == "upcoming") }
+
+    /// How long it takes, in words: "12 min", or what a video with no length yet is.
+    var time: String { onAir ? (sub == "upcoming" ? "Upcoming" : "Live now") : "\(takes) min" }
+
     /// How long it takes from here: a video by its own length, what is begun by what is left.
     var takes: Int {
         // "video 18:24" or "video 1:02:33". Its `minutes` are those of its description.
@@ -59,12 +65,12 @@ struct Sitting: Codable, Equatable {
 
     /// What a sitting may be filled with, the first choice first: what is begun, the nearest to
     /// its end first; the day's big discussions, the busiest first; what is new and has a
-    /// picture; what waits in Read later; the rest. Among the last three the longest leads, so
+    /// picture; what waits in Read later; the rest. Never a video that is live or yet to begin. Among the last three the longest leads, so
     /// that a few good pieces fill the time and not many scraps.
     static func choices(begun: [Piece], fresh: [Piece], later: [Piece]) -> [Piece] {
         let new = Set(fresh.map(\.id))
         var seen = Set<Int>()
-        let each = (begun + fresh + later).filter { seen.insert($0.id).inserted }
+        let each = (begun + fresh + later).filter { !$0.onAir && seen.insert($0.id).inserted }
         func rank(_ one: Piece) -> Int {
             if one.begun { return 0 }
             if new.contains(one.id), one.replies >= busy { return 1 }

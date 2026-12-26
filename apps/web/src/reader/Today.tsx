@@ -21,7 +21,7 @@ import {
   useTodaysHighlights,
   useWatches,
 } from './queries';
-import { choices, takes } from './sitting';
+import { choices, timeOf } from './sitting';
 import { Stretch } from './Stretch';
 import { useSitting } from './useSitting';
 
@@ -76,7 +76,7 @@ function Tile({ item }: { item: Item }) {
           className="aspect-video w-full rounded-14"
         >
           <span className="absolute right-8 bottom-8 rounded-pill bg-scrim px-8 py-2 text-sm">
-            {takes(item)} min
+            {timeOf(item)}
           </span>
         </Picture>
         <span className="line-clamp-2 text-read leading-title font-semibold text-pretty group-hover:underline">
@@ -211,7 +211,7 @@ function Waiting({ items, queued }: { items: readonly Item[]; queued: number }) 
           <Left item={item} />
         ) : (
           <span className="truncate text-sm text-mute">
-            {takes(item)} min · {item.origin}
+            {timeOf(item)} · {item.origin}
           </span>
         )}
       </span>
