@@ -13,9 +13,61 @@ type Pending = Parameters<ReturnType<typeof useAddHighlight>['mutate']>[0];
 const elementOf = (node: Node | null | undefined) =>
   node instanceof Element ? node : (node?.parentElement ?? null);
 
+const textOf = (node: Node | null) => elementOf(node)?.closest<HTMLElement>(TEXTS);
+const nameOf = ({ dataset }: HTMLElement) =>
+  [
+    dataset.highlightItem,
+    dataset.highlightReply,
+    dataset.highlightAsk,
+    dataset.highlightDigest,
+  ].join(' ');
+const bare = (words: string) => words.replace(/\s+/g, '');
+
 /**
- * A "Highlight" button that appears above text selected inside one unit of an item's text (a
- * paragraph, a heading, a list item) or of an answer (a line). Pressing it, or the h key, saves
+ * What is selected of one text: from a place in a unit to a place in the same or a later one,
+ * and the words, each unit's on a line of its own. Nothing if it begins or ends outside it.
+ */
+function passageOf(range: Range, text: HTMLElement) {
+  // One text may be drawn in parts: a video's description apart from its transcript.
+  const parts = [...document.querySelectorAll<HTMLElement>(TEXTS)].filter(
+    (part) => nameOf(part) === nameOf(text),
+  );
+  /** How far into a unit a place is: the length of the text before it. */
+  const into = (unit: HTMLElement, node: Node, offset: number) => {
+    const before = document.createRange();
+    before.selectNodeContents(unit);
+    before.setEnd(node, offset);
+    return before.toString().length;
+  };
+  const pieces = parts
+    .flatMap((part) => [...part.querySelectorAll<HTMLElement>('[data-unit]')])
+    .filter((unit) => range.intersectsNode(unit))
+    .map((unit) => {
+      const own = unit.textContent;
+      const { startContainer: from, startOffset, endContainer: to, endOffset } = range;
+      const start = unit.contains(from) ? into(unit, from, startOffset) : 0;
+      const end = unit.contains(to) ? into(unit, to, endOffset) : own.length;
+      return { unit: Number(unit.dataset.unit), start, words: own.slice(start, end) };
+    });
+  while (pieces.length && !pieces[0]?.words.trim()) pieces.shift();
+  while (pieces.length && !pieces.at(-1)?.words.trim()) pieces.pop();
+  const [first, last] = [pieces[0], pieces.at(-1)];
+  if (!first || !last) return null;
+  const end = last.start + last.words.trimEnd().length;
+  const start = first.start + (first.words.length - first.words.trimStart().length);
+  const quote = pieces
+    .map(({ words }) => words)
+    .join('\n')
+    .trim();
+  // Three presses select a paragraph and end at the start of whatever follows it.
+  const within = parts.some((part) => part === textOf(range.endContainer));
+  if (!within && bare(range.toString()) !== bare(quote)) return null;
+  return { unit: first.unit, start, end, end_unit: last === first ? null : last.unit, quote };
+}
+
+/**
+ * A "Highlight" button that appears above text selected in an item's text, in an answer or in
+ * a digest: part of one unit (a paragraph, a heading, a list item), or several in a row. Pressing it, or the h key, saves
  * the selection as a highlight, by where it is: the item or the answer, the unit, and the
  * characters within the unit. In an item's text there is "Fact check" beside it, which nothing
  * but a press starts: it costs the owner money.
@@ -38,13 +90,9 @@ export function SelectionHighlight() {
   const read = useEffectEvent(() => {
     const selection = document.getSelection();
     const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
-    const selected = range?.toString() ?? '';
-    const quote = selected.trim();
-    const unit = elementOf(range?.startContainer)?.closest<HTMLElement>('[data-unit]');
-    const text = unit?.closest<HTMLElement>(TEXTS);
-    // The whole selection must sit inside one unit, and not inside text that is already
-    // highlighted: that would store a second, redundant highlight.
-    const inOneUnit = elementOf(range?.endContainer)?.closest('[data-unit]') === unit;
+    const text = elementOf(range?.startContainer)?.closest<HTMLElement>(TEXTS);
+    const place = range && text && passageOf(range, text);
+    // Not inside words that are already highlighted: that would store a second, redundant one.
     const inHighlight = elementOf(range?.commonAncestorContainer)?.closest(
       'mark:not([data-found], [data-lined])',
     );
@@ -54,19 +102,15 @@ export function SelectionHighlight() {
       .getQueriesData<ItemDetail>({ queryKey: ['item', id] })
       .some(([, open]) => open?.source === 'X');
     const item = id && !isX ? id : null;
-    if (!range || !quote || !unit || !text || !inOneUnit || (inHighlight && !item)) {
+    if (!place || (inHighlight && !item)) {
       setFound(null);
       return;
     }
     if (check.isError) check.reset();
-    // How far into the unit the selection starts: the length of the text before it.
-    const before = document.createRange();
-    before.selectNodeContents(unit);
-    before.setEnd(range.startContainer, range.startOffset);
-    const start = before.toString().length + (selected.length - selected.trimStart().length);
     const box = range.getBoundingClientRect();
     setFound({
-      top: box.top,
+      // One that began above what is in view keeps its buttons in view.
+      top: Math.max(box.top, 80),
       left: box.left + box.width / 2,
       fresh: !inHighlight,
       item,
@@ -77,10 +121,7 @@ export function SelectionHighlight() {
             ? `asks/${text.dataset.highlightAsk}`
             : `items/${text.dataset.highlightItem ?? ''}`,
         reply: text.dataset.highlightReply ? Number(text.dataset.highlightReply) : null,
-        unit: Number(unit.dataset.unit),
-        start,
-        end: start + quote.length,
-        quote,
+        ...place,
       },
     });
   });
@@ -139,9 +180,9 @@ export function SelectionHighlight() {
               e.preventDefault();
             }}
             onClick={() => {
-              const { reply, unit, start, end, quote } = entry;
+              const { reply, unit, start, end, end_unit, quote } = entry;
               check.mutate(
-                { item, place: { reply, unit, start, end, quote } },
+                { item, place: { reply, unit, start, end, end_unit, quote } },
                 {
                   onSuccess: () => {
                     document.getSelection()?.removeAllRanges();

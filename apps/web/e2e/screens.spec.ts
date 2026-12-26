@@ -3179,6 +3179,78 @@ test('fact check: selected words are checked once when asked, and the answer is 
   expect(sent).toHaveLength(2);
 });
 
+test('worth reading: what was said shows as a small picture in every list', async ({ page }) => {
+  const SAID = ['Read it all', 'Skim it', 'Skip it', 'Read the replies'];
+  const server = await open(page, '/stream');
+  // Every item there is: a feed's own articles are not in FAKE_ITEMS.
+  server.hasVerdicts(
+    Object.fromEntries(Array.from({ length: 200 }, (_, id) => [id, SAID[id % SAID.length] ?? ''])),
+  );
+  await page.reload();
+  await showRead(page);
+  const rows = page.getByRole('table').first();
+  for (const said of SAID)
+    await expect(rows.getByRole('img', { name: said }).first()).toBeVisible();
+  await expect(page).toHaveScreenshot('verdicts-stream-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+  await page.goto('/later');
+  await expect(page.getByRole('img', { name: /it all|Skim|Skip|replies/ }).first()).toBeVisible();
+  await expect(page).toHaveScreenshot('verdicts-later-dark.png');
+  for (const path of ['/saved', '/rss']) {
+    await page.goto(path);
+    if (path === '/rss') await page.getByRole('button', { name: 'Unread' }).click();
+    // In a feed's list it is in the row's button, whose name says it.
+    await expect(page.locator('svg[aria-label*=" "]:has(title)').first()).toBeVisible();
+  }
+});
+
+test('a selection over several paragraphs is one highlight, and one fact check', async ({
+  page,
+}) => {
+  const id = FAKE_ITEMS[0]?.id ?? 0;
+  const sent: { end_unit?: number; quote?: string }[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && /\/(facts|highlights)$/.test(request.url()))
+      sent.push(request.postDataJSON() as (typeof sent)[number]);
+  });
+  const server = await open(page, '/stream');
+  server.hasChapters(id);
+  await page.goto(`/stream?item=${String(id)}`);
+  const thread = page.getByRole('complementary', { name: 'Thread' });
+  const select = () =>
+    thread.evaluate((el) => {
+      const [from, to] = [0, 2].map((n) => el.querySelector(`[data-unit="${String(n)}"]`));
+      const range = document.createRange();
+      const [first, last] = [from, to].map((unit) =>
+        document.createTreeWalker(unit ?? el, NodeFilter.SHOW_TEXT).nextNode(),
+      );
+      if (first && last) {
+        range.setStart(first, 2);
+        range.setEnd(last, 9);
+      }
+      document.getSelection()?.removeAllRanges();
+      document.getSelection()?.addRange(range);
+    });
+  await expect(thread.locator('[data-unit="2"]')).toBeVisible();
+  await select();
+  await page.getByRole('button', { name: 'Highlight', exact: true }).click();
+  await expect(thread.locator('[data-unit] mark')).toHaveCount(3);
+  expect(sent[0]).toMatchObject({ unit: 0, start: 2, end_unit: 2, end: 9 });
+  expect(sent[0]?.quote?.split('\n')).toHaveLength(3);
+  await expect(page).toHaveScreenshot('highlight-over-paragraphs-dark.png');
+  // Pressed anywhere, it is the one highlight.
+  await thread.locator('[data-unit="1"] mark').click();
+  const card = page.getByRole('dialog', { name: 'Highlight' });
+  await card.getByRole('button', { name: 'Remove highlight' }).click();
+  await expect(thread.locator('[data-unit] mark')).toHaveCount(0);
+
+  await select();
+  await page.getByRole('button', { name: 'Fact check', exact: true }).click();
+  await expect(thread.getByText('Partly right')).toHaveCount(1);
+  await expect(thread.getByRole('button', { name: /^Fact check:/ })).toHaveCount(1);
+  expect(sent[1]).toMatchObject({ unit: 0, end_unit: 2 });
+});
+
 test('fact check: with no model it says so, and a post from X cannot be checked', async ({
   page,
 }) => {

@@ -8,6 +8,7 @@ import { Cell, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
 import { HighlightList } from './Highlights';
 import { itemPlace } from './links';
 import { age, PAGE, useHighlights, useItems } from './queries';
+import { VerdictIcon } from './Worth';
 
 const COLS = 'grid-cols-[24px_minmax(0,1fr)_200px_64px]';
 const META = 'text-meta text-mute';
@@ -45,11 +46,12 @@ export function TagScreen() {
               <Cell>
                 <SourceTag src={item.source} icon={item.icon} />
               </Cell>
-              <Cell className="min-w-0 font-semibold">
+              <Cell className="flex min-w-0 items-center gap-8 font-semibold">
                 {/* Read where everything is read: open in the Stream. */}
                 <Link to={itemPlace(item.id)} className="block truncate text-ink hover:underline">
                   {item.title}
                 </Link>
+                <VerdictIcon verdict={item.verdict} />
               </Cell>
               <Cell className={`${META} truncate`}>{item.origin}</Cell>
               <Cell className={`${META} text-right`}>{age(item.published_at, now)}</Cell>

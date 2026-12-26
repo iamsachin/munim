@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
+import type { Fact } from '../api/client';
 import { AiBadge } from '../ui/atoms';
 import { cx } from '../ui/cx';
 import { FactCard, FactSign } from './Facts';
+import type { Range } from './found';
 import { boxesOf, useMeasured } from './Pencil';
 import { lanesOf, linesOf, type Box } from './shapes';
 import { useReader } from './store';
@@ -40,9 +42,18 @@ export function Gutter({
   const judged = marks.flatMap((unit, n) =>
     (unit.judged ?? []).map((said) => ({ ...said, unit: from + n })),
   );
-  const checked = marks.flatMap((unit, n) =>
-    (unit.checked ?? []).map((said) => ({ ...said, unit: from + n })),
-  );
+  // One that runs over several units is one here, with a place in each.
+  const checked: { fact: Fact; on: { unit: number; range: Range }[]; first?: true; last?: true }[] =
+    [];
+  for (const [n, unit] of marks.entries()) {
+    for (const { fact, range, first, last } of unit.checked ?? []) {
+      let one = checked.find((other) => other.fact.id === fact.id);
+      if (!one) checked.push((one = { fact, on: [] }));
+      one.on.push({ unit: from + n, range });
+      if (first) one.first = true;
+      if (last) one.last = true;
+    }
+  }
   useMeasured(
     root,
     () => {
@@ -51,10 +62,12 @@ export function Gutter({
       const origin = on.getBoundingClientRect();
       const pane = on.closest('.overflow-y-auto')?.getBoundingClientRect();
       setAt({
-        lines: [...judged, ...checked].map(({ unit, range }) => {
-          const words = on.querySelector(`[data-unit="${String(unit)}"]`);
-          return words ? linesOf(boxesOf(words, range, origin)) : [];
-        }),
+        lines: [...judged.map((said) => [said]), ...checked.map((said) => said.on)].map((places) =>
+          places.flatMap(({ unit, range }) => {
+            const words = on.querySelector(`[data-unit="${String(unit)}"]`);
+            return words ? linesOf(boxesOf(words, range, origin)) : [];
+          }),
+        ),
         roomy: !compact && pane !== undefined && origin.left - pane.left >= 38,
         width: origin.width,
       });
@@ -80,9 +93,9 @@ export function Gutter({
   // Signs on one line of text stand under each other.
   const size = at?.roomy ? 20 : 14;
   const used: number[] = [];
-  const signs = checked.map(({ fact }, n) => {
+  const signs = checked.map(({ fact, first }, n) => {
     const line = lines[judged.length + n]?.[0];
-    if (!line || fact.status === 'failed') return null;
+    if (!line || !first || fact.status === 'failed') return null;
     // In little room it stands above a line that begins with it, or it would lie over it.
     const over = !at?.roomy && spans.some((span) => span && Math.abs(span.top - line.top) < 4);
     let top = over ? line.top - size + 2 : (line.top + line.bottom - size) / 2;
@@ -189,10 +202,11 @@ export function Gutter({
           {why.why}
         </div>
       )}
-      {checked.map(({ fact }, n) => {
+      {checked.map(({ fact, last }, n) => {
         const place = lines[judged.length + n];
         return (
           item !== undefined &&
+          last &&
           state.fact === fact.id &&
           place?.length && (
             <div

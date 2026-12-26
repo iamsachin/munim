@@ -61,7 +61,8 @@ export const highlightPlace = (
 ) =>
   h.item_id !== null
     ? // A note by itself is beside a line, not on words of it.
-      itemPlace(h.item_id, h.kind === 'note' ? '' : h.quote, h.reply)
+      // The first line tells the place of one that runs over several paragraphs.
+      itemPlace(h.item_id, h.kind === 'note' ? '' : h.quote.split('\n', 1)[0], h.reply)
     : h.digest_day
       ? `/digest?kind=${String(h.digest_kind)}&day=${h.digest_day}`
       : null;

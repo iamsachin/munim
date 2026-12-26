@@ -123,7 +123,12 @@ export function Drawing({ strokes }: { strokes: Place['strokes'] }) {
 export function Quoted({ h }: { h: HighlightOut }) {
   switch (h.kind) {
     case 'highlight':
-      return <Highlight>{h.quote}</Highlight>;
+      // One that runs over several paragraphs has each on a line.
+      return (
+        <span className="whitespace-pre-line">
+          <Highlight>{h.quote}</Highlight>
+        </span>
+      );
     case 'underline':
       return (
         <span className="underline decoration-accent decoration-2 underline-offset-4">
