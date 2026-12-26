@@ -3353,12 +3353,10 @@ test('opening: an item is opened from Saved, Read later, Today and its highlight
   // item at the words highlighted.
   await page.getByRole('link', { name: 'Today' }).click();
   await expect(page.getByText('Replies to you')).toHaveCount(0);
-  // The same item may also be among what is new: the one in the queue's card is meant.
   const queued = page
-    .getByRole('heading', { name: 'Read later' })
-    .locator('xpath=../..')
+    .getByRole('main')
     .getByRole('link', { name: /Backups: what is your restore/ });
-  await expect(queued).toHaveAttribute('href', /^\/stream\?item=\d+$/);
+  await expect(queued.first()).toHaveAttribute('href', /^\/stream\?item=\d+$/);
   await page.getByRole('link', { name: 'Highlights' }).first().click();
   const from = page.getByRole('main').getByRole('link').first();
   await expect(from).toHaveAttribute('href', /^\/stream\?item=\d+&quote=/);
@@ -3594,7 +3592,7 @@ test('links: the menu in the light theme, after a page is saved', async ({ page 
   expect(await axeFailures(page)).toEqual([]);
 });
 
-test('today: what is new can be opened from it, the most discussed first', async ({ page }) => {
+test('today: what is new, watched and highlighted is there to open', async ({ page }) => {
   await open(page, '/today');
   const main = page.getByRole('main');
   // When a source was last checked, and that one last went wrong: the way to the activity log.
@@ -3607,29 +3605,33 @@ test('today: what is new can be opened from it, the most discussed first', async
   const digest = main.getByRole('heading', { name: 'Drawn from' }).locator('xpath=..');
   await expect(digest.getByRole('link')).toHaveCount(4);
 
-  // New items are rows to open, the one with the most replies at the top; videos are not among
-  // them, they are shown by their stills.
-  const fresh = main.getByRole('heading', { name: 'New since yesterday' }).locator('xpath=../..');
-  const rows = fresh.getByRole('link').filter({ hasText: /replies|reply/ });
-  await expect(rows.first()).toContainText(
-    'Show HN: A local-first archive for everything you read',
-  );
-  await expect(rows.first()).toContainText('388 replies');
-  await expect(fresh.getByRole('link', { name: 'Hacker News 7' })).toHaveAttribute(
-    'href',
-    '/stream/hn',
-  );
-  await expect(fresh.getByText('Building a home server rack from scratch')).toHaveCount(0);
-  const videos = main.getByRole('heading', { name: 'New videos' }).locator('xpath=../..');
-  await expect(videos.getByRole('link', { name: /Building a home server rack/ })).toBeVisible();
+  // What is new and not in the sitting, by its picture, to open or to keep for later.
+  const fresh = main.getByRole('region', { name: 'New since yesterday' });
+  await expect(fresh.getByText('All of it is in your sitting, or read.')).toBeVisible();
+  await main.getByRole('slider', { name: 'Minutes you have' }).press('Home');
+  await expect(fresh.getByRole('link', { name: 'Open Stream' })).toHaveAttribute('href', '/stream');
+  const tile = fresh.getByRole('button', { name: /^Read later: / }).first();
+  await expect(tile).toBeVisible();
+  await tile.click();
+  await expect(fresh.getByRole('button', { name: /^In Read later: / })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Read later 6/ })).toBeVisible();
 
-  // Each watch lists its newest matches; only one a model judged is marked as its work.
-  const watches = main.getByRole('heading', { name: 'Watches' }).locator('xpath=../..');
+  // Each watch has its newest match; only one a model judged is marked as its work.
+  const watches = main.getByRole('region', { name: 'Watches' });
   await expect(watches.getByRole('link', { name: /Glaze test 14/ })).toBeVisible();
   await expect(watches.getByText('AI', { exact: true })).toHaveCount(1);
 
-  // A row opens its item in the Stream.
-  await rows.first().click();
+  // The day's highlights come one at a time.
+  const highlights = main.getByRole('region', { name: 'From your highlights' });
+  await expect(highlights.getByText('1 of 3 for today')).toBeVisible();
+  await highlights.getByRole('button', { name: 'Next highlight' }).click();
+  await expect(highlights.getByText('2 of 3 for today')).toBeVisible();
+
+  // What is most discussed is in the sitting, and opens in the Stream.
+  await main
+    .getByRole('region', { name: 'A sitting' })
+    .getByRole('link', { name: /Show HN: A local-first archive/ })
+    .click();
   await expect(page).toHaveURL(/\/stream\?item=\d+/);
   await expect(page.getByRole('heading', { name: 'Stream', level: 1 })).toBeVisible();
   await expect(
@@ -4211,21 +4213,23 @@ test('reading flow: a search says where it matched, in the text or in a reply', 
   expect(await axeFailures(page)).toEqual([]);
 });
 
-test('reading flow: what is begun ends Today, and an article ends with what is next', async ({
+test('reading flow: what is begun leads the sitting, and an article ends with what is next', async ({
   page,
 }) => {
   const server = await open(page, '/today');
   const pieces = FAKE_ITEMS.filter((item) => item.later).slice(0, 2);
   server.readSoFar(pieces[0]?.id ?? 0, 0.8);
   server.readSoFar(pieces[1]?.id ?? 0, 0.3);
+  await page.evaluate(() => {
+    localStorage.removeItem('munim.sitting');
+  });
   await page.goto('/today');
-  const strip = page.getByRole('region', { name: 'Continue reading' });
+  const links = page.getByRole('region', { name: 'A sitting' }).getByRole('link');
   // The nearest to its end first.
-  await expect(strip.getByRole('link')).toHaveCount(2);
-  await expect(strip.getByRole('link').first()).toContainText(pieces[0]?.title ?? '');
-  // It is the last thing on the page, under the day's own news.
-  await strip.scrollIntoViewIfNeeded();
-  await expect(page).toHaveScreenshot('today-continue-dark.png');
+  await expect(links.nth(0)).toContainText(pieces[0]?.title ?? '');
+  await expect(links.nth(0)).toContainText('You are 80% through');
+  await expect(links.nth(1)).toContainText(pieces[1]?.title ?? '');
+  await expect(page).toHaveScreenshot('today-begun-dark.png');
   expect(await axeFailures(page)).toEqual([]);
 
   // At the end of an article: that it is finished, and the next piece waiting.
@@ -4238,22 +4242,72 @@ test('reading flow: what is begun ends Today, and an article ends with what is n
   await expect(page).toHaveScreenshot('rss-ending-dark.png');
 });
 
-test('today: an item is kept from its row, without opening it', async ({ page }) => {
+test('today: the sitting is pulled longer and shorter, by the pointer and by the keys', async ({
+  page,
+}) => {
   await open(page, '/today');
-  const row = page.getByRole('main').locator('.group', { hasText: 'Rate limits changed again' });
-  const later = row.getByRole('button', { name: /^Read later: / });
-  await expect(row.locator(':scope > span')).toHaveCSS('opacity', '0');
-  await row.hover();
-  await expect(row.locator(':scope > span')).toHaveCSS('opacity', '1');
-  await expect(page).toHaveScreenshot('today-keep-dark.png');
-  await later.click();
-  await expect(row.getByRole('button', { name: /^In Read later: / })).toBeVisible();
-  await expect(page.getByRole('link', { name: /^Read later 6/ })).toBeVisible();
-  await expect(page).toHaveURL(/\/today$/);
-  // By the keyboard too: the buttons show when one of them has it.
-  await page.mouse.move(0, 0);
-  await row.getByRole('button', { name: /^Saved?: / }).focus();
-  await expect(row.locator(':scope > span')).toHaveCSS('opacity', '1');
+  const sitting = page.getByRole('region', { name: 'A sitting' });
+  const handle = sitting.getByRole('slider', { name: 'Minutes you have' });
+  const says = sitting.getByRole('status');
+  await expect(handle).toHaveAttribute('aria-valuenow', '40');
+  const box = await handle.boundingBox();
+  if (!box) throw new Error('The handle is not drawn');
+  // Taken near its edge, it does not jump to the pointer.
+  await page.mouse.move(box.x + 60, box.y + 36);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 61, box.y + 36);
+  await expect(handle).toHaveAttribute('aria-valuenow', '40');
+  await page.mouse.move(box.x - 200, box.y + 36, { steps: 5 });
+  await expect(handle).toHaveAttribute('aria-valuenow', '25');
+  await expect(handle).toHaveCSS('scale', '1.1');
+  await page.mouse.up();
+  await expect(says).toContainText('of 25 minutes');
+
+  await handle.press('End');
+  await expect(says).toContainText('of 60 minutes');
+  await handle.press('ArrowRight');
+  await expect(handle).toHaveAttribute('aria-valuenow', '60');
+  await handle.press('Home');
+  await expect(handle).toHaveAttribute('aria-valuenow', '5');
+  await handle.press('ArrowRight');
+  await expect(handle).toHaveAttribute('aria-valuenow', '10');
+  // The time is the same after the page is loaded again.
+  await page.reload();
+  await expect(handle).toHaveAttribute('aria-valuenow', '10');
+});
+
+test('today: an item is swapped, all are shuffled, and one opened stays in its place', async ({
+  page,
+}) => {
+  await open(page, '/today');
+  const sitting = page.getByRole('region', { name: 'A sitting' });
+  const swaps = sitting.getByRole('button', { name: /^Swap: / });
+  const names = () => swaps.evaluateAll((all) => all.map((one) => one.getAttribute('aria-label')));
+  const first = await names();
+  // Nothing else is short enough for the first one's place, and that is said.
+  await swaps.first().focus();
+  await swaps.first().press('Enter');
+  await expect(sitting.getByRole('status')).toHaveText('Nothing else fits in its place.');
+  expect(await names()).toEqual(first);
+  // A longer one has another in its place, and the rest stay where they are.
+  const long = swaps.nth(2);
+  await long.focus();
+  await expect(long).toHaveCSS('opacity', '1');
+  await expect(page).toHaveScreenshot('today-swap-dark.png');
+  await long.press('Enter');
+  await expect.poll(names).not.toEqual(first);
+  const second = await names();
+  expect(second.filter((_, n) => n !== 2)).toEqual(first.filter((_, n) => n !== 2));
+  await sitting.getByRole('button', { name: 'Shuffle' }).click();
+  await expect.poll(names).not.toEqual(second);
+  const third = await names();
+
+  await sitting.getByRole('link', { name: 'Start reading' }).click();
+  await expect(page).toHaveURL(/\/stream\?item=\d+$/);
+  await page.getByRole('link', { name: /^Today/ }).click();
+  await expect.poll(names).toEqual(third);
+  await expect(sitting.getByText('Opened', { exact: true })).toHaveCount(1);
+  await expect(sitting.getByRole('link', { name: 'Open the next one' })).toBeVisible();
   expect(await axeFailures(page)).toEqual([]);
 });
 

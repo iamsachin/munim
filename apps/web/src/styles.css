@@ -28,6 +28,8 @@
   --color-ai-chip: color-mix(in oklab, var(--color-ai) 18%, var(--color-panel));
   --color-ai-line: color-mix(in oklab, var(--color-ai) 45%, transparent);
   --color-mark: color-mix(in oklch, var(--color-accent) 22%, transparent);
+  /* The time in a sitting that nothing fills, and the ground of the day's highlight. */
+  --color-spare: color-mix(in oklab, var(--color-accent) 20%, var(--color-bg));
   /* Not in the handoff: a word a search matched. Blue, so it is not taken for a highlight. */
   /* A passage a model called poor (owner's request, 2026-12-26: light red). */
   --color-found: color-mix(in oklch, var(--color-a2) 28%, transparent);
@@ -76,6 +78,9 @@
   --radius-5: 5px;
   --radius-6: 6px;
   --radius-8: 8px;
+  /* Today's strip and the pictures under it (owner's choice, 2026-12-27). Nowhere else. */
+  --radius-14: 14px;
+  --radius-20: 20px;
   --radius-pill: 99px;
 }
 
@@ -150,6 +155,66 @@
 /* Selected-row marker. */
 @utility row-bar {
   box-shadow: inset 2px 0 0 var(--color-accent);
+}
+
+/* Today's strip (reader/Stretch.tsx). It springs to its length when it is let go, and is as long
+   as the pointer says while it is held. --w is its length, --n an item's minutes. */
+@property --w {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+@utility strip-length {
+  transition: --w 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
+  &[data-held] {
+    transition: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+@utility strip-minutes {
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(100% / 18 - 1px),
+    var(--color-line) calc(100% / 18 - 1px) calc(100% / 18)
+  );
+}
+/* One item: as wide as its minutes. A narrow one opens up when it is pointed at. */
+@utility slab {
+  flex: var(--n) 1 0;
+  min-width: 44px;
+  transition:
+    flex-grow 0.35s ease-out,
+    min-width 0.35s ease-out,
+    opacity 0.25s;
+  &:hover,
+  &:focus-within {
+    min-width: min(300px, 70%);
+  }
+  @starting-style {
+    flex-grow: 0.001;
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+/* What was opened from Today grows out of its picture into the pane it is read in. */
+::view-transition-group(opened) {
+  animation-duration: 0.35s;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+::view-transition-old(opened) {
+  height: 100%;
+  object-fit: cover;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
 }
 
 /* Media placeholder fill. */
