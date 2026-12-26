@@ -232,6 +232,8 @@ The iPhone app on an iPad, and one thing more: the Apple Pencil. Drawn first as 
 
 - [x] "Is it worth reading?" marks passages by lines in the left gutter, each opening its reason under the words, not in the text (mocked and approved)
 - [x] Fact check: selected words checked against the web by the model the owner chose, with the pages it rests on, shown as they are found; web, iPad and iPhone (mocked and approved)
+- [x] Words can be selected over several paragraphs, for one highlight or one fact check; web, iPad and iPhone
+- [x] What "Is it worth reading?" answered shows as a small picture in the lists (mocked and approved)
 
 ## Later
 

@@ -38,6 +38,10 @@ It follows the web app in look, wording and behaviour; where iOS has its own way
 - Notification handlers answer iOS on the main actor, or iOS stops the app.
 - A video's web view has its own store, so nothing of the sign-in reaches the player.
 
+## Choosing words
+
+- Words are chosen by `ChoosingView`, which lies under the units of a text and is one text to iOS; a unit takes a touch only on a link or a mark. What draws several units together ends in `.choosing(actions)`, inside any ground of its own, or the choosing cannot be seen.
+
 ## Offline
 
 - Only Read later and Saved are kept, as text. Fetching to keep passes `keeping`, so the server looks nothing up. Reading works offline and waits in `Kept.waiting`; saving, queueing and highlighting say they need a connection. What is kept goes on sign-out, on a change of server, or when switched off.
