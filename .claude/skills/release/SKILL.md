@@ -1,11 +1,11 @@
 ---
 name: release
-description: Ship what was just merged to where the owner uses it - their local install, their online server (DigitalOcean) and their iPhone - upgrading only what the merge touched. Use after merging a pull request, or when asked to release, deploy, upgrade the server, or put the app on the phone.
+description: Ship what was just merged to where the owner uses it - their local install, their online server (DigitalOcean), their iPhone and their iPad - upgrading only what the merge touched. Use after merging a pull request, or when asked to release, deploy, upgrade the server, or put the app on the phone.
 ---
 
 # Releasing a merge
 
-The owner uses Munim in three places. A merge goes only to the ones it changed (their rule, 2026-12-07: "Do it smartly. No need to update server if its just iOS app and vice versa").
+The owner uses Munim in four places. A merge goes only to the ones it changed (their rule, 2026-12-07: "Do it smartly. No need to update server if its just iOS app and vice versa").
 
 ## 1. What did the merge touch
 
@@ -16,7 +16,7 @@ git diff --name-only <the commit main was at before>..main
 | It changed                                                          | Release to                              |
 | ------------------------------------------------------------------- | --------------------------------------- |
 | `apps/server`, `apps/web`, `Dockerfile`, `compose.yaml`, a lockfile | the local install and the online server |
-| `apps/ios/Munim`, `apps/ios/MunimShare`, `apps/ios/project.yml`     | the iPhone                              |
+| `apps/ios/Munim`, `apps/ios/MunimShare`, `apps/ios/project.yml`     | the iPhone and the iPad                 |
 | only tests, the seed, scripts, notes, `.claude`                     | nowhere: say so                         |
 
 A change to both goes to both. A switch that only the tests pass does not need the phone.
@@ -31,7 +31,7 @@ Never while tests or `pnpm check` are running: a build beside them makes them sl
    curl -s http://localhost:8010/api/health # {"status": "ok"}
    ```
 2. **The online server:** `.claude/skills/live-server/live.sh upgrade` (see the `live-server` skill). It can run while the local build does: it uses the server's processor, not this Mac's.
-3. **The iPhone:** `.claude/skills/release/phone.sh`. It builds, finds the phone and installs. The phone must be connected and unlocked; if it is not, say so and go on, and offer to run it again.
+3. **The iPhone and the iPad:** `.claude/skills/release/phone.sh` (`phone.sh iPad` for one). It builds, finds them and installs. Each must be connected and unlocked; if one is not, say so and go on, and offer to run it again. A server change they rely on goes first.
 
 ## 3. Tell the owner
 
