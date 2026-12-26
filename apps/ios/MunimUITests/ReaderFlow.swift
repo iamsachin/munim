@@ -1029,7 +1029,19 @@ import XCTest
         side("Settings").tap()
         app.buttons["Pencil and notes"].tap()
         XCTAssert(app.switches["Draw with a finger"].waitForExistence(timeout: 5))
+        // How much is tidied, for marks and for writing, which can be rewritten in a neat hand.
+        app.buttons["Strong"].firstMatch.tap()
+        app.buttons["Neat hand"].tap()
+        XCTAssert(app.buttons["Neat hand"].isSelected)
         shot("pencil-09-settings")
+        side("Highlights").tap()
+        app.buttons["Handwritten"].firstMatch.tap()
+        sleep(1)
+        shot("pencil-12-neat")
+        side("Settings").tap()
+        app.buttons["Pencil and notes"].tap()
+        app.buttons["Off"].firstMatch.tap()
+        app.buttons.matching(identifier: "Off").element(boundBy: 1).tap()
     }
 
     /// The iPad's own shell: the sidebar, a list with the item beside it, and both ways up. Run

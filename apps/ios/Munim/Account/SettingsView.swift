@@ -165,12 +165,11 @@ struct SettingsView: View {
         @Bindable var look = look
         Group {
             Section {
-                Picker("Your marks", selection: $look.pencil.drawn) {
-                    Text("As I drew them").tag(true)
-                    Text("Tidied").tag(false)
+                Picker("Tidy your marks", selection: $look.pencil.marks) {
+                    ForEach(Tidying.marks, id: \.self) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
-            } header: { SectionLabel("Your marks") } footer: { Text("How a circle or a line looks once you lift the Pencil.") }
+            } header: { SectionLabel("Tidy your marks") } footer: { Text("Off shows circles and lines as you drew them. Drawings on pictures always stay that way.") }
             Section {
                 Picker("Handwritten notes", selection: $look.pencil.writing) {
                     Text("Show my writing").tag(true)
@@ -178,6 +177,16 @@ struct SettingsView: View {
                 }
                 .pickerStyle(.segmented)
             } header: { SectionLabel("Handwritten notes") } footer: { Text("Your writing is always read into words, so that search finds it.") }
+            if look.pencil.writing {
+                Section {
+                    Picker("Tidy your writing", selection: $look.pencil.hand) {
+                        ForEach(Tidying.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                } header: { SectionLabel("Tidy your writing") } footer: {
+                    Text("Seen once a note is closed; what you wrote is kept as it is. Neat hand writes out the words read from it, so a word that was misread shows wrong.")
+                }
+            }
             Section {
                 Text("Kept as words. The recording is not kept.")
             } header: { SectionLabel("Spoken notes") }

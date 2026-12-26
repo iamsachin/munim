@@ -526,6 +526,54 @@ import UIKit
     }
 }
 
+@Suite struct TidyTests {
+    /// A stroke straight down, `tall` high, that ends at `foot`.
+    private func letter(_ x: Double, foot: Double, tall: Double = 20) -> [CGPoint] { (0...10).map { CGPoint(x: x, y: foot - tall + tall * Double($0) / 10) } }
+    private func feet(_ lines: [[CGPoint]]) -> [Double] { lines.map { Shapes.bounds($0).maxY } }
+    private func spread(_ values: [Double]) -> Double { (values.max() ?? 0) - (values.min() ?? 0) }
+
+    @Test func aLineThatClimbsIsMadeLevelByDegrees() {
+        let climbing = (0..<8).map { letter(Double($0) * 12, foot: 60 - Double($0) * 4 + ($0 % 2 == 0 ? 2 : -2)) }
+        let spreads = [0, 0.35, 0.65, 1].map { spread(feet(Tidy.writing(climbing, amount: $0))) }
+        #expect(Tidy.writing(climbing, amount: 0) == climbing)
+        #expect(spreads == spreads.sorted(by: >) && spreads[3] < 1.5)
+    }
+
+    @Test func linesOfWritingStayApartAndADotGoesWithItsLetter() {
+        let two = [letter(0, foot: 30), letter(12, foot: 30), letter(0, foot: 66), letter(12, foot: 66), [CGPoint(x: 12, y: 5), CGPoint(x: 13, y: 5)]]
+        #expect(Tidy.rows(two) == [[0, 1, 4], [2, 3]])
+        let tidy = feet(Tidy.writing(two, amount: 1))
+        #expect(abs(tidy[2] - tidy[0] - 36) < 1 && tidy[4] < tidy[1] - 20)
+    }
+
+    @Test func aLetterThatHangsBelowTheLineStillDoes() {
+        let hanging = [letter(0, foot: 30), letter(12, foot: 30), letter(24, foot: 40, tall: 26), letter(36, foot: 30)]
+        let tidy = feet(Tidy.writing(hanging, amount: 1))
+        #expect(tidy[2] - tidy[1] > 8)
+    }
+
+    @Test func nothingWrittenOrOneDotIsNoTrouble() {
+        #expect(Tidy.writing([], amount: 1).isEmpty)
+        #expect(Tidy.writing([[CGPoint(x: 3, y: 3)]], amount: 1) == [[CGPoint(x: 3, y: 3)]])
+        #expect(Tidy.even([CGPoint(x: 1, y: 1)], count: 4).count == 4)
+    }
+
+    @Test func aMarkGoesFromAsDrawnToNeatWhicheverWayItWasDrawn() {
+        let words = [CGRect(x: 0, y: 0, width: 100, height: 20)]
+        let line = [CGPoint(x: 100, y: 34), CGPoint(x: 0, y: 26)]
+        #expect(Tidy.mark(line, .underline, over: words, amount: 0) == line)
+        let some = Tidy.mark(line, .underline, over: words, amount: 0.35)
+        let all = Tidy.mark(line, .underline, over: words, amount: 1)
+        #expect(Shapes.bounds(some).height < 8)
+        #expect(Shapes.bounds(all).height < 4)
+        #expect(all[0].x > 90)
+        let rough = (0...30).map { CGPoint(x: 50 - cos(Double($0) / 5) * 75, y: 10 + sin(Double($0) / 5) * 30) }
+        let ring = Shapes.bounds(Tidy.mark(rough, .circle, over: words, amount: 1))
+        #expect(ring.minX < -5 && ring.maxX > 105)
+        #expect(ring.height > 24 && ring.height < 30)
+    }
+}
+
 @Suite struct SignsInText {
     /// A sign after noted words is no part of the text: every place in it is still found.
     @MainActor @Test func aSignMovesNoPlace() {

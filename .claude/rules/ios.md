@@ -52,6 +52,7 @@ It follows the web app in look, wording and behaviour; where iOS has its own way
 
 - A page that can be drawn on is a `PencilPage` with a `Paper`. The text reads only `Paper.drawn`: nothing that changes while the Pencil moves may reach what draws an item's text.
 - A finger scrolls and never draws, unless the owner chose so. Marks are kept on the iPad until the server has them.
+- Tidying changes how marks and writing are shown, never what is kept, and nothing moves under the Pencil: an open note shows its ink as written.
 - A recording is never kept or sent: speech is turned into words on the device.
 
 ## Tests

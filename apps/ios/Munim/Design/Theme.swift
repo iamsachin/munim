@@ -184,14 +184,34 @@ struct TextLook: Equatable {
     var width = Width.normal
 }
 
+/// How much of what a hand drew is put in order. The drawing itself is kept as it was: this is
+/// only how it is shown.
+enum Tidying: String, CaseIterable {
+    case off = "Off", light = "Light", medium = "Medium", strong = "Strong"
+    /// For writing alone: the words read from it, in a tidy hand's typeface.
+    case neat = "Neat hand"
+
+    static let marks: [Tidying] = [.off, .light, .medium, .strong]
+
+    var amount: Double {
+        switch self {
+        case .off: 0
+        case .light: 0.35
+        case .medium: 0.65
+        case .strong, .neat: 1
+        }
+    }
+}
+
 /// How the Pencil works and how what it made looks, on an iPad.
 struct PencilLook: Equatable {
     enum Tool: String { case pen, highlighter, eraser }
     var tool = Tool.pen
     /// The one before, which a double tap can go back to.
     var before = Tool.eraser
-    /// Marks as they were drawn, or tidied.
-    var drawn = true
+    /// How much marks are tidied, and handwriting where it is shown as such.
+    var marks = Tidying.off
+    var hand = Tidying.off
     /// Handwritten notes as writing, or as the words read from it.
     var writing = true
     /// Whether a finger draws as well.
@@ -217,14 +237,18 @@ struct PencilLook: Equatable {
         didSet {
             if pencil.tool != oldValue.tool { pencil.before = oldValue.tool }
             let kept = UserDefaults.standard
-            kept.set(!pencil.drawn, forKey: "munim.pencil.tidied")
+            kept.set(pencil.marks.rawValue, forKey: "munim.pencil.marks")
+            kept.set(pencil.hand.rawValue, forKey: "munim.pencil.hand")
             kept.set(!pencil.writing, forKey: "munim.pencil.words")
             kept.set(pencil.finger, forKey: "munim.pencil.finger")
         }
     }
 
     init(_ kept: UserDefaults = .standard) {
-        pencil = PencilLook(drawn: !kept.bool(forKey: "munim.pencil.tidied"), writing: !kept.bool(forKey: "munim.pencil.words"), finger: kept.bool(forKey: "munim.pencil.finger"))
+        pencil = PencilLook(
+            marks: Tidying(rawValue: kept.string(forKey: "munim.pencil.marks") ?? "") ?? .off, hand: Tidying(rawValue: kept.string(forKey: "munim.pencil.hand") ?? "") ?? .off,
+            writing: !kept.bool(forKey: "munim.pencil.words"), finger: kept.bool(forKey: "munim.pencil.finger")
+        )
         light = kept.bool(forKey: "munim.light")
         accent = Accent(rawValue: kept.string(forKey: "munim.accent") ?? "") ?? .amber
         density = Density(rawValue: kept.string(forKey: "munim.density") ?? "") ?? .comfortable

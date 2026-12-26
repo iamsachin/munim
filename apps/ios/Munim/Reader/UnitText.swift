@@ -316,7 +316,7 @@ struct UnitText: View {
         let _ = typeSize
         let composed = compose(spans, size: size, theme: theme, quiet: quiet, heading: heading, links: links, icons: icons, marks: marks, look: look, cited: cited, signs: paper == nil)
         let spot = paper == nil ? nil : on.flatMap { on in place.map { Spot(on: on, reply: $0.reply, unit: $0.unit) } }
-        Drawn(composed: composed, own: spans.map(\.text).joined() as NSString, marks: marks, place: place, actions: actions, accent: UIColor(theme.accent), asDrawn: paper != nil && chosen.pencil.drawn, paper: paper, spot: spot)
+        Drawn(composed: composed, own: spans.map(\.text).joined() as NSString, marks: marks, place: place, actions: actions, accent: UIColor(theme.accent), tidying: paper == nil ? .strong : chosen.pencil.marks, paper: paper, spot: spot)
             .frame(maxWidth: .infinity, alignment: .leading)
             .onGeometryChange(for: CGRect?.self) { spot == nil ? nil : $0.frame(in: .named(Paper.space)) } action: { frame in
                 if let spot, let frame { paper?.placed(spot, at: frame) }
@@ -346,8 +346,8 @@ final class MarkedText: UITextView {
     /// The unit's own text, which places in it are counted in.
     var own: NSString = ""
     var marked: [Marked] = [] { didSet { if marked != oldValue { setNeedsLayout() } } }
-    /// Whether marks are as the owner drew them, where their words still lie as they did.
-    var asDrawn = false { didSet { if asDrawn != oldValue { setNeedsLayout() } } }
+    /// How far marks are from as the owner drew them, where their words still lie as they did.
+    var tidying = Tidying.strong { didSet { if tidying != oldValue { setNeedsLayout() } } }
     var accent = UIColor.tintColor { didSet { if accent != oldValue { setNeedsLayout() } } }
     /// The mark whose note is open: its line is heavier.
     var chosen: Int? { didSet { if chosen != oldValue, marked.contains(where: { [chosen, oldValue].contains($0.id) }) { setNeedsLayout() } } }
@@ -392,7 +392,7 @@ final class MarkedText: UITextView {
         outlines = [:]
         let (light, strong) = (CGMutablePath(), CGMutablePath())
         for mark in marked where [.underline, .circle, .bar].contains(mark.kind) {
-            let lines = asDrawn ? hand(mark) : nil
+            let lines = tidying == .strong ? nil : hand(mark)
             outlines[mark.id] = lines ?? Shapes.neat(mark.kind, Shapes.lines(boxes(of: mark.range)), seed: mark.range.lowerBound)
             for line in outlines[mark.id] ?? [] { (mark.id == chosen ? strong : light).addPath(Shapes.path(line)) }
         }
@@ -420,7 +420,7 @@ final class MarkedText: UITextView {
             guard let start = stroke.start, let end = stroke.end, start < end else { return nil }
             let words = Shapes.lines(boxes(of: (mark.range.lowerBound + start - first)..<(mark.range.lowerBound + end - first)))
             guard !words.isEmpty, words.count == stroke.lines else { return nil }
-            lines.append(Shapes.points(stroke.points, in: Shapes.union(words)))
+            lines.append(Tidy.mark(Shapes.points(stroke.points, in: Shapes.union(words)), mark.kind, over: words, amount: tidying.amount))
         }
         return lines
     }
@@ -436,7 +436,7 @@ private struct Drawn: UIViewRepresentable {
     let place: (reply: Int?, unit: Int)?
     let actions: TextActions?
     let accent: UIColor
-    let asDrawn: Bool
+    let tidying: Tidying
     let paper: Paper?
     let spot: Spot?
 
@@ -467,7 +467,7 @@ private struct Drawn: UIViewRepresentable {
 
     func updateUIView(_ view: MarkedText, context: Context) {
         context.coordinator.parent = self
-        (view.composed, view.own, view.accent, view.asDrawn, view.paper) = (composed, own, accent, asDrawn, paper)
+        (view.composed, view.own, view.accent, view.tidying, view.paper) = (composed, own, accent, tidying, paper)
         view.marked = marks.marked
         if let spot, let paper {
             paper.placed(spot, view)

@@ -276,7 +276,7 @@ struct NoteSheet: View {
                 VStack(alignment: .leading, spacing: 14) {
                     if let highlight { QuoteMarked(place: highlight.place, picture: highlight.picture) }
                     if let ink = highlight?.ink {
-                        InkPicture(ink: ink, words: highlight?.note ?? "")
+                        InkPicture(ink: ink, words: highlight?.how == .written ? highlight?.note ?? "" : "")
                             .padding(12)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(theme.card, in: .rect(cornerRadius: 8))
