@@ -185,7 +185,7 @@ struct LinkSheet: View {
                         .accessibilityIdentifier("preview-later")
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TapOnly())
             .foregroundStyle(theme.accent)
             .padding(.horizontal, 8)
             .frame(minHeight: 56)

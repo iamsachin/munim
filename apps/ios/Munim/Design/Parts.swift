@@ -231,6 +231,16 @@ struct Stacked: LabelStyle {
     }
 }
 
+/// A press for a bar that floats over what is being read: a tap and nothing else. The system's
+/// own style also takes a flick that begins on the button and ends up to about 100 pt away, so
+/// a thumb that scrolled from the foot of the screen put what was being read on Read later
+/// (found by the owner, 2026-12-26).
+struct TapOnly: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.onTapGesture(perform: configuration.trigger)
+    }
+}
+
 /// A field with its label above it, always in view (owner's decision, 2026-12-06: placeholder
 /// text is not a label, since it goes at the first key). A hint, and what went wrong, sit
 /// between the label and the field, where the keyboard does not cover them.

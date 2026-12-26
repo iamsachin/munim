@@ -66,10 +66,11 @@ export function Rss() {
   const feed = feeds.data?.find((f) => f.id === chosenFeed) ?? feeds.data?.[0];
   const older = useOlder(PAGE, String(feed?.id));
   const articles = useItems({ feed: feed?.id, limit: older.ask }, feed !== undefined);
-  // Only the unread, if asked: the article that is open stays listed, or opening one would
-  // take it from under the owner's eyes.
-  const [onlyUnread, setOnlyUnread] = useState(false);
-  const listed = (articles.data ?? []).filter((a) => !onlyUnread || a.unread || a.id === chosen);
+  // Only the unread, unless switched off (owner's request, 2026-12-26). What was opened
+  // meanwhile stays listed, or opening one would take it from under the owner's eyes.
+  const [onlyUnread, setOnlyUnread] = useState(true);
+  const [keptOpen, setKeptOpen] = useState<ReadonlySet<number>>(new Set());
+  const listed = (articles.data ?? []).filter((a) => !onlyUnread || a.unread || keptOpen.has(a.id));
   const current = listed.find((a) => a.id === chosen) ?? listed[0];
   const marking = useMarking({ feed: feed?.id }, listed, false);
   const article = useItem(current?.id);
@@ -117,6 +118,7 @@ export function Rss() {
   /** Opens an article and marks it read. Only a deliberate choice does this. */
   const open = (id: number) => {
     setChosen(id);
+    setKeptOpen((kept) => new Set(kept).add(id));
     if (listed.find((a) => a.id === id)?.unread) change.mutate({ id, read: true });
   };
   const move = (step: number) => {
@@ -279,6 +281,7 @@ export function Rss() {
                 on={onlyUnread}
                 onClick={() => {
                   setOnlyUnread(!onlyUnread);
+                  setKeptOpen(new Set());
                 }}
               >
                 Unread

@@ -72,6 +72,8 @@ class Clock:
 def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
     clock = Clock()
     monkeypatch.setattr("django.utils.timezone.now", lambda: clock.now)
+    # A field's default was taken before that: left alone, these tests fail until noon.
+    monkeypatch.setattr(Notice._meta.get_field("made_at"), "_get_default", lambda: clock.now)
     return clock
 
 

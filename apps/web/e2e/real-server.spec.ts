@@ -279,7 +279,9 @@ test('a fresh install, from set-up to the admin, against the real server', async
   await test.step('feed articles are in the stream, unread until opened', async () => {
     await page.goto('/stream');
     const rows = page.getByRole('table', { name: 'Stream' }).getByRole('row');
-    await expect(rows).toHaveCount(3); // header + the two articles
+    await expect(rows).toHaveCount(2); // header + the one not yet read
+    await page.getByRole('button', { name: 'All', exact: true }).click();
+    await expect(rows).toHaveCount(3); // and the other article
     await expect(page.getByRole('link', { name: /^Stream/ })).toHaveText(/2$/);
     const year = page.getByRole('button', { name: /^A year of running my own feed reader/ });
     const evening = page.getByRole('button', { name: /^Reading in the evening/ });
@@ -298,6 +300,7 @@ test('a fresh install, from set-up to the admin, against the real server', async
     await expect(page.getByText('Nothing matches this filter.')).toBeVisible();
     // Read state is the server's: still read after a reload.
     await page.reload();
+    await page.getByRole('button', { name: 'All', exact: true }).click();
     await expect(year).not.toHaveClass(/font-semibold/);
   });
 
@@ -323,6 +326,7 @@ test('a fresh install, from set-up to the admin, against the real server', async
     await expect(saved.nth(1)).toContainText('Full text');
 
     await page.goto('/later');
+    await page.getByRole('button', { name: 'Unread', exact: true }).click();
     await expect(page.getByText('1 item · 1 min')).toBeVisible();
     await page.getByRole('button', { name: /^Remove from list: A year of running/ }).click();
     await expect(page.getByText('The queue is empty.')).toBeVisible();

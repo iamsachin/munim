@@ -117,8 +117,7 @@ import XCTest
         XCTAssert(row("How to do great work").exists)
         shot("03-stream")
 
-        // Unread leaves out the one item the seed marked read.
-        app.buttons["Unread"].tap()
+        // It begins with what is unread, which leaves out the one item the seed marked read.
         XCTAssert(row("A year of running").waitForExistence(timeout: 5))
         XCTAssertFalse(row("Show HN").exists)
         app.buttons["Video"].tap()
@@ -203,6 +202,8 @@ import XCTest
         app.launch()
         XCTAssert(app.staticTexts["Today"].waitForExistence(timeout: 20), "the sign-in outlives the app")
         app.tabBars.buttons["Stream"].tap()
+        // The Stream begins with the unread, and what was opened before is not.
+        app.buttons["All"].firstMatch.tap()
         XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
         row("What finally got you").tap()
         XCTAssert(app.buttons["Unfold reply by tin_orchard"].waitForExistence(timeout: 10))
@@ -214,6 +215,7 @@ import XCTest
     func test3Article() {
         open()
         app.tabBars.buttons["Stream"].tap()
+        app.buttons["All"].firstMatch.tap()
         XCTAssert(row("A year of running").waitForExistence(timeout: 10))
         row("A year of running").tap()
         XCTAssert(words("What broke").waitForExistence(timeout: 10))
@@ -226,6 +228,16 @@ import XCTest
         shot("06-next")
         app.buttons["Previous item"].tap()
         XCTAssert(words("What broke").waitForExistence(timeout: 10))
+        // A flick that begins on the bar under the article is not a press of what it began on.
+        let later = app.buttons["Read later"]
+        let foot = later.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        foot.press(forDuration: 0.01, thenDragTo: foot.withOffset(CGVector(dx: 0, dy: -60)), withVelocity: 900, thenHoldForDuration: 0)
+        XCTAssertFalse(app.buttons["In Read later"].waitForExistence(timeout: 2))
+        // A tap is.
+        later.tap()
+        XCTAssert(app.buttons["In Read later"].waitForExistence(timeout: 5))
+        app.buttons["In Read later"].tap()
+        XCTAssert(later.waitForExistence(timeout: 5))
         // How the text is set: a font and a size are chosen, seen in the article, and put back.
         app.buttons["Text"].tap()
         XCTAssert(app.buttons["Serif"].waitForExistence(timeout: 5))
@@ -314,6 +326,7 @@ import XCTest
     func test4Video() {
         open()
         app.tabBars.buttons["Stream"].tap()
+        app.buttons["All"].firstMatch.tap()
         XCTAssert(row("Building a home server").waitForExistence(timeout: 10))
         row("Building a home server").tap()
         XCTAssert(words("Twelve units").waitForExistence(timeout: 10))
@@ -432,13 +445,14 @@ import XCTest
         shot("07b-selecting")
         app.buttons["Mark as read"].tap()
         XCTAssert(app.staticTexts["Marked 1 item as read."].waitForExistence(timeout: 10))
-        XCTAssertFalse((email.value as? String ?? "").contains("Unread"))
+        // The list is of what is unread, so it goes, and Undo brings it back.
+        XCTAssert(email.waitForNonExistence(timeout: 5))
         app.buttons["Undo"].tap()
         XCTAssert(app.staticTexts["Marked 1 item as read."].waitForNonExistence(timeout: 5))
-        // The whole list at once, which the Unread filter then shows as empty; taken back too.
+        XCTAssert(email.waitForExistence(timeout: 10))
+        // The whole list at once, which leaves nothing unread; without the filter it is there.
         app.buttons["Mark all as read"].tap()
         XCTAssert(app.staticTexts["Marked 1 item as read."].waitForExistence(timeout: 10))
-        app.buttons["Unread"].tap()
         XCTAssert(app.staticTexts["Nothing matches this filter."].waitForExistence(timeout: 5))
         shot("07c-marked")
         app.buttons["Undo"].tap()
@@ -485,6 +499,8 @@ import XCTest
         XCTAssert(follow.waitForExistence(timeout: 10))
         shot("08g2-suggested")
         feed.tap()
+        // It begins with the unread too: all of it is shown, whether that one was read or not.
+        app.buttons["Unread"].firstMatch.tap()
         XCTAssert(row("A year of running").waitForExistence(timeout: 10))
         app.navigationBars.buttons.firstMatch.tap()
         broken.swipeLeft()
@@ -599,11 +615,10 @@ import XCTest
         XCTAssert(streamed.waitForExistence(timeout: 10))
         let told = expectation(for: NSPredicate(format: "value CONTAINS %@", "Unread"), evaluatedWith: streamed)
         wait(for: [told], timeout: 15)
-        // Left as the seed has it, for the parts after this one.
+        // Left as the seed has it, for the parts after this one: read, it leaves the unread.
         streamed.swipeRight()
         app.buttons["Read"].tap()
-        let read = expectation(for: NSPredicate(format: "NOT (value CONTAINS %@)", "Unread"), evaluatedWith: streamed)
-        wait(for: [read], timeout: 10)
+        XCTAssert(streamed.waitForNonExistence(timeout: 10))
     }
 
     /// Ask: conversations, an answer's citations, a follow-up, and a conversation removed.
@@ -611,6 +626,7 @@ import XCTest
         open()
         // A reply is folded first: a citation that points into it must show it all the same.
         app.tabBars.buttons["Stream"].tap()
+        app.buttons["All"].firstMatch.tap()
         XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
         row("What finally got you").tap()
         XCTAssert(words("I moved when the fifth app").waitForExistence(timeout: 10))

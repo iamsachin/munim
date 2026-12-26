@@ -68,7 +68,9 @@ export function Stream() {
   const param = useParams().source?.toUpperCase();
   const source = param !== undefined && isSource(param) ? param : undefined;
   const { theme } = useTheme();
-  const [filter, setFilter] = useState<Filter>('All');
+  // Until one is chosen the list is what is unread (owner's request, 2026-12-26), and a search
+  // looks through everything, read or not.
+  const [picked, setFilter] = useState<Filter>();
   // The list keeps the width its header needs: title, filters and the search field.
   const [pane, paneGrid] = usePane('stream', 440);
   const ai = useAiTools();
@@ -83,6 +85,7 @@ export function Stream() {
     setSeen(sent);
     setQuery(sent);
   }
+  const filter = picked ?? (query.trim() ? 'All' : 'Unread');
   const linked = Number(address.get('item')) || undefined;
   const quote = address.get('quote');
   const reply = address.get('reply');
@@ -98,16 +101,6 @@ export function Stream() {
   // between that and the list is kept in this browser.
   const [view, setView] = useState<View>(storedView);
   const cards = source === 'YT' && view === 'Cards';
-  // An empty list says why: a filter hides everything, or nothing is in.
-  const nothing = query.trim()
-    ? EMPTY.search
-    : filter !== 'All'
-      ? EMPTY.filter
-      : source === 'WEB'
-        ? EMPTY.pages
-        : source === 'NL'
-          ? EMPTY.newsletters
-          : EMPTY.stream;
   // Ages are worked out against one moment, so they do not change while the screen is open.
   const [now] = useState(() => Date.now());
 
@@ -133,6 +126,16 @@ export function Stream() {
   const shown = `${list}|${String(older.limit)}`;
   const [held, setHeld] = useState<{ shown: string; ids: ReadonlySet<number> }>();
   const all = items.data ?? [];
+  // An empty list says why: a filter hides everything, or nothing is in.
+  const nothing = query.trim()
+    ? EMPTY.search
+    : filter === 'Saved' || filter === 'Video' || all.length > 0
+      ? EMPTY.filter
+      : source === 'WEB'
+        ? EMPTY.pages
+        : source === 'NL'
+          ? EMPTY.newsletters
+          : EMPTY.stream;
   // Taken once the list is fresh: arriving at the screen shows the newest there is.
   if (items.isSuccess && !items.isFetching && !items.isPlaceholderData && held?.shown !== shown) {
     setHeld({ shown, ids: new Set(all.map((item) => item.id)) });
