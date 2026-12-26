@@ -235,8 +235,9 @@ The iPhone app on an iPad, and one thing more: the Apple Pencil. Drawn first as 
 - [x] Words can be selected over several paragraphs, for one highlight or one fact check; web, iPad and iPhone
 - [x] What "Is it worth reading?" answered shows as a small picture in the lists (mocked and approved)
 - [x] Today opens on a sitting: a strip pulled to the time the owner has, filled with what fits; web (mocked and approved)
-- [ ] The same on the iPad, and on the iPhone, where the strip runs down (mocked and approved)
+- [x] The same on the iPad, and on the iPhone, where the strip runs down (mocked and approved)
 - [x] What Today can offer gets the preview picture its page publishes
+- [ ] iPad: after typing, the ground of a page stays black where the keyboard was (the `Pad` part of the interface tests fails on it)
 
 ## Later
 

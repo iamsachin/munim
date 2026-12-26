@@ -174,12 +174,6 @@ func readingTotal(_ minutes: [Int]) -> String {
     return "\(minutes.count) \(minutes.count == 1 ? "item" : "items") · " + (all < 60 ? "\(all) min" : "\(all / 60) h \(all % 60) min")
 }
 
-/// What Today shows first of what is new: the most discussed, and where nobody replied, the
-/// newest. Videos are left out: they are shown by their stills. (The web app's rule.)
-func topOf(_ fresh: [Api.ItemOut], _ count: Int = 8) -> [Api.ItemOut] {
-    Array(fresh.filter { $0.media != .video }.sorted { ($0.replies, $0.publishedAt) > ($1.replies, $1.publishedAt) }.prefix(count))
-}
-
 // How far a long item has been read (owner's request, 2026-12-04): the web app's rules
 // (`reader/progress.tsx`), with their cases.
 
