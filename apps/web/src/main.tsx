@@ -13,9 +13,11 @@ import { Queries } from './api/queries';
 import { App } from './App';
 import { ReaderProvider } from './reader/store';
 import { ThemeProvider } from './settings';
+import { watchIcons } from './ui/darkIcons';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('#root is missing from index.html');
+watchIcons();
 
 // Chromium lays a native select out with whichever font it has, and does not correct it when
 // the real one arrives. So the faces are loaded before anything is drawn; they ship with the

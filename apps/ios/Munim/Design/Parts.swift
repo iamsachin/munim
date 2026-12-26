@@ -25,24 +25,23 @@ struct SourceTag: View {
     var icon: String?
     // Large enough to be told apart at a glance (owner's request, 2026-12-06: 18 was too small).
     var size: CGFloat = 22
+    @State private var own: UIImage?
 
     var body: some View {
         Group {
-            if let icon, let server = session.server {
-                AsyncImage(url: URL(string: icon, relativeTo: server)) { phase in
-                    if let image = phase.image {
-                        VStack(alignment: .leading, spacing: 2) {
-                            image.resizable().scaledToFit().frame(width: size, height: size).clipShape(.rect(cornerRadius: 3))
-                            // A feed's own icon does not say it is a feed, so it is labelled.
-                            if source == "RSS" { Text("rss").font(.meta(9)).foregroundStyle(theme.a2) }
-                        }
-                    } else {
-                        mark
-                    }
+            if let own {
+                VStack(alignment: .leading, spacing: 2) {
+                    Image(uiImage: own).resizable().scaledToFit().frame(width: size, height: size).clipShape(.rect(cornerRadius: 3))
+                    // A feed's own icon does not say it is a feed, so it is labelled.
+                    if source == "RSS" { Text("rss").font(.meta(9)).foregroundStyle(theme.a2) }
                 }
             } else {
                 mark
             }
+        }
+        .task(id: [icon ?? "", "\(theme.light)"]) {
+            guard let icon, let url = URL(string: icon, relativeTo: session.server) else { return own = nil }
+            own = await SiteIcons.icon(at: url.absoluteURL, side: size, light: theme.light)
         }
         .accessibilityElement()
         .accessibilityLabel(Self.names[source] ?? source)

@@ -2943,6 +2943,31 @@ test('ai tools: the AI box is hidden until its button is pressed, and the choice
   await expect(page.getByLabel('Ask about this article')).toBeFocused();
 });
 
+for (const [theme, square] of [
+  ['Dark', '1px'],
+  ['Light', '0px'],
+] as const) {
+  test(`icons: one too dark to see has a light square behind it, ${theme}`, async ({ page }) => {
+    await open(page, '/today', theme);
+    await page.route('**/api/feeds/*/icon', (route) =>
+      route.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M5 2h6v12H5z"/></svg>',
+      }),
+    );
+    await page.goto('/stream');
+    await showRead(page);
+    const lost = page.locator('img[data-dark-icon]').first();
+    await expect(lost).toBeVisible();
+    const padding = await lost.evaluate((el) => getComputedStyle(el).padding);
+    expect(padding).toBe(square);
+    // An icon that can be seen is left as it is.
+    await expect(page.locator('img[src="/api/sources/HN/icon"]').first()).not.toHaveAttribute(
+      'data-dark-icon',
+    );
+  });
+}
+
 test('worth reading: nothing is sent until it is asked, and the answer marks the text', async ({
   page,
 }) => {
