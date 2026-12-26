@@ -233,6 +233,27 @@ import UIKit
         #expect(text.map { $0.marked.map(\.range) } == [[17..<30], [], [0..<4], []])
     }
 
+    @MainActor @Test func anIconTooDarkToSeeStandsOnALightSquare() {
+        func icon(_ color: UIColor, of side: CGFloat) -> UIImage {
+            UIGraphicsImageRenderer(size: CGSize(width: 32, height: 32)).image { _ in
+                color.setFill()
+                UIRectFill(CGRect(x: 16 - side / 2, y: 16 - side / 2, width: side, height: side))
+            }
+        }
+        // How opaque it is near its edge, where only the square could be.
+        func edge(_ image: UIImage, light: Bool = false) -> UInt8 {
+            var pixel = [UInt8](repeating: 0, count: 4)
+            let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            let drawn = SiteIcons.drawn(image, side: 20, light: light).cgImage!
+            context.draw(drawn.cropping(to: CGRect(x: drawn.width / 2, y: 2, width: 1, height: 1))!, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            return pixel[3]
+        }
+        #expect(edge(icon(.black, of: 16)) == 255)
+        #expect(edge(icon(.black, of: 16), light: true) == 0)
+        #expect(edge(icon(.white, of: 16)) == 0)
+        #expect(edge(icon(.red, of: 16)) == 0)
+    }
+
     @Test func whatAModelSaidIsMarkedInItsPlaceAndNowhereElse() {
         let marks = marksFor(parts: [article, [.paragraph([span("Agreed.")])]], highlights: [], found: [])
         let said = Api.WorthOut(status: .done, words: 9, tokens: 9, marks: [

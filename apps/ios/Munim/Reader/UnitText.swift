@@ -221,10 +221,10 @@ struct UnitText: View {
         let composed = compose(spans, size: size, theme: theme, quiet: quiet, heading: heading, links: links, icons: icons, marks: marks, look: look)
         Drawn(composed: composed, own: spans.map(\.text).joined() as NSString, marks: marks, place: place, actions: actions)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .task(id: wanted) {
+            .task(id: [wanted.description, "\(theme.light)"]) {
                 for (href, path) in wanted {
                     guard let server = session.server, let url = URL(string: path, relativeTo: server) else { continue }
-                    if let icon = await SiteIcons.icon(at: url.absoluteURL, side: size * 0.8) { icons[href] = icon }
+                    if let icon = await SiteIcons.icon(at: url.absoluteURL, side: size * 0.8, light: theme.light) { icons[href] = icon }
                 }
             }
     }

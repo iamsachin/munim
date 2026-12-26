@@ -106,18 +106,48 @@ func nameOf(_ href: String) -> String {
 @MainActor enum SiteIcons {
     private static var kept: [URL: UIImage?] = [:]
 
-    /// The icon at `url`, drawn `side` points square for a line of text.
-    static func icon(at url: URL, side: CGFloat) async -> UIImage? {
-        if let known = kept[url] { return known }
-        var found: UIImage?
-        if let (data, response) = try? await URLSession.shared.data(from: url),
-           (response as? HTTPURLResponse)?.statusCode == 200, let image = UIImage(data: data)
-        {
-            let size = CGSize(width: side, height: side)
-            found = UIGraphicsImageRenderer(size: size).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+    /// The icon at `url`, drawn `side` points square.
+    static func icon(at url: URL, side: CGFloat, light: Bool) async -> UIImage? {
+        if kept[url] == nil {
+            // Not reached is not the same as having none: it is asked again.
+            guard let (data, response) = try? await URLSession.shared.data(from: url) else { return nil }
+            kept[url] = .some((response as? HTTPURLResponse)?.statusCode == 200 ? UIImage(data: data) : nil)
         }
-        kept[url] = .some(found)
-        return found
+        return (kept[url] ?? nil).map { drawn($0, side: side, light: light) }
+    }
+
+    /// An icon too dark to see on the dark theme stands on a light square (owner's request,
+    /// 2026-12-26).
+    static func drawn(_ image: UIImage, side: CGFloat, light: Bool) -> UIImage {
+        let square = CGRect(x: 0, y: 0, width: side, height: side)
+        let plate = !light && lostInTheDark(image)
+        return UIGraphicsImageRenderer(size: square.size).image { _ in
+            if plate {
+                UIColor(Theme().ink).setFill()
+                UIBezierPath(roundedRect: square, cornerRadius: side / 8).fill()
+            }
+            image.draw(in: plate ? square.insetBy(dx: 1, dy: 1) : square)
+        }
+    }
+
+    /// Whether what is drawn in it is dark and the page shows round it: the web's rule
+    /// (`lostInTheDark` in ui/darkIcons.ts).
+    private static func lostInTheDark(_ image: UIImage) -> Bool {
+        let side = 16
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        guard let context = CGContext(
+            data: &pixels, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ), let picture = image.cgImage else { return false }
+        context.draw(picture, in: CGRect(x: 0, y: 0, width: side, height: side))
+        var (drawn, lit) = (0.0, 0.0)
+        // Each colour is already multiplied by its opacity.
+        for i in stride(from: 0, to: pixels.count, by: 4) {
+            drawn += Double(pixels[i + 3]) / 255
+            // Its strongest colour: a plain red can be seen well enough, though it is not light.
+            lit += Double(max(pixels[i], pixels[i + 1], pixels[i + 2]))
+        }
+        return drawn > 0 && drawn / Double(side * side) < 0.9 && lit / drawn < 90
     }
 }
 

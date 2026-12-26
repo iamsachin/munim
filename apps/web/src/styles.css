@@ -197,3 +197,9 @@
 @utility found-tick {
   top: calc(var(--at, 0) * 100%);
 }
+
+/* A light square behind a site's icon that is too dark to see (`ui/darkIcons.ts`). */
+:root:not([data-theme='light']) img[data-dark-icon] {
+  padding: 1px;
+  background: var(--color-ink);
+}
