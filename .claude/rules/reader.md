@@ -56,7 +56,7 @@ paths:
 ## Today and Digest
 
 - Today asks for nothing beyond what the app already reads and the activity log.
-- It opens on a sitting: the time the owner has, filled with what is begun, then the most discussed, then what is new or queued. Plain sums, never a model. What comes in never changes a sitting already made, and what was opened from it stays in its place, dimmed.
+- It opens on a sitting: the time the owner has, filled with what is begun, then the most discussed, then what is new or queued. Plain sums, never a model. A video counts by its own length, never by its text's, and is left out while it is live or yet to begin. What comes in never changes a sitting already made, and what was opened from it stays in its place, dimmed.
 - The handle stays round while it is held: a squeeze was tried and found ugly.
 
 ## Removing
