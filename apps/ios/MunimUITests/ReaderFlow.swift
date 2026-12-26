@@ -18,8 +18,8 @@ import XCTest
         continueAfterFailure = false
         let server = ProcessInfo.processInfo.environment["MUNIM_SERVER"] ?? "http://localhost:8001"
         // An iPad's part turns the screen, and with nothing allowed to move iOS leaves part of a
-        // turned screen undrawn.
-        app.launchArguments = ["-munim.server", server] + (UIDevice.current.userInterfaceIdiom == .pad ? ["-munim.pencil.finger", "NO"] : ["-munim.still"])
+        // turned screen undrawn. The sitting is made afresh, whatever time the last run was left at.
+        app.launchArguments = ["-munim.server", server, "-munim.sitting", ""] + (UIDevice.current.userInterfaceIdiom == .pad ? ["-munim.pencil.finger", "NO"] : ["-munim.still"])
         app.launch()
     }
 
@@ -98,7 +98,7 @@ import XCTest
         XCTAssert(app.staticTexts["This morning's digest"].waitForExistence(timeout: 10))
         XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Six new items since yesterday")).firstMatch.exists)
         XCTAssert(app.staticTexts["read state"].waitForExistence(timeout: 10))
-        // What is begun and not finished is at the foot of the day.
+        // What is begun and not finished leads the sitting.
         XCTAssert(app.buttons.containing(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "How to do great work", "min left")).firstMatch.exists)
         shot("02b-today")
 
@@ -108,6 +108,47 @@ import XCTest
         app.launch()
         XCTAssert(app.staticTexts["Today"].waitForExistence(timeout: 20), "the sign-in outlives the app")
     }
+
+    /// Today's sitting: pulled longer and shorter, swapped, shuffled, and as it was after reading.
+    func test1Today() {
+        open()
+        let handle = app.descendants(matching: .any)["Minutes you have"].firstMatch
+        XCTAssert(handle.waitForExistence(timeout: 10))
+        XCTAssertEqual(handle.value as? String, "40 minutes")
+        shot("today-01")
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        func pull(_ by: CGFloat) {
+            let at = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            at.press(forDuration: 0.1, thenDragTo: at.withOffset(pad ? CGVector(dx: by, dy: 0) : CGVector(dx: 0, dy: by)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+        // To where not everything there is fits.
+        pull(pad ? -230 : -150)
+        let shorter = minutes(handle)
+        XCTAssertLessThan(shorter, 26)
+        shot("today-02-shorter")
+        let slabs = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Swap: "))
+        let before = slabs.allElementsBoundByIndex.map(\.label)
+        app.buttons["Shuffle"].tap()
+        sleep(1)
+        XCTAssertNotEqual(slabs.allElementsBoundByIndex.map(\.label), before)
+        shot("today-03-shuffled")
+        pull(100)
+        XCTAssertGreaterThan(minutes(handle), shorter)
+        XCTAssertEqual(minutes(handle) % 5, 0)
+
+        // Opened, and come back to: it is where it was, and said to be opened.
+        app.buttons["Start reading"].tap()
+        XCTAssert(app.buttons["Read later"].firstMatch.waitForExistence(timeout: 10) || app.buttons["Back"].exists)
+        (app.buttons["Back"].exists ? app.buttons["Back"] : app.navigationBars.buttons.firstMatch).tap()
+        XCTAssert(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", ", Opened")).firstMatch.waitForExistence(timeout: 10))
+        shot("today-04-opened")
+        app.swipeUp()
+        shot("today-05-under")
+        app.swipeUp()
+        shot("today-06-foot")
+    }
+
+    private func minutes(_ handle: XCUIElement) -> Int { Int((handle.value as? String ?? "").prefix { $0.isNumber }) ?? 0 }
 
     /// The Stream: its filters, a discussion and its folds, saving, and search.
     func test2Stream() {
@@ -1207,7 +1248,15 @@ import XCTest
         XCTAssertFalse(app.keyboards.firstMatch.exists && app.keyboards.firstMatch.isHittable)
 
         // An item opened from a screen that is not a list has the room, and a Back.
-        app.buttons.containing(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "How to do great work", "min left")).firstMatch.tap()
+        // It is too thin in the sitting for its title: the first tap opens it up, the second opens it.
+        let thin = app.buttons.containing(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "How to do great work", "min left")).firstMatch
+        let narrow = thin.frame.width
+        thin.tap()
+        sleep(1)
+        XCTAssertFalse(app.buttons["Back"].exists)
+        XCTAssertGreaterThan(thin.frame.width, narrow * 2)
+        shot("pad-10b-widened")
+        thin.tap()
         XCTAssert(app.buttons["Back"].waitForExistence(timeout: 10))
         shot("pad-11-from-today")
         app.buttons["Back"].tap()

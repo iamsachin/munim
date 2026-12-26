@@ -157,14 +157,15 @@ struct MunimButton: ButtonStyle {
     @Environment(\.theme) private var theme
     @Environment(\.isEnabled) private var enabled
     var quiet = false
+    var corner: CGFloat = 8
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.sans(16, .semibold))
             .frame(maxWidth: .infinity, minHeight: 48)
             .foregroundStyle(quiet ? theme.ink : theme.onAccent)
-            .background(quiet ? .clear : theme.accent, in: .rect(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(quiet ? theme.line : .clear))
+            .background(quiet ? .clear : theme.accent, in: .rect(cornerRadius: corner))
+            .overlay(RoundedRectangle(cornerRadius: corner).strokeBorder(quiet ? theme.line : .clear))
             .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.45)
     }
 }

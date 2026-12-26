@@ -377,6 +377,66 @@ import UIKit
     }
 }
 
+@Suite struct Sittings {
+    // The web app's cases (`reader/sitting.test.ts`).
+    private let begun = [Piece(id: 1, minutes: 14, progress: 0.3), Piece(id: 2, minutes: 11, progress: 0.75)]
+    private let fresh = [
+        Piece(id: 3, minutes: 14, replies: 388),
+        Piece(id: 4, minutes: 3, video: true, sub: "video 12:07", picture: true),
+        Piece(id: 5, minutes: 8, picture: true),
+        Piece(id: 6, minutes: 6),
+    ]
+    private let later = [Piece(id: 7, minutes: 9, later: true)]
+    private var all: [Piece] { Sitting.choices(begun: begun, fresh: fresh, later: later) }
+
+    @Test func anItemTakesItsOwnTime() {
+        #expect(Piece(id: 1, minutes: 3, video: true, sub: "video 18:24").takes == 19)
+        #expect(Piece(id: 1, minutes: 3, video: true, sub: "video 1:02:33").takes == 63)
+        #expect(Piece(id: 1, minutes: 3, video: true, sub: "live now").takes == 3)
+        #expect(Piece(id: 1, minutes: 11, progress: 0.75).takes == 3)
+        #expect(Piece(id: 1, minutes: 0).takes == 1)
+    }
+
+    @Test func whatIsBegunComesFirstThenTheBusiestThenPicturesThenWhatWaits() {
+        #expect(all.map(\.id) == [2, 1, 3, 4, 5, 7, 6])
+        #expect(Sitting.choices(begun: begun, fresh: fresh + begun, later: begun).count == 6)
+    }
+
+    @Test func theTimeIsFilledAndNeverPassed() {
+        #expect(Sitting.fill(all, 40) == [2, 1, 3, 4])
+        #expect(Sitting.fill(all, 25) == [2, 1, 5])
+        #expect(Sitting.fill(all, 5) == [2])
+        #expect(Sitting.fill([Piece(id: 9, minutes: 30)], 10) == [])
+        #expect(Sitting.fill([], 40) == [])
+        #expect(Sitting.fill((0..<9).map { Piece(id: $0, minutes: 1) }, 60).count == 6)
+    }
+
+    @Test func aSwapPutsTheNextThatFitsInTheSamePlace() {
+        let next = Sitting(day: "", minutes: 40, plan: [2, 1, 3, 4]).swapping(3, all)
+        #expect(next?.plan == [2, 1, 5, 4])
+        #expect(next?.passed == [3])
+        #expect(Sitting(day: "", minutes: 5, plan: [2]).swapping(2, all) == nil)
+    }
+
+    @Test func aShuffleBringsOthersAndStartsOver() {
+        let once = Sitting(day: "", minutes: 25, plan: [2, 1, 5]).shuffled(all)
+        #expect(once.plan == [3, 7])
+        let twice = once.shuffled(all)
+        #expect(twice.plan != once.plan)
+        #expect(!twice.plan.isEmpty)
+        #expect(Sitting(day: "", minutes: 25).shuffled([]).plan == [])
+    }
+
+    @Test func thePartsOfTheStripFillItAndNoneIsTooShort() {
+        #expect(lengths([10, 30], in: 400, least: 44) == [100, 300])
+        let drawn = lengths([1, 10, 29], in: 400, least: 44)
+        #expect(drawn[0] == 44)
+        #expect(abs(drawn.reduce(0, +) - 400) < 0.001)
+        #expect(lengths([1, 39], in: 400, least: 44, open: 0, wide: 280) == [280, 120])
+        #expect(lengths([], in: 400, least: 44).isEmpty)
+    }
+}
+
 @Suite struct Following {
     /// The web app's cases (`reader/copy.test.ts`).
     @Test func todaySaysWhenASourceWasLastCheckedAndHowManyLastWentWrong() {
