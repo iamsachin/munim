@@ -237,7 +237,8 @@ The iPhone app on an iPad, and one thing more: the Apple Pencil. Drawn first as 
 - [x] Today opens on a sitting: a strip pulled to the time the owner has, filled with what fits; web (mocked and approved)
 - [x] The same on the iPad, and on the iPhone, where the strip runs down (mocked and approved)
 - [x] What Today can offer gets the preview picture its page publishes
-- [ ] iPad: after typing, the ground of a page stays black where the keyboard was (the `Pad` part of the interface tests fails on it)
+- [x] iPad: a page fills the screen again once a keyboard has gone
+- [x] A video counts by its own length on Read later as on Today, and one that is live or yet to begin gets its length once it has ended
 
 ## Later
 

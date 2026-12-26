@@ -27,6 +27,7 @@ It follows the web app in look, wording and behaviour; where iOS has its own way
 - The same app and the same screens in `PadView`, for an iPad window of regular width; narrower ones and every iPhone have the tabs. `\.pad` in the environment says which: nil means tabs.
 - Its sidebar follows the web's. From a screen of the sidebar, lead to a `Place` with `PlaceLink`, not `NavigationLink`, or a list opens with no room for the item beside it.
 - A new form or page of text ends in `.readable()`.
+- A page in a navigation stack takes `KeyboardRoom`, which `.readerPlaces` gives it: SwiftUI keeps the place of a keyboard that is gone, and what is set around a stack does not reach into it. A simulator shows this only with its on-screen keyboard: `xcrun simctl spawn <iPad> defaults write com.apple.keyboard.preferences AutomaticMinimizationEnabled -bool NO`.
 
 ## Code
 
