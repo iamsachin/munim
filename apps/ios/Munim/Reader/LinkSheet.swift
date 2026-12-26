@@ -183,11 +183,6 @@ struct LinkSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(20)
             }
-            .sheet(isPresented: Binding { why != nil } set: { if !$0 { why = nil } }) {
-                ReasonSheet(marks: reader.worths[.page(url.absoluteString)]?.marks ?? [], chosen: $why, marked: $marked)
-            }
-            .onChange(of: why) { if let why { go(to: why, in: scroll) } }
-            .contentMargins(.bottom, why == nil ? 0 : ReasonSheet.height, for: .scrollContent)
             }
             if let came { StatusLine(text: came.says, bad: came.bad).padding(.horizontal, 20).padding(.bottom, 8) }
             // The bar an open item has, cut to what can be done with a link.
@@ -217,6 +212,10 @@ struct LinkSheet: View {
     private func go(to n: Int, in scroll: ScrollViewProxy) {
         guard let marks = reader.worths[.page(url.absoluteString)]?.marks, marks.indices.contains(n) else { return }
         withAnimation { scroll.scrollTo(UnitPlace(reply: nil, unit: marks[n].unit), anchor: .center) }
+        Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            why = n
+        }
     }
 
     private func tool(_ name: String, _ picture: String, _ pressed: @escaping () -> Void) -> some View {

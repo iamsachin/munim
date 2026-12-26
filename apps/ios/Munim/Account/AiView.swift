@@ -20,7 +20,7 @@ struct AiView: View {
     @State private var removing: Provider?
 
     private static let providers: [(Provider, String)] = [(.openai, "OpenAI"), (.anthropic, "Anthropic")]
-    private static let features = ["ask": "Ask", "digest": "Digest", "watch": "Watch matching", "worth": "Worth reading"]
+    private static let features = ["ask": "Ask", "digest": "Digest", "watch": "Watch matching", "worth": "Worth reading", "fact": "Fact check"]
 
     var body: some View {
         List {
@@ -143,7 +143,7 @@ struct AiView: View {
     /// Which models can be chosen are the ones each provider listed for the owner's key.
     private func models(_ keys: [Api.KeyOut]) -> some View {
         Section {
-            ForEach(["ask", "digest", "watch", "worth"], id: \.self) { feature in
+            ForEach(["ask", "digest", "watch", "worth", "fact"], id: \.self) { feature in
                 let chosen = choices.first { $0.feature.rawValue == feature }
                 let now = chosen.flatMap { choice in choice.provider.flatMap { provider in choice.model.map { "\(provider.rawValue) \($0)" } } } ?? ""
                 Picker(Self.features[feature] ?? feature, selection: Binding { now } set: { picked in
@@ -169,7 +169,7 @@ struct AiView: View {
         } header: {
             SectionLabel("Model for each feature")
         } footer: {
-            Text("A feature without a model is off. Nothing is summarised automatically: Ask runs only when you send a question, and Worth reading only when you press its button.")
+            Text("A feature without a model is off. Nothing is summarised automatically: Ask runs only when you send a question, and Worth reading and Fact check only when you press their buttons.")
         }
         .listRowBackground(theme.panel)
         .listRowSeparatorTint(Theme.rule)
@@ -218,7 +218,7 @@ struct AiView: View {
         } header: {
             SectionLabel("Prices")
         } footer: {
-            Text("Providers do not say what a model costs anywhere Munim can read it. Enter the price of a million tokens for each model in use, from its provider's pricing page. A model without a price still runs, but its cost is not counted and the limit cannot stop it.")
+            Text("Providers do not say what a model costs anywhere Munim can read it. Enter the price of a million tokens for each model in use, from its provider's pricing page. A model without a price still runs, but its cost is not counted and the limit cannot stop it. Your provider also charges for each web search of a Fact check, which Munim does not count.")
         }
         .listRowBackground(theme.panel)
         .listRowSeparatorTint(Theme.rule)

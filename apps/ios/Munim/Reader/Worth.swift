@@ -6,8 +6,7 @@ enum WorthOf: Hashable {
     case page(String)
 }
 
-/// What a model called a passage, and how the text shows it. The web's words and looks
-/// (`reader/Worth.tsx`): by a line or a fill, never by colour alone.
+/// What a model called a passage: the web's words (`reader/Worth.tsx`).
 enum WorthKind: String, CaseIterable {
     case good, fluff, selling, low
 
@@ -35,6 +34,7 @@ struct Judged: Equatable {
     var range: Range<Int>
     var kind: WorthKind
     var n: Int
+    var why = ""
     /// Whether its reason is the one being shown.
     var chosen = false
 }
@@ -48,24 +48,9 @@ extension [[Marks]] {
             let part = mark.reply.map { $0 + 1 } ?? 0
             guard marks.indices.contains(part), marks[part].indices.contains(mark.unit), mark.start < mark.end,
                   let kind = WorthKind(rawValue: mark.kind.rawValue) else { continue }
-            marks[part][mark.unit].judged.append(Judged(range: mark.start..<mark.end, kind: kind, n: n, chosen: n == chosen))
+            marks[part][mark.unit].judged.append(Judged(range: mark.start..<mark.end, kind: kind, n: n, why: mark.why, chosen: n == chosen))
         }
         return marks
-    }
-}
-
-/// A kind's name drawn as the text shows it, for the card's key and the reason's heading.
-private struct KindName: View {
-    @Environment(\.theme) private var theme
-    let kind: WorthKind
-
-    var body: some View {
-        switch kind {
-        case .good: Text(kind.name).underline(color: theme.ok)
-        case .fluff: Text(kind.name).foregroundStyle(theme.mute)
-        case .selling: Text(kind.name).underline(pattern: .dash, color: theme.a4)
-        case .low: Text(kind.name).padding(.horizontal, 4).background(theme.low, in: .rect(cornerRadius: 2))
-        }
     }
 }
 
@@ -161,9 +146,9 @@ struct WorthView: View {
                             ForEach(WorthKind.allCases, id: \.self) { kind in
                                 let many = marks.count { $0.kind.rawValue == kind.rawValue }
                                 if many > 0 {
-                                    HStack(spacing: 5) {
-                                        Text("\(many)")
-                                        KindName(kind: kind)
+                                    HStack(spacing: 7) {
+                                        WorthLine(kind: kind).frame(width: 6, height: 16)
+                                        Text("\(many) \(kind.name)")
                                     }
                                     .accessibilityElement(children: .combine)
                                 }
@@ -199,48 +184,5 @@ struct WorthView: View {
         .frame(height: 12)
         .accessibilityElement()
         .accessibilityLabel("Where each kind is, from the start to the end")
-    }
-}
-
-/// Why a passage was marked: a tap on it opens this, low, with the text still in view above
-/// (owner's request, 2026-12-26: a tap, since holding selects words to highlight).
-struct ReasonSheet: View {
-    @Environment(\.theme) private var theme
-    @Environment(\.dismiss) private var dismiss
-    let marks: [Api.WorthMark]
-    @Binding var chosen: Int?
-    @Binding var marked: Bool
-    /// How much of the screen it covers: the text keeps this much room, so that the last lines
-    /// can still be brought above it.
-    static let height: CGFloat = 230
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if let chosen, marks.indices.contains(chosen), let kind = WorthKind(rawValue: marks[chosen].kind.rawValue) {
-                HStack(spacing: 8) {
-                    AIBadge()
-                    KindName(kind: kind).font(.sans(17, .semibold))
-                }
-                Text(marks[chosen].why).font(.sans(17)).fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 10) {
-                    Button("Hide marks") {
-                        marked = false
-                        dismiss()
-                    }
-                    .buttonStyle(MunimButton(quiet: true))
-                    if marks.count > 1 {
-                        Button("Next mark") { self.chosen = (chosen + 1) % marks.count }
-                            .buttonStyle(MunimButton(quiet: true))
-                    }
-                }
-            }
-        }
-        .padding(20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .foregroundStyle(theme.ink)
-        .presentationDetents([.height(ReasonSheet.height), .medium])
-        .presentationBackgroundInteraction(.enabled)
-        .presentationDragIndicator(.visible)
-        .presentationBackground(theme.panel)
     }
 }

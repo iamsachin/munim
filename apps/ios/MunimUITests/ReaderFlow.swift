@@ -352,27 +352,39 @@ import XCTest
         XCTAssert(app.staticTexts["Read the replies"].waitForExistence(timeout: 10))
         XCTAssert(app.staticTexts["1 of 2 is worth opening"].exists)
         shot("06c-worth")
-        // A tap on a marked passage says why it was marked; the next is one tap on.
-        let claim = words("Postgres has always been slow")
-        if !claim.exists || !claim.isHittable { app.swipeUp() }
-        XCTAssert(claim.waitForExistence(timeout: 5))
-        claim.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.25)).tap()
+        // A tap on a passage's line says why it was marked, under its words.
+        let claim = app.buttons["Low quality: A sweeping claim with no example."]
+        for _ in 0..<3 where !claim.exists || !claim.isHittable { app.swipeUp() }
+        claim.tap()
         XCTAssert(app.staticTexts["A sweeping claim with no example."].waitForExistence(timeout: 5))
         shot("06c-reason")
-        app.buttons["Next mark"].tap()
-        XCTAssert(app.staticTexts["First-hand, and says when the claim stops being true."].waitForExistence(timeout: 5))
-        app.buttons["Hide marks"].tap()
-        XCTAssert(app.buttons["Hide marks"].waitForNonExistence(timeout: 5))
-        // Holding still selects words, to highlight them.
-        app.swipeDown()
-        XCTAssert(app.switches["Marks"].waitForExistence(timeout: 5))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        XCTAssert(app.staticTexts["A sweeping claim with no example."].waitForNonExistence(timeout: 5))
+        // What was checked is kept, and its sign opens it.
+        app.buttons["Fact check: Contradicted"].tap()
+        XCTAssert(app.staticTexts["Measurements by several people show otherwise."].waitForExistence(timeout: 5))
+        XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "A year of benchmarks")).firstMatch.exists)
+        shot("06d-fact")
+        // A page it rests on is asked about, as any link that leaves Munim is.
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "A year of benchmarks")).firstMatch.tap()
+        XCTAssert(app.buttons["Preview"].waitForExistence(timeout: 5))
+        shot("06d-link")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        // Words chosen to be checked, with no model for it: it says so, and nothing is sent.
+        let text = words("Postgres has always been slow")
+        text.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).press(forDuration: 1.2)
+        let check = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Fact check")).firstMatch
+        XCTAssert(check.waitForExistence(timeout: 5))
+        XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Highlight'")).firstMatch.exists)
+        shot("06d-menu")
+        check.tap()
+        XCTAssert(app.staticTexts["No model is chosen for this"].waitForExistence(timeout: 10))
+        shot("06d-no-model")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        // The lines can be put away.
+        for _ in 0..<3 where !app.switches["Marks"].exists || !app.switches["Marks"].isHittable { app.swipeDown() }
         app.switches["Marks"].switches.firstMatch.tap()
-        if !claim.isHittable { app.swipeUp() }
-        claim.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.25)).press(forDuration: 1)
-        let highlight = NSPredicate(format: "label == 'Highlight'")
-        XCTAssert(app.descendants(matching: .any).matching(highlight).firstMatch.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Next mark"].exists)
-        shot("06c-held")
+        XCTAssert(claim.waitForNonExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
     }
 
@@ -1113,14 +1125,18 @@ import XCTest
 
         // A model's reason for a mark, over the text it is about.
         row("Postgres 19").tap()
-        let claim = words("Postgres has always been slow")
+        let claim = app.buttons["Low quality: A sweeping claim with no example."]
         XCTAssert(app.staticTexts["Read the replies"].waitForExistence(timeout: 10))
         if !claim.exists || !claim.isHittable { app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.8)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.4))) }
         XCTAssert(claim.waitForExistence(timeout: 10))
-        claim.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.25)).tap()
+        claim.tap()
         XCTAssert(app.staticTexts["A sweeping claim with no example."].waitForExistence(timeout: 5))
         shot("pad-05b-reason")
-        app.buttons["Hide marks"].tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.12)).tap()
+        app.buttons["Fact check: Contradicted"].tap()
+        XCTAssert(app.staticTexts["Measurements by several people show otherwise."].waitForExistence(timeout: 5))
+        shot("pad-05c-fact")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.12)).tap()
         row("A year of running").tap()
         XCTAssert(words("Twelve months ago").waitForExistence(timeout: 10))
 

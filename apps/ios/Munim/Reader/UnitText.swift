@@ -176,28 +176,19 @@ private let cites = try! NSRegularExpression(pattern: #"\[(\d+)\]"#)
         }
     }
 
-    // What a model said of passages, under whatever else is marked in them. A link keeps its own
-    // look and is still a link.
-    for judged in marks.judged {
-        // Two lines under the same words would read as one: the owner's own is the one drawn.
-        let own = [.good, .selling].contains(judged.kind) && marks.marked.contains { ![.bar, .note].contains($0.kind) && $0.range.overlaps(judged.range) }
-        for range in own ? [] : composed.drawn(of: judged.range) {
-            composed.text.enumerateAttribute(.link, in: range) { link, part, _ in
-                guard link == nil else { return }
-                var look: [NSAttributedString.Key: Any] = [.why: judged.n]
-                switch judged.kind {
-                case .good, .selling:
-                    let line: NSUnderlineStyle = judged.kind == .good ? .thick : [.thick, .patternDash]
-                    look[.underlineStyle] = line.rawValue
-                    look[.underlineColor] = UIColor(judged.kind.tone(theme))
-                case .fluff: look[.foregroundColor] = UIColor(theme.mute)
-                case .low: look[.backgroundColor] = UIColor(theme.low)
-                }
-                // The one whose reason is being shown.
-                if judged.chosen { look[.backgroundColor] = UIColor(judged.kind.tone(theme).opacity(0.35)) }
-                composed.text.addAttributes(look, range: part)
+    // The passage whose reason is shown, and words that were checked: under whatever else is
+    // marked in them. A link keeps its own look.
+    func lay(_ look: [NSAttributedString.Key: Any], on range: Range<Int>) {
+        for drawn in composed.drawn(of: range) {
+            composed.text.enumerateAttribute(.link, in: drawn) { link, part, _ in
+                if link == nil { composed.text.addAttributes(look, range: part) }
             }
         }
+    }
+    for judged in marks.judged where judged.chosen { lay([.backgroundColor: UIColor(judged.kind.tone(theme).opacity(0.2))], on: judged.range) }
+    for checked in marks.checked where checked.fact.status != .failed {
+        lay([.underlineStyle: NSUnderlineStyle([.thick, .patternDot]).rawValue, .underlineColor: UIColor(theme.ai)], on: checked.range)
+        if checked.open { lay([.backgroundColor: UIColor(theme.ai.opacity(0.2))], on: checked.range) }
     }
     for found in marks.found {
         for range in composed.drawn(of: found) {
@@ -258,8 +249,12 @@ struct TextActions {
     /// Nil where nothing can be highlighted: a page that is only previewed.
     var highlight: ((_ reply: Int?, _ unit: Int, _ start: Int, _ end: Int, _ quote: String) -> Void)?
     var open: (_ highlight: Int) -> Void = { _ in }
-    /// A passage a model marked was tapped: which of its marks, to say why.
-    var why: (_ mark: Int) -> Void = { _ in }
+    /// Has the words checked against the web: the same places. Nil where that cannot be.
+    var check: ((_ reply: Int?, _ unit: Int, _ start: Int, _ end: Int, _ quote: String) -> Void)?
+    /// Shows why a passage was marked, by which of the model's marks it is, or puts that away.
+    var why: (_ mark: Int?) -> Void = { _ in }
+    /// Shows what was found about words that were checked, or puts that away.
+    var fact: (_ id: Int?) -> Void = { _ in }
     /// A link to another place in the same text was pressed: the unit it leads to.
     var jump: (_ unit: Int) -> Void = { _ in }
     /// A source's number in an answer was pressed.
@@ -310,14 +305,47 @@ struct UnitText: View {
     @Environment(Look.self) private var chosen
     @Environment(\.paper) private var paper
     @Environment(\.markedOn) private var on
+    /// The lines of text that each passage a model judged is on, then each that was checked.
+    @State private var lines: [[CGRect]] = []
+    /// How far this is set in from the edge of the text.
+    @State private var inset: CGFloat = 0
+    /// Which of the passages in `lines` are too low on the screen for an answer under them.
+    @State private var low: [Bool] = []
 
     var body: some View {
         // Read so that the text is drawn again when the text size set in iOS changes.
         let _ = typeSize
         let composed = compose(spans, size: size, theme: theme, quiet: quiet, heading: heading, links: links, icons: icons, marks: marks, look: look, cited: cited, signs: paper == nil)
         let spot = paper == nil ? nil : on.flatMap { on in place.map { Spot(on: on, reply: $0.reply, unit: $0.unit) } }
-        Drawn(composed: composed, own: spans.map(\.text).joined() as NSString, marks: marks, place: place, actions: actions, accent: UIColor(theme.accent), tidying: paper == nil ? .strong : chosen.pencil.marks, paper: paper, spot: spot)
+        Drawn(composed: composed, own: spans.map(\.text).joined() as NSString, marks: marks, place: place, actions: actions, accent: UIColor(theme.accent), tidying: paper == nil ? .strong : chosen.pencil.marks, paper: paper, spot: spot) { lines = $0 }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .topLeading) {
+                if !marks.judged.isEmpty || !marks.checked.isEmpty {
+                    Gutter(marks: marks, actions: actions, lines: lines, inset: inset, roomy: paper != nil && place?.reply == nil)
+                        .onGeometryChange(for: CGFloat.self) { max(0, $0.frame(in: .named(Blocks.edge)).minX) } action: { inset = $0 }
+                        // Told only when one of them passes the place, not as the text moves.
+                        .onGeometryChange(for: [Bool].self) { [lines, reasons = marks.judged.count] unit in
+                            guard let seen = unit.bounds(of: .scrollView) else { return [] }
+                            return lines.enumerated().map { n, passage in
+                                guard let first = passage.first, let last = passage.last else { return false }
+                                let under = seen.maxY - last.maxY
+                                // A reason is a line or two; an answer has its sources too.
+                                return under < (n < reasons ? 180 : 440) && first.minY - seen.minY > under
+                            }
+                        } action: { low = $0 }
+                }
+            }
+            // Under the words, or above them where there is no room below.
+            .popover(isPresented: shown, attachmentAnchor: .rect(.rect(anchor)), arrowEdge: above ? .bottom : .top) {
+                Group {
+                    if let said = marks.judged.first(where: \.chosen) {
+                        Reason(said: said)
+                    } else if let open = marks.checked.first(where: \.open) {
+                        FactCard(fact: open.fact, actions: actions)
+                    }
+                }
+                .presentationCompactAdaptation(.popover)
+            }
             .onGeometryChange(for: CGRect?.self) { spot == nil ? nil : $0.frame(in: .named(Paper.space)) } action: { frame in
                 if let spot, let frame { paper?.placed(spot, at: frame) }
             }
@@ -329,15 +357,29 @@ struct UnitText: View {
             }
     }
 
+    /// Which of the passages here is open, counted as `lines` are.
+    private var open: Int? {
+        marks.judged.firstIndex(where: \.chosen) ?? marks.checked.firstIndex(where: \.open).map { $0 + marks.judged.count }
+    }
+
+    private var shown: Binding<Bool> {
+        Binding { open.map { lines.indices.contains($0) && !lines[$0].isEmpty } ?? false } set: { up in
+            guard !up else { return }
+            if marks.judged.contains(where: \.chosen) { actions?.why(nil) } else { actions?.fact(nil) }
+        }
+    }
+
+    private var above: Bool { open.map { low.indices.contains($0) && low[$0] } ?? false }
+
+    /// The line of the open passage that its answer is beside: the last, or the first if it is above.
+    private var anchor: CGRect {
+        open.flatMap { lines.indices.contains($0) ? (above ? lines[$0].first : lines[$0].last) : nil } ?? .zero
+    }
+
     /// The links here whose site's icon the server can be asked for: address and where.
     private var wanted: [String: String] {
         Dictionary(spans.compactMap { span in span.href.flatMap { href in links[href].map { (href, $0.icon) } } }, uniquingKeysWith: { first, _ in first })
     }
-}
-
-private extension NSAttributedString.Key {
-    /// Which of a model's marks these characters are in.
-    static let why = NSAttributedString.Key("munim.why")
 }
 
 /// The text view of a unit, which draws the owner's lines round its words as well.
@@ -353,6 +395,10 @@ final class MarkedText: UITextView {
     var chosen: Int? { didSet { if chosen != oldValue, marked.contains(where: { [chosen, oldValue].contains($0.id) }) { setNeedsLayout() } } }
     /// Each mark's lines as they are drawn now.
     private(set) var outlines: [Int: [[CGPoint]]] = [:]
+    /// The passages whose lines of text are told, each time they are laid out anew.
+    var told: [Range<Int>] = [] { didSet { if told != oldValue { setNeedsLayout() } } }
+    var tell: ([[CGRect]]) -> Void = { _ in }
+    private var last: [[CGRect]] = []
     weak var paper: Paper?
     private let thin = CAShapeLayer()
     private let heavy = CAShapeLayer()
@@ -389,6 +435,12 @@ final class MarkedText: UITextView {
     override func layoutSubviews() {
         super.layoutSubviews()
         paper?.settleSoon()
+        let now = told.map { Shapes.lines(boxes(of: $0)) }
+        if now != last {
+            last = now
+            // Not while the text is being laid out.
+            Task { tell(now) }
+        }
         outlines = [:]
         let (light, strong) = (CGMutablePath(), CGMutablePath())
         for mark in marked where [.underline, .circle, .bar].contains(mark.kind) {
@@ -439,6 +491,7 @@ private struct Drawn: UIViewRepresentable {
     let tidying: Tidying
     let paper: Paper?
     let spot: Spot?
+    let tell: ([[CGRect]]) -> Void
 
     func makeUIView(context: Context) -> MarkedText {
         let view = MarkedText()
@@ -452,11 +505,6 @@ private struct Drawn: UIViewRepresentable {
         // Links are coloured and underlined by the text itself, so that a card is not underlined.
         view.linkTextAttributes = [:]
         view.delegate = context.coordinator
-        // A passage a model marked takes a tap of its own. As one of the system's text items it
-        // took a hold as well, and holding is for selecting words to highlight.
-        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped))
-        tap.delegate = context.coordinator
-        view.addGestureRecognizer(tap)
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return view
     }
@@ -469,18 +517,12 @@ private struct Drawn: UIViewRepresentable {
         context.coordinator.parent = self
         (view.composed, view.own, view.accent, view.tidying, view.paper) = (composed, own, accent, tidying, paper)
         view.marked = marks.marked
+        (view.tell, view.told) = (tell, marks.judged.map(\.range) + marks.checked.map(\.range))
         if let spot, let paper {
             paper.placed(spot, view)
             view.chosen = paper.chosen
         }
         if !view.attributedText.isEqual(to: composed.text) { view.attributedText = composed.text }
-        // What a tap does, for whoever cannot see where to tap.
-        view.accessibilityCustomActions = marks.judged.map { judged in
-            UIAccessibilityCustomAction(name: "Why \(judged.kind.name.lowercased())") { [actions] _ in
-                actions?.why(judged.n)
-                return true
-            }
-        }
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: MarkedText, context: Context) -> CGSize? {
@@ -490,43 +532,36 @@ private struct Drawn: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
-    final class Coordinator: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate {
+    final class Coordinator: NSObject, UITextViewDelegate {
         var parent: Drawn
 
         init(_ parent: Drawn) { self.parent = parent }
 
-        /// The mark at a place in the text, unless a highlight there takes the tap.
-        private func mark(at point: CGPoint, in view: UITextView) -> Int? {
-            guard let range = view.characterRange(at: point), view.firstRect(for: range).insetBy(dx: -4, dy: -4).contains(point) else { return nil }
-            let at = view.offset(from: view.beginningOfDocument, to: range.start)
-            guard at >= 0, at < view.textStorage.length, view.textStorage.attribute(.textItemTag, at: at, effectiveRange: nil) == nil else { return nil }
-            return view.textStorage.attribute(.why, at: at, effectiveRange: nil) as? Int
-        }
-
-        @objc func tapped(_ tap: UITapGestureRecognizer) {
-            guard let view = tap.view as? UITextView, view.selectedRange.length == 0, let n = mark(at: tap.location(in: view), in: view) else { return }
-            parent.actions?.why(n)
-        }
-
-        /// The system's own taps and holds go on as they were beside this one.
-        func gestureRecognizer(_: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith _: UIGestureRecognizer) -> Bool { true }
-
-        /// Adds Highlight to what can be done with selected words. Not inside words that are
-        /// already highlighted: that would keep a second, redundant highlight.
+        /// Adds Highlight and Fact check to what can be done with selected words. No Highlight
+        /// inside words that already are: that would keep a second, redundant one.
         func textView(_ view: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
-            guard range.length > 0, let place = parent.place, let keep = parent.actions?.highlight else { return nil }
+            guard range.length > 0, let place = parent.place, let actions = parent.actions else { return nil }
             let chosen = parent.composed.source(of: range)
             guard chosen.upperBound <= parent.own.length else { return nil }
             let selected = parent.own.substring(with: NSRange(location: chosen.lowerBound, length: chosen.count))
             let quote = selected.trimmingCharacters(in: .whitespacesAndNewlines)
             let start = chosen.lowerBound + selected.prefix { $0.isWhitespace }.utf16.count
             let end = start + (quote as NSString).length
-            guard !quote.isEmpty, !parent.marks.marked.contains(where: { $0.kind == .highlight && $0.range.overlaps(start..<end) }) else { return nil }
-            let highlight = UIAction(title: "Highlight", image: UIImage(systemName: "highlighter")) { _ in
-                keep(place.reply, place.unit, start, end, quote)
-                view.selectedRange = NSRange(location: 0, length: 0)
+            guard !quote.isEmpty else { return nil }
+            func action(_ title: String, _ picture: String, _ act: ((Int?, Int, Int, Int, String) -> Void)?) -> UIAction? {
+                act.map { act in
+                    UIAction(title: title, image: UIImage(systemName: picture)) { _ in
+                        act(place.reply, place.unit, start, end, quote)
+                        view.selectedRange = NSRange(location: 0, length: 0)
+                    }
+                }
             }
-            return UIMenu(children: [highlight] + suggestedActions)
+            let highlighted = parent.marks.marked.contains { $0.kind == .highlight && $0.range.overlaps(start..<end) }
+            let own = [
+                action("Highlight", "highlighter", highlighted ? nil : actions.highlight),
+                action("Fact check", "checkmark.seal", actions.check),
+            ]
+            return UIMenu(children: own.compactMap(\.self) + suggestedActions)
         }
 
         /// A tap on a highlight opens it, for its note or to remove it. Anything else is as it was.

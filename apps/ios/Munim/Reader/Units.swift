@@ -23,6 +23,8 @@ struct Marks: Equatable {
     var found: [Range<Int>] = []
     /// What a model said of passages in it, when the owner asked if it is worth reading.
     var judged: [Judged] = []
+    /// What was checked against the web in it.
+    var checked: [Checked] = []
 }
 
 /// The units of some blocks, in reading order: each paragraph, heading, paragraph of a quotation
@@ -46,30 +48,35 @@ func unitsOf(_ blocks: [Block]) -> [[Api.Span]] {
 /// has changed since, it is found again by its words, wherever they now are. What a search
 /// matched is marked in every part, the replies too. Words the item was opened at (`cited`) are
 /// marked as a match is.
-func marksFor(parts: [[Block]], highlights: [Api.HighlightPlace], found: [[String]], cited: (reply: Int?, quote: String)? = nil) -> [[Marks]] {
+func marksFor(parts: [[Block]], highlights: [Api.HighlightPlace], found: [[String]], cited: (reply: Int?, quote: String)? = nil, facts: [Api.FactOut] = [], open: Int? = nil) -> [[Marks]] {
     let texts = parts.map { unitsOf($0).map { $0.map(\.text).joined() as NSString } }
     var marks = texts.map { $0.map { _ in Marks() } }
 
-    // A drawing on a picture is on no words.
-    for highlight in highlights where highlight.mark != .picture {
-        let part = highlight.reply.map { $0 + 1 } ?? 0
-        let (start, end) = (highlight.start, highlight.end)
-        if texts.indices.contains(part), texts[part].indices.contains(highlight.unit), start >= 0, start < end,
-           end <= texts[part][highlight.unit].length,
-           texts[part][highlight.unit].substring(with: NSRange(location: start, length: end - start)) == highlight.quote
+    /// The part and unit some words are in now, and where in it.
+    func locate(_ reply: Int?, _ unit: Int, _ start: Int, _ end: Int, _ quote: String) -> (Int, Int, Range<Int>)? {
+        let part = reply.map { $0 + 1 } ?? 0
+        if texts.indices.contains(part), texts[part].indices.contains(unit), start >= 0, start < end, end <= texts[part][unit].length,
+           texts[part][unit].substring(with: NSRange(location: start, length: end - start)) == quote
         {
-            marks[part][highlight.unit].marked.append(Marked(highlight, at: start..<end))
-            continue
+            return (part, unit, start..<end)
         }
-        let words = highlight.quote.lowercased()
-        search: for (p, units) in texts.enumerated() {
+        let words = quote.lowercased()
+        for (p, units) in texts.enumerated() {
             for (u, text) in units.enumerated() {
                 let at = (text.lowercased as NSString).range(of: words)
-                if at.location == NSNotFound { continue }
-                marks[p][u].marked.append(Marked(highlight, at: at.location..<(at.location + (highlight.quote as NSString).length)))
-                break search
+                if at.location != NSNotFound { return (p, u, at.location..<(at.location + (quote as NSString).length)) }
             }
         }
+        return nil
+    }
+    // A drawing on a picture is on no words.
+    for highlight in highlights where highlight.mark != .picture {
+        guard let (p, u, range) = locate(highlight.reply, highlight.unit, highlight.start, highlight.end, highlight.quote) else { continue }
+        marks[p][u].marked.append(Marked(highlight, at: range))
+    }
+    for fact in facts {
+        guard let (p, u, range) = locate(fact.reply, fact.unit, fact.start, fact.end, fact.quote) else { continue }
+        marks[p][u].checked.append(Checked(range: range, fact: fact, open: fact.id == open))
     }
 
     // The search looks in the replies as well as the item's own text: all the units as one

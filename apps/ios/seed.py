@@ -18,7 +18,7 @@ from account.auth import OWNER
 from account.models import Device
 from reader import ask, blocks, links
 from ai.models import Usage
-from reader.models import Activity, Ask, Digest, Feed, Highlight, Item, Link, Match, Mute, NotifyRule, Source, Tag, Watch, Worth
+from reader.models import Activity, Ask, Digest, FactCheck, Feed, Highlight, Item, Link, Match, Mute, NotifyRule, Source, Tag, Watch, Worth
 
 PASSPHRASE = "four unrelated words"
 
@@ -275,6 +275,20 @@ Worth.objects.create(
         )
         for words in [judged[n]["blocks"][0]["spans"][0]["text"]]
     ],
+)
+
+said = judged[1]["blocks"][0]["spans"][0]["text"]
+FactCheck.objects.create(
+    item=Item.objects.get(guid="hn-judged"),
+    reply=1,
+    unit=0,
+    start=0,
+    end=len(said),
+    quote=said,
+    verdict="contradicted",
+    why="Measurements by several people show otherwise.",
+    sources=[{"url": "https://bench.example/", "title": "A year of benchmarks", "says": "Times both over the same data."}],
+    done_at=timezone.now(),
 )
 
 # The page the first post links to, as the worker would have kept it once the post was opened

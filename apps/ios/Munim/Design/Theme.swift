@@ -92,8 +92,6 @@ struct Theme {
     let ai, aiFill, aiChip, aiLine: Color
     /// A highlight, and a word a search found.
     let mark, found: Color
-    /// A passage a model called poor: the web's light red.
-    let low: Color
     let rowPadding: CGFloat
 
     /// The line between a list's rows. iOS keeps a separator's colour when the theme is changed
@@ -130,7 +128,6 @@ struct Theme {
         aiLine = model.color.opacity(0.45)
         mark = chosen.color.opacity(0.22)
         found = tone(0.78, 0.09, 240).color.opacity(0.28)
-        low = (light ? Oklch(0.7, 0.16, 20).color.opacity(0.28) : Oklch(0.72, 0.15, 20).color.opacity(0.45))
         rowPadding = density.rowPadding
     }
 }

@@ -246,6 +246,9 @@ struct ItemView: View {
     /// is being shown.
     @State private var marked = true
     @State private var why: Int?
+    /// The fact check whose answer is open under its words.
+    @State private var fact: Int?
+    @State private var refused: String?
     /// What the Pencil draws on, on an iPad.
     @State private var paper = Paper()
 
@@ -277,11 +280,8 @@ struct ItemView: View {
             }
         }
         .sheet(item: $editing) { NoteSheet(id: $0.id) }
-        .sheet(isPresented: Binding { why != nil } set: { if !$0 { why = nil } }) {
-            ReasonSheet(marks: reader.worths[.item(id)]?.marks ?? [], chosen: $why, marked: $marked)
-        }
-        // The passage is brought to where it can be read above its reason.
-        .onChange(of: why) { if let why { goToMark(why) } }
+        .task(id: id) { await reader.loadFacts(id) }
+        .alert("Nothing was checked", isPresented: Binding { refused != nil } set: { if !$0 { refused = nil } }) {} message: { Text(refused ?? "") }
         // Low, and the item behind it still moves: each choice is seen at once in the text above.
         .sheet(isPresented: sheet($setting)) {
             TextSettings()
@@ -404,10 +404,24 @@ struct ItemView: View {
         }
     }
 
-    /// Brings one of a model's marks on screen.
+    /// Brings one of a model's marks on screen, then says why it was marked.
     private func goToMark(_ n: Int) {
         guard let marks = reader.worths[.item(id)]?.marks, marks.indices.contains(n) else { return }
         jumper.to?(UnitPlace(reply: marks[n].reply, unit: marks[n].unit))
+        Task {
+            try? await Task.sleep(for: .milliseconds(700))
+            why = n
+        }
+    }
+
+    /// Has some words checked, because the owner asked, and shows the answer under them.
+    private func check(_ reply: Int?, _ unit: Int, _ start: Int, _ end: Int, _ quote: String) {
+        Task {
+            do {
+                fact = try await reader.checkFact(in: id, .init(reply: reply, unit: unit, start: start, end: end, quote: quote))
+                await reader.loadFacts(id, whileAsked: true)
+            } catch { refused = reason(error) }
+        }
     }
 
     private func load() async {
@@ -446,15 +460,19 @@ struct ItemView: View {
         // What to mark in the item's own text, then in each reply.
         // On an iPad they are the page's own, which has those not yet sent as well.
         let places = pad == nil ? item.highlights : paper.drawn.map(\.place)
-        let marks = marksFor(parts: [item.blocks.map(\.block)] + item.comments.map { $0.blocks.map(\.block) }, highlights: places, found: item.found, cited: opened.quote.isEmpty ? nil : (opened.reply, opened.quote))
+        let marks = marksFor(parts: [item.blocks.map(\.block)] + item.comments.map { $0.blocks.map(\.block) }, highlights: places, found: item.found, cited: opened.quote.isEmpty ? nil : (opened.reply, opened.quote), facts: reader.facts[id] ?? [], open: fact)
             .with(marked ? reader.worths[.item(id)] : nil, chosen: why)
+        // X's posts are not sent to be checked (CLAUDE.md, X).
+        let checking: ((Int?, Int, Int, Int, String) -> Void)? = item.source == .x ? nil : { check($0, $1, $2, $3, $4) }
         let actions = TextActions(
             highlight: { [pad, paper] reply, unit, start, end, quote in
                 if pad != nil { return _ = paper.add(.highlight, on: Spot(on: .item(id), reply: reply, unit: unit), range: start..<end, quote: quote) }
                 Task { await reader.highlight(item: id, reply: reply, unit: unit, start: start, end: end, quote: quote) }
             },
             open: { [pad, paper] in if pad == nil { editing = Editing(id: $0) } else { paper.open($0) } },
+            check: checking,
             why: { why = $0 },
+            fact: { fact = $0 },
             jump: { [jumper] unit in jumper.to?(UnitPlace(reply: nil, unit: unit)) },
             heading: { [jumper] unit, top in jumper.headings[unit] = top }
         )
@@ -556,7 +574,6 @@ struct ItemView: View {
             .pencilTools(pad == nil ? nil : paper, column: look.text.width.column)
             .onChange(of: item.highlights, initial: true) { paper.take(item.highlights, on: .item(id)) }
             .scrollPosition($position)
-            .contentMargins(.bottom, why == nil ? 0 : ReasonSheet.height, for: .scrollContent)
             .onScrollGeometryChange(for: [CGFloat].self) { scrolled in
                 // How far down it is, in four hundredths of the way, and how far down it can
                 // go: said only when one of them changes, not for every point scrolled.
