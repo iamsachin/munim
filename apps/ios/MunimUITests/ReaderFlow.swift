@@ -514,7 +514,8 @@ import XCTest
         shot("08d-at-highlight")
         // A note made on an iPad has a sign after its words here, which opens it.
         let circled = words("Two feeds changed their address")
-        XCTAssertEqual(app.textViews.containing(NSPredicate(format: "value CONTAINS %@", "Two feeds changed")).count, 1, "it is read out once")
+        let said = app.textViews.containing(NSPredicate(format: "value CONTAINS %@", "Two feeds changed")).allElementsBoundByIndex.map(\.frame)
+        XCTAssertEqual(said.count, 1, "it is read out once: \(said)")
         XCTAssert(circled.waitForExistence(timeout: 5))
         shot("08d-circled")
 

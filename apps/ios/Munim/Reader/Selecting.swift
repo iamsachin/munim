@@ -117,14 +117,20 @@ final class ChoosingView: UIView, @preconcurrency UITextInput {
         self.chosen = chosen
         super.init(frame: .zero)
         backgroundColor = .clear
-        // The units are read out: this would say every word of them a second time.
-        (isAccessibilityElement, accessibilityElementsHidden) = (false, true)
         let choosing = UITextInteraction(for: .nonEditable)
         choosing.textInput = self
         addInteraction(choosing)
     }
 
     required init?(coder _: NSCoder) { nil }
+
+    // The units are read out: this would say every word of them a second time. UIKit answers these
+    // anew for whatever takes text, so that setting them is not enough.
+    override var isAccessibilityElement: Bool { get { false } set {} }
+    override var accessibilityElementsHidden: Bool { get { true } set {} }
+    override var accessibilityValue: String? { get { nil } set {} }
+    override var accessibilityElements: [Any]? { get { [] } set {} }
+    override var automationElements: [Any]? { get { [] } set {} }
 
     override var canBecomeFirstResponder: Bool { true }
     /// Nothing is typed here: no keyboard comes, nor the bar an iPad has for one.
