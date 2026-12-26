@@ -5,6 +5,9 @@ struct Checked: Equatable {
     var range: Range<Int>
     var fact: Api.FactOut
     var open = false
+    /// Whether this is the first unit its words are in, and the last.
+    var first = true
+    var last = true
 }
 
 /// The line beside a passage a model judged (the web's `LINE` in `reader/Worth.tsx`).
@@ -63,8 +66,8 @@ struct Gutter: View {
     let lines: [[CGRect]]
     /// How far the unit is set in from the edge of the text.
     let inset: CGFloat
-    /// An iPad has room for the signs beside the lines.
-    let roomy: Bool
+    /// How large a sign is: beside a list an iPad has no more room than an iPhone.
+    private let side: CGFloat = 16
 
     var body: some View {
         let judged = Array(marks.judged.enumerated())
@@ -93,23 +96,21 @@ struct Gutter: View {
                     }
                     .accessibilityLabel("Fact check: \(one.fact.says?.isEmpty == false ? one.fact.says ?? "" : "searching")")
                     // Upwards alone, so that a line beside the same words can still be pressed.
-                    .offset(x: (roomy ? -42 : -23) - inset, y: top + side - 44)
+                    .offset(x: -23 - inset, y: top + side - 44)
                 }
             }
         }
         .buttonStyle(.plain)
     }
 
-    private var side: CGFloat { roomy ? 20 : 16 }
-
     /// Where each sign is: those on one line of text stand under each other.
     private var signs: [CGFloat?] {
         var used: [CGFloat] = []
         return marks.checked.indices.map { n in
             let at = marks.judged.count + n
-            guard lines.indices.contains(at), let line = lines[at].first, marks.checked[n].fact.status != .failed else { return nil }
-            // In little room it stands above a line that begins with it, or it would lie over it.
-            let over = !roomy && lines.prefix(marks.judged.count).contains { $0.first.map { abs($0.minY - line.minY) < 4 } ?? false }
+            guard lines.indices.contains(at), let line = lines[at].first, marks.checked[n].first, marks.checked[n].fact.status != .failed else { return nil }
+            // It stands above a line that begins with it, or it would lie over it.
+            let over = lines.prefix(marks.judged.count).contains { $0.first.map { abs($0.minY - line.minY) < 4 } ?? false }
             var top = over ? line.minY - side + 2 : line.midY - side / 2
             while used.contains(where: { abs($0 - top) < side + 2 }) { top += side + 3 }
             used.append(top)
@@ -191,7 +192,7 @@ struct FactCard: View {
             Text(fact.needs == .model ? "No model is chosen for this" : fact.needs == .limit ? "AI is paused" : "Nothing was checked").font(.sans(17, .semibold)).accessibilityAddTraits(.isHeader)
             Text(fact.problem ?? "").foregroundStyle(theme.mute).fixedSize(horizontal: false, vertical: true)
             if fact.needs != .model, fact.needs != .limit {
-                Button("Try again") { actions?.check?(fact.reply, fact.unit, fact.start, fact.end, fact.quote) }.buttonStyle(MunimButton(quiet: true))
+                Button("Try again") { actions?.check?(Passage(reply: fact.reply, unit: fact.unit, start: fact.start, end: fact.end, endUnit: fact.endUnit, quote: fact.quote)) }.buttonStyle(MunimButton(quiet: true))
             }
         case .done:
             HStack(spacing: 8) {

@@ -244,13 +244,11 @@ final class InLine: NSTextAttachment {
 
 /// What a reader can do in a piece of text: keep a selection as a highlight, and open one.
 struct TextActions {
-    /// The part of the item (nil for its own text, or a reply's number), the unit, the
-    /// characters within it, and their words.
     /// Nil where nothing can be highlighted: a page that is only previewed.
-    var highlight: ((_ reply: Int?, _ unit: Int, _ start: Int, _ end: Int, _ quote: String) -> Void)?
+    var highlight: ((Passage) -> Void)?
     var open: (_ highlight: Int) -> Void = { _ in }
-    /// Has the words checked against the web: the same places. Nil where that cannot be.
-    var check: ((_ reply: Int?, _ unit: Int, _ start: Int, _ end: Int, _ quote: String) -> Void)?
+    /// Has the words checked against the web. Nil where that cannot be.
+    var check: ((Passage) -> Void)?
     /// Shows why a passage was marked, by which of the model's marks it is, or puts that away.
     var why: (_ mark: Int?) -> Void = { _ in }
     /// Shows what was found about words that were checked, or puts that away.
@@ -305,6 +303,7 @@ struct UnitText: View {
     @Environment(Look.self) private var chosen
     @Environment(\.paper) private var paper
     @Environment(\.markedOn) private var on
+    @Environment(\.chosen) private var among
     /// The lines of text that each passage a model judged is on, then each that was checked.
     @State private var lines: [[CGRect]] = []
     /// How far this is set in from the edge of the text.
@@ -317,11 +316,11 @@ struct UnitText: View {
         let _ = typeSize
         let composed = compose(spans, size: size, theme: theme, quiet: quiet, heading: heading, links: links, icons: icons, marks: marks, look: look, cited: cited, signs: paper == nil)
         let spot = paper == nil ? nil : on.flatMap { on in place.map { Spot(on: on, reply: $0.reply, unit: $0.unit) } }
-        Drawn(composed: composed, own: spans.map(\.text).joined() as NSString, marks: marks, place: place, actions: actions, accent: UIColor(theme.accent), tidying: paper == nil ? .strong : chosen.pencil.marks, paper: paper, spot: spot) { lines = $0 }
+        Drawn(composed: composed, own: spans.map(\.text).joined() as NSString, marks: marks, place: place, actions: actions, accent: UIColor(theme.accent), tidying: paper == nil ? .strong : chosen.pencil.marks, paper: paper, spot: spot, among: among) { lines = $0 }
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .topLeading) {
                 if !marks.judged.isEmpty || !marks.checked.isEmpty {
-                    Gutter(marks: marks, actions: actions, lines: lines, inset: inset, roomy: paper != nil && place?.reply == nil)
+                    Gutter(marks: marks, actions: actions, lines: lines, inset: inset)
                         .onGeometryChange(for: CGFloat.self) { max(0, $0.frame(in: .named(Blocks.edge)).minX) } action: { inset = $0 }
                         // Told only when one of them passes the place, not as the text moves.
                         .onGeometryChange(for: [Bool].self) { [lines, reasons = marks.judged.count] unit in
@@ -340,7 +339,7 @@ struct UnitText: View {
                 Group {
                     if let said = marks.judged.first(where: \.chosen) {
                         Reason(said: said)
-                    } else if let open = marks.checked.first(where: \.open) {
+                    } else if let open = marks.checked.first(where: { $0.open && $0.last }) {
                         FactCard(fact: open.fact, actions: actions)
                     }
                 }
@@ -359,7 +358,7 @@ struct UnitText: View {
 
     /// Which of the passages here is open, counted as `lines` are.
     private var open: Int? {
-        marks.judged.firstIndex(where: \.chosen) ?? marks.checked.firstIndex(where: \.open).map { $0 + marks.judged.count }
+        marks.judged.firstIndex(where: \.chosen) ?? marks.checked.firstIndex { $0.open && $0.last }.map { $0 + marks.judged.count }
     }
 
     private var shown: Binding<Bool> {
@@ -399,6 +398,8 @@ final class MarkedText: UITextView {
     var told: [Range<Int>] = [] { didSet { if told != oldValue { setNeedsLayout() } } }
     var tell: ([[CGRect]]) -> Void = { _ in }
     private var last: [[CGRect]] = []
+    /// Whether words are chosen in the whole text this is one unit of, not in this alone.
+    var isAmong = false
     weak var paper: Paper?
     private let thin = CAShapeLayer()
     private let heavy = CAShapeLayer()
@@ -430,6 +431,15 @@ final class MarkedText: UITextView {
             at = max(end + 1, at + 1)
         }
         return words
+    }
+
+    /// Only a link or a mark is touched here then: the rest is for the choosing of words.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        guard super.point(inside: point, with: event), isAmong else { return isAmong ? false : super.point(inside: point, with: event) }
+        guard let range = characterRange(at: point), firstRect(for: range).insetBy(dx: -4, dy: -4).contains(point) else { return false }
+        let at = offset(from: beginningOfDocument, to: range.start)
+        guard at >= 0, at < textStorage.length else { return false }
+        return [.link, .textItemTag].contains { textStorage.attribute($0, at: at, effectiveRange: nil) != nil }
     }
 
     override func layoutSubviews() {
@@ -491,6 +501,8 @@ private struct Drawn: UIViewRepresentable {
     let tidying: Tidying
     let paper: Paper?
     let spot: Spot?
+    /// The text it is one unit of, where words are chosen over several.
+    let among: Chosen?
     let tell: ([[CGRect]]) -> Void
 
     func makeUIView(context: Context) -> MarkedText {
@@ -510,6 +522,7 @@ private struct Drawn: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ view: MarkedText, coordinator: Coordinator) {
+        if let unit = coordinator.parent.place?.unit { coordinator.parent.among?.gone(unit, view) }
         if let spot = coordinator.parent.spot { coordinator.parent.paper?.gone(spot, view) }
     }
 
@@ -517,6 +530,8 @@ private struct Drawn: UIViewRepresentable {
         context.coordinator.parent = self
         (view.composed, view.own, view.accent, view.tidying, view.paper) = (composed, own, accent, tidying, paper)
         view.marked = marks.marked
+        view.isAmong = among != nil && place != nil
+        if let unit = place?.unit { among?.placed(unit, view) }
         (view.tell, view.told) = (tell, marks.judged.map(\.range) + marks.checked.map(\.range))
         if let spot, let paper {
             paper.placed(spot, view)
@@ -543,25 +558,10 @@ private struct Drawn: UIViewRepresentable {
             guard range.length > 0, let place = parent.place, let actions = parent.actions else { return nil }
             let chosen = parent.composed.source(of: range)
             guard chosen.upperBound <= parent.own.length else { return nil }
-            let selected = parent.own.substring(with: NSRange(location: chosen.lowerBound, length: chosen.count))
-            let quote = selected.trimmingCharacters(in: .whitespacesAndNewlines)
-            let start = chosen.lowerBound + selected.prefix { $0.isWhitespace }.utf16.count
-            let end = start + (quote as NSString).length
-            guard !quote.isEmpty else { return nil }
-            func action(_ title: String, _ picture: String, _ act: ((Int?, Int, Int, Int, String) -> Void)?) -> UIAction? {
-                act.map { act in
-                    UIAction(title: title, image: UIImage(systemName: picture)) { _ in
-                        act(place.reply, place.unit, start, end, quote)
-                        view.selectedRange = NSRange(location: 0, length: 0)
-                    }
-                }
-            }
-            let highlighted = parent.marks.marked.contains { $0.kind == .highlight && $0.range.overlaps(start..<end) }
-            let own = [
-                action("Highlight", "highlighter", highlighted ? nil : actions.highlight),
-                action("Fact check", "checkmark.seal", actions.check),
-            ]
-            return UIMenu(children: own.compactMap(\.self) + suggestedActions)
+            let words = parent.own.substring(with: NSRange(location: chosen.lowerBound, length: chosen.count))
+            guard let passage = Passage(reply: place.reply, [(place.unit, chosen.lowerBound, words)]) else { return nil }
+            let marked = parent.marks.marked.contains { $0.kind == .highlight && $0.range.overlaps(passage.start..<passage.end) }
+            return choices(passage, actions, marked: marked, then: suggestedActions) { view.selectedRange = NSRange(location: 0, length: 0) }
         }
 
         /// A tap on a highlight opens it, for its note or to remove it. Anything else is as it was.

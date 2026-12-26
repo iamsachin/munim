@@ -393,10 +393,9 @@ import UIKit
     }
 
     /// Keeps some words of an item as a highlight: where they are, and the words themselves.
-    func highlight(item id: Int, reply: Int?, unit: Int, start: Int, end: Int, quote: String) async {
+    func highlight(item id: Int, _ passage: Passage) async {
         await call { api in
-            let place = Api.HighlightIn(reply: reply, unit: unit, start: start, end: end, quote: quote)
-            let made = try await api.readerApiAddHighlight(path: .init(itemId: id), body: .json(place)).created.body.json
+            let made = try await api.readerApiAddHighlight(path: .init(itemId: id), body: .json(.init(passage))).created.body.json
             self.took(made)
         }
         await loadCounts()

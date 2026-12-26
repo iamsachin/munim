@@ -194,6 +194,7 @@ struct Blocks: View {
             }
         }
         .coordinateSpace(.named(Blocks.edge))
+        .choosing(reply: reply, actions)
         .tint(theme.accent)
         .fullScreenCover(item: $zoomed) { PictureView(url: $0.url) }
     }

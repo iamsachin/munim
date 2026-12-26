@@ -415,10 +415,10 @@ struct ItemView: View {
     }
 
     /// Has some words checked, because the owner asked, and shows the answer under them.
-    private func check(_ reply: Int?, _ unit: Int, _ start: Int, _ end: Int, _ quote: String) {
+    private func check(_ passage: Passage) {
         Task {
             do {
-                fact = try await reader.checkFact(in: id, .init(reply: reply, unit: unit, start: start, end: end, quote: quote))
+                fact = try await reader.checkFact(in: id, .init(reply: passage.reply, unit: passage.unit, start: passage.start, end: passage.end, endUnit: passage.endUnit, quote: passage.quote))
                 await reader.loadFacts(id, whileAsked: true)
             } catch { refused = reason(error) }
         }
@@ -463,11 +463,11 @@ struct ItemView: View {
         let marks = marksFor(parts: [item.blocks.map(\.block)] + item.comments.map { $0.blocks.map(\.block) }, highlights: places, found: item.found, cited: opened.quote.isEmpty ? nil : (opened.reply, opened.quote), facts: reader.facts[id] ?? [], open: fact)
             .with(marked ? reader.worths[.item(id)] : nil, chosen: why)
         // X's posts are not sent to be checked (CLAUDE.md, X).
-        let checking: ((Int?, Int, Int, Int, String) -> Void)? = item.source == .x ? nil : { check($0, $1, $2, $3, $4) }
+        let checking: ((Passage) -> Void)? = item.source == .x ? nil : { check($0) }
         let actions = TextActions(
-            highlight: { [pad, paper] reply, unit, start, end, quote in
-                if pad != nil { return _ = paper.add(.highlight, on: Spot(on: .item(id), reply: reply, unit: unit), range: start..<end, quote: quote) }
-                Task { await reader.highlight(item: id, reply: reply, unit: unit, start: start, end: end, quote: quote) }
+            highlight: { [pad, paper] passage in
+                if pad != nil { return _ = paper.add(.highlight, on: .item(id), passage) }
+                Task { await reader.highlight(item: id, passage) }
             },
             open: { [pad, paper] in if pad == nil { editing = Editing(id: $0) } else { paper.open($0) } },
             check: checking,
