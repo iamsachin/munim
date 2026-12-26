@@ -1,11 +1,11 @@
 ---
 paths:
   - 'apps/server/ai/**'
-  - 'apps/server/reader/{ask,digest,watches,worth,x,previews,tasks}.py'
+  - 'apps/server/reader/{ask,digest,facts,watches,worth,x,previews,tasks}.py'
   - 'apps/web/src/account/{ai,AiSettings}*'
-  - 'apps/web/src/reader/{Ask,AskCard,Cited,DigestScreen,Watches,WatchScreen,Worth}.tsx'
+  - 'apps/web/src/reader/{Ask,AskCard,Cited,DigestScreen,Facts,Gutter,Watches,WatchScreen,Worth}.tsx'
   - 'apps/ios/Munim/Account/AiView.swift'
-  - 'apps/ios/Munim/Reader/{Ask,Asking,Worth,Digest,Watch}*.swift'
+  - 'apps/ios/Munim/Reader/{Ask,Asking,Gutter,Worth,Digest,Watch}*.swift'
 ---
 
 # AI features
@@ -22,7 +22,7 @@ The AI badge marks a model's words or a match it judged, never a feature, a scre
 
 ## X
 
-- `KEPT_FROM_AI` keeps X's posts out of Digest, topic watches, Worth reading and Ask across many items. The one exception is the owner asking about one post. Never make it automatic or wider: their account is at risk.
+- `KEPT_FROM_AI` keeps X's posts out of Digest, topic watches, Worth reading, Fact check and Ask across many items. The one exception is the owner asking about one post. Never make it automatic or wider: their account is at risk.
 
 ## Ask
 
@@ -43,4 +43,10 @@ The AI badge marks a model's words or a match it judged, never a feature, a scre
 
 - **Only by the owner's press**: never for a list, on opening, or ahead of time. The answer is kept and never asked for twice. Not for X, nor under `FEWEST_WORDS`.
 - The model names numbered sentences, so a mark is always on real words, and the server does the counting. The card always says it is a model's opinion and that facts are not checked.
-- Kinds differ in shape as well as colour, and only low quality is filled. On the web the reason and kind are drawn by CSS, never put into the text, so units keep their places. On the iPhone a tap opens the reason, not a hold, which selects words; so a mark is not a `textItemTag`.
+- The text is not marked: each passage has a line in the left gutter, its shape differing as well as its colour. Pointing at or pressing the line tints the words and opens the reason under them. On the web it is drawn beside the units, never in them, so units keep their places; on the iPhone a hold on the text still selects words.
+
+## Fact check
+
+- **Only by the owner's press**, on words they selected in an item: never ahead of time. The words and the item's title are sent, nothing else. The answer is kept and never paid for twice.
+- The provider searches the web, not Munim. A page is named only if that search returned it, and a verdict on the facts with no such page becomes "No good source found".
+- Not for X. Providers charge for each search beside the tokens, which Munim does not count: the AI screen says so.

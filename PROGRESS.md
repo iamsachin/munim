@@ -228,6 +228,11 @@ The iPhone app on an iPad, and one thing more: the Apple Pencil. Drawn first as 
 - [x] The Stream, a feed's articles, Read later and the iPhone's Newsletters begin with what is unread
 - [x] "Is it worth reading?", on demand, for an item, a discussion or a link's preview, web and iPhone: a verdict, and each passage marked with its reason
 
+## Asked for (2026-12-27)
+
+- [x] "Is it worth reading?" marks passages by lines in the left gutter, each opening its reason under the words, not in the text (mocked and approved)
+- [x] Fact check: selected words checked against the web by the model the owner chose, with the pages it rests on, shown as they are found; web, iPad and iPhone (mocked and approved)
+
 ## Later
 
 Passkeys and two-step sign-in; more of X than watches; Calendar, Mail and Budget modules.
