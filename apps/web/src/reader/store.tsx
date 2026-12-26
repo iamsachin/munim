@@ -14,6 +14,8 @@ export interface ReaderState {
   feed: number | undefined;
   /** The conversation open on the Ask screen, by its first question. None is the latest. */
   conversation: number | undefined;
+  /** The fact check whose answer is open under its words. */
+  fact: number | undefined;
 }
 
 export const INITIAL: ReaderState = {
@@ -22,6 +24,7 @@ export const INITIAL: ReaderState = {
   tag: undefined,
   feed: undefined,
   conversation: undefined,
+  fact: undefined,
 };
 
 type Update = (patch: Partial<ReaderState> | ((s: ReaderState) => Partial<ReaderState>)) => void;

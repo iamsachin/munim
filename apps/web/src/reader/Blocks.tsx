@@ -1,10 +1,11 @@
-import { useMemo, useState, type ComponentProps, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { cx } from '../ui/cx';
 import type { ItemDetail } from '../api/client';
 import { within, type Range } from './found';
 import { isBare, nameOf, onlyLinksTo } from './links';
 import { Marked } from './Marked';
 import { Player } from './Player';
+import { Gutter } from './Gutter';
 import { Drawing, PencilLines, Sign } from './Pencil';
 import {
   drawnWithin,
@@ -94,13 +95,6 @@ export function Blocks({
             marked={within(marks?.[unit]?.marked ?? [], at, span.text.length)}
             found={within(marks?.[unit]?.found ?? [], at, span.text.length)}
             pencilled={drawnWithin(marks?.[unit]?.pencilled ?? [], at, span.text.length)}
-            judged={marks?.[unit]?.judged?.flatMap((said) =>
-              within([said.range], at, span.text.length).map((range) => ({
-                ...said,
-                range,
-                first: said.range[0] >= at,
-              })),
-            )}
           />
         )
       );
@@ -108,6 +102,9 @@ export function Blocks({
 
   const own = marks?.slice(from, from + blocks.reduce((n, block) => n + unitCount(block), 0));
   const lined = where && own?.some(hasLines);
+  const beside = own?.some((unit) => unit.judged ?? unit.checked);
+  /** A page in a preview is not an item's text, but what a model said of it is placed the same. */
+  const numbered = where ?? beside;
 
   return (
     // A long address has nowhere to break, and would run out of a narrow pane.
@@ -116,11 +113,12 @@ export function Blocks({
       data-highlight-reply={where && (where.reply ?? '')}
       className={cx(
         'flex flex-col font-item wrap-anywhere',
-        lined && 'relative',
+        (lined || beside) && 'relative',
         compact ? 'gap-8 text-item-reply leading-item-reply' : 'gap-16',
         className,
       )}
     >
+      {beside && own && <Gutter marks={own} from={from} item={where?.item} compact={compact} />}
       {lined && own && <PencilLines marks={own} from={from} />}
       {blocks.map((block, i) => {
         const unit = first[i] ?? 0;
@@ -129,7 +127,7 @@ export function Blocks({
             if (without && onlyLinksTo(block.spans, without)) return null;
             // pre-line keeps the line breaks an author put inside a paragraph, as in verse.
             return (
-              <p key={i} data-unit={where && unit} className={cx(read, 'whitespace-pre-line')}>
+              <p key={i} data-unit={numbered && unit} className={cx(read, 'whitespace-pre-line')}>
                 {run(unit, block.spans)}
               </p>
             );
@@ -137,13 +135,13 @@ export function Blocks({
             return block.level === 2 ? (
               <h3
                 key={i}
-                data-unit={where && unit}
+                data-unit={numbered && unit}
                 className="pt-8 text-item-head leading-title font-semibold"
               >
                 {run(unit, block.spans)}
               </h3>
             ) : (
-              <h4 key={i} data-unit={where && unit} className="text-item font-semibold">
+              <h4 key={i} data-unit={numbered && unit} className="text-item font-semibold">
                 {run(unit, block.spans)}
               </h4>
             );
@@ -161,7 +159,7 @@ export function Blocks({
                 className={cx(read, 'flex flex-col gap-16 border-l-2 border-line pl-16 text-mute')}
               >
                 {paragraphs.map((spans, n) => (
-                  <p key={n} data-unit={where && unit + n} className="whitespace-pre-line">
+                  <p key={n} data-unit={numbered && unit + n} className="whitespace-pre-line">
                     {run(unit + n, spans)}
                   </p>
                 ))}
@@ -180,7 +178,7 @@ export function Blocks({
                 )}
               >
                 {block.items.map((spans, n) => (
-                  <li key={n} data-unit={where && unit + n} className="whitespace-pre-line">
+                  <li key={n} data-unit={numbered && unit + n} className="whitespace-pre-line">
                     {run(unit + n, spans)}
                   </li>
                 ))}
@@ -198,7 +196,7 @@ export function Blocks({
                   return (
                     <Cell
                       key={c}
-                      data-unit={where && at}
+                      data-unit={numbered && at}
                       scope={heading ? 'col' : undefined}
                       className={cx(
                         'min-w-96 px-8 py-8 text-left align-top whitespace-pre-line',
@@ -290,14 +288,12 @@ function Run({
   link,
   marked,
   found,
-  judged,
   pencilled,
 }: {
   span: Span;
   link: Linked | undefined;
   marked: readonly Range[];
   found: readonly Range[];
-  judged: ComponentProps<typeof Marked>['judged'];
   pencilled: readonly Drawn[];
 }) {
   const text = (
@@ -305,7 +301,6 @@ function Run({
       text={span.text}
       marked={marked}
       found={found}
-      judged={judged}
       pencilled={pencilled}
       still={Boolean(span.href) || typeof span.to === 'number'}
     />

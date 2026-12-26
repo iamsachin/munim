@@ -360,7 +360,8 @@ export function AiSettings() {
       <p className="max-w-720 px-16 pb-8 text-note text-pretty text-mute">
         Providers do not say what a model costs anywhere Munim can read it. Enter the price of a
         million tokens for each model in use, from its provider&apos;s pricing page. A model without
-        a price still runs, but its cost is not counted and the limit cannot stop it.
+        a price still runs, but its cost is not counted and the limit cannot stop it. Your provider
+        also charges for each web search of a Fact check, which Munim does not count.
       </p>
       <Table label="Prices" className="max-w-1200">
         <TableHeader className={PRICE_COLS}>

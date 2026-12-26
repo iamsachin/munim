@@ -15,6 +15,7 @@ import { Older, useOlder } from '../ui/Older';
 import { PaneEdge, PaneFill, usePane } from '../ui/pane';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { AiToolsButton, AskCard } from './AskCard';
+import { useFacts } from './Facts';
 import { useWorth, withWorth, WorthCard } from './Worth';
 import { TextSettings, TextSettingsButton } from './TextSettings';
 import { Blocks } from './Blocks';
@@ -77,6 +78,7 @@ export function Rss() {
   const marking = useMarking({ feed: feed?.id }, listed, false);
   const article = useItem(current?.id);
   const worth = useWorth(article.data && { item_id: article.data.id });
+  const facts = useFacts(article.data?.id);
   // A long article is opened where it was left, on whichever device that was.
   const reading = useRef<HTMLElement>(null);
   // Its headings to move by, if it has enough of them.
@@ -85,11 +87,14 @@ export function Rss() {
   const marks = useMemo(
     () =>
       article.data
-        ? withWorth(marksFor([article.data.blocks], article.data.highlights, []), worth)[0]
+        ? withWorth(
+            marksFor([article.data.blocks], article.data.highlights, [], undefined, facts.data),
+            worth,
+          )[0]
         : [],
     // What it says and whether it is shown, not the object, which is made anew each time.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [article.data, worth.data, worth.on],
+    [article.data, worth.data, worth.on, facts.data],
   );
   const drawings = useMemo(
     () => article.data?.highlights.filter((h) => h.kind === 'picture') ?? [],
@@ -367,8 +372,8 @@ export function Rss() {
             // Expanded, the text keeps a line length that is easy to read, in the middle.
             pane.filled &&
               (beside
-                ? 'px-[max(24px,calc((100%-88ch-284px)/2))]'
-                : 'px-[max(24px,calc((100%-88ch)/2))]'),
+                ? 'px-[max(40px,calc((100%-88ch-284px)/2))]'
+                : 'px-[max(40px,calc((100%-88ch)/2))]'),
           )}
         >
           <PaneEdge pane={pane} />

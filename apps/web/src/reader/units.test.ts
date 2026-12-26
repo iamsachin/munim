@@ -151,3 +151,13 @@ test('highlights are searched by their words, note, tags and what they are from'
   }
   expect(hasWords(h, 'ops cheese')).toBe(false);
 });
+
+test('what was checked is found by its words when they have moved', () => {
+  const fact = {
+    ...{ id: 7, reply: 0, unit: 4, start: 0, end: 6, quote: 'Agreed', status: 'done' as const },
+    ...{ verdict: 'partly' as const, says: 'Partly right', why: '', sources: [] },
+    ...{ problem: '', needs: '' as const },
+  };
+  const marks = marksFor([ARTICLE, [paragraph('Yes. Agreed.')]], [], [], undefined, [fact]);
+  expect(marks[1]?.[0]?.checked).toEqual([{ fact, range: [5, 11] }]);
+});

@@ -1285,7 +1285,7 @@ test('ai: a new key makes that provider selectable; removing a key switches its 
   await expect(asked).toContainText('is switched off until you choose another');
   await asked.getByRole('button', { name: 'Remove key' }).click();
   await expect(page.getByLabel('Model for Digest')).toHaveValue('');
-  await expect(page.getByText('No model chosen, so this is off.')).toHaveCount(3);
+  await expect(page.getByText('No model chosen, so this is off.')).toHaveCount(4);
   await expect(askModel).toHaveValue('anthropic/claude-sonnet-5-5');
   // The choice is the server's: it is still there when the page is loaded again.
   await page.reload();
@@ -3072,27 +3072,29 @@ test('worth reading: nothing is sent until it is asked, and the answer marks the
   await thread.getByRole('button', { name: 'AI tools' }).click();
   expect(sent).toHaveLength(2);
 
-  const marks = thread.locator('mark[data-judged]');
+  const marks = thread.locator('[data-judged]');
   await expect(marks).toHaveCount(4);
   await expect(page).toHaveScreenshot('worth-done-dark.png');
   expect(await axeFailures(page)).toEqual([]);
-  // The first good part is brought into view with the keyboard on it, which shows its reason.
+  // The first good part is brought into view with its reason.
+  const why = thread.locator('[data-why]');
   await card.getByRole('button', { name: 'Go to the first good part' }).click();
   await expect(marks.first()).toBeFocused();
-  // Pointed at, a passage says why it was marked, over the text, which stays as it was.
-  const low = thread.locator('mark[data-judged=low]');
-  const words = await low.innerText();
+  // Pointed at, a passage's line says why it was marked, under its words, which stay as they were.
+  const low = thread.getByRole('button', { name: 'Low quality: A sweeping claim' });
+  const text = thread.locator('[data-unit="3"]');
+  const words = await text.innerText();
   await low.hover();
-  const says = () => low.evaluate((el) => getComputedStyle(el, '::after').content);
-  expect(await says()).toContain('Low quality: A sweeping claim with nothing behind it.');
-  expect(await low.innerText()).toBe(words);
+  await expect(why).toHaveText('AILow qualityA sweeping claim with nothing behind it.');
+  expect(await text.innerText()).toBe(words);
   await expect(page).toHaveScreenshot('worth-reason-dark.png');
-  // There is room for the last reason: the foot of the pane does not cut it off.
-  const room = await low.evaluate((el) => {
-    const pane = el.closest('.overflow-y-auto');
-    return pane ? getComputedStyle(pane).paddingBottom : '';
-  });
-  expect(room).toBe('72px');
+  // A press holds it open; another puts it away.
+  await low.click();
+  await page.mouse.move(0, 0);
+  await expect(why).toBeVisible();
+  await low.click();
+  await page.mouse.move(0, 0);
+  await expect(why).toHaveCount(0);
   // The marks can be put away and brought back.
   await card.getByRole('switch', { name: 'Marks' }).click();
   await expect(marks).toHaveCount(0);
@@ -3117,9 +3119,83 @@ test('worth reading: asked of a page in its preview', async ({ page }) => {
   const preview = page.getByRole('dialog', { name: 'Preview' });
   await preview.getByRole('button', { name: 'Is it worth reading?' }).click();
   await expect(preview.getByText('Skim it', { exact: true })).toBeVisible();
-  await expect(preview.locator('mark[data-judged=good]')).toHaveCount(1);
+  await expect(preview.locator('[data-judged=good]')).toHaveCount(1);
   await expect(page).toHaveScreenshot('worth-preview-dark.png');
   expect(await axeFailures(page)).toEqual([]);
+});
+
+test('fact check: selected words are checked once when asked, and the answer is kept', async ({
+  page,
+}) => {
+  const id = FAKE_ITEMS[0]?.id ?? 0;
+  const sent: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/facts'))
+      sent.push(request.postData() ?? '');
+  });
+  const server = await open(page, '/stream');
+  server.hasChapters(id);
+  server.isStillReading(true);
+  await page.goto(`/stream?item=${String(id)}`);
+  await showRead(page);
+  const thread = page.getByRole('complementary', { name: 'Thread' });
+  const unit = thread.locator('[data-unit="0"]').first();
+  await unit.selectText();
+  const press = page.getByRole('button', { name: 'Fact check', exact: true });
+  await expect(press).toBeVisible();
+  await expect(page).toHaveScreenshot('fact-select-dark.png');
+  expect(sent).toEqual([]);
+  await press.click();
+
+  // While it searches, the pages found so far are shown.
+  const card = thread.getByRole('region', { name: 'Fact check' });
+  await expect(card.getByText('Searching the web…')).toBeVisible();
+  await expect(card.getByRole('link', { name: 'The year’s own records' })).toBeVisible();
+  await expect(card.getByText('records.example')).toBeVisible();
+  await expect(page).toHaveScreenshot('fact-searching-dark.png');
+  await card.getByRole('button', { name: 'Stop' }).click();
+  await expect(card).toHaveCount(0);
+  await expect(thread.getByRole('button', { name: /^Fact check:/ })).toHaveCount(0);
+
+  await unit.selectText();
+  await press.click();
+  server.isStillReading(false);
+  await expect(card.getByText('Partly right')).toBeVisible();
+  await expect(card.getByRole('link')).toHaveCount(2);
+  await expect(page).toHaveScreenshot('fact-done-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+  // Escape puts away the answer, not the item; its sign opens it again, and nothing is sent.
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+  await expect(unit).toBeVisible();
+  await page.addInitScript(() => {
+    localStorage.setItem('munim.theme', JSON.stringify({ theme: 'Light' }));
+  });
+  await page.reload();
+  await thread.getByRole('button', { name: 'Fact check: Partly right' }).click();
+  await expect(card.getByText('Partly right')).toBeVisible();
+  await expect(page).toHaveScreenshot('fact-done-light.png');
+  expect(await axeFailures(page)).toEqual([]);
+  expect(sent).toHaveLength(2);
+});
+
+test('fact check: with no model it says so, and a post from X cannot be checked', async ({
+  page,
+}) => {
+  const server = await open(page, '/stream');
+  server.hasNoModel('fact');
+  await showRead(page);
+  const thread = page.getByRole('complementary', { name: 'Thread' });
+  const press = page.getByRole('button', { name: 'Fact check', exact: true });
+  await thread.locator('[data-unit]').first().selectText();
+  await press.click();
+  await expect(thread.getByText('Choose one for Fact check under AI.')).toBeVisible();
+  await expect(thread.getByRole('link', { name: 'Open AI settings' })).toBeVisible();
+  const post = FAKE_ITEMS.find((item) => item.source === 'X')?.id ?? 0;
+  await page.goto(`/stream?item=${String(post)}`);
+  await thread.locator('[data-unit]').first().selectText();
+  await expect(page.getByRole('button', { name: 'Highlight', exact: true })).toBeVisible();
+  await expect(press).toHaveCount(0);
 });
 
 test('text settings: the font, size, spacing and width of an open item are the owner’s, and are kept', async ({

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { linesOf, neat, pathOf, pointsOf, type Box } from './shapes';
+import { lanesOf, linesOf, neat, pathOf, pointsOf, type Box } from './shapes';
 
 // The same cases as `ShapesTests` in the iPhone app's `LogicTests.swift`.
 const box = (left: number, top: number, right: number, bottom: number): Box => ({
@@ -45,4 +45,11 @@ test('an underline has a line under each line of words, and a bar one at their l
 test('kept points become a rounded path', () => {
   expect(pathOf(pointsOf([0, 0, 1, 1, 2, 0]))).toBe('M0 0Q1 1 1.5 0.5L2 0');
   expect(pathOf([])).toBe('');
+});
+
+test('lines stand side by side only where their passages share a line of text', () => {
+  const span = (top: number, bottom: number) => ({ top, bottom });
+  expect(lanesOf([span(0, 20), span(0, 40), span(20, 40), undefined, span(38, 60)])).toEqual([
+    0, 1, 0, 0, 0,
+  ]);
 });

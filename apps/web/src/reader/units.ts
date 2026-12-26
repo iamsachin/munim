@@ -1,5 +1,5 @@
 // An item's text as the runs that can be highlighted and searched, and what to mark in each.
-import type { ItemDetail } from '../api/client';
+import type { Fact, ItemDetail } from '../api/client';
 import { findMatches, type Range } from './found';
 
 export type Block = ItemDetail['blocks'][number];
@@ -19,6 +19,8 @@ export interface Marks {
   found: Range[];
   /** What a model said of passages in it, when the owner asked if it is worth reading. */
   judged?: Judgement[];
+  /** What was checked against the web in it, and where its words are now. */
+  checked?: { fact: Fact; range: Range }[];
   /** Marks that are more than a fill: drawn round the words, or with a note. */
   pencilled?: Drawn[];
 }
@@ -59,8 +61,6 @@ export interface Judgement {
   range: Range;
   kind: 'good' | 'fluff' | 'selling' | 'low';
   why: string;
-  /** Whether it is the first in its unit, whose name can stand beside the text. */
-  named: boolean;
 }
 
 /** How many units a block is: a list is one per item and a table one per cell; code, images
@@ -99,30 +99,36 @@ export function marksFor(
   highlights: readonly Place[],
   found: readonly (readonly string[])[],
   cited?: Cited,
+  facts: readonly Fact[] = [],
 ): Marks[][] {
   const texts = parts.map((blocks) =>
     unitsOf(blocks).map((spans) => spans.map((span) => span.text).join('')),
   );
   const marks = texts.map((units) => units.map((): Marks => ({ marked: [], found: [] })));
 
-  for (const place of highlights) {
-    // A drawing on a picture is on no words.
-    if (place.kind === 'picture') continue;
-    const { reply, unit, start, end, quote } = place;
+  /** The unit some words are in now, and where in it. */
+  const locate = ({ reply, unit, start, end, quote }: Fact | Place) => {
     const part = reply === null ? 0 : reply + 1;
     if (texts[part]?.[unit]?.slice(start, end) === quote) {
-      put(marks[part]?.[unit], place, [start, end]);
-      continue;
+      return { on: marks[part]?.[unit], range: [start, end] as Range };
     }
     const words = quote.toLowerCase();
-    search: for (const [p, units] of texts.entries()) {
+    for (const [p, units] of texts.entries()) {
       for (const [u, text] of units.entries()) {
         const at = text.toLowerCase().indexOf(words);
-        if (at < 0) continue;
-        put(marks[p]?.[u], place, [at, at + quote.length]);
-        break search;
+        if (at >= 0) return { on: marks[p]?.[u], range: [at, at + quote.length] as Range };
       }
     }
+    return undefined;
+  };
+  for (const place of highlights) {
+    // A drawing on a picture is on no words.
+    const found = place.kind === 'picture' ? undefined : locate(place);
+    if (found) put(found.on, place, found.range);
+  }
+  for (const fact of facts) {
+    const found = locate(fact);
+    if (found?.on) found.on.checked = [...(found.on.checked ?? []), { fact, range: found.range }];
   }
 
   // The search looks in the replies as well as the item's own text, so matches are looked for
