@@ -1,98 +1,91 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { api, type Item } from '../api/client';
+import { api, type Digests, type Item } from '../api/client';
 import { ScreenHeader } from '../shell/ScreenHeader';
-import { AiBadge, SectionLabel, SourceTag, SOURCES, StatusDot, type Source } from '../ui/atoms';
-import { Button, buttonClass } from '../ui/Button';
+import { AiBadge, SectionLabel, StatusDot } from '../ui/atoms';
+import { Button } from '../ui/Button';
 import { AiSheet, Card } from '../ui/Card';
-import { Cited } from './Cited';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { EMPTY, lastChecked } from './copy';
 import { highlightPlace, itemPlace } from './links';
 import { Quoted } from './Pencil';
+import { Picture } from './Picture';
 import { Left, started } from './progress';
 import {
   age,
   useChangeItem,
   useCounts,
   useDigests,
-  useTodaysHighlights,
   useItems,
+  useTodaysHighlights,
   useWatches,
 } from './queries';
+import { choices, takes } from './sitting';
+import { Stretch } from './Stretch';
+import { useSitting } from './useSitting';
 
-const SOURCE_ORDER: Source[] = ['X', 'HN', 'YT', 'RSS', 'WEB', 'NL'];
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DATE = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
-function Section({
+const replied = (n: number) =>
+  n > 0 && `${n.toLocaleString('en-US')} ${n === 1 ? 'reply' : 'replies'}`;
+
+/** A part of the day: what it is, the way to all of it, and what is in it. */
+function Part({
   label,
   to,
-  action,
+  all,
   children,
 }: {
   label: string;
-  to?: string;
-  action?: string;
+  to: string;
+  all: string;
   children: ReactNode;
 }) {
   return (
-    <Card className="gap-4">
-      <div className="flex items-center justify-between pb-4">
-        <SectionLabel as="h2">{label}</SectionLabel>
-        {to && (
-          <Link to={to} className={buttonClass()}>
-            {action}
-          </Link>
-        )}
+    <section aria-label={label} className="flex min-w-0 flex-col gap-8">
+      <div className="flex items-center justify-between gap-16">
+        <h2 className="text-read font-semibold">{label}</h2>
+        <All to={to}>{all}</All>
       </div>
       {children}
-    </Card>
+    </section>
   );
 }
 
-/** A new video by its still, which opens it. Its title and who posted it are under it. */
-function Video({ item }: { item: Item }) {
-  const [noStill, setNoStill] = useState(false);
-  return (
-    <Link to={itemPlace(item.id)} className="group flex min-w-0 flex-col gap-4 text-ink">
-      <span className="stripes relative block aspect-video overflow-hidden rounded-6 border border-line group-hover:border-accent">
-        {item.thumb && !noStill && (
-          <img
-            src={item.thumb}
-            alt=""
-            loading="lazy"
-            onError={() => {
-              setNoStill(true);
-            }}
-            className="size-full object-cover"
-          />
-        )}
-      </span>
-      <span className="line-clamp-2 text-note text-pretty">{item.title}</span>
-      <span className="truncate text-code text-mute">{item.origin}</span>
-    </Link>
-  );
-}
+const All = ({ to, children }: { to: string; children: ReactNode }) => (
+  <Link
+    to={to}
+    className="flex min-h-28 items-center text-note whitespace-nowrap text-mute underline underline-offset-4 hover:text-ink"
+  >
+    {children}
+  </Link>
+);
 
-/**
- * Keeping an item from its row, without opening it. The buttons lie over the row's right end
- * while it is pointed at or one of them has the keyboard, and take no room otherwise.
- */
-function Keep({ item }: { item: Item }) {
+/** Something new, by its picture. */
+function Tile({ item }: { item: Item }) {
   const change = useChangeItem();
   return (
-    <span className="pointer-events-none absolute inset-y-0 right-0 flex items-center gap-4 rounded-5 bg-card pr-4 pl-8 opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
-      <Button
-        aria-label={`${item.saved_at ? 'Saved' : 'Save'}: ${item.title}`}
-        aria-pressed={item.saved_at !== null}
-        onClick={() => {
-          change.mutate({ id: item.id, saved: !item.saved_at });
-        }}
-      >
-        {item.saved_at ? 'Saved' : 'Save'}
-      </Button>
+    <div className="flex min-w-0 flex-col items-start gap-8">
+      <Link to={itemPlace(item.id)} className="group flex w-full flex-col gap-8 text-ink">
+        <Picture
+          src={item.picture}
+          source={item.source}
+          icon={item.icon}
+          className="aspect-video w-full rounded-14"
+        >
+          <span className="absolute right-8 bottom-8 rounded-pill bg-scrim px-8 py-2 text-sm">
+            {takes(item)} min
+          </span>
+        </Picture>
+        <span className="line-clamp-2 text-read leading-title font-semibold text-pretty group-hover:underline">
+          {item.title}
+        </span>
+        <span className="truncate text-sm text-mute">
+          {[item.origin, replied(item.replies)].filter(Boolean).join(' · ')}
+        </span>
+      </Link>
       <Button
         aria-label={`${item.later_at ? 'In Read later' : 'Read later'}: ${item.title}`}
         aria-pressed={item.later_at !== null}
@@ -102,37 +95,21 @@ function Keep({ item }: { item: Item }) {
       >
         {item.later_at ? 'In Read later' : 'Read later'}
       </Button>
-    </span>
+    </div>
   );
 }
 
-export function Today() {
-  const highlights = useTodaysHighlights();
-  const digests = useDigests();
+/** The morning's digest, and the first of the items it says it drew on. */
+function DigestToday({
+  digests,
+  today,
+  onRetry,
+}: {
+  digests: { data?: Digests | undefined; isPending: boolean; isError: boolean };
+  today: string;
+  onRetry: () => void;
+}) {
   const daily = digests.data?.daily;
-  const items = useItems();
-  const counts = useCounts();
-  const later = useItems({ show: 'later' });
-  const begun = useItems({ show: 'started', limit: 4 });
-  const [now] = useState(() => Date.now());
-  // The owner's own date, as a digest's day is written: 2026-11-15.
-  const today = new Date(now).toLocaleDateString('en-CA');
-
-  // "New since yesterday": what was published in the last day, grouped by where it came from.
-  const fresh = (items.data ?? []).filter((item) => now - Date.parse(item.published_at) < DAY_MS);
-  // How many of each is the server's count: a busy day has more than the list holds.
-  const bySource = SOURCE_ORDER.map((source) => ({
-    source,
-    count: counts.data?.fresh[source] ?? 0,
-  })).filter((group) => group.count > 0);
-  // What to open first: the most discussed of them, and where nobody replied, the newest.
-  // Videos are shown by their stills, below.
-  const newest = (a: Item, b: Item) => Date.parse(b.published_at) - Date.parse(a.published_at);
-  const top = fresh
-    .filter((item) => item.media !== 'Video')
-    .sort((a, b) => b.replies - a.replies || newest(a, b))
-    .slice(0, 8);
-  const videos = fresh.filter((item) => item.media === 'Video').slice(0, 5);
   // The items the digest says it drew on, each once.
   const picks = (daily?.sections ?? [])
     .flatMap((section) => section.cites)
@@ -141,23 +118,201 @@ export function Today() {
         cite.item_id !== null && all.findIndex((c) => c.item_id === cite.item_id) === i,
     )
     .slice(0, 4);
+  const head = (
+    <>
+      <h2 className="text-read font-semibold">
+        {/* Said as this morning's only if it is today's. */}
+        {daily && daily.day !== today ? 'The last digest' : "This morning's digest"}
+      </h2>
+      <span className="ml-auto">
+        <All to="/digest">Open digest</All>
+      </span>
+    </>
+  );
+  if (daily?.lead) {
+    return (
+      <AiSheet
+        under={
+          picks.length > 0 && (
+            <>
+              <SectionLabel as="h3">Drawn from</SectionLabel>
+              <div className="grid grid-cols-4 gap-8">
+                {picks.map((cite) => (
+                  <Link
+                    key={cite.item_id}
+                    to={itemPlace(cite.item_id ?? 0)}
+                    title={cite.title}
+                    className="group flex min-w-0 flex-col gap-4 text-ink"
+                  >
+                    <Picture
+                      src={cite.thumb}
+                      source={cite.source}
+                      icon={cite.site_icon ?? cite.icon}
+                      className="aspect-video rounded-8"
+                    />
+                    <span className="line-clamp-2 text-sm group-hover:underline">{cite.title}</span>
+                  </Link>
+                ))}
+              </div>
+            </>
+          )
+        }
+      >
+        <div className="flex items-center gap-8">
+          <AiBadge />
+          {head}
+        </div>
+        <div className="max-w-[60ch] text-prose leading-prose text-pretty">{daily.lead}</div>
+      </AiSheet>
+    );
+  }
+  return (
+    <Card className="gap-8">
+      <div className="flex items-center gap-8">{head}</div>
+      {digests.isPending && <LoadingRows what="the digest" rows={2} />}
+      {digests.isError && <ErrorState what="the digest" onRetry={onRetry} />}
+      {digests.data && (
+        <div className="text-prose leading-prose text-pretty">
+          {daily
+            ? daily.problem
+            : digests.data.on
+              ? EMPTY.digest
+              : 'Digest is off. Switch it on under Digest.'}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** What waits in Read later and is not in the sitting already. */
+function Waiting({ items, queued }: { items: readonly Item[]; queued: number }) {
+  if (items.length === 0) {
+    return (
+      <EmptyState compact>{queued ? 'All of it is in your sitting.' : EMPTY.later}</EmptyState>
+    );
+  }
+  return items.slice(0, 4).map((item) => (
+    <Link
+      key={item.id}
+      to={itemPlace(item.id)}
+      className="group grid grid-cols-[112px_minmax(0,1fr)] items-center gap-16 text-ink"
+    >
+      <Picture
+        src={item.picture}
+        source={item.source}
+        icon={item.icon}
+        className="aspect-video rounded-14"
+      />
+      <span className="flex min-w-0 flex-col gap-4">
+        <span className="line-clamp-2 font-semibold text-pretty group-hover:underline">
+          {item.title}
+        </span>
+        {started(item) ? (
+          <Left item={item} />
+        ) : (
+          <span className="truncate text-sm text-mute">
+            {takes(item)} min · {item.origin}
+          </span>
+        )}
+      </span>
+    </Link>
+  ));
+}
+
+/** The day's three highlights, one at a time. */
+function OneHighlight({
+  all,
+}: {
+  all: NonNullable<ReturnType<typeof useTodaysHighlights>['data']>;
+}) {
+  const [at, setAt] = useState(0);
+  const h = all[at % all.length];
+  if (!h) return <EmptyState compact>{EMPTY.highlights}</EmptyState>;
+  const said = (
+    <>
+      <span className="text-title leading-read text-pretty">
+        <Quoted h={h} />
+      </span>
+      <span className="flex items-center gap-8 text-sm">
+        {!h.source && <AiBadge />}
+        {h.title} · {h.origin}
+      </span>
+    </>
+  );
+  // An answer's highlight has no place to open.
+  const to = highlightPlace(h);
+  const look = 'flex min-h-160 flex-col justify-between gap-16 rounded-20 bg-panel p-16 text-ink';
+  return (
+    <>
+      {to === null ? (
+        <div className={look}>{said}</div>
+      ) : (
+        <Link to={to} className={`${look} hover:bg-card`}>
+          {said}
+        </Link>
+      )}
+      {all.length > 1 && (
+        <div className="flex items-center justify-between gap-8">
+          <span className="text-note text-mute">
+            {(at % all.length) + 1} of {all.length} for today
+          </span>
+          <Button
+            onClick={() => {
+              setAt(at + 1);
+            }}
+          >
+            Next highlight
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+/**
+ * Where a day starts: how long the owner has and what fits in it, then what is new, the
+ * morning's digest, and what they keep (owner's choice, 2026-12-27).
+ */
+export function Today() {
+  const highlights = useTodaysHighlights();
+  const digests = useDigests();
+  const items = useItems();
+  const counts = useCounts();
+  const later = useItems({ show: 'later' });
+  const begun = useItems({ show: 'started', limit: 4 });
+  const [now] = useState(() => Date.now());
+  // The owner's own date, as a digest's day is written: 2026-11-15.
+  const today = new Date(now).toLocaleDateString('en-CA');
+
+  // "New since yesterday": what was published in the last day.
+  const fresh = useMemo(
+    () => (items.data ?? []).filter((item) => now - Date.parse(item.published_at) < DAY_MS),
+    [items.data, now],
+  );
+  const lists = [items, later, begun];
+  const ready = lists.every((list) => list.isSuccess);
+  const from = useMemo(
+    () => (ready ? choices({ begun: begun.data ?? [], fresh, later: later.data ?? [] }) : null),
+    [ready, begun.data, fresh, later.data],
+  );
+  const sat = useSitting(from, today);
+  const sitting = new Set(sat?.items.map((item) => item.id));
+  const nothing = sat !== null && sat.items.length === 0 && !sat.more;
+  const others = fresh
+    // What was queued before this page was opened stands in its own list below; what is queued
+    // from here keeps its place.
+    .filter(
+      (item) =>
+        item.unread && !sitting.has(item.id) && !(item.later_at && Date.parse(item.later_at) < now),
+    )
+    .sort((a, b) => b.replies - a.replies || Number(!!b.picture) - Number(!!a.picture))
+    .slice(0, 3);
+
   const watching = useWatches();
   const watches = (watching.data?.watches ?? []).filter((w) => w.on && w.week > 0).slice(0, 4);
   // When a source was last checked, and whether the last look at any of them went wrong.
   const log = useQuery({ queryKey: ['activity', 'all'], queryFn: () => api.activity('all') });
   const checked = lastChecked(log.data ?? []);
-
-  const digestHead = (
-    <>
-      <h2 className="font-semibold">
-        {/* Said as this morning's only if it is today's. */}
-        {daily && daily.day !== today ? 'The last digest' : "This morning's digest"}
-      </h2>
-      <Link to="/digest" className={`${buttonClass()} ml-auto`}>
-        Open digest
-      </Link>
-    </>
-  );
 
   return (
     <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
@@ -175,85 +330,23 @@ export function Today() {
           </Link>
         )}
       </ScreenHeader>
-      {/* Two even columns across the width there is (owner's request, after the right side
-          stood empty): the digest and the videos, then what is new and what the owner keeps. */}
-      <div className="grid max-w-1600 grid-cols-2 items-start gap-16 p-16">
-        <div className="flex min-w-0 flex-col gap-16">
-          {daily?.lead ? (
-            <AiSheet
-              under={
-                picks.length > 0 && (
-                  <>
-                    <SectionLabel as="h3">Drawn from</SectionLabel>
-                    {picks.map((cite) => (
-                      <Cited key={cite.item_id} cite={cite} />
-                    ))}
-                  </>
-                )
-              }
-            >
-              <div className="flex items-center gap-8">
-                <AiBadge />
-                {digestHead}
-              </div>
-              <div className="text-prose leading-prose text-pretty">{daily.lead}</div>
-            </AiSheet>
-          ) : (
-            <Card className="gap-8">
-              <div className="flex items-center gap-8">{digestHead}</div>
-              {digests.isPending && <LoadingRows what="the digest" rows={2} />}
-              {digests.isError && (
-                <ErrorState what="the digest" onRetry={() => void digests.refetch()} />
-              )}
-              {digests.data && (
-                <div className="text-prose leading-prose text-pretty">
-                  {daily
-                    ? daily.problem
-                    : digests.data.on
-                      ? EMPTY.digest
-                      : 'Digest is off. Switch it on under Digest.'}
-                </div>
-              )}
-            </Card>
-          )}
-
-          {videos.length > 0 && (
-            <Section label="New videos" to="/stream/yt" action="Open YouTube">
-              <div className="grid grid-cols-5 gap-8 px-8 pt-2">
-                {videos.map((item) => (
-                  <Video key={item.id} item={item} />
-                ))}
-              </div>
-            </Section>
-          )}
-          {/* What is begun and not finished ends the first column, which is the shorter of the two,
-          the nearest to its end first (owner's requests, 2026-12-06 and 2026-12-08: at the top
-          it stood before the day's own news, and under both columns it left a gap above it). */}
-          {begun.data && begun.data.length > 0 && (
-            <section aria-label="Continue reading" className="flex flex-col gap-8">
-              <SectionLabel>Continue reading</SectionLabel>
-              <div className="grid grid-cols-2 gap-16">
-                {begun.data.map((item) => (
-                  <Link
-                    key={item.id}
-                    to={`/stream?item=${String(item.id)}`}
-                    className="flex min-w-0 flex-col gap-8 rounded-6 border border-line bg-panel p-16 text-ink hover:bg-card"
-                  >
-                    <span className="line-clamp-2 font-semibold text-pretty">{item.title}</span>
-                    <Left item={item} />
-                    <span className="truncate text-meta text-mute">{item.origin}</span>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )}
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-16">
-          <Section label="New since yesterday" to="/stream" action="Open stream">
-            {items.isPending && <LoadingRows what="new items" rows={3} />}
-            {items.isError && <ErrorState what="new items" onRetry={() => void items.refetch()} />}
-            {items.isSuccess && fresh.length === 0 && (
+      <div className="flex max-w-1600 flex-col gap-24 px-16 py-24">
+        <div className="flex flex-col gap-16">
+          <h2 className="text-headline leading-headline font-semibold">How long have you got?</h2>
+          {!sat &&
+            (lists.some((list) => list.isError) ? (
+              <ErrorState
+                what="what to read"
+                onRetry={() => {
+                  for (const list of lists) if (list.isError) void list.refetch();
+                }}
+              />
+            ) : (
+              <LoadingRows what="what to read" rows={5} />
+            ))}
+          {sat && !nothing && <Stretch sat={sat} />}
+          {nothing && (
+            <div className="grid h-220 place-items-center rounded-20 bg-panel p-24 text-center">
               <EmptyState compact>
                 {/* A new install has nothing at all yet, and says where things come from. */}
                 {counts.data?.stream === 0 ? (
@@ -269,46 +362,46 @@ export function Today() {
                     .
                   </>
                 ) : (
-                  EMPTY.newItems
+                  'Nothing is waiting. New items show up here as they come in.'
                 )}
               </EmptyState>
-            )}
-            {bySource.length > 0 && (
-              // How much is new from each source, each a way into that source's stream.
-              <div className="flex flex-wrap gap-x-16 gap-y-2 px-8 pb-4 text-meta">
-                {bySource.map(({ source, count }) => (
-                  <Link
-                    key={source}
-                    to={`/stream/${source.toLowerCase()}`}
-                    className="text-mute hover:text-ink"
-                  >
-                    {SOURCES[source].name} {count}
-                  </Link>
-                ))}
-              </div>
-            )}
-            {top.map((item) => (
-              <div key={item.id} className="group relative">
-                <Link
-                  to={itemPlace(item.id)}
-                  className="grid grid-cols-[30px_minmax(0,1fr)_auto_28px] items-baseline gap-x-8 rounded-5 px-8 py-dn-3 text-ink group-hover:bg-card"
-                >
-                  <SourceTag src={item.source} icon={item.icon} />
-                  <span className="truncate">{item.title}</span>
-                  <span className="text-meta text-mute">
-                    {item.replies > 0 &&
-                      `${item.replies.toLocaleString('en-US')} ${item.replies === 1 ? 'reply' : 'replies'}`}
-                  </span>
-                  <span className="text-right text-meta text-mute">
-                    {age(item.published_at, now)}
-                  </span>
-                </Link>
-                <Keep item={item} />
-              </div>
-            ))}
-          </Section>
+            </div>
+          )}
+        </div>
 
-          <Section label="Watches" to="/watches" action="All watches">
+        <div className="grid grid-cols-[minmax(0,7fr)_minmax(0,5fr)] items-start gap-24 border-t border-line pt-24">
+          <Part label="New since yesterday" to="/stream" all="Open Stream">
+            {items.isPending && <LoadingRows what="new items" rows={3} />}
+            {items.isError && <ErrorState what="new items" onRetry={() => void items.refetch()} />}
+            {items.isSuccess && others.length === 0 && (
+              <EmptyState compact>
+                {fresh.some((item) => sitting.has(item.id))
+                  ? 'All of it is in your sitting, or read.'
+                  : EMPTY.newItems}
+              </EmptyState>
+            )}
+            <div className="grid grid-cols-3 gap-16">
+              {others.map((item) => (
+                <Tile key={item.id} item={item} />
+              ))}
+            </div>
+          </Part>
+          <DigestToday digests={digests} today={today} onRetry={() => void digests.refetch()} />
+        </div>
+
+        <div className="grid grid-cols-3 items-start gap-24 border-t border-line pt-24">
+          <Part label="Also in Read later" to="/later" all="Open Read later">
+            {later.isPending && <LoadingRows what="the queue" rows={3} />}
+            {later.isError && <ErrorState what="the queue" onRetry={() => void later.refetch()} />}
+            {later.data && (
+              <Waiting
+                items={later.data.filter((item) => !sitting.has(item.id))}
+                queued={later.data.length}
+              />
+            )}
+          </Part>
+
+          <Part label="Watches" to="/watches" all="All watches">
             {watching.isPending && <LoadingRows what="watches" rows={2} />}
             {watching.isError && (
               <ErrorState what="the watches" onRetry={() => void watching.refetch()} />
@@ -316,89 +409,50 @@ export function Today() {
             {watching.isSuccess && watches.length === 0 && (
               <EmptyState compact>{EMPTY.matches}</EmptyState>
             )}
-            {watches.map((w) => (
-              <div key={w.name} className="flex flex-col">
-                <div className="flex items-baseline gap-8 px-8 py-dn-3">
-                  <span>{w.name}</span>
-                  <span className="text-meta text-accent">{w.week} new</span>
-                  <span className="ml-auto text-meta text-mute">
-                    {w.last && `${age(w.last, now)} ago`}
+            {watches.map((w) => {
+              // Its newest match, to open from here. A topic's is a model's judgement.
+              const match = (watching.data?.matches ?? []).find((m) => m.watch === w.name);
+              return (
+                <div key={w.id} className="grid grid-cols-[40px_minmax(0,1fr)] items-center gap-16">
+                  <span
+                    aria-hidden="true"
+                    className="text-right text-headline font-semibold text-accent"
+                  >
+                    {w.week}
+                  </span>
+                  <span className="flex min-w-0 flex-col">
+                    <Link
+                      to={`/watches/${String(w.id)}`}
+                      className="flex min-h-28 items-center gap-4 text-ink hover:underline"
+                    >
+                      <span className="truncate font-semibold">{w.name}</span>
+                      <span className="whitespace-nowrap text-mute">
+                        <span className="sr-only">{w.week} </span>new this week
+                      </span>
+                    </Link>
+                    {match && (
+                      <Link
+                        to={itemPlace(match.item_id)}
+                        className="flex min-h-28 items-center gap-8 text-note text-mute hover:text-ink"
+                      >
+                        {match.judged && <AiBadge />}
+                        <span className="truncate">{match.title}</span>
+                        {w.last && <span className="ml-auto">{age(w.last, now)}</span>}
+                      </Link>
+                    )}
                   </span>
                 </div>
-                {/* Its newest matches, to open from here. A topic's are a model's judgement. */}
-                {(watching.data?.matches ?? [])
-                  .filter((m) => m.watch === w.name)
-                  .slice(0, 2)
-                  .map((m) => (
-                    <Link
-                      key={m.item_id}
-                      to={itemPlace(m.item_id)}
-                      className="grid grid-cols-[30px_minmax(0,1fr)_auto] items-center gap-x-8 rounded-5 px-8 py-dn-2 text-mute hover:bg-card hover:text-ink"
-                    >
-                      <SourceTag src={m.source} icon={m.icon} />
-                      <span className="truncate">{m.title}</span>
-                      {m.judged && <AiBadge />}
-                    </Link>
-                  ))}
-              </div>
-            ))}
-          </Section>
+              );
+            })}
+          </Part>
 
-          <Section label="Read later" to="/later" action="Open queue">
-            {later.isPending && <LoadingRows what="the queue" rows={3} />}
-            {later.isError && <ErrorState what="the queue" onRetry={() => void later.refetch()} />}
-            {later.data?.length === 0 && <EmptyState compact>{EMPTY.later}</EmptyState>}
-            {later.data?.slice(0, 3).map((item) => (
-              <Link
-                key={item.id}
-                to={itemPlace(item.id)}
-                className="grid grid-cols-[30px_minmax(0,1fr)_auto] items-baseline gap-x-8 rounded-5 px-8 py-dn-3 text-ink hover:bg-card"
-              >
-                <SourceTag src={item.source} icon={item.icon} />
-                <span className="truncate">{item.title}</span>
-                {started(item) ? (
-                  <Left item={item} />
-                ) : (
-                  <span className="text-meta text-mute">{item.minutes} min</span>
-                )}
-              </Link>
-            ))}
-          </Section>
-
-          <Section label="From your highlights" to="/highlights" action="All highlights">
+          <Part label="From your highlights" to="/highlights" all="All highlights">
             {highlights.isPending && <LoadingRows what="highlights" rows={2} />}
             {highlights.isError && (
               <ErrorState what="the highlights" onRetry={() => void highlights.refetch()} />
             )}
-            {highlights.data?.length === 0 && <EmptyState compact>{EMPTY.highlights}</EmptyState>}
-            {highlights.data?.map((h) => {
-              const said = (
-                <>
-                  <Quoted h={h} />
-                  <div className="flex items-center gap-8 pt-4 text-code text-mute">
-                    {!h.source && <AiBadge />}
-                    {h.title} · {h.origin}
-                  </div>
-                </>
-              );
-              // An answer's highlight has no place to open.
-              const to = highlightPlace(h);
-              return to === null ? (
-                <div key={h.id} className="p-8">
-                  {said}
-                </div>
-              ) : (
-                <Link key={h.id} to={to} className="block rounded-5 p-8 text-ink hover:bg-card">
-                  {said}
-                </Link>
-              );
-            })}
-            {highlights.data && highlights.data.length > 0 && (
-              <p className="px-8 text-meta text-mute">
-                Three a day, the same three all day, those you have not seen for longest first.
-              </p>
-            )}
-          </Section>
+            {highlights.data && <OneHighlight all={highlights.data} />}
+          </Part>
         </div>
       </div>
     </main>

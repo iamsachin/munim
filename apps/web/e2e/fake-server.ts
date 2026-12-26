@@ -817,6 +817,11 @@ export async function fakeServer(page: Page, start: State = 'open') {
     media: item.media,
     // A YouTube video has its still; the other samples have none, as before.
     thumb: item.source === 'YT' ? `/api/items/${String(item.id)}/images/0` : null,
+    // What stands for it on Today: a still, or an article's picture for two of the articles.
+    picture:
+      item.source === 'YT' || [5, 18].includes(item.id)
+        ? `/api/items/${String(item.id)}/images/0`
+        : null,
     icon: iconOf(item.source, item.feed),
     tags: [...(itemTags.get(item.id) ?? [])].sort(),
     by: ['X', 'YT', 'NL'].includes(item.source) ? item.origin : item.source === 'HN' ? 'ann' : '',
