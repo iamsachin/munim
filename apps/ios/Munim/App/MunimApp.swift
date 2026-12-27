@@ -90,7 +90,7 @@ struct MainView: View {
     @State private var screen: PadScreen
     @AppStorage("munim.library") private var shelf = LibraryView.Shelf.later
 
-    private enum Screen { case today, stream, library, ask, settings }
+    private enum Screen { case today, stream, library, books, ask }
 
     /// Opened with no connection, the app starts at what this iPhone keeps (owner's request,
     /// approved 2026-12-25): Today is made of what only the server has.
@@ -150,8 +150,8 @@ struct MainView: View {
                     Tab("Today", systemImage: "sun.max", value: .today) { TodayView() }
                     Tab("Stream", systemImage: "list.bullet", value: .stream) { StreamView() }
                     Tab("Library", systemImage: "bookmark", value: .library) { LibraryView() }
+                    Tab("Books", systemImage: "book", value: .books) { BooksView() }
                     Tab("Ask", systemImage: "sparkles", value: .ask) { AskView() }
-                    Tab("Settings", systemImage: "slider.horizontal.3", value: .settings) { SettingsView() }
                 }
             }
         }

@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// The server this app reads from, how it looks, and the way out: the last tab, and on an iPad its two columns.
+/// The server this app reads from, how it looks, and the way out: a sheet from the top of Today, and on an iPad its two columns.
 struct SettingsView: View {
     @Environment(Session.self) private var session
     @Environment(Look.self) private var look
     @Environment(\.theme) private var theme
     @Environment(\.pad) private var pad
+    @Environment(\.dismiss) private var dismiss
     @State private var page = Page.connections
     /// Where the owner is signed in: this app, and every browser. Nil until the server has said.
     @State private var devices: [Api.DeviceOut]?
@@ -39,7 +40,9 @@ struct SettingsView: View {
                 leaving
             })
             .navigationTitle("Settings")
-            .screenHeader("Settings")
+            .screenHeader("Settings") {
+                Button("Done") { dismiss() }.font(.sans(17, .semibold)).foregroundStyle(theme.accent).frame(minHeight: 44)
+            }
             .readerPlaces($path)
         }
     }

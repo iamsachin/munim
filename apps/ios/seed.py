@@ -16,9 +16,9 @@ from django.utils import timezone
 
 from account.auth import OWNER
 from account.models import Device
-from reader import ask, blocks, links
+from reader import ask, blocks, books, links
 from ai.models import Usage
-from reader.models import Activity, Ask, Digest, FactCheck, Feed, Highlight, Item, Link, Match, Mute, NotifyRule, Source, Tag, Watch, Worth
+from reader.models import Activity, Ask, Book, BookPart, Digest, FactCheck, Feed, Highlight, Item, Link, Match, Mute, NotifyRule, Source, Tag, Watch, Worth
 
 PASSPHRASE = "four unrelated words"
 
@@ -40,6 +40,7 @@ Link.objects.all().delete()
 Tag.objects.all().delete()
 Mute.objects.all().delete()
 NotifyRule.objects.all().delete()
+Book.objects.all().delete()
 for browser in (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
     "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0",
@@ -307,3 +308,52 @@ Link.objects.create(
         "https://lowtech.example/a-year",
     ),
 )
+
+# A book, straight into the database: the server keeps its files elsewhere. Every paragraph says
+# which it is, so that a test can tell what is on a page.
+CHAPTERS = ("The hall", "What the paper said", "Eleven minutes")
+FILLER = "Nobody in the house spoke of it, and the day went on as days do, with the doors open and the kettle on."
+
+
+def words(text: str, **more: object) -> dict[str, object]:
+    return {"text": text, "marks": [], "href": None, **more}
+
+
+def chapter(n: int, name: str) -> list[dict[str, object]]:
+    made: list[dict[str, object]] = [{"type": "heading", "level": 2, "spans": [words(name)]}]
+    for i in range(1, 31):
+        said = [words(f"Chapter {n}, paragraph {i}. The eddying clock was slow. {FILLER} {FILLER}")]
+        if (n, i) == (1, 2):
+            # A mark that leads to the third chapter.
+            said.append(words("*", to=2 * 31))
+        made.append({"type": "paragraph", "spans": said})
+        if i == 12:
+            made.append({"type": "break"})
+    return made
+
+
+def shelved(key: str, title: str, author: str, **more: object) -> Book:
+    parts = [chapter(n, name) for n, name in enumerate(CHAPTERS, 1)]
+    letters = [sum(books.length(text) for text in books.units_of(part)) for part in parts]
+    starts = [sum(letters[:n]) for n in range(len(parts))]
+    book = Book.objects.create(
+        key=key,
+        title=title,
+        author=author,
+        name="book.epub",
+        format="EPUB",
+        size=1_100_000,
+        language="en",
+        letters=sum(letters),
+        contents=[{"text": name, "depth": 0, "unit": n * 31, "at": starts[n]} for n, name in enumerate(CHAPTERS)],
+        **more,
+    )
+    BookPart.objects.bulk_create(
+        BookPart(book=book, n=n, title=CHAPTERS[n], begins=True, first=n * 31, start=starts[n], blocks=part) for n, part in enumerate(parts)
+    )
+    return book
+
+
+shelved("ios-clock", "The Slow Clock", "Ada Finch", shelf="reading", read_at=now, year=1931, about="A clock that is always eleven minutes behind, and why.", genres=["Mystery", "Clocks"])
+shelved("ios-flat", "Flatland", "Edwin A. Abbott", shelf="done", rating=4, finished_at=now)
+shelved("ios-moby", "Moby-Dick", "Herman Melville", series="Whales", series_number="2")

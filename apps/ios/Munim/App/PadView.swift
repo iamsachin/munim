@@ -27,7 +27,7 @@ extension EnvironmentValues {
 
 /// What the sidebar leads to.
 enum PadScreen: Hashable {
-    case today, stream, search, ask, settings
+    case today, stream, search, books, ask, settings
     case at(Place)
 
     /// A list with the open item beside it; the others have the room to themselves.
@@ -166,6 +166,7 @@ struct PadView: View {
     /// A screen that is not a list, with what is opened from it pushed over it.
     @ViewBuilder private var alone: some View {
         switch screen {
+        case .books: BooksView()
         case .ask: AskView()
         case .settings: SettingsView()
         case .at(let place):
@@ -274,6 +275,7 @@ private struct PadSidebar: View {
                     if let letters = counts?.sources.additionalProperties["NL"], letters > 0 {
                         row("Newsletters", .at(.source("NL")), letters)
                     }
+                    row("Books", .books, counts?.books)
                     row("Highlights", .at(.highlights), counts?.highlights)
                 }
                 group("Made for you") {

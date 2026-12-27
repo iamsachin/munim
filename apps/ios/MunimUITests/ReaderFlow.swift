@@ -58,6 +58,19 @@ import XCTest
         XCTAssert(app.staticTexts["Today"].waitForExistence(timeout: 10))
     }
 
+    /// Opens Settings, which is a sheet from the top of Today.
+    private func settings() {
+        if app.tabBars.buttons["Today"].exists { app.tabBars.buttons["Today"].tap() }
+        app.buttons["Settings"].firstMatch.tap()
+        XCTAssert(app.buttons["Done"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    /// Puts Settings away, to go to a tab.
+    private func settled() {
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssert(app.tabBars.buttons["Today"].waitForExistence(timeout: 5))
+    }
+
     /// Opens the Library, whose lists are chips in a row.
     private func library() {
         app.tabBars.buttons["Library"].tap()
@@ -82,7 +95,7 @@ import XCTest
     /// Signing in, and the day's first screen.
     func test1SignIn() {
         if signedIn() {
-            app.tabBars.buttons["Settings"].tap()
+            settings()
             app.swipeUp()
             app.buttons["Sign out"].tap()
         }
@@ -712,6 +725,103 @@ import XCTest
 
     /// Offline: what this iPhone keeps is read with no connection, and what was read then is
     /// sent once there is one. The app is started again as if with none (`-munim.offline`).
+    /// The page's text that begins with, or holds, some words, in an open book.
+    private func page(_ some: String) -> XCUIElement { words(some) }
+
+    /// The shelf, and a book read: turned, left and come back to, marked, searched and set.
+    func test6Books() {
+        open()
+        app.tabBars.buttons["Books"].tap()
+        let go = app.buttons["Continue reading The Slow Clock"]
+        XCTAssert(go.waitForExistence(timeout: 10))
+        XCTAssert(app.staticTexts["Want to read"].exists && app.staticTexts["★★★★"].exists)
+        shot("books-01-shelf")
+        go.tap()
+        XCTAssert(page("Chapter 1, paragraph 1.").waitForExistence(timeout: 10))
+        shot("books-02-open")
+
+        // A flick and a tap at the edge turn the page, and the bars go.
+        app.swipeLeft()
+        let foot = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Page ")).firstMatch
+        XCTAssert(foot.waitForExistence(timeout: 5))
+        sleep(1)
+        XCTAssertFalse(page("Chapter 1, paragraph 1.").isHittable)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
+        sleep(1)
+        shot("books-03-turned")
+
+        // Its bookmark, from the bars that a tap in the middle brings.
+        bars()
+        XCTAssert(app.buttons["Bookmark"].waitForExistence(timeout: 5))
+        app.buttons["Bookmark"].tap()
+        XCTAssert(app.buttons["Bookmarked"].waitForExistence(timeout: 10))
+
+        // The contents lead to a chapter, with a way back.
+        app.buttons["Contents"].tap()
+        XCTAssert(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Eleven minutes")).firstMatch.waitForExistence(timeout: 5))
+        shot("books-04-contents")
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Eleven minutes")).firstMatch.tap()
+        XCTAssert(page("Chapter 3, paragraph 1.").waitForExistence(timeout: 10))
+        let back = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Back to page")).firstMatch
+        XCTAssert(back.waitForExistence(timeout: 5))
+        shot("books-05-chapter")
+        back.tap()
+        XCTAssert(app.buttons["Bookmarked"].waitForExistence(timeout: 10))
+
+        // Words found lead to their page.
+        app.buttons["Search"].firstMatch.tap()
+        app.textFields["Words in the book"].typeText("Chapter 2, paragraph 9")
+        let hit = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "What the paper said")).firstMatch
+        XCTAssert(hit.waitForExistence(timeout: 10))
+        hit.tap()
+        XCTAssert(page("Chapter 2, paragraph 9.").waitForExistence(timeout: 10))
+        shot("books-06-found")
+
+        // Set larger, on paper: the same words are still there.
+        app.buttons["Text"].tap()
+        app.buttons["Largest"].firstMatch.tap()
+        app.swipeUp()
+        app.buttons["Paper"].firstMatch.tap()
+        shot("books-07-text")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssert(page("Chapter 2, paragraph 9.").waitForExistence(timeout: 10))
+        shot("books-08-paper")
+
+        // Scrolled, and as it was again.
+        app.buttons["Text"].tap()
+        app.buttons["Scrolling"].tap()
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssert(page("Chapter 2, paragraph 9.").waitForExistence(timeout: 10))
+        app.swipeUp()
+        shot("books-09-scrolled")
+        bars()
+        app.buttons["Text"].tap()
+        app.buttons["Pages"].tap()
+        app.buttons["Normal"].firstMatch.tap()
+        app.swipeUp()
+        app.buttons["As the app"].firstMatch.tap()
+        app.buttons["Done"].firstMatch.tap()
+
+        // Closed, the shelf says how far it is read, and it opens there again.
+        app.buttons["Close the book"].tap()
+        XCTAssert(go.waitForExistence(timeout: 10))
+        shot("books-10-read")
+        app.buttons["Details"].firstMatch.tap()
+        XCTAssert(app.staticTexts["Mystery, Clocks"].waitForExistence(timeout: 10))
+        shot("books-11-details")
+        app.buttons["Done"].firstMatch.tap()
+        go.tap()
+        XCTAssert(app.textViews.containing(NSPredicate(format: "value CONTAINS %@", "Chapter 2")).firstMatch.waitForExistence(timeout: 10))
+        bars()
+        app.buttons["Close the book"].tap()
+    }
+
+    /// Brings the bars of an open book, if they are away.
+    private func bars() {
+        if !app.buttons["Contents"].exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        XCTAssert(app.buttons["Contents"].waitForExistence(timeout: 5))
+    }
+
     func test7Offline() {
         open()
         library()
@@ -723,7 +833,7 @@ import XCTest
         wait(for: [kept], timeout: 30)
         shot("12-kept")
         // Settings says what is kept, and how much room it takes.
-        app.tabBars.buttons["Settings"].tap()
+        settings()
         app.buttons["Offline reading"].tap()
         XCTAssert(app.staticTexts["Items kept"].waitForExistence(timeout: 10))
         XCTAssert(app.switches.firstMatch.value as? String == "1")
@@ -826,7 +936,7 @@ import XCTest
     func test9Settings() {
         open()
         // The look, and the way out.
-        app.tabBars.buttons["Settings"].tap()
+        settings()
         XCTAssert(app.buttons["Connections"].waitForExistence(timeout: 10))
         shot("10-settings")
         // The devices are further down. The server lists this app by name, not as an unknown browser.
@@ -961,9 +1071,10 @@ import XCTest
         app.buttons["Light"].tap()
         app.buttons["Blue"].tap()
         shot("11-light")
+        settled()
         app.tabBars.buttons["Stream"].tap()
         shot("12-stream-light")
-        app.tabBars.buttons["Settings"].tap()
+        settings()
         app.buttons["Dark"].tap()
         app.buttons["Amber"].tap()
 
@@ -982,9 +1093,10 @@ import XCTest
         app.buttons["Delete everything"].tap()
         XCTAssert(app.staticTexts["Everything was deleted."].waitForExistence(timeout: 10))
         app.navigationBars.buttons.firstMatch.tap()
+        settled()
         app.tabBars.buttons["Library"].tap()
         XCTAssert(app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH %@", "Saved", "0")).firstMatch.waitForExistence(timeout: 10))
-        app.tabBars.buttons["Settings"].tap()
+        settings()
         app.swipeUp()
         app.buttons["Sign out"].tap()
         XCTAssert(app.secureTextFields["Passphrase"].waitForExistence(timeout: 10))

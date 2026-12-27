@@ -948,3 +948,60 @@ import UIKit
         #expect(kept.about == Kept.About() && kept.waiting.isEmpty && kept.size == 0)
     }
 }
+
+/// A book's text as pages: its places are the server's (`reader/books.py`), in UTF-16 units.
+@MainActor @Suite struct BookPages {
+    private func span(_ text: String) -> Api.Span { Api.Span(text: text) }
+
+    private func text(_ blocks: [BookBlock]) -> BookText {
+        bookText(blocks, look: BookLook(), theme: Theme(), language: "en", width: 320, height: 600, pictures: [:])
+    }
+
+    @Test func placesAreUnitsAndLetters() {
+        let made = text([
+            .block(.heading(level: 2, [span("One")])),
+            .block(.image(src: "/x", alt: "A clock")),
+            .block(.paragraph([span("It "), span("began 😀.")])),
+            .scene,
+            .block(.list(ordered: false, [[span("first")], [span("second")]])),
+        ])
+        #expect(made.units.count == 4)
+        // The face counts for two, as it does on the web and on the server.
+        #expect(made.before == [0, 3, 15, 20])
+        let whole = made.text.string as NSString
+        #expect(made.units.map { whole.substring(with: $0) } == ["One", "It began 😀.", "first", "second"])
+        for letters in [0, 2, 3, 9, 15, 24] { #expect(made.letters(at: made.index(letters: letters)) == letters) }
+        // A picture and a list's mark belong to what comes after them.
+        #expect(made.place(at: made.units[0].upperBound + 1) == (1, 0))
+        #expect(made.place(at: made.units[2].location - 1) == (2, 0))
+        #expect(made.place(at: whole.length) == (3, 6))
+        #expect(made.index(unit: 1, char: 3) == made.units[1].location + 3)
+    }
+
+    @Test func everyLetterIsOnOnePage() {
+        let long = (1...80).map { BookBlock.block(.paragraph([span("Paragraph \($0). " + String(repeating: "Nobody in the house spoke of it. ", count: 9))])) }
+        let part = BookPart(text(long), page: CGSize(width: 320, height: 600))
+        #expect(part.columns.count > 10)
+        #expect(part.ranges.first?.location == 0)
+        for (one, next) in zip(part.ranges, part.ranges.dropFirst()) { #expect(NSMaxRange(one) == next.location) }
+        #expect(NSMaxRange(part.ranges.last!) == part.text.text.length)
+        for n in part.ranges.indices { #expect(part.column(of: part.ranges[n].location) == n) }
+    }
+
+    /// The same cases as the web's (`reader/book.test.ts`).
+    @Test func whatWasReadIsThePageLeftBehind() {
+        let page = 1000..<3000
+        #expect(BookMeasure.read(on: page, now: 3000..<5000, pages: true) == 1000..<3000)
+        #expect(BookMeasure.read(on: page, now: 2000..<4000, pages: true) == 1000..<2000)
+        #expect(BookMeasure.read(on: page, now: 0..<1000, pages: true) == 1000..<1000)
+        #expect(BookMeasure.read(on: page, now: 3001..<5000, pages: true) == 1000..<1000)
+        #expect(BookMeasure.read(on: page, now: 3400..<4300, pages: false) == 1000..<3400)
+        #expect(BookMeasure.read(on: page, now: 90_000..<90_900, pages: false) == 1000..<1000)
+    }
+
+    @Test func lengthIsToldInPagesAndTime() {
+        #expect([0, 1499, 1500].map(BookMeasure.page) == [1, 1, 2])
+        #expect([1, 1500, 1501].map(BookMeasure.pages) == [1, 1, 2])
+        #expect([1, 1311 * 8, 1311 * 111, 1311 * 120].map { BookMeasure.time($0) } == ["1 min", "8 min", "1 h 51 min", "2 h"])
+    }
+}

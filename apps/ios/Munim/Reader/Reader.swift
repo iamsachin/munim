@@ -50,13 +50,18 @@ import UIKit
     var checked: (at: Date, problems: Int)?
     /// Every question asked, oldest first, with its answer as far as it is written.
     var asks: [Api.AskOut]?
+    /// The shelf, what was read last first (`Books.swift`).
+    var books: [Api.BookOut]?
+    var booksProblem: String?
+    /// Those taken off it and not yet off the server.
+    @ObservationIgnored var hiddenBooks: Set<Int> = []
     /// Whether X is set up, which a watch needs before it can be looked for there.
     var x: Api.XOut?
 
     /// The items this iPhone keeps whole, to be read with no connection: a row says so.
     private(set) var onPhone: Set<Int> = []
 
-    private let session: Session
+    let session: Session
     /// What this iPhone keeps (see `Kept`). A test gives it a folder of its own.
     let store: Kept
 
@@ -577,6 +582,8 @@ import UIKit
         notifications = nil
         checked = nil
         asks = nil
+        books = nil
+        hiddenBooks = []
         // A removal still waiting belongs to the session that is over: it is not sent.
         timer?.cancel()
         waiting = nil
