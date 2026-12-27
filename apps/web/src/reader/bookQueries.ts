@@ -45,7 +45,8 @@ export const useChangeBook = () =>
 /** Asks Open Library for a book's details, or takes those of the match chosen. */
 export const useBookDetails = () =>
   useMutation({
-    mutationFn: ({ id, key }: { id: number; key?: string }) => api.bookDetails(id, key),
+    mutationFn: ({ id, key, again }: { id: number; key?: string; again?: boolean }) =>
+      api.bookDetails(id, key, again),
     onSuccess: useKeep(),
   });
 

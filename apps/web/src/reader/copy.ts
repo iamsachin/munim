@@ -12,7 +12,7 @@ export const EMPTY = {
   later: 'The queue is empty.',
   saved: 'Nothing saved yet.',
   highlights: 'No highlights yet.',
-  shelf: 'No book here has those words in its title or author.',
+  shelf: 'No book here has those words in its title, author or series.',
   onShelf: 'No books on this shelf.',
   bookHighlights: 'No highlights in this book yet. Select words on a page to highlight them.',
   bookmarks: 'No bookmarks yet. Press Bookmark on a page you want to find again.',

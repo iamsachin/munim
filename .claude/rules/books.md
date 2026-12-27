@@ -41,4 +41,6 @@ The approved design is a working mock outside the repository: ask the owner for 
 
 ## Open Library
 
+- A refresh fills in and replaces, and never leaves a book with less than it had. It does not touch the title and author, which the owner may have put right.
+
 - Asked when a book is added and when the owner searches, never otherwise. It is sent an ISBN, or a title and author, and nothing else. A match is taken without asking only if title and author agree (`_is`).

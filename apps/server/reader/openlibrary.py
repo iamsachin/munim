@@ -103,9 +103,10 @@ def fill(book: Book, key: str = "") -> bool:
 
 
 def _fill(book: Book, key: str) -> bool:
-    if key:
-        found = [one for one in _search(q=f"key:{key}") if one.key == key]
-        match = found[0] if found else None
+    # One found before is asked for by its number: the owner may have changed its title since.
+    known = key or book.work
+    if known:
+        match = next((one for one in _search(q=f"key:{known}") if one.key == known), None)
     else:
         match = find(book)
     if match is None:
@@ -117,14 +118,20 @@ def _fill(book: Book, key: str) -> bool:
     with ThreadPoolExecutor(max_workers=1) as beside:
         covered = beside.submit(_cover, book, match.cover_i or 0)
         about = _ask(f"{match.key}.json")
-    said = about.get("description", "") if isinstance(about, dict) else ""
+    about = about if isinstance(about, dict) else {}
+    said = about.get("description", "")
     said = said.get("value", "") if isinstance(said, dict) else said
     # What follows a rule of dashes is their editors' own notes and links.
     said = re.split(r"\n\s*-{4,}|\(\[source\]", str(said))[0]
-    book.about = said.replace("\x00", "").strip()[:5000]
+    if words := said.replace("\x00", "").strip()[:5000]:
+        book.about, book.about_in_file = words, False
+    subjects = about.get("subjects")
+    if not book.genres and isinstance(subjects, list):
+        book.genres = books.genres_of([str(one) for one in subjects])
     if covered.result() and (key or not book.cover):
         book.cover = Book.Cover.FOUND
-    book.save(update_fields=["title", "author", "work", "year", "about", "cover"])
+    changed = ["title", "author", "work", "year", "about", "about_in_file", "genres", "cover"]
+    book.save(update_fields=changed)
     return True
 
 

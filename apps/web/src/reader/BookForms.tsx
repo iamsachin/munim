@@ -11,7 +11,7 @@ import { Field, Wrong } from '../ui/Field';
 import { Input } from '../ui/Input';
 import { Modal } from '../ui/Modal';
 import { ErrorState, LoadingRows } from '../ui/States';
-import { pagesIn, percent, readingTime } from './book';
+import { pagesIn, percent, readingTime, seriesOf } from './book';
 import {
   useAddBook,
   useBook,
@@ -54,6 +54,15 @@ function Sheet({
     </Modal>
   );
 }
+
+/** "English" for "en". A code the browser does not know is shown as it is. */
+const languageOf = (code: string) => {
+  try {
+    return new Intl.DisplayNames('en', { type: 'language' }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+};
 
 const sizeOf = (bytes: number) =>
   bytes < 1_000_000
@@ -405,6 +414,7 @@ export function BookDetails({
 }) {
   const query = useBook(id);
   const change = useChangeBook();
+  const refresh = useBookDetails();
   const remove = useRemoveBook();
   const [editing, setEditing] = useState(false);
   const book = query.data;
@@ -436,13 +446,19 @@ export function BookDetails({
     );
   }
   const facts = [
+    ['Series', seriesOf(book)],
+    ['Genres', book.genres.join(', ')],
+    ['Translator', book.translator],
+    ['Publisher', book.publisher],
+    ['Language', languageOf(book.language)],
+    ['ISBN', book.isbn],
     [
       'Length',
       `${pagesIn(book.letters).toLocaleString('en-US')} pages, about ${readingTime(book.letters)}`,
     ],
     ['File', `${book.format}, ${sizeOf(book.size)}. Added ${DAY.format(new Date(book.added_at))}`],
     ...(book.finished_at ? [['Finished', DAY.format(new Date(book.finished_at))]] : []),
-  ];
+  ].filter(([, value]) => value);
   return (
     <Sheet label="Book" title={book.title} wide onClose={onClose}>
       <div className="grid grid-cols-[172px_minmax(0,1fr)] gap-24">
@@ -461,6 +477,27 @@ export function BookDetails({
               }}
             >
               Edit details
+            </Button>
+            <Button
+              size="md"
+              title="Reads the file and asks Open Library again. Your title and author stay."
+              disabled={refresh.isPending}
+              onClick={() => {
+                refresh.mutate(
+                  { id: book.id, again: true },
+                  {
+                    onSuccess: ({ found }) => {
+                      say(
+                        found
+                          ? 'Details refreshed'
+                          : 'Refreshed from the file. Open Library has no sure match.',
+                      );
+                    },
+                  },
+                );
+              }}
+            >
+              {refresh.isPending ? 'Refreshing' : 'Refresh details'}
             </Button>
           </div>
           <div className="flex flex-col gap-8">
@@ -484,12 +521,18 @@ export function BookDetails({
             <Stars book={book} />
           </div>
           <Wrong>{change.isError && reason(change.error)}</Wrong>
+          <Wrong>
+            {refresh.isError &&
+              `Open Library could not be asked: ${reason(refresh.error)} What the file says was read again.`}
+          </Wrong>
         </div>
       </div>
       {book.about && (
         <div className="flex max-w-[60ch] flex-col gap-4">
           <p className="text-prose leading-prose whitespace-pre-line">{book.about}</p>
-          <p className="text-meta text-mute">Description from Open Library</p>
+          <p className="text-meta text-mute">
+            Description from {book.about_in_file ? 'the file' : 'Open Library'}
+          </p>
         </div>
       )}
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-16 gap-y-4">

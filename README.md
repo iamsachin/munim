@@ -166,7 +166,8 @@ only" leaves the titles out.
 
 Under Books you can add an EPUB, MOBI or AZW3 file, up to 100 MB, without copy protection. The
 file is kept in the data volume and read on your server. To find a cover, a description and the
-year, Munim asks [Open Library](https://openlibrary.org) once, sending the book's ISBN, or its
+year, Munim asks [Open Library](https://openlibrary.org) when you add a book, and again when you
+press Refresh details, sending the book's ISBN, or its
 title and author. Look up sends the word you selected to
 [Wiktionary](https://en.wiktionary.org). Ask sends passages of the book, as far as you have read,
 to the AI provider whose key you gave Munim, and only when you ask.

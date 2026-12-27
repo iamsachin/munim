@@ -380,6 +380,61 @@ def test_details_are_taken_from_the_book_that_is_surely_it(
     assert Activity.objects.get().what == "Open Library: The Slow Clock"
 
 
+TOLD = """<dc:publisher>Blue Jar Press</dc:publisher>
+<dc:description>&lt;p&gt;A clock, and &lt;b&gt;why&lt;/b&gt;.&lt;/p&gt;</dc:description>
+<dc:contributor id="t">Noor Vale</dc:contributor><meta refines="#t" property="role">trl</meta>
+<dc:creator id="i">Ivo Drew</dc:creator><meta refines="#i" property="role">ill</meta>
+<dc:subject>FICTION / Mystery / General</dc:subject><dc:subject>Clocks -- Fiction</dc:subject>
+<dc:subject>clocks</dc:subject><dc:subject>nyt:best=2011-01</dc:subject>
+<meta property="belongs-to-collection" id="s">The Slow Hours</meta>
+<meta refines="#s" property="collection-type">series</meta>
+<meta refines="#s" property="group-position">2</meta></metadata>"""
+
+
+def test_what_a_file_says_of_itself_is_kept(owner_client: Client, web: Any) -> None:
+    opf = OPF.replace("</metadata>", TOLD)
+    got = send(owner_client, epub(**{"OEBPS__book.opf": opf})).json()
+    assert (got["series"], got["series_number"]) == ("The Slow Hours", "2")
+    assert (got["publisher"], got["translator"]) == ("Blue Jar Press", "Noor Vale")
+    assert (got["about"], got["about_in_file"]) == ("A clock, and why.", True)
+    assert got["genres"] == ["Mystery", "Clocks"]
+    # Whoever drew the pictures is not an author.
+    assert (got["author"], got["isbn"]) == ("Ada Finch", "9780306406157")
+
+    # With no match its own description stays; with one that has another, that is taken.
+    web(catalogue([], []))
+    assert post(owner_client, f"books/{got['id']}/details").json()["about_in_file"] is True
+    web(catalogue([], [WELLS]))
+    found = post(owner_client, f"books/{got['id']}/details").json()
+    assert (found["about"], found["about_in_file"]) == ("A clock.", False)
+    assert found["genres"] == ["Mystery", "Clocks"]
+
+
+def test_details_are_refreshed_but_not_what_the_owner_put_right(
+    owner_client: Client, web: Any
+) -> None:
+    old = """<meta name="calibre:series" content="Hours"/>
+    <meta name="calibre:series_index" content="3.0"/></metadata>"""
+    opf = OPF.replace("</metadata>", old)
+    book = send(owner_client, epub(**{"OEBPS__book.opf": opf})).json()
+    web(catalogue([], [WELLS]))
+    post(owner_client, f"books/{book['id']}/details")
+    # As a book stands that was added before any of this was read.
+    Book.objects.update(series="", series_number="", title="My clock", about="")
+    got = post(owner_client, f"books/{book['id']}/details", {"again": True}).json()
+    assert (got["series"], got["series_number"], got["title"]) == ("Hours", "3", "My clock")
+    # Found again by its number, though its title is another now.
+    assert got["about"] == "A clock."
+
+    # Out of reach, what the file says is taken all the same.
+    # and what came from Open Library is not lost.
+    Book.objects.update(series="")
+    web(lambda request: httpx.Response(503))
+    assert post(owner_client, f"books/{book['id']}/details", {"again": True}).status_code == 502
+    kept = Book.objects.get()
+    assert (kept.series, kept.about, kept.about_in_file) == ("Hours", "A clock.", False)
+
+
 def test_no_sure_match_changes_nothing(
     owner_client: Client, book: dict[str, Any], web: Any
 ) -> None:

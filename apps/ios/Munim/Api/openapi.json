@@ -3861,7 +3861,7 @@
             }
           }
         },
-        "description": "Asks Open Library for the book's year, description and cover. `found` says whether it\nhas the book.",
+        "description": "Asks Open Library for the book's year, description and cover. `found` says whether it\nhas the book. The title and author change only for a match the owner chose.",
         "tags": ["books"],
         "requestBody": {
           "content": {
@@ -7916,6 +7916,14 @@
             "title": "Chapter",
             "type": "string"
           },
+          "series": {
+            "title": "Series",
+            "type": "string"
+          },
+          "series_number": {
+            "title": "Series Number",
+            "type": "string"
+          },
           "added_at": {
             "format": "date-time",
             "title": "Added At",
@@ -7941,6 +7949,8 @@
           "letters",
           "at",
           "chapter",
+          "series",
+          "series_number",
           "added_at"
         ],
         "title": "BookOut",
@@ -7989,6 +7999,14 @@
             "title": "Chapter",
             "type": "string"
           },
+          "series": {
+            "title": "Series",
+            "type": "string"
+          },
+          "series_number": {
+            "title": "Series Number",
+            "type": "string"
+          },
           "added_at": {
             "format": "date-time",
             "title": "Added At",
@@ -8006,6 +8024,29 @@
           },
           "about": {
             "title": "About",
+            "type": "string"
+          },
+          "about_in_file": {
+            "title": "About In File",
+            "type": "boolean"
+          },
+          "publisher": {
+            "title": "Publisher",
+            "type": "string"
+          },
+          "translator": {
+            "title": "Translator",
+            "type": "string"
+          },
+          "genres": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Genres",
+            "type": "array"
+          },
+          "isbn": {
+            "title": "Isbn",
             "type": "string"
           },
           "found": {
@@ -8070,8 +8111,15 @@
           "letters",
           "at",
           "chapter",
+          "series",
+          "series_number",
           "added_at",
           "about",
+          "about_in_file",
+          "publisher",
+          "translator",
+          "genres",
+          "isbn",
           "found",
           "covers",
           "format",
@@ -8240,6 +8288,11 @@
             "pattern": "^(/works/OL\\d{1,15}W)?$",
             "title": "Key",
             "type": "string"
+          },
+          "again": {
+            "default": false,
+            "title": "Again",
+            "type": "boolean"
           }
         },
         "title": "DetailsIn",

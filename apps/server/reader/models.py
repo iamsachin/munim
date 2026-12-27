@@ -685,9 +685,18 @@ class Book(models.Model):
     key = models.CharField(max_length=64, unique=True)
     title = models.CharField(max_length=500)
     author = models.CharField(max_length=300, blank=True)
-    # When it was first published, and what it is about: from Open Library.
+    # When it was first published: from Open Library.
     year = models.IntegerField(null=True, blank=True)
+    # What it is about, from Open Library or else from the file, and which of them.
     about = models.TextField(blank=True)
+    about_in_file = models.BooleanField(default=False)
+    # The series it is in, and its number there as it is written ("2", "2.5").
+    series = models.CharField(max_length=300, blank=True, default="")
+    series_number = models.CharField(max_length=10, blank=True, default="")
+    publisher = models.CharField(max_length=300, blank=True, default="")
+    translator = models.CharField(max_length=300, blank=True, default="")
+    # A few words for what kind of book it is.
+    genres = models.JSONField(default=list, blank=True)
     isbn = models.CharField(max_length=13, blank=True)
     # Its work at Open Library ("/works/OL52267W"), once it was found there.
     work = models.CharField(max_length=50, blank=True)

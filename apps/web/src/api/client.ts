@@ -169,10 +169,12 @@ export const api = {
   changeBook: (id: number, patch: BookPatch) =>
     call<BookDetail>('PATCH', `books/${String(id)}`, patch),
   removeBook: (id: number) => call<undefined>('DELETE', `books/${String(id)}`),
-  /** Asks Open Library for its details: for the book itself, or for the one chosen (`key`). */
-  bookDetails: (id: number, key = '') =>
+  /** Asks Open Library for its details: for the book itself, or for the one chosen (`key`).
+   * `again` reads the file's own first. */
+  bookDetails: (id: number, key = '', again = false) =>
     call<BookDetail>('POST', `books/${String(id)}/details`, {
       key,
+      again,
     } satisfies Schemas['DetailsIn']),
   bookMatches: (q: string) => call<BookMatch[]>('GET', `books/matches?q=${encodeURIComponent(q)}`),
   bookPart: (id: number, n: number) =>
