@@ -11,31 +11,33 @@ struct VoiceOffer: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             BookPanelHead(title: "Reading aloud", done: "Close")
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Three voices read books to you on this \(thisDevice). They are downloaded once, \(Self.size(VoiceFiles.whole)), from Hugging Face, a public site where their makers share them. It sees your internet address, and nothing you read.")
-                    .font(.sans(16)).foregroundStyle(theme.ink).fixedSize(horizontal: false, vertical: true)
-                switch files.state {
-                case .missing, .ready:
-                    Button("Download the voices") { files.fetch() }.buttonStyle(MunimButton())
-                case .fetching(let had):
-                    ProgressView(value: Double(had), total: Double(VoiceFiles.whole)) {
-                        HStack {
-                            Text("Downloading the voices")
-                            Spacer()
-                            Text("\(Int(Double(had) / Double(VoiceFiles.whole) * 100))%").monospacedDigit()
+            // Scrolled, so that with large type or in a low panel all of it can be reached.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Three voices read books to you on this \(thisDevice). They are downloaded once, \(Self.size(VoiceFiles.whole)), from Hugging Face, a public site where their makers share them. It sees your internet address, and nothing you read.")
+                        .font(.sans(16)).foregroundStyle(theme.ink).fixedSize(horizontal: false, vertical: true)
+                    switch files.state {
+                    case .missing, .ready:
+                        Button("Download the voices") { files.fetch() }.buttonStyle(MunimButton())
+                    case .fetching(let had):
+                        ProgressView(value: Double(had), total: Double(VoiceFiles.whole)) {
+                            HStack {
+                                Text("Downloading the voices")
+                                Spacer()
+                                Text("\(Int(Double(had) / Double(VoiceFiles.whole) * 100))%").monospacedDigit()
+                            }
+                            .font(.sans(15, .semibold))
+                        } currentValueLabel: {
+                            Text("\(Self.size(had)) of \(Self.size(VoiceFiles.whole)). Keep Munim open.").font(.meta(13)).foregroundStyle(theme.mute).monospacedDigit()
                         }
-                        .font(.sans(15, .semibold))
-                    } currentValueLabel: {
-                        Text("\(Self.size(had)) of \(Self.size(VoiceFiles.whole)). Keep Munim open.").font(.meta(13)).foregroundStyle(theme.mute).monospacedDigit()
+                        Button("Cancel") { files.cancel() }.buttonStyle(MunimButton(quiet: true))
+                    case .failed(let why):
+                        Text("The voices were not downloaded. \(why)").font(.sans(15)).foregroundStyle(theme.ink)
+                        Button("Try again") { files.fetch() }.buttonStyle(MunimButton())
                     }
-                    Button("Cancel") { files.cancel() }.buttonStyle(MunimButton(quiet: true))
-                case .failed(let why):
-                    Text("The voices were not downloaded. \(why)").font(.sans(15)).foregroundStyle(theme.ink)
-                    Button("Try again") { files.fetch() }.buttonStyle(MunimButton())
                 }
+                .padding(.horizontal, 20)
             }
-            .padding(.horizontal, 20)
-            Spacer(minLength: 0)
         }
         .onChange(of: files.state) { if files.state == .ready { dismiss(); ready() } }
         // Locked, the iPhone would stop the download.
