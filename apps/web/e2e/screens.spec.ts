@@ -5132,3 +5132,61 @@ test('an open book: a page counts once it is left, for as long as it was in view
   await expect.poll(() => pagesRead.length).toBe(3);
   expect(pagesRead[2]).toMatchObject({ seconds: 20 });
 });
+
+test('today: a part of the book is in the sitting, and says where it ends', async ({ page }) => {
+  await openShelf(page, 'Dark', '/');
+  const sitting = page.getByRole('region', { name: 'A sitting' });
+  const slab = sitting.getByRole('link', { name: /The Slow Clock/ });
+  await expect(slab).toContainText('To the end of The hall');
+  await page.mouse.move(0, 0);
+  await expect(page).toHaveScreenshot('today-book-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  // Swapped away it stays out, and comes back once the shuffle starts over.
+  await sitting.getByRole('button', { name: 'Swap: The Slow Clock' }).click();
+  await expect(slab).toHaveCount(0);
+  const shuffle = sitting.getByRole('button', { name: 'Shuffle' });
+  await expect(async () => {
+    await shuffle.click();
+    await expect(slab).toHaveCount(1, { timeout: 200 });
+  }).toPass();
+
+  await slab.click();
+  await expect(page.getByRole('heading', { level: 2, name: 'The hall' })).toBeVisible();
+  const notice = page.getByText('That was your sitting');
+  await expect(notice).toHaveCount(0);
+  await expect(async () => {
+    await page.keyboard.press('ArrowRight');
+    await expect(notice).toBeVisible({ timeout: 300 });
+  }).toPass();
+  await expect(page).toHaveScreenshot('book-sitting-end-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+  await page.getByRole('link', { name: 'Back to Today' }).click();
+  await expect(slab).toContainText('Read');
+});
+
+test('books by mail: the address, what went wrong, and what came today', async ({ page }) => {
+  const server = await openShelf(page);
+  // Not set up: nothing is said of it.
+  await page.getByRole('button', { name: 'Add a book' }).click();
+  await expect(page.getByRole('dialog')).toContainText('openlibrary.org');
+  await expect(page.getByRole('dialog').getByText('Or mail it to')).toHaveCount(0);
+
+  server.books.byMail('letter.epub: This file is not a book Munim can read.');
+  await page.reload();
+  await expect(page.getByText('Came by mail')).toBeVisible();
+  await page.getByRole('button', { name: 'Add a book' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Only mail from me@example.com is taken.');
+  await expect(dialog).toContainText('letter.epub: ');
+  await expect(page).toHaveScreenshot('books-mail-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  await page.goto('/');
+  const fresh = page.getByRole('region', { name: 'New since yesterday' });
+  await expect(fresh.getByRole('button', { name: /Gitanjali/ })).toContainText('by mail');
+  await fresh.scrollIntoViewIfNeeded();
+  await expect(fresh).toHaveScreenshot('today-mailed-dark.png');
+  await fresh.getByRole('button', { name: /Gitanjali/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Book' })).toContainText('Gitanjali');
+});

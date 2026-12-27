@@ -187,14 +187,23 @@ CODES_TO_LOG = env("CODES_TO_LOG", "0") == "1"
 _MAIL = {name: env(name, "").strip() for name in MAIL_SETTINGS}
 if _why := mail_problem(_MAIL, CODES_TO_LOG):
     raise ImproperlyConfigured(f"{_why}.")
-# Newsletters by email: a Resend key with full access, and the one address whose mail Munim
-# collects. Both or neither.
+# Mail Munim reads, by a Resend key with full access: the one address newsletters are sent to,
+# and the one books are mailed to, with the addresses they may come from. Either or both.
 RESEND_KEY = env("RESEND_KEY", "").strip()
 NEWSLETTER_ADDRESS = env("NEWSLETTER_ADDRESS", "").strip()
-if bool(RESEND_KEY) != bool(NEWSLETTER_ADDRESS):
+BOOK_ADDRESS = env("BOOK_ADDRESS", "").strip()
+BOOK_SENDERS = [one.strip().lower() for one in env("BOOK_SENDERS", "").split(",") if one.strip()]
+if bool(RESEND_KEY) != bool(NEWSLETTER_ADDRESS or BOOK_ADDRESS):
     raise ImproperlyConfigured(
-        "Newsletters need both MUNIM_RESEND_KEY and MUNIM_NEWSLETTER_ADDRESS; only one is set."
+        "Reading mail needs MUNIM_RESEND_KEY and an address: MUNIM_NEWSLETTER_ADDRESS, "
+        "MUNIM_BOOK_ADDRESS or both. Only one of the two is set."
     )
+if bool(BOOK_ADDRESS) != bool(BOOK_SENDERS):
+    raise ImproperlyConfigured(
+        "Books by mail need both MUNIM_BOOK_ADDRESS and MUNIM_BOOK_SENDERS; only one is set."
+    )
+if BOOK_ADDRESS and BOOK_ADDRESS.lower() == NEWSLETTER_ADDRESS.lower():
+    raise ImproperlyConfigured("Books and newsletters need an address each.")
 # A rotating residential proxy at Webshare, for the transcripts of videos only (see
 # reader/transcripts.py): YouTube refuses most servers in data centres. Both or neither.
 WEBSHARE_USERNAME = env("WEBSHARE_USERNAME", "").strip()

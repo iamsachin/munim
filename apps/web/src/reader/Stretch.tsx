@@ -1,9 +1,20 @@
-import { useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
+import {
+  useRef,
+  useState,
+  type ComponentProps,
+  type CSSProperties,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useNavigate } from 'react-router';
-import type { Item } from '../api/client';
+import type { Book, Item } from '../api/client';
 import { Button, buttonClass } from '../ui/Button';
 import { cx } from '../ui/cx';
+import { readingTime } from './book';
+import { bookPlace } from './BookForms';
+import { Cover } from './Cover';
 import { itemPlace } from './links';
 import { Picture } from './Picture';
 import { started } from './progress';
@@ -50,39 +61,33 @@ function useGrow() {
 }
 
 function Slab({
-  item,
-  opened,
-  onOpen,
+  title,
+  minutes,
+  says,
+  dim,
+  read,
+  picture,
+  link,
   onSwap,
 }: {
-  item: Item;
-  opened: boolean;
-  onOpen: () => void;
+  title: string;
+  minutes: number;
+  /** Why it is there, or what became of it. */
+  says: string;
+  dim: boolean;
+  /** How far it is read, from 0 to 1; 0 draws no line. */
+  read: number;
+  picture: ReactNode;
+  link: Pick<ComponentProps<typeof Link>, 'to' | 'state' | 'onClick'>;
   onSwap: () => void;
 }) {
-  const grow = useGrow();
-  const minutes = takes(item);
   return (
     <div
       className="slab group @container relative overflow-hidden rounded-20"
       style={{ '--n': minutes } as CSSProperties}
     >
-      <Link
-        to={itemPlace(item.id)}
-        title={item.title}
-        onClick={(event) => {
-          onOpen();
-          grow(event, item.id);
-        }}
-        className="absolute inset-0 text-ink -outline-offset-4"
-      >
-        <Picture
-          src={item.picture}
-          source={item.source}
-          icon={item.icon}
-          high
-          className={cx('size-full', opened && 'opacity-45')}
-        />
+      <Link {...link} title={title} className="absolute inset-0 text-ink -outline-offset-4">
+        <span className={cx('block size-full', dim && 'opacity-45')}>{picture}</span>
         {/* Its minutes lie at the top and its title at the foot. One too narrow for that has its
             title upright, as on the spine of a book, until it opens up. */}
         <span className="absolute inset-x-2 top-8 truncate rounded-pill bg-scrim py-2 text-center text-code font-semibold @min-[72px]:right-auto @min-[72px]:left-8 @min-[72px]:px-8 @min-[72px]:text-sm">
@@ -92,27 +97,22 @@ function Slab({
           aria-hidden="true"
           className="absolute top-80 bottom-8 left-1/2 -translate-x-1/2 truncate rounded-14 bg-scrim px-4 py-8 font-semibold [writing-mode:vertical-rl] @min-[144px]:hidden"
         >
-          {item.title}
+          {title}
         </span>
         <span className="absolute inset-x-8 bottom-8 flex flex-col gap-2 rounded-14 bg-scrim px-16 py-8 opacity-0 @min-[144px]:opacity-100">
           <span className="line-clamp-2 text-read leading-title font-semibold text-pretty">
-            {item.title}
+            {title}
           </span>
-          <span className="truncate text-note text-mute">
-            {opened ? 'Opened' : reasonFor(item)}
-          </span>
+          <span className="truncate text-note text-mute">{says}</span>
         </span>
-        {started(item) && (
+        {read > 0 && (
           <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-4 bg-scrim">
-            <span
-              className="block h-full bg-accent"
-              style={{ width: `${String(item.progress * 100)}%` }}
-            />
+            <span className="block h-full bg-accent" style={{ width: `${String(read * 100)}%` }} />
           </span>
         )}
       </Link>
       <Button
-        aria-label={`Swap: ${item.title}`}
+        aria-label={`Swap: ${title}`}
         onClick={onSwap}
         className="absolute top-8 right-8 rounded-pill! bg-bg opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
       >
@@ -126,7 +126,8 @@ function Slab({
  * How long the owner has, and what fits in it: a strip of pictures, each as wide as the minutes
  * it takes, pulled longer or shorter by its handle (owner's choice of several, 2026-12-27).
  */
-export function Stretch({ sat }: { sat: Sat }) {
+export function Stretch({ sat, books }: { sat: Sat; books: readonly Book[] }) {
+  const grow = useGrow();
   const strip = useRef<HTMLDivElement>(null);
   // The minutes under the pointer while the handle is held, between the steps it is kept in.
   const [held, setHeld] = useState<number | null>(null);
@@ -134,7 +135,12 @@ export function Stretch({ sat }: { sat: Sat }) {
   const off = useRef(0);
   const [stuck, setStuck] = useState(false);
   const { minutes, items, opened } = sat;
-  const total = items.reduce((n, item) => n + takes(item), 0);
+  // Its part of the sitting, and the book as it now stands: it may have been taken off the shelf.
+  const part = sat.book;
+  const book = part && books.find((one) => one.id === part.id);
+  const read = !!book && (part.done || book.shelf === 'done' || book.at >= part.to);
+  const total = items.reduce((n, item) => n + takes(item), 0) + (book ? part.minutes : 0);
+  const count = items.length + (book ? 1 : 0);
   const spare = Math.max(0, minutes - total);
   const next = items.find((item) => !opened(item));
 
@@ -168,16 +174,59 @@ export function Stretch({ sat }: { sat: Sat }) {
           {items.map((item) => (
             <Slab
               key={item.id}
-              item={item}
-              opened={opened(item)}
-              onOpen={() => {
-                sat.open(item.id);
+              title={item.title}
+              minutes={takes(item)}
+              says={opened(item) ? 'Opened' : reasonFor(item)}
+              dim={opened(item)}
+              read={started(item) ? item.progress : 0}
+              picture={
+                <Picture
+                  src={item.picture}
+                  source={item.source}
+                  icon={item.icon}
+                  high
+                  className="size-full"
+                />
+              }
+              link={{
+                to: itemPlace(item.id),
+                onClick: (event) => {
+                  sat.open(item.id);
+                  grow(event, item.id);
+                },
               }}
               onSwap={() => {
                 setStuck(!sat.swap(item.id));
               }}
             />
           ))}
+          {book && (
+            <Slab
+              title={book.title}
+              minutes={part.minutes}
+              says={
+                read
+                  ? 'Read'
+                  : book.at > part.from
+                    ? `${readingTime(part.to - book.at)} to go`
+                    : part.says
+              }
+              dim={read}
+              read={book.at / Math.max(1, book.letters)}
+              // The title is on the slab already, so a drawn cover is left without.
+              picture={
+                <Cover
+                  book={{ ...book, title: '', author: '' }}
+                  className="aspect-auto! size-full rounded-20! shadow-none!"
+                />
+              }
+              link={{ to: bookPlace(book.id), state: { until: part.to } }}
+              onSwap={() => {
+                setStuck(false);
+                sat.swapBook();
+              }}
+            />
+          )}
           {spare > 0 && (
             <span
               style={{ flex: `${String(spare)} 1 0` }}
@@ -237,20 +286,21 @@ export function Stretch({ sat }: { sat: Sat }) {
         <p role="status" className="mr-auto text-mute">
           {stuck
             ? 'Nothing else fits in its place.'
-            : !next
+            : !next && (!book || read)
               ? 'That was your sitting.'
-              : `${String(items.length)} ${items.length === 1 ? 'item' : 'items'}, ${String(total)} of ${String(minutes)} minutes${sat.more ? '' : '. That is everything you have.'}`}
+              : `${String(count)} ${count === 1 ? 'item' : 'items'}, ${String(total)} of ${String(minutes)} minutes${sat.more ? '' : '. That is everything you have.'}`}
         </p>
         {sat.more && (
           <Button size="md" className="rounded-pill!" onClick={sat.shuffle}>
             Shuffle
           </Button>
         )}
-        {next && (
+        {(next ?? (book && !read)) && (
           <Link
-            to={itemPlace(next.id)}
+            to={next ? itemPlace(next.id) : bookPlace(book?.id ?? 0)}
+            state={next ? undefined : { until: part?.to }}
             onClick={() => {
-              sat.open(next.id);
+              if (next) sat.open(next.id);
             }}
             className={cx(buttonClass({ variant: 'primary' }), 'rounded-pill!')}
           >

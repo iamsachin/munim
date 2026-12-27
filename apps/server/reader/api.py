@@ -1348,10 +1348,11 @@ def list_highlights(request: HttpRequest, books: bool = False) -> list[Highlight
 
 
 @router.get("/highlights/today", response=list[HighlightOut])
-def todays_highlights(request: HttpRequest) -> list[HighlightOut]:
+def todays_highlights(request: HttpRequest, books: bool = False) -> list[HighlightOut]:
     """Three of the owner's highlights, the same three all day, those not shown for longest
-    first (owner's request, 2026-12-25)."""
-    chosen = _HIGHLIGHTS.filter(pk__in=highlights.todays()).order_by("created_at", "pk")
+    first (owner's request, 2026-12-25). Those in books are among them only for an app that
+    asks (`books`)."""
+    chosen = _HIGHLIGHTS.filter(pk__in=highlights.todays(books=books)).order_by("created_at", "pk")
     return [_highlight(h) for h in chosen.prefetch_related("tags")]
 
 
@@ -2431,7 +2432,7 @@ class SenderPatch(Schema):
 def _newsletters() -> NewslettersOut:
     state = Connection.objects.filter(source=Source.NEWSLETTER).first()
     return NewslettersOut(
-        set_up=bool(settings.RESEND_KEY),
+        set_up=bool(settings.NEWSLETTER_ADDRESS),
         address=settings.NEWSLETTER_ADDRESS,
         problem=state.problem if state else "",
         synced_at=state.synced_at if state else None,

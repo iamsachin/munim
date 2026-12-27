@@ -16,15 +16,18 @@ import {
   useAddBook,
   useBook,
   useBookDetails,
+  useBookMail,
   useBooks,
   useChangeBook,
   useRemoveBook,
 } from './bookQueries';
 import { Cover } from './Cover';
+import { CopyQuote } from './Highlights';
 
 export const SHELVES = { reading: 'Reading', want: 'Want to read', done: 'Finished' } as const;
 export const bookPlace = (id: number) => `/books/${String(id)}`;
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+const LIST = new Intl.ListFormat('en-GB', { type: 'disjunction' });
 const FILES = '.epub,.mobi,.azw3,.azw,.prc';
 
 function Sheet({
@@ -63,6 +66,26 @@ const languageOf = (code: string) => {
     return code;
   }
 };
+
+/** Where a book can be mailed to, on an install set up for it, and what became of the last. */
+export function MailHere() {
+  const { data: mail } = useBookMail();
+  if (!mail?.address) return null;
+  return (
+    <div className="flex max-w-[60ch] flex-col items-start gap-8">
+      <SectionLabel>Or mail it to</SectionLabel>
+      <span className="flex items-center gap-8">
+        <span className="font-mono select-all">{mail.address}</span>
+        <CopyQuote quote={mail.address} of="the address for books" />
+      </span>
+      <p className="text-mute">
+        Attach the file. Only mail from {LIST.format(mail.senders)} is taken. It is on your shelf
+        within about fifteen minutes.
+      </p>
+      <Wrong>{mail.problem}</Wrong>
+    </div>
+  );
+}
 
 const sizeOf = (bytes: number) =>
   bytes < 1_000_000
@@ -367,6 +390,7 @@ export function AddBook({ dropped, onClose }: { dropped?: File; onClose: () => v
         Its title and author, or its ISBN, are sent to openlibrary.org to find a cover and a
         description.
       </p>
+      <MailHere />
       <div>
         <Button size="md" onClick={onClose}>
           Cancel

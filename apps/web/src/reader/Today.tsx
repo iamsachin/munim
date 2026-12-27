@@ -1,13 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { api, type Digests, type Item } from '../api/client';
+import { api, type Book, type Digests, type Item } from '../api/client';
 import { ScreenHeader } from '../shell/ScreenHeader';
 import { AiBadge, SectionLabel, StatusDot } from '../ui/atoms';
 import { Button } from '../ui/Button';
 import { AiSheet, Card } from '../ui/Card';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
+import { BookDetails } from './BookForms';
+import { useBooks, useBookSitting } from './bookQueries';
 import { EMPTY, lastChecked } from './copy';
+import { Cover } from './Cover';
 import { highlightPlace, itemPlace } from './links';
 import { Quoted } from './Pencil';
 import { Picture } from './Picture';
@@ -235,8 +238,8 @@ function OneHighlight({
         <Quoted h={h} />
       </span>
       <span className="flex items-center gap-8 text-sm">
-        {!h.source && <AiBadge />}
-        {h.title} · {h.origin}
+        {!h.source && typeof h.book_id !== 'number' && <AiBadge />}
+        {[h.title, h.origin].filter(Boolean).join(' · ')}
       </span>
     </>
   );
@@ -290,15 +293,24 @@ export function Today() {
     () => (items.data ?? []).filter((item) => now - Date.parse(item.published_at) < DAY_MS),
     [items.data, now],
   );
+  const shelf = useBooks();
+  const offer = useBookSitting();
   const lists = [items, later, begun];
-  const ready = lists.every((list) => list.isSuccess);
+  // The books are waited for, but the sitting does without them if they cannot be had.
+  const ready = lists.every((list) => list.isSuccess) && !shelf.isPending && !offer.isPending;
   const from = useMemo(
     () => (ready ? choices({ begun: begun.data ?? [], fresh, later: later.data ?? [] }) : null),
     [ready, begun.data, fresh, later.data],
   );
-  const sat = useSitting(from, today);
+  const sat = useSitting(from, offer.data ?? null, today);
   const sitting = new Set(sat?.items.map((item) => item.id));
-  const nothing = sat !== null && sat.items.length === 0 && !sat.more;
+  const books = shelf.data ?? [];
+  const nothing = sat !== null && sat.items.length === 0 && !sat.more && !sat.book;
+  // What came by mail in the last day and was not begun yet.
+  const mailed = books
+    .filter((b) => b.mailed && b.shelf === 'want' && now - Date.parse(b.added_at) < DAY_MS)
+    .slice(0, 3);
+  const [shown, setShown] = useState<Book | null>(null);
   const others = fresh
     // What was queued before this page was opened stands in its own list below; what is queued
     // from here keeps its place.
@@ -307,7 +319,7 @@ export function Today() {
         item.unread && !sitting.has(item.id) && !(item.later_at && Date.parse(item.later_at) < now),
     )
     .sort((a, b) => b.replies - a.replies || Number(!!b.picture) - Number(!!a.picture))
-    .slice(0, 3);
+    .slice(0, 3 - mailed.length);
 
   const watching = useWatches();
   const watches = (watching.data?.watches ?? []).filter((w) => w.on && w.week > 0).slice(0, 4);
@@ -345,7 +357,7 @@ export function Today() {
             ) : (
               <LoadingRows what="what to read" rows={5} />
             ))}
-          {sat && !nothing && <Stretch sat={sat} />}
+          {sat && !nothing && <Stretch sat={sat} books={books} />}
           {nothing && (
             <div className="grid h-220 place-items-center rounded-20 bg-panel p-24 text-center">
               <EmptyState compact>
@@ -374,7 +386,7 @@ export function Today() {
           <Part label="New since yesterday" to="/stream" all="Open Stream">
             {items.isPending && <LoadingRows what="new items" rows={3} />}
             {items.isError && <ErrorState what="new items" onRetry={() => void items.refetch()} />}
-            {items.isSuccess && others.length === 0 && (
+            {items.isSuccess && others.length + mailed.length === 0 && (
               <EmptyState compact>
                 {fresh.some((item) => sitting.has(item.id))
                   ? 'All of it is in your sitting, or read.'
@@ -382,6 +394,31 @@ export function Today() {
               </EmptyState>
             )}
             <div className="grid grid-cols-3 gap-16">
+              {mailed.map((book) => (
+                <button
+                  key={book.id}
+                  type="button"
+                  title="Details of this book"
+                  onClick={() => {
+                    setShown(book);
+                  }}
+                  className="group flex min-w-0 cursor-pointer flex-col gap-8 text-left"
+                >
+                  <span className="grid aspect-video w-full place-items-center overflow-hidden rounded-14 bg-panel">
+                    {/* Too small for the words of a drawn one, which are under it. */}
+                    <Cover
+                      book={{ ...book, title: '', author: '' }}
+                      className="h-108 shadow-none!"
+                    />
+                  </span>
+                  <span className="line-clamp-2 text-read leading-title font-semibold text-pretty group-hover:underline">
+                    {book.title}
+                  </span>
+                  <span className="truncate text-sm text-mute">
+                    {[book.author, 'by mail'].filter(Boolean).join(' · ')}
+                  </span>
+                </button>
+              ))}
               {others.map((item) => (
                 <Tile key={item.id} item={item} />
               ))}
@@ -458,6 +495,15 @@ export function Today() {
           </Part>
         </div>
       </div>
+      {shown && (
+        <BookDetails
+          id={shown.id}
+          title={shown.title}
+          onClose={() => {
+            setShown(null);
+          }}
+        />
+      )}
     </main>
   );
 }

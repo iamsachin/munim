@@ -37,6 +37,7 @@ need in a file named `.env` beside `compose.yaml`, then run `docker compose up -
 | `MUNIM_INSECURE_COOKIES`                                                                                                | `1` lets you sign in over plain http from another machine. Anyone on that network can then read your session. Put it behind https instead.                                                                                                                                                  |
 | `MUNIM_SMTP_HOST`, `MUNIM_SMTP_PORT`, `MUNIM_SMTP_USER`, `MUNIM_SMTP_PASSWORD`, `MUNIM_EMAIL_FROM`, `MUNIM_OWNER_EMAIL` | Set all six to sign in with a code sent by email in place of the passphrase. See "Signing in by email".                                                                                                                                                                                     |
 | `MUNIM_CODES_TO_LOG`                                                                                                    | `1` signs in with a code that is written to the app's log, for an install with no mail. Read it with `docker compose logs app`. Not together with the mail settings.                                                                                                                        |
+| `MUNIM_BOOK_ADDRESS`, `MUNIM_BOOK_SENDERS`                                                                              | With the Resend key: books mailed to that address, from the senders listed, are put on your shelf. See "Books by mail".                                                                                                                                                                     |
 | `MUNIM_RESEND_KEY`, `MUNIM_NEWSLETTER_ADDRESS`                                                                          | Set both to read newsletters sent to that address. See "Receiving newsletters".                                                                                                                                                                                                             |
 | `MUNIM_WEBSHARE_USERNAME`, `MUNIM_WEBSHARE_PASSWORD`                                                                    | Set both to ask YouTube for transcripts through a rotating residential proxy at Webshare, on a server YouTube refuses (most in data centres). Only transcript requests go that way. It costs what your Webshare plan costs, and makes YouTube see a home address in place of your server's. |
 | `MUNIM_APNS_KEY`, `MUNIM_APNS_KEY_ID`, `MUNIM_APNS_TEAM_ID`                                                             | Set all three to send notifications to the iPhone app. See "Notifications on the iPhone".                                                                                                                                                                                                   |
@@ -171,6 +172,24 @@ press Refresh details, sending the book's ISBN, or its
 title and author. Look up sends the word you selected to
 [Wiktionary](https://en.wiktionary.org). Ask sends passages of the book, as far as you have read,
 to the AI provider whose key you gave Munim, and only when you ask.
+
+### Books by mail
+
+You can also mail a book to Munim, for example from a phone. It uses the same Resend key and
+subdomain as newsletters (see "Receiving newsletters", steps 1 and 2; you need not receive any).
+Choose another address there, and list the addresses you send from, with commas between them:
+
+```
+MUNIM_RESEND_KEY=re_your_key
+MUNIM_BOOK_ADDRESS=book@news.example.com
+MUNIM_BOOK_SENDERS=you@example.com,you@work.example
+```
+
+Start Munim again. Attach an EPUB, MOBI or AZW3 file, and it is on your shelf within about fifteen
+minutes. Mail from any other address is ignored, and so is mail that only claims to be from one of
+yours: your mail service must sign what it sends (DKIM), as the large ones do. Mail services limit
+the size of attachments, often to 25 MB; add a larger book in the browser. If a mailed book could
+not be added, "Add a book" says why.
 
 ## What is kept, and for how long
 

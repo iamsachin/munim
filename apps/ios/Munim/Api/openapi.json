@@ -1475,7 +1475,18 @@
       "get": {
         "operationId": "reader_api_todays_highlights",
         "summary": "Todays Highlights",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "books",
+            "schema": {
+              "default": false,
+              "title": "Books",
+              "type": "boolean"
+            },
+            "required": false
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -1492,7 +1503,7 @@
             }
           }
         },
-        "description": "Three of the owner's highlights, the same three all day, those not shown for longest\nfirst (owner's request, 2026-12-25).",
+        "description": "Three of the owner's highlights, the same three all day, those not shown for longest\nfirst (owner's request, 2026-12-25). Those in books are among them only for an app that\nasks (`books`).",
         "tags": ["reader"],
         "security": [
           {
@@ -3687,6 +3698,57 @@
           }
         },
         "description": "How long the owner has read, and how much: each book, and the one being read session by\nsession.",
+        "tags": ["books"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/books/sitting": {
+      "get": {
+        "operationId": "reader_book_api_sitting",
+        "summary": "Sitting",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookSitting"
+                }
+              }
+            }
+          }
+        },
+        "description": "For the book read last of those being read, or null if there is none with more to read.",
+        "tags": ["books"],
+        "security": [
+          {
+            "Open": []
+          }
+        ]
+      }
+    },
+    "/api/books/mail": {
+      "get": {
+        "operationId": "reader_book_api_book_mail",
+        "summary": "Book Mail",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookMailOut"
+                }
+              }
+            }
+          }
+        },
         "tags": ["books"],
         "security": [
           {
@@ -7989,6 +8051,10 @@
             "title": "Series Number",
             "type": "string"
           },
+          "mailed": {
+            "title": "Mailed",
+            "type": "boolean"
+          },
           "added_at": {
             "format": "date-time",
             "title": "Added At",
@@ -8016,6 +8082,7 @@
           "chapter",
           "series",
           "series_number",
+          "mailed",
           "added_at"
         ],
         "title": "BookOut",
@@ -8071,6 +8138,10 @@
           "series_number": {
             "title": "Series Number",
             "type": "string"
+          },
+          "mailed": {
+            "title": "Mailed",
+            "type": "boolean"
           },
           "added_at": {
             "format": "date-time",
@@ -8178,6 +8249,7 @@
           "chapter",
           "series",
           "series_number",
+          "mailed",
           "added_at",
           "about",
           "about_in_file",
@@ -8389,6 +8461,80 @@
         },
         "required": ["books", "sessions"],
         "title": "ReadingOut",
+        "type": "object"
+      },
+      "BookSitting": {
+        "description": "The part of the book being read that a sitting on Today may hold, for each length.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "at": {
+            "title": "At",
+            "type": "integer"
+          },
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/StopOut"
+            },
+            "title": "Stops",
+            "type": "array"
+          }
+        },
+        "required": ["id", "at", "stops"],
+        "title": "BookSitting",
+        "type": "object"
+      },
+      "StopOut": {
+        "description": "How far to read in so many minutes: to this many letters of the book, which is the end of\nthe book, of the chapter named, or of a paragraph.",
+        "properties": {
+          "sitting": {
+            "title": "Sitting",
+            "type": "integer"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "to": {
+            "title": "To",
+            "type": "integer"
+          },
+          "ends": {
+            "enum": ["book", "chapter", "page"],
+            "title": "Ends",
+            "type": "string"
+          },
+          "chapter": {
+            "title": "Chapter",
+            "type": "string"
+          }
+        },
+        "required": ["sitting", "minutes", "to", "ends", "chapter"],
+        "title": "StopOut",
+        "type": "object"
+      },
+      "BookMailOut": {
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "senders": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Senders",
+            "type": "array"
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "string"
+          }
+        },
+        "required": ["address", "senders", "problem"],
+        "title": "BookMailOut",
         "type": "object"
       },
       "BookMatch": {

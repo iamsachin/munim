@@ -7,7 +7,7 @@ import { Chip } from '../ui/Chip';
 import { Input } from '../ui/Input';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { percent, readingTime, seriesOf } from './book';
-import { AddBook, BookDetails, bookPlace, Progress, SHELVES } from './BookForms';
+import { AddBook, BookDetails, bookPlace, MailHere, Progress, SHELVES } from './BookForms';
 import { useBooks } from './bookQueries';
 import { EMPTY } from './copy';
 import { Cover } from './Cover';
@@ -27,7 +27,8 @@ function stands(book: Book) {
       'Finished'
     );
   }
-  return readingTime(book.letters);
+  const time = readingTime(book.letters);
+  return book.mailed ? `Came by mail · ${time}` : time;
 }
 
 function Tile({ book, onDetails }: { book: Book; onDetails: () => void }) {
@@ -156,6 +157,7 @@ export function Books() {
               Add an EPUB, MOBI or AZW3 file and read it here. Your place and bookmarks are kept on
               your server. You can also drop a file anywhere on this page.
             </p>
+            <MailHere />
           </div>
         )}
         {all.length > 0 && (

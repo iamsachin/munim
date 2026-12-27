@@ -721,6 +721,8 @@ class Book(models.Model):
     char = models.PositiveIntegerField(default=0)
     at = models.PositiveIntegerField(default=0)
     added_at = models.DateTimeField(default=timezone.now)
+    # Whether it came by mail (`reader/book_mail.py`).
+    mailed = models.BooleanField(default=False)
     read_at = models.DateTimeField(null=True, blank=True)
     finished_at = models.DateTimeField(null=True, blank=True)
 
@@ -729,6 +731,18 @@ class Book(models.Model):
 
     def __str__(self) -> str:
         return self.title
+
+
+class BookMail(models.Model):
+    """How far the mail with books was read, in one row (`reader/book_mail.py`)."""
+
+    cursor = models.CharField(max_length=100, blank=True)
+    # Why the last book mailed is not on the shelf, or the mail was not read, in words for the
+    # owner. Empty once one was added.
+    problem = models.CharField(max_length=500, blank=True)
+
+    def __str__(self) -> str:
+        return self.cursor
 
 
 class BookPart(models.Model):

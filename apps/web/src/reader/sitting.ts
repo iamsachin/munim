@@ -1,4 +1,5 @@
-import type { Item } from '../api/client';
+import type { BookSitting, Item } from '../api/client';
+import { pageAt } from './book';
 import { minutesLeft, started } from './progress';
 
 /*
@@ -21,6 +22,21 @@ export type Piece = Pick<
   'id' | 'minutes' | 'media' | 'progress' | 'sub' | 'replies' | 'picture' | 'later_at'
 >;
 
+/**
+ * The part of a book in a sitting: from one place to another, in letters of the book. The server
+ * says how far each length of sitting goes (`books.stops`). On the web only, so far.
+ */
+export interface BookPiece {
+  id: number;
+  from: number;
+  to: number;
+  minutes: number;
+  /** Where it goes to: "To page 12". */
+  says: string;
+  /** Read to its end. */
+  done: boolean;
+}
+
 export interface Sitting {
   minutes: number;
   /** What is in it, in the order it is read. */
@@ -29,6 +45,10 @@ export interface Sitting {
   opened: number[];
   /** What was swapped or shuffled away. */
   passed: number[];
+  /** The book, which is last in it. */
+  book: BookPiece | null;
+  /** Whether the book was swapped away. It stays out until a shuffle starts over. */
+  out: boolean;
 }
 
 /** A video that is live or has yet to begin: it has no length, so it cannot be planned for. */
@@ -86,20 +106,50 @@ export function choices<T extends Piece>(lists: {
 const ids = (items: readonly Piece[]) => items.map((item) => item.id);
 const sum = (items: readonly Piece[]) => items.reduce((n, item) => n + takes(item), 0);
 
-/** The first choices that fit in the time, one after another. */
-export function fill(from: readonly Piece[], minutes: number, without: readonly number[] = []) {
+/** The first choices that fit in the time beside the book, one after another. */
+export function fill(
+  from: readonly Piece[],
+  minutes: number,
+  without: readonly number[] = [],
+  book: BookPiece | null = null,
+) {
+  const room = minutes - (book?.minutes ?? 0);
   const plan: Piece[] = [];
   for (const item of from) {
-    if (plan.length === MOST_ITEMS) break;
-    if (!without.includes(item.id) && sum(plan) + takes(item) <= minutes) plan.push(item);
+    if (plan.length === MOST_ITEMS - (book ? 1 : 0)) break;
+    if (!without.includes(item.id) && sum(plan) + takes(item) <= room) plan.push(item);
   }
   return ids(plan);
+}
+
+/** The part of the book a sitting this long holds: none in a short one. */
+export function bookIn(offer: BookSitting | null, minutes: number): BookPiece | null {
+  const stop = offer?.stops.find((one) => one.sitting === minutes);
+  if (!offer || !stop) return null;
+  const says = {
+    book: 'To the end of the book',
+    chapter: `To the end of ${stop.chapter || 'the chapter'}`,
+    page: `To page ${String(pageAt(Math.max(0, stop.to - 1)))}`,
+  }[stop.ends];
+  return {
+    ...{ id: offer.id, from: offer.at, to: stop.to, minutes: stop.minutes },
+    says,
+    done: false,
+  };
+}
+
+/** The sitting without the book, with the next choices that fit in its place. */
+export function withoutBook(from: readonly Piece[], now: Sitting): Sitting {
+  const known = from.filter((item) => now.plan.includes(item.id));
+  const more = fill(from, now.minutes - sum(known), [...now.plan, ...now.passed]);
+  const plan = [...now.plan, ...more].slice(0, MOST_ITEMS);
+  return { ...now, plan, book: null, out: true };
 }
 
 /** One item for the next choice that fits in its place. Null if nothing else does. */
 export function swapped(from: readonly Piece[], now: Sitting, id: number): Sitting | null {
   const others = from.filter((item) => item.id !== id && now.plan.includes(item.id));
-  const room = now.minutes - sum(others);
+  const room = now.minutes - sum(others) - (now.book?.minutes ?? 0);
   const fits = (item: Piece) => !now.plan.includes(item.id) && takes(item) <= room;
   // What was passed over comes round again once there is nothing new to offer.
   const unseen = from.find((item) => fits(item) && !now.passed.includes(item.id));
@@ -112,13 +162,23 @@ export function swapped(from: readonly Piece[], now: Sitting, id: number): Sitti
   };
 }
 
-/** Another filling altogether. When little is left that was not seen, it starts over. */
-export function shuffled(from: readonly Piece[], now: Sitting): Sitting {
+/**
+ * Another filling altogether, beside the same part of the book. When little is left that was not
+ * seen, it starts over, and `book` comes back if it was swapped away.
+ */
+export function shuffled(
+  from: readonly Piece[],
+  now: Sitting,
+  book: BookPiece | null = null,
+): Sitting {
   const passed = [...new Set([...now.passed, ...now.plan])];
-  const time = (plan: readonly number[]) => sum(from.filter((item) => plan.includes(item.id)));
-  const plan = fill(from, now.minutes, passed);
-  if (time(plan) >= now.minutes * 0.6) return { ...now, plan, passed };
+  const time = (plan: readonly number[]) =>
+    sum(from.filter((item) => plan.includes(item.id))) + (now.book?.minutes ?? 0);
+  const plan = fill(from, now.minutes, passed, now.book);
+  if (plan.length > 0 && time(plan) >= now.minutes * 0.6) return { ...now, plan, passed };
   // The first of what is there now is left out, so that it is not the same again.
-  const again = fill(from, now.minutes, now.plan.slice(0, 1));
-  return again.length > 0 ? { ...now, plan: again, passed: now.plan.slice(0, 1) } : now;
+  const back = now.book ?? book;
+  const again = fill(from, now.minutes, now.plan.slice(0, 1), back);
+  if (again.length === 0 && back === now.book) return now;
+  return { ...now, plan: again, passed: now.plan.slice(0, 1), book: back, out: false };
 }

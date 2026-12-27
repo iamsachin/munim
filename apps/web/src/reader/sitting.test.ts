@@ -1,5 +1,17 @@
 import { expect, test } from 'vitest';
-import { choices, fill, shuffled, swapped, takes, timeOf, type Piece } from './sitting';
+import {
+  bookIn,
+  choices,
+  fill,
+  shuffled,
+  swapped,
+  takes,
+  timeOf,
+  withoutBook,
+  type BookPiece,
+  type Piece,
+  type Sitting,
+} from './sitting';
 
 const piece = (id: number, minutes: number, more: Partial<Piece> = {}): Piece => ({
   id,
@@ -23,7 +35,10 @@ const fresh = [
 ];
 const later = [piece(7, 9, { later_at: '2026-12-01T08:00:00Z' })];
 const all = choices({ begun, fresh, later });
-const sitting = (minutes: number, plan: number[]) => ({ minutes, plan, opened: [], passed: [] });
+const sitting = (minutes: number, plan: number[], book: BookPiece | null = null): Sitting => ({
+  ...{ minutes, plan, book },
+  ...{ opened: [], passed: [], out: false },
+});
 
 test('an item takes its own time: a video its length, what is begun what is left', () => {
   expect(takes(piece(1, 3, { media: 'Video', sub: 'video 18:24' }))).toBe(19);
@@ -72,4 +87,42 @@ test('a shuffle brings others, and starts over when there are none', () => {
   expect(twice.plan).not.toEqual(once.plan);
   expect(twice.plan.length).toBeGreaterThan(0);
   expect(shuffled([], sitting(25, [])).plan).toEqual([]);
+});
+
+// On the web only, until the apps have books.
+const stop = (sitting: number, minutes: number, ends: 'book' | 'chapter' | 'page') => ({
+  ...{ sitting, minutes, ends, to: 3000, chapter: ends === 'chapter' ? 'The hall' : '' },
+});
+const offer = { id: 9, at: 100, stops: [stop(10, 5, 'page'), stop(25, 12, 'chapter')] };
+
+test('a book has the part its length of sitting allows, and none in a short one', () => {
+  expect(bookIn(offer, 5)).toBeNull();
+  expect(bookIn(null, 40)).toBeNull();
+  expect(bookIn(offer, 25)).toEqual({
+    ...{ id: 9, from: 100, to: 3000, minutes: 12, says: 'To the end of The hall', done: false },
+  });
+  // The page the part ends on, not the one that begins there.
+  expect(bookIn(offer, 10)?.says).toBe('To page 2');
+});
+
+test('what else is in the sitting fits beside the book', () => {
+  const book = bookIn(offer, 25);
+  expect(fill(all, 25, [], book)).toEqual([2, 1]);
+  const scraps = Array.from({ length: 9 }, (_, i) => piece(i, 1));
+  expect(fill(scraps, 60, [], book)).toHaveLength(5);
+  // 14 minutes do not fit in the place of 10: the book has the rest.
+  expect(swapped(all, sitting(25, [2, 1], book), 1)?.plan).toEqual([2, 5]);
+});
+
+test('the book swapped away stays out until the shuffle starts over', () => {
+  const book = bookIn(offer, 25);
+  const without = withoutBook(all, sitting(25, [2, 1], book));
+  expect(without).toMatchObject({ plan: [2, 1, 5], book: null, out: true });
+  const once = shuffled(all, without, book);
+  expect(once).toMatchObject({ plan: [3, 7], book: null, out: true });
+  const twice = shuffled(all, once, book);
+  expect(twice).toMatchObject({ plan: [4, 6], book: null, out: true });
+  expect(shuffled(all, twice, book)).toMatchObject({ book, out: false });
+  // With nothing else to read, it comes back by itself.
+  expect(shuffled([], sitting(25, []), book)).toMatchObject({ plan: [], book });
 });

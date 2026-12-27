@@ -100,7 +100,7 @@ def connection() -> Connection:
     return Connection.objects.get_or_create(source=Source.NEWSLETTER, defaults={"enabled": True})[0]
 
 
-def _get(client: httpx.Client, url: str, **params: str | int) -> bytes:
+def get(client: httpx.Client, url: str, **params: str | int) -> bytes:
     response = client.get(
         url,
         params=params,
@@ -114,12 +114,13 @@ def _get(client: httpx.Client, url: str, **params: str | int) -> bytes:
     return response.content
 
 
-def _new(client: httpx.Client, cursor: str) -> list[_Listed]:
-    """What has arrived since the email at `cursor`, newest first, as Resend lists it."""
+def arrived(client: httpx.Client, address: str, cursor: str) -> list[_Listed]:
+    """What has arrived at an address since the email at `cursor`, newest first, as Resend
+    lists it."""
     found: list[_Listed] = []
-    params: dict[str, str | int] = {"to": settings.NEWSLETTER_ADDRESS, "limit": PAGE}
+    params: dict[str, str | int] = {"to": address, "limit": PAGE}
     for _ in range(MAX_PAGES):
-        page = _List.model_validate_json(_get(client, API, **params))
+        page = _List.model_validate_json(get(client, API, **params))
         for listed in page.data:
             if listed.id == cursor:
                 return found
@@ -195,7 +196,7 @@ def _store(client: httpx.Client, listed: _Listed) -> None:
     if sender.blocked:
         return
     # The address holds its pictures by reference: as data they would be megabytes of text.
-    mail = _Mail.model_validate_json(_get(client, f"{API}/{listed.id}", html_format="cid"))
+    mail = _Mail.model_validate_json(get(client, f"{API}/{listed.id}", html_format="cid"))
     guid = (mail.message_id or mail.id)[:1000]
     if Item.objects.filter(source=Source.NEWSLETTER, feed=None, guid=guid).exists():
         return
@@ -223,12 +224,12 @@ def _store(client: httpx.Client, listed: _Listed) -> None:
 def collect() -> None:
     """Keeps every email that has arrived since the last pass, oldest first. Run again, or
     after stopping halfway, it goes on from the last one kept and makes nothing twice."""
-    if not settings.RESEND_KEY:
+    if not settings.NEWSLETTER_ADDRESS:
         return
     state = connection()
     try:
         with httpx.Client(timeout=TIMEOUT_SECONDS) as client:
-            for listed in reversed(_new(client, state.cursor)):
+            for listed in reversed(arrived(client, settings.NEWSLETTER_ADDRESS, state.cursor)):
                 try:
                     _store(client, listed)
                 except (Problem, httpx.HTTPError):

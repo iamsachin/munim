@@ -15,27 +15,25 @@ from reader.models import Digest, Highlight
 A_DAY = 3
 
 
-def todays() -> list[int]:
+def todays(*, books: bool) -> list[int]:
     """The three to show today: the same three all day, on every device, those not shown for
-    longest first. One removed since, or not yet there, has the next take its place."""
+    longest first. One removed since, or not yet there, has the next take its place. An app that
+    does not know books (`books` false) gets others in the place of those in books."""
     today = timezone.now().astimezone(zone()).date()
-    shown = list(Highlight.objects.filter(seen_on=today).order_by("pk").values_list("pk")[:A_DAY])
-    ids = [pk for (pk,) in shown]
-    if len(ids) < A_DAY:
-        # A drawing and a note by itself have no words of a text to bring back.
-        wordless = (Highlight.Kind.PICTURE, Highlight.Kind.NOTE)
-        rest = (
-            # shortcut: not yet from books, which the iPhone app cannot tell from an answer;
-            # let them in when Today and the app know books.
-            Highlight.objects.filter(book=None)
-            .exclude(pk__in=ids)
-            .exclude(kind__in=wordless)
-            .order_by(F("seen_on").asc(nulls_first=True), "created_at", "pk")
-        )
-        more = list(rest.values_list("pk", flat=True)[: A_DAY - len(ids)])
-        Highlight.objects.filter(pk__in=more).update(seen_on=today)
-        ids += more
-    return sorted(ids)
+    # A drawing and a note by itself have no words of a text to bring back.
+    wordless = (Highlight.Kind.PICTURE, Highlight.Kind.NOTE)
+    able = Highlight.objects.exclude(kind__in=wordless)
+    shown = Highlight.objects.filter(seen_on=today).order_by("pk")
+    taken = shown.count()
+    if not books:
+        able, shown = able.filter(book=None), shown.filter(book=None)
+    ids = list(shown.values_list("pk", flat=True)[:A_DAY])
+    rest = able.exclude(pk__in=ids).order_by(F("seen_on").asc(nulls_first=True), "created_at", "pk")
+    more = list(rest.values_list("pk", flat=True)[: A_DAY - len(ids)])
+    # Only the day's three are noted as shown: what stands in for one in a book would otherwise
+    # take its place in the apps that do show it.
+    Highlight.objects.filter(pk__in=more[: max(0, A_DAY - taken)]).update(seen_on=today)
+    return sorted(ids + more)
 
 
 def _one_line(text: str) -> str:

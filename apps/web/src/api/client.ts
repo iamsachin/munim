@@ -35,6 +35,7 @@ export type BookBlock = Schemas['PartText']['blocks'][number];
 export type BookPatch = Schemas['BookPatch'];
 export type BookFound = Schemas['BookFound'];
 export type Reading = Schemas['ReadingOut'];
+export type BookSitting = Schemas['BookSitting'];
 /** A question about a book, answered from it. */
 export type BookAsk = Schemas['BookAskOut'];
 export type BookMatch = Schemas['BookMatch'];
@@ -188,6 +189,10 @@ export const api = {
   /** Counts a page just left: how long it was in view, and the letters read on it. */
   readPage: (id: number, page: Schemas['PageRead']) =>
     call<undefined>('POST', `books/${String(id)}/read`, page, true),
+  /** The part of the book being read that each sitting may hold. */
+  bookSitting: () => call<BookSitting | null>('GET', 'books/sitting'),
+  /** Where books are mailed to, and from which addresses. */
+  bookMail: () => call<Schemas['BookMailOut']>('GET', 'books/mail'),
   /** How long and how much was read: each book, and the one being read by its sessions. */
   reading: () => call<Reading>('GET', 'books/reading'),
   addBookmark: (id: number, place: Schemas['BookPlace']) =>
@@ -262,7 +267,7 @@ export const api = {
     call<Highlight>('PUT', `highlights/${String(id)}/tags`, { tags } satisfies Schemas['TagsIn']),
   /** Those in books too, which are given only to an app that asks for them. */
   highlights: () => call<Highlight[]>('GET', 'highlights?books=true'),
-  todaysHighlights: () => call<Highlight[]>('GET', 'highlights/today'),
+  todaysHighlights: () => call<Highlight[]>('GET', 'highlights/today?books=true'),
   highlightsAsMarkdown: (ids: number[]) =>
     call<Schemas['MarkdownOut']>('POST', 'highlights/markdown', {
       ids,

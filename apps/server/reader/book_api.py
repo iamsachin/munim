@@ -1,8 +1,10 @@
 """The API of the owner's books: the shelf, and reading one."""
 
+from dataclasses import asdict
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
+from django.conf import settings
 from django.db.models import Count, F, Sum
 from django.db.models.functions import Coalesce
 from django.http import FileResponse, HttpRequest, HttpResponse
@@ -14,7 +16,7 @@ from ninja.files import UploadedFile
 from account.auth import Open
 from reader import ask, books, feeds, openlibrary, tasks, wiktionary
 from reader.api import Code, Error, Heading, ListBlock, Paragraph, Quote, Table
-from reader.models import Ask, Book, Bookmark
+from reader.models import Ask, Book, BookMail, Bookmark
 
 router = Router(tags=["books"], auth=Open())
 
@@ -58,6 +60,8 @@ class BookOut(Schema):
     # The series it is in, and its number there. Often empty.
     series: str
     series_number: str
+    # Whether it came by mail.
+    mailed: bool
     added_at: datetime
     read_at: datetime | None
     finished_at: datetime | None
@@ -197,6 +201,7 @@ def _book(book: Book) -> dict[str, Any]:
         "chapter": _chapter(book),
         "series": book.series,
         "series_number": book.series_number,
+        "mailed": book.mailed,
         "added_at": book.added_at,
         "read_at": book.read_at,
         "finished_at": book.finished_at,
@@ -311,6 +316,61 @@ def reading(request: HttpRequest) -> dict[str, Any]:
         ],
         "current": now.pk if now else None,
         "sessions": list(now.sessions.all()) if now else [],
+    }
+
+
+class StopOut(Schema):
+    """How far to read in so many minutes: to this many letters of the book, which is the end of
+    the book, of the chapter named, or of a paragraph."""
+
+    # The sitting it is for, which it takes up to half of.
+    sitting: int
+    minutes: int
+    to: int
+    ends: Literal["book", "chapter", "page"]
+    chapter: str
+
+
+class BookSitting(Schema):
+    """The part of the book being read that a sitting on Today may hold, for each length."""
+
+    id: int
+    at: int
+    stops: list[StopOut]
+
+
+@router.get("/books/sitting", response=BookSitting | None)
+def sitting(request: HttpRequest) -> dict[str, Any] | None:
+    """For the book read last of those being read, or null if there is none with more to read."""
+    reading = Book.objects.filter(shelf=Book.Shelf.READING, at__lt=F("letters") - 1)
+    book = reading.order_by(F("read_at").desc(nulls_last=True), "-id").first()
+    if book is None:
+        return None
+    return {
+        "id": book.pk,
+        "at": book.at,
+        "stops": [
+            {"sitting": round(half * 2), **asdict(stop)}
+            for half, stop in zip(books.HALVES, books.stops(book), strict=True)
+        ],
+    }
+
+
+class BookMailOut(Schema):
+    # Where books can be mailed to, and from which addresses. Empty where it is not set up.
+    address: str
+    senders: list[str]
+    # Why the last one mailed is not on the shelf. Empty if it is.
+    problem: str
+
+
+@router.get("/books/mail", response=BookMailOut)
+def book_mail(request: HttpRequest) -> dict[str, Any]:
+    state = BookMail.objects.first()
+    return {
+        "address": settings.BOOK_ADDRESS,
+        "senders": settings.BOOK_SENDERS,
+        "problem": state.problem if state and settings.BOOK_ADDRESS else "",
     }
 
 
