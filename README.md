@@ -196,9 +196,9 @@ docker compose exec -T db pg_dump -U munim munim > munim.sql
 docker compose cp app:/data ./munim-data
 ```
 
-`munim-data` holds the files of your books, `master.key`, which seals the API keys you give Munim, and `secret.key`,
-which signs sessions. Without `master.key` the stored keys cannot be read and must be entered
-again; nothing else is lost.
+`munim-data` holds the files of your books, `master.key`, which seals the API keys you give
+Munim, and `secret.key`, which signs sessions. Without `master.key` the stored keys cannot be
+read and must be entered again; nothing else is lost.
 
 ## Development
 
