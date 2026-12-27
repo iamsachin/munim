@@ -34,6 +34,9 @@ It follows the web app in look, wording and behaviour; where iOS has its own way
 
 - A book is not drawn as an item is: `BookPart` lays a part out once as pages, in the system's own text, whose characters are the server's (UTF-16). Its places come from `BookText`. Each page tells VoiceOver its own words alone.
 - An open book keeps its page's size while it is read: the bars, the clock and a keyboard must not change it, or the words move.
+- What is read aloud runs on the processor alone: iOS forbids the graphics one behind a locked screen. Short sentences are made together (`Voice.say`), or a phone gets hot. The pauses in `BookText.spoken` are the owner's choice, by ear.
+- `Munim/Resources/Voice` is made with the same commit of espeak-ng as `project.yml` names: change both or neither.
+- While a book is read aloud its pages are not counted as read.
 - In a book, Look Up is the system's, not Wiktionary.
 - **Draw item text only through `Blocks` or `UnitText`, never SwiftUI's `Text`**: selection, highlights and the owner's text settings depend on it.
 - A screen reached from several tabs is a `Place`, added once in `.readerPlaces($path)`.
@@ -67,7 +70,7 @@ It follows the web app in look, wording and behaviour; where iOS has its own way
 
 ## Tests
 
-- `MunimTests` for logic, `MunimUITests` against the real test server. Parts: SignIn, Today, Stream, Article, Video, Highlights, Library, Books, Marks, Offline, Ask, Settings; `Unit` for the unit tests. Run the part a change touches and look at its screens (`TEST_RUNNER_MUNIM_SHOTS=<folder>`).
+- `MunimTests` for logic, `MunimUITests` against the real test server. Parts: SignIn, Today, Stream, Article, Video, Highlights, Library, Books, Marks, Aloud, Offline, Ask, Settings; `Unit` for the unit tests. Run the part a change touches and look at its screens (`TEST_RUNNER_MUNIM_SHOTS=<folder>`).
 - Each part passes on the seed alone and after the ones before it: keep both true.
 - `Pad`, `PadBooks` and `Pencil` are the iPad's parts (in `Pencil` a finger draws): run them on an iPad simulator (`MUNIM_SIMULATOR`). It runs with animations, or iOS leaves part of a turned screen undrawn.
 - `-munim.still` and `-munim.offline` are launch arguments only the tests pass.

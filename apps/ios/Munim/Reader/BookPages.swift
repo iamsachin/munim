@@ -1,3 +1,4 @@
+import NaturalLanguage
 import SwiftUI
 import UIKit
 
@@ -33,6 +34,9 @@ struct BookText {
     let units: [NSRange]
     /// The letters of the part before each unit.
     let before: [Int]
+    /// The units that are headings, and those a gap between two scenes comes after.
+    var headings: Set<Int> = []
+    var scenes: Set<Int> = []
 
     /// The unit within the part, and the character in it, that a place in the text is at. What is
     /// between two units (a line's end, a list's mark, a picture) belongs to the one after it.
@@ -65,10 +69,77 @@ struct BookText {
     }
 }
 
+/// A sentence of a book as it is read aloud, and where on its pages it is.
+struct Spoken: Equatable, Sendable {
+    var line: Utterance
+    /// Where in the part's text it is, and where each of its words begins there.
+    var range: NSRange
+    var words: [Int]
+    /// The letters of the book before it.
+    var letters: Int
+}
+
+extension BookText {
+    /// The part's sentences in order, with the quiet after each: a third of a second, longer after
+    /// a paragraph, longest after a heading and between two scenes (the owner's choice, by ear).
+    /// Code, pictures and the marks of notes are not said.
+    func spoken(start: Int) -> [Spoken] {
+        let whole = text.string as NSString
+        var out: [Spoken] = []
+        for (n, unit) in units.enumerated() where unit.length > 0 {
+            var notes = IndexSet()
+            text.enumerateAttribute(.link, in: unit) { link, range, _ in
+                // A star or a number that leads to a note, and not the name of a chapter.
+                let words = whole.substring(with: range).trimmingCharacters(in: .whitespaces)
+                if (link as? URL)?.scheme == "munim-place", words.count <= 5, !words.contains(where: \.isLetter) { notes.insert(integersIn: Range(range)!) }
+            }
+            let own = whole.substring(with: unit)
+            let cutter = NLTokenizer(unit: .sentence)
+            cutter.string = own
+            var said: [Spoken] = [], places: [NSRange] = []
+            for token in cutter.tokens(for: own.startIndex..<own.endIndex) {
+                // “Is it late?” said Filby: what goes on with a small letter is the same sentence.
+                if own[token].first(where: \.isLetter)?.isLowercase == true, let last = places.popLast() {
+                    places.append(NSUnionRange(last, NSRange(token, in: own)))
+                } else {
+                    places.append(NSRange(token, in: own))
+                }
+            }
+            for place in places {
+                var words: [String] = [], begins: [Int] = [], word = "", end = place.location
+                var next = place.location
+                while next < NSMaxRange(place) {
+                    let at = unit.location + next, one = whole.substring(with: whole.rangeOfComposedCharacterSequence(at: at))
+                    let index = next + (one as NSString).length
+                    next = index
+                    let gap = one.allSatisfy(\.isWhitespace)
+                    if gap || notes.contains(at) {
+                        if gap, !word.isEmpty { words.append(word); word = "" }
+                        continue
+                    }
+                    if word.isEmpty { begins.append(at) }
+                    word += one
+                    end = index
+                }
+                if !word.isEmpty { words.append(word) }
+                guard words.contains(where: { $0.contains { $0.isLetter || $0.isNumber } }), let first = begins.first else { continue }
+                said.append(Spoken(line: Utterance(text: words.joined(separator: " "), pause: 0.32), range: NSRange(location: first, length: unit.location + end - first), words: begins, letters: start + before[n] + first - unit.location))
+            }
+            guard !said.isEmpty else { continue }
+            let heading = headings.contains(n)
+            said[said.count - 1].line.pause = heading || scenes.contains(n) ? 1.7 : 0.72
+            if heading { for k in said.indices { said[k].line.alone = true } }
+            out += said
+        }
+        return out
+    }
+}
+
 /// Puts a part's blocks together as one text in the owner's way of setting it.
 @MainActor func bookText(_ blocks: [BookBlock], look: BookLook, theme: Theme, language: String, width: CGFloat, height: CGFloat, pictures: [String: UIImage]) -> BookText {
     let text = NSMutableAttributedString()
     var units: [NSRange] = [], before: [Int] = []
+    var headings: Set<Int> = [], scenes: Set<Int> = []
     var letters = 0
     let size = 19 * look.size.scale
     let body = plex(size, face: look.face)
@@ -112,9 +183,11 @@ struct BookText {
         if n > 0 { more("\n", (text.attribute(.paragraphStyle, at: max(0, text.length - 1), effectiveRange: nil) as? NSParagraphStyle) ?? style()) }
         switch block {
         case .scene:
+            if !units.isEmpty { scenes.insert(units.count - 1) }
             more("⁂", style { $0.alignment = .center; $0.paragraphSpacingBefore = size * 0.6; $0.paragraphSpacing = size * 0.6 })
             first = true
         case .block(.heading(let level, let spans)):
+            headings.insert(units.count)
             let big = size * (level <= 2 ? 1.3 : 1.1)
             unit(spans, size: big, bold: true, style {
                 $0.paragraphSpacingBefore = n == 0 ? size * 1.2 : size * 1.4
@@ -171,7 +244,34 @@ struct BookText {
             first = true
         }
     }
-    return BookText(text: text, units: units, before: before)
+    return BookText(text: text, units: units, before: before, headings: headings, scenes: scenes)
+}
+
+/// Draws the voice's marks behind the words as a marker pen would: round at the ends and close
+/// around the letters. The system's own background is a square block as tall as the line.
+final class VoiceMarks: NSLayoutManager {
+    var marks: [(range: NSRange, color: UIColor)] = []
+
+    override func drawBackground(forGlyphRange shown: NSRange, at origin: CGPoint) {
+        super.drawBackground(forGlyphRange: shown, at: origin)
+        guard let storage = textStorage else { return }
+        for (range, color) in marks {
+            let glyphs = NSIntersectionRange(glyphRange(forCharacterRange: range, actualCharacterRange: nil), shown)
+            guard glyphs.length > 0 else { continue }
+            color.setFill()
+            enumerateLineFragments(forGlyphRange: glyphs) { line, _, column, own, _ in
+                let part = NSIntersectionRange(own, glyphs)
+                guard part.length > 0, let font = storage.attribute(.font, at: self.characterIndexForGlyph(at: part.location), effectiveRange: nil) as? UIFont else { return }
+                let words = self.boundingRect(forGlyphRange: part, in: column)
+                let base = line.minY + self.location(forGlyphAt: part.location).y
+                let (top, foot) = (base - font.ascender * 0.98, base - font.descender * 1.05)
+                // A little wider than the words, but never past the page's edge, where it would be cut.
+                let (left, right) = (max(0, words.minX - 2.5), min(column.size.width, words.maxX + 2.5))
+                let shape = CGRect(x: left, y: top, width: right - left, height: foot - top).offsetBy(dx: origin.x, dy: origin.y)
+                UIBezierPath(roundedRect: shape, cornerRadius: min(7, shape.height * 0.3)).fill()
+            }
+        }
+    }
 }
 
 /// A part laid out as pages: one text flowing through as many columns as it takes.
@@ -179,7 +279,7 @@ struct BookText {
     let text: BookText
     let page: CGSize
     private let storage: NSTextStorage
-    private let manager = NSLayoutManager()
+    private let manager = VoiceMarks()
     private(set) var columns: [NSTextContainer] = []
     /// The characters each column holds.
     private(set) var ranges: [NSRange] = []
@@ -219,6 +319,14 @@ struct BookText {
                 return from < to && to <= own.length ? (NSRange(location: own.location + from, length: to - from), highlight) : nil
             }
         }
+    }
+
+    /// Marks what is read aloud: the sentence, and the word in it more strongly.
+    func say(_ sentence: NSRange?, word: NSRange?, in color: UIColor) {
+        let was = manager.marks
+        manager.marks = [(sentence, 0.18), (word, 0.42)].compactMap { range, strength in range.map { ($0, color.withAlphaComponent(strength)) } }
+        let all = NSRange(location: 0, length: storage.length)
+        for (range, _) in was + manager.marks { manager.invalidateDisplay(forCharacterRange: NSIntersectionRange(range, all)) }
     }
 
     /// Colours some characters, or takes the colour off all of them.

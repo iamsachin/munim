@@ -1077,3 +1077,72 @@ import UIKit
         #expect(try JSONDecoder().decode(Sitting.self, from: kept).plan == [1])
     }
 }
+
+@MainActor @Suite struct ReadAloud {
+    private func text(_ blocks: [BookBlock]) -> BookText {
+        bookText(blocks, look: BookLook(), theme: Theme(), language: "en", width: 300, height: 500, pictures: [:])
+    }
+
+    @Test func aBookIsSaidSentenceBySentenceWithItsPauses() throws {
+        let note = Api.Span(text: "*", to: 40)
+        let made = text([
+            .block(.heading(level: 1, [.init(text: "The hall")])),
+            .block(.paragraph([.init(text: "The clock was slow."), note, .init(text: " Nobody spoke of it. “Is it late?” said Filby.")])),
+            .scene,
+            .block(.code("let x = 1", lang: "", parts: [])),
+            .block(.paragraph([.init(text: "* * *")])),
+            .block(.paragraph([.init(text: "Morning came 👨‍👩‍👧 at last.")])),
+        ]).spoken(start: 100)
+        #expect(made.map(\.line.text) == ["The hall", "The clock was slow.", "Nobody spoke of it.", "“Is it late?” said Filby.", "Morning came 👨‍👩‍👧 at last."])
+        // Longest after a heading and between scenes, shorter after a paragraph, shortest between sentences.
+        #expect(made.map(\.line.pause) == [1.7, 0.32, 0.32, 1.7, 0.72])
+        #expect(made.map(\.line.alone) == [true, false, false, false, false])
+        // Its place is counted as the server counts, the note's star with it.
+        #expect(made[1].letters == 108)
+        #expect(made[2].letters == 108 + 21)
+    }
+
+    @Test func eachWordSaidIsFoundOnThePage() throws {
+        let part = text([.block(.paragraph([.init(text: "It was"), .init(text: "1", to: 3), .init(text: " very  late 🕰️ indeed.")]))])
+        let one = try #require(part.spoken(start: 0).first)
+        let whole = part.text.string as NSString
+        let words = one.line.text.split(separator: " ").map(String.init)
+        #expect(words.count == one.words.count)
+        for (word, at) in zip(words, one.words) { #expect(whole.substring(from: at).hasPrefix(word)) }
+    }
+
+    /// The same sounds as espeak-ng gave for the recordings the owner chose the voices by.
+    @Test func wordsBecomeTheSoundsTheVoiceKnows() throws {
+        let sounds = try Sounds(data: #require(Bundle.main.url(forResource: "Voice", withExtension: nil)))
+        let said = sounds.said("“That is all right,” said the Psychologist.", .british)
+        #expect(said.ids == [14, 81, 43, 62, 16, 102, 68, 16, 156, 76, 158, 54, 16, 123, 156, 43, 102, 62, 3, 15, 16, 61, 156, 86, 46, 16, 81, 83, 16, 61, 43, 102, 53, 156, 71, 54, 83, 46, 147, 157, 102, 61, 62, 4])
+        #expect(said.words == [0, 5, 8, 13, 21, 26, 29])
+        // A word for each that is written, though it runs small ones together.
+        let run = sounds.said("It was one of the two, and 1,250 of them.", .american)
+        #expect(run.words.count == 10)
+        #expect(run.words == run.words.sorted())
+        #expect(sounds.said("", .british).ids.isEmpty)
+    }
+
+    /// Only where the voices were downloaded: they are too big to be here for every run.
+    @Test(.enabled(if: FileManager.default.fileExists(atPath: VoiceFiles.folder.appending(path: "voices/bf_emma.json").path)))
+    func theVoiceJoinsShortSentencesAndPartsLongOnes() async throws {
+        let voice = try Voice()
+        let short = ["“That is all right,” said the Psychologist.", "“There I object,” said Filby.", "“So most people think.", "But wait a moment."].map { Utterance(text: $0, pause: 0.32) }
+        let made = try await voice.say(short, as: .emma, speed: 1)
+        #expect(made.count == 4)
+        for (sound, line) in zip(made, short) {
+            #expect(sound.words.count == line.text.split(separator: " ").count)
+            #expect(sound.words == sound.words.sorted())
+            #expect((0.8...4).contains(sound.seconds), "\(line.text) took \(sound.seconds) s")
+            // It ends in the quiet that was asked for.
+            #expect(sound.samples.suffix(7000).allSatisfy { abs($0) < 0.02 })
+        }
+        let long = Array(repeating: "and the day went on as days do, with the doors open and the kettle on,", count: 8).joined(separator: " ")
+        let one = try await voice.say([Utterance(text: long, pause: 0.7)], as: .george, speed: 0.7)
+        #expect(one.count == 1)
+        #expect(one[0].words.count == long.split(separator: " ").count)
+        #expect(one[0].seconds > 25)
+        #expect(try await voice.say([Utterance(text: "…", pause: 0.5)], as: .heart, speed: 2).count == 1)
+    }
+}

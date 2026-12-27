@@ -24,6 +24,11 @@ packages:
   swift-http-types:
     url: https://github.com/apple/swift-http-types
     from: "1.0.0"
+  # How English words are pronounced, for reading aloud (GPL-3.0-or-later). It has no versions:
+  # one commit is named, and the data in Munim/Resources/Voice is made with the same.
+  espeak-ng:
+    url: https://github.com/espeak-ng/espeak-ng-spm
+    revision: fd28f6460cc4cdf631528c8e2f7bd825747aac5c
 
 settings:
   base:
@@ -40,6 +45,11 @@ targets:
     platform: iOS
     sources:
       - path: Munim
+        excludes: [Resources/Voice]
+      # Kept as the folder it is: its files have no endings, and are found by their place.
+      - path: Munim/Resources/Voice
+        type: folder
+        buildPhase: resources
     # The API's types and client are generated at build time from the server's OpenAPI document
     # (Munim/Api/openapi.json, which `pnpm gen:api` writes from apps/server/openapi.json), never written by hand.
     buildToolPlugins:
@@ -52,6 +62,8 @@ targets:
         product: OpenAPIURLSession
       - package: swift-http-types
         product: HTTPTypes
+      - package: espeak-ng
+        product: libespeak-ng
       # "Save to Munim" in other apps' share sheets, which comes inside the app.
       - target: MunimShare
     settings:
@@ -74,6 +86,8 @@ targets:
         CFBundleDisplayName: Munim
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # A book is read on while the phone is locked.
+        UIBackgroundModes: [audio]
         UILaunchScreen:
           UIColorName: Launch
         # Every way up: iOS no longer lets an app refuse to turn, and the screens are laid out to fit.

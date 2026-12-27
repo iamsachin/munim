@@ -26,6 +26,8 @@ import SwiftUI
     /// A highlight whose note is to be shown, and words to ask about.
     var noting: Int?
     var asking: Passage?
+    /// Where in the book the owner asked to have it read from.
+    var aloud: Int?
     /// A link that leads out of the book, to be asked about.
     var leaving: URL?
     /// How far today's sitting goes in it, in letters, and whether the owner chose to go on.
@@ -33,6 +35,14 @@ import SwiftUI
     var goesOn = false
     /// Words a search led to, in letters of the book.
     private(set) var found: Range<Int>?
+
+    /// While it is read aloud, its pages are heard and not read: they are not counted as read.
+    @ObservationIgnored var heard = false { didSet { if heard != oldValue { hears(heard) } } }
+    /// Called when the owner goes to another page by themselves.
+    @ObservationIgnored var looked: (() -> Void)?
+    /// What the voice is saying: the sentence and the word in it.
+    @ObservationIgnored private var saying: (part: Int, sentence: NSRange, word: NSRange?)?
+    @ObservationIgnored private var lines: [Int: [Spoken]] = [:]
 
     @ObservationIgnored private let reader: Reader
     @ObservationIgnored private var texts: [Int: (blocks: [BookBlock], pictures: [String: UIImage])] = [:]
@@ -58,6 +68,7 @@ import SwiftUI
     }
 
     var pages: Bool { look.layout == .pages }
+    var cover: URL? { URL(string: book.cover ?? "", relativeTo: reader.session.server)?.absoluteURL }
     /// Whether the sitting ends on the page shown.
     var ended: Bool { until.map { seen.lowerBound < $0 && seen.upperBound >= $0 } ?? false }
     /// The highlights in it, in the order of its pages.
@@ -78,6 +89,11 @@ import SwiftUI
         let next = book.parts.dropFirst(leaf.part + 1).first { $0.begins }
         return (book.parts.indices.contains(leaf.part) ? book.parts[leaf.part].title : "", next?.start ?? book.letters)
     }
+
+    private func chapterAt(_ letters: Int) -> Int { book.parts[...part(at: letters)].lastIndex { $0.begins } ?? 0 }
+    func chapterName(at letters: Int) -> String { book.parts.indices.contains(part(at: letters)) ? book.parts[part(at: letters)].title : "" }
+    func chapterStart(at letters: Int) -> Int { book.parts.isEmpty ? 0 : book.parts[chapterAt(letters)].start }
+    func chapterEnd(at letters: Int) -> Int { book.parts.dropFirst(part(at: letters) + 1).first { $0.begins }?.start ?? book.letters }
 
     private func fetch(_ n: Int) async throws {
         guard texts[n] == nil, book.parts.indices.contains(n) else { return }
@@ -227,6 +243,7 @@ import SwiftUI
     func turn(_ by: Int) {
         guard let next = by > 0 ? after(leaf) : before(leaf) else { return }
         clearFound()
+        looked?()
         turning = by
         settle(next, keep: true)
         version += 1
@@ -236,6 +253,7 @@ import SwiftUI
     func go(part n: Int) {
         guard book.parts.indices.contains(n) else { return }
         clearFound()
+        looked?()
         show(book.parts[n].start, keep: true)
     }
 
@@ -243,6 +261,7 @@ import SwiftUI
     func jump(to letters: Int, found: Range<Int>? = nil) {
         if back == nil { back = seen.lowerBound }
         clearFound()
+        looked?()
         self.found = found
         let n = part(at: letters)
         if laid[n] != nil { paint(n) }
@@ -253,6 +272,7 @@ import SwiftUI
         guard let back else { return }
         self.back = nil
         clearFound()
+        looked?()
         show(back, keep: true)
     }
 
@@ -283,6 +303,7 @@ import SwiftUI
             marks.append((NSRange(location: from, length: found.count), UIColor(theme.found)))
         }
         part.paint(marks)
+        sayMarks(n)
     }
 
     /// Draws the highlights anew, once one was made, changed or removed.
@@ -294,6 +315,10 @@ import SwiftUI
     func highlight(at index: Int, in part: BookPart) -> Int? {
         guard let n = laid.first(where: { $0.value === part })?.key else { return nil }
         return part.highlighted(highlights, first: book.parts[n].first).first { NSLocationInRange(index, $0.range) }?.highlight.id
+    }
+
+    func letters(at index: Int, in part: BookPart) -> Int? {
+        laid.first { $0.value === part }.map { book.parts[$0.key].start + part.text.letters(at: index) }
     }
 
     /// What is chosen in a part, as the server counts it. Nil if it has no words.
@@ -342,11 +367,109 @@ import SwiftUI
         }
     }
 
+    // MARK: Read aloud
+
+    /// A part's sentences. It is fetched if it is not here yet.
+    func spoken(_ n: Int) async throws -> [Spoken] {
+        if let made = lines[n] { return made }
+        guard book.parts.indices.contains(n) else { return [] }
+        try await fetch(n)
+        guard let part = laidOut(n) else { return [] }
+        let made = part.text.spoken(start: book.parts[n].start)
+        lines[n] = made
+        return made
+    }
+
+    /// The sentence before or after one, in the part beside it if need be. The same at either end.
+    func beside(_ here: (part: Int, n: Int), by: Int) async throws -> (part: Int, n: Int) {
+        if try await spoken(here.part).indices.contains(here.n + by) { return (here.part, here.n + by) }
+        var part = here.part + by
+        while book.parts.indices.contains(part) {
+            let own = try await spoken(part)
+            if !own.isEmpty { return (part, by > 0 ? 0 : own.count - 1) }
+            part += by
+        }
+        return here
+    }
+
+    func mark(_ saying: (part: Int, sentence: NSRange, word: NSRange?)?) {
+        let was = self.saying?.part
+        self.saying = saying
+        if let was, was != saying?.part { sayMarks(was) }
+        if let saying { sayMarks(saying.part) }
+    }
+
+    private func sayMarks(_ n: Int) {
+        let its = saying?.part == n ? saying : nil
+        laid[n]?.say(its?.sentence, word: its?.word, in: UIColor(theme.accent))
+    }
+
+    /// The voice has come to a word: it is marked, its page is brought if that is wanted, and the
+    /// place is kept. With the screen off only the last is done.
+    func hear(_ n: Int, _ spoken: Spoken, word: Int?, show: Bool, turn: Bool) {
+        let index = word.flatMap { spoken.words.indices.contains($0) ? spoken.words[$0] : nil } ?? spoken.range.location
+        if show, let part = laidOut(n) {
+            let whole = part.text.text.string as NSString
+            let end = whole.rangeOfCharacter(from: .whitespacesAndNewlines, range: NSRange(location: index, length: max(0, NSMaxRange(spoken.range) - index))).location
+            mark((n, spoken.range, word == nil ? nil : NSRange(location: index, length: (end == NSNotFound ? NSMaxRange(spoken.range) : end) - index)))
+            if turn { bring(n, index, in: part) }
+        }
+        guard let text = laidOut(n)?.text else { return }
+        let (unit, char) = text.place(at: index)
+        place = (book.parts[n].first + unit, char)
+        if turn { target = book.parts[n].start + text.letters(at: index) }
+        // Told now and then, and at once when it stops.
+        if placing == nil || placing!.isCancelled || !telling {
+            telling = true
+            placing = Task {
+                try? await Task.sleep(for: .seconds(10))
+                if !Task.isCancelled { await sendPlace() }
+                telling = false
+            }
+        }
+    }
+
+    @ObservationIgnored private var telling = false
+
+    private func bring(_ n: Int, _ index: Int, in part: BookPart) {
+        if pages {
+            let to = Leaf(part: n, first: part.column(of: index) / across * across)
+            guard to != leaf else { return }
+            turning = (to.part, to.first) > (leaf.part, leaf.first) ? 1 : -1
+            settle(to, keep: true)
+        } else {
+            let letters = book.parts[n].start + part.text.letters(at: index)
+            guard n != leaf.part || !seen.contains(letters) else { return }
+            target = letters
+            return land(n, keep: true)
+        }
+        version += 1
+    }
+
+    /// The voice rests: where it is is told at once.
+    func rest() {
+        placing?.cancel()
+        telling = false
+        Task { await sendPlace() }
+    }
+
+    /// Reading ends where listening begins, and begins again after it.
+    private func hears(_ yes: Bool) {
+        if yes {
+            leave(nil)
+            view = nil
+        } else {
+            view = (seen, 0, .now)
+        }
+    }
+
     // MARK: Time
 
     /// Tells the server of the page on screen as it is left for another, or as the book is closed
     /// (the web's `countPage`). The last page of all is read once it is closed.
-    private func count(_ now: Range<Int>?, moved: Bool = true) {
+    private func count(_ now: Range<Int>?, moved: Bool = true) { if !heard { leave(now, moved: moved) } }
+
+    private func leave(_ now: Range<Int>?, moved: Bool = true) {
         if let view, let now, !moved || view.seen.lowerBound == now.lowerBound {
             self.view?.seen = view.seen.lowerBound..<max(view.seen.lowerBound + 1, now.upperBound)
             return

@@ -1381,6 +1381,82 @@ import XCTest
         app.buttons.matching(identifier: "Off").element(boundBy: 1).tap()
     }
 
+    /// A book read aloud: begun, slowed and hurried, followed, left for another page and found again.
+    /// The voice is silent (`-munim.hum`): the real one is too big to fetch for a test.
+    func test6Aloud() {
+        app.launchArguments.append("-munim.hum")
+        open()
+        app.tabBars.buttons["Books"].tap()
+        let go = app.buttons["Continue reading The Slow Clock"]
+        XCTAssert(go.waitForExistence(timeout: 10))
+        go.tap()
+        XCTAssert(app.textViews.firstMatch.waitForExistence(timeout: 10))
+        bars()
+        app.buttons["Contents"].tap()
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "The hall")).firstMatch.tap()
+        XCTAssert(page("Chapter 1, paragraph 1.").waitForExistence(timeout: 10))
+        sleep(2)
+        bars()
+        app.buttons["Read aloud"].tap()
+        let pause = app.buttons["Pause"]
+        XCTAssert(pause.waitForExistence(timeout: 10))
+        let left = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "left in chapter")).firstMatch
+        XCTAssert(left.waitForExistence(timeout: 10))
+        sleep(4)
+        shot("aloud-01-reading")
+
+        // The player: faster, in another voice, and a sentence on.
+        left.tap()
+        XCTAssert(app.buttons["2×"].waitForExistence(timeout: 5))
+        app.buttons["2×"].tap()
+        app.buttons["George"].tap()
+        app.buttons["On a sentence"].tap()
+        XCTAssert(app.buttons["George"].isSelected)
+        shot("aloud-02-player")
+        app.buttons["Done"].tap()
+        XCTAssert(app.buttons["Speed, 2×"].waitForExistence(timeout: 5))
+
+        // Another page is looked at; the voice goes on, and is found again.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.4)).tap()
+        sleep(1)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.4)).tap()
+        let back = app.buttons["Back to the voice"]
+        XCTAssert(back.waitForExistence(timeout: 5))
+        shot("aloud-03-elsewhere")
+        back.tap()
+        XCTAssert(back.waitForNonExistence(timeout: 5))
+        XCTAssert(page("Chapter 1, paragraph").waitForExistence(timeout: 5))
+
+        // Left alone, the page turns by itself.
+        let second = app.textViews.containing(NSPredicate(format: "value CONTAINS %@", "Chapter 1, paragraph 8.")).firstMatch
+        for _ in 0..<60 where !(second.exists && second.isHittable) { sleep(1) }
+        XCTAssert(second.isHittable, "the page turns with the voice")
+        shot("aloud-04-turned")
+
+        pause.tap()
+        XCTAssert(app.buttons["Play"].waitForExistence(timeout: 5))
+        app.buttons["Play"].tap()
+        XCTAssert(pause.waitForExistence(timeout: 5))
+        left.tap()
+        app.buttons["Stop reading aloud"].tap()
+        XCTAssert(pause.waitForNonExistence(timeout: 5))
+        shot("aloud-05-stopped")
+
+        // Without the voices, what fetching them means is said first.
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-munim.hum" }
+        app.launchArguments += ["-munim.novoice"]
+        app.launch()
+        app.tabBars.buttons["Books"].tap()
+        XCTAssert(go.waitForExistence(timeout: 15))
+        go.tap()
+        bars()
+        app.buttons["Read aloud"].tap()
+        XCTAssert(app.buttons["Download the voices"].waitForExistence(timeout: 5))
+        shot("aloud-06-offer")
+        app.launchArguments.removeAll { $0 == "-munim.novoice" }
+    }
+
     /// A book on an iPad: the shelf from the sidebar, two pages side by side, and one upright.
     func testPadBooks() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "An iPad's.")
