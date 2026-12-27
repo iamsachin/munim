@@ -40,16 +40,16 @@ struct BooksView: View {
                     .contentShape(.rect)
                     .disabled(adding != nil)
             }
-            .task(id: session.returns) { await reader.loadBooks() }
+            .task(id: session.returns) { await refresh() }
         }
         .fileImporter(isPresented: $choosing, allowedContentTypes: Self.files) { result in
             if case .success(let file) = result { add(file) }
         }
-        .sheet(item: $shown) { BookDetails(id: $0.id, title: $0.title) { open = $0 } }
+        .sheet(item: $shown) { BookDetails(id: $0.id, title: $0.title) { open = $0 }.modifier(Everywhere()) }
         .fullScreenCover(item: $open) { book in
             BookScreen(id: book.id, title: book.title)
         }
-        .onChange(of: open == nil) { if open == nil { Task { await reader.loadBooks() } } }
+        .onChange(of: open == nil) { if open == nil { Task { await refresh() } } }
     }
 
     private func add(_ file: URL) {
@@ -112,6 +112,7 @@ struct BooksView: View {
                 .padding(.horizontal, -16)
                 news
                 if let now { reading(now) }
+                if shelf == nil { YourReading() }
                 if let shelf {
                     let some = books.filter { $0.shelf == shelf }
                     if some.isEmpty { Quiet("No book is on this shelf.") } else { grid(some) }
@@ -129,7 +130,13 @@ struct BooksView: View {
             }
             .padding(16)
         }
-        .refreshable { await reader.loadBooks() }
+        .refreshable { await refresh() }
+    }
+
+    private func refresh() async {
+        async let books: Void = reader.loadBooks()
+        async let read: Void = reader.loadReading()
+        _ = await (books, read)
     }
 
     private func reading(_ book: Api.BookOut) -> some View {

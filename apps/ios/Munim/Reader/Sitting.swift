@@ -45,6 +45,30 @@ extension Piece {
     }
 }
 
+/// The part of a book in a sitting: from one place to another, in letters of the book. How far
+/// each length of sitting goes is reckoned by the server.
+struct BookPiece: Codable, Equatable {
+    var id: Int
+    var from: Int
+    var to: Int
+    var minutes: Int
+    /// Where it goes to: "To page 12".
+    var says: String
+    /// Read to its end.
+    var done = false
+
+    /// The part a sitting this long holds: none in a short one.
+    init?(_ offer: Api.BookSitting?, _ minutes: Int) {
+        guard let offer, let stop = offer.stops.first(where: { $0.sitting == minutes }) else { return nil }
+        let says = switch stop.ends {
+        case .book: "To the end of the book"
+        case .chapter: "To the end of \(stop.chapter.isEmpty ? "the chapter" : stop.chapter)"
+        case .page: "To page \(BookMeasure.page(at: max(0, stop.to - 1)))"
+        }
+        (id, from, to, self.minutes, self.says) = (offer.id, offer.at, stop.to, stop.minutes, says)
+    }
+}
+
 struct Sitting: Codable, Equatable {
     /// The time that can be asked for, and the step it moves in.
     static let least = 5, most = 60, step = 5
@@ -62,6 +86,10 @@ struct Sitting: Codable, Equatable {
     var opened: [Int] = []
     /// What was swapped or shuffled away.
     var passed: [Int] = []
+    /// The book, which is last in it.
+    var book: BookPiece?
+    /// Whether the book was swapped away. It stays out until a shuffle starts over.
+    var out: Bool?
 
     /// What a sitting may be filled with, the first choice first: what is begun, the nearest to
     /// its end first; the day's big discussions, the busiest first; what is new and has a
@@ -90,10 +118,11 @@ struct Sitting: Codable, Equatable {
             .map(\.element)
     }
 
-    /// The first choices that fit in the time, one after another.
-    static func fill(_ from: [Piece], _ minutes: Int, without: [Int] = []) -> [Int] {
-        var plan: [Int] = [], time = 0
-        for one in from where plan.count < mostItems && !without.contains(one.id) && time + one.takes <= minutes {
+    /// The first choices that fit in the time beside the book, one after another.
+    static func fill(_ from: [Piece], _ minutes: Int, without: [Int] = [], book: BookPiece? = nil) -> [Int] {
+        var plan: [Int] = [], time = book?.minutes ?? 0
+        let most = mostItems - (book == nil ? 0 : 1)
+        for one in from where plan.count < most && !without.contains(one.id) && time + one.takes <= minutes {
             plan.append(one.id)
             time += one.takes
         }
@@ -105,16 +134,18 @@ struct Sitting: Codable, Equatable {
     }
 
     /// Filled again for another length of time.
-    func lasting(_ minutes: Int, _ from: [Piece]) -> Sitting {
+    func lasting(_ minutes: Int, _ from: [Piece], book offer: Api.BookSitting? = nil) -> Sitting {
         var next = self
         next.minutes = minutes
-        next.plan = Sitting.fill(from.filter { !opened.contains($0.id) }, minutes, without: passed)
+        // What was read of the book is not taken back.
+        if book?.done != true, out != true { next.book = BookPiece(offer, minutes) }
+        next.plan = Sitting.fill(from.filter { !opened.contains($0.id) }, minutes, without: passed, book: next.book)
         return next
     }
 
     /// One item for the next choice that fits in its place. Nil if nothing else does.
     func swapping(_ id: Int, _ from: [Piece]) -> Sitting? {
-        let room = minutes - time(from, plan.filter { $0 != id })
+        let room = minutes - time(from, plan.filter { $0 != id }) - (book?.minutes ?? 0)
         let fits = from.filter { !plan.contains($0.id) && !opened.contains($0.id) && $0.takes <= room }
         // What was passed over comes round again once there is nothing new to offer.
         let unseen = fits.first { !passed.contains($0.id) }
@@ -125,17 +156,29 @@ struct Sitting: Codable, Equatable {
         return now
     }
 
-    /// Another filling altogether. When little is left that was not seen, it starts over.
-    func shuffled(_ all: [Piece]) -> Sitting {
+    /// The sitting without the book, with the next choices that fit in its place.
+    func withoutBook(_ from: [Piece]) -> Sitting {
+        var now = self
+        now.plan = Array((plan + Sitting.fill(from.filter { !opened.contains($0.id) }, minutes - time(from, plan), without: plan + passed)).prefix(Sitting.mostItems))
+        (now.book, now.out) = (nil, true)
+        return now
+    }
+
+    /// Another filling altogether, beside the same part of the book. When little is left that was
+    /// not seen, it starts over, and the book comes back if it was swapped away.
+    func shuffled(_ all: [Piece], book offer: Api.BookSitting? = nil) -> Sitting {
         let from = all.filter { !opened.contains($0.id) }
         var next = self
         next.passed = passed + plan.filter { !passed.contains($0) }
-        next.plan = Sitting.fill(from, minutes, without: next.passed)
-        if Double(time(from, next.plan)) >= Double(minutes) * 0.6 { return next }
+        next.plan = Sitting.fill(from, minutes, without: next.passed, book: book)
+        if !next.plan.isEmpty, Double(time(from, next.plan) + (book?.minutes ?? 0)) >= Double(minutes) * 0.6 { return next }
         // The first of what is there now is left out, so that it is not the same again.
         next.passed = Array(plan.prefix(1))
-        next.plan = Sitting.fill(from, minutes, without: next.passed)
-        return next.plan.isEmpty ? self : next
+        next.book = book ?? BookPiece(offer, minutes)
+        next.plan = Sitting.fill(from, minutes, without: next.passed, book: next.book)
+        if next.plan.isEmpty, next.book == book { return self }
+        next.out = nil
+        return next
     }
 
     // MARK: Keeping it
@@ -143,6 +186,13 @@ struct Sitting: Codable, Equatable {
     private static let key = "munim.sitting"
 
     func keep() { UserDefaults.standard.set(try? JSONEncoder().encode(self), forKey: Sitting.key) }
+
+    /// Notes, from the open book, that the part of it in today's sitting was read to its end.
+    static func bookDone(_ id: Int) {
+        guard let data = UserDefaults.standard.data(forKey: key), var was = try? JSONDecoder().decode(Sitting.self, from: data), was.book?.id == id else { return }
+        was.book?.done = true
+        was.keep()
+    }
 
     /// What this device kept of the day's sitting. Of another day's only the time is used again.
     static func kept(for today: String) -> Sitting {

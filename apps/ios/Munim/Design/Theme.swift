@@ -92,6 +92,8 @@ struct Theme {
     let ai, aiFill, aiChip, aiLine: Color
     /// A highlight, and a word a search found.
     let mark, found: Color
+    /// A highlight's four colours, each what it is called whatever the accent (`tone`).
+    let amber: Color
     /// Under words that lie on a picture, and the time in a sitting that nothing fills.
     let scrim, spare: Color
     let rowPadding: CGFloat
@@ -144,7 +146,8 @@ struct Theme {
         aiFill = model.mixed(0.09, into: sheet).color
         aiChip = model.mixed(0.18, into: sheet).color
         aiLine = model.color.opacity(0.45)
-        mark = chosen.color.opacity(0.22)
+        amber = tone(0.82, 0.13, 75).color
+        mark = amber.opacity(0.22)
         found = tone(0.78, 0.09, 240).color.opacity(0.28)
         scrim = (light ? Oklch(0.99, 0.008, 255) : Oklch(0.1, 0.008, 255)).color.opacity(light ? 0.86 : 0.82)
         spare = chosen.mixed(0.2, into: ground).color
@@ -341,5 +344,57 @@ extension Font {
     /// IBM Plex Mono, for what is code: the boxes a sign-in code is typed into.
     static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         .custom("IBM Plex Mono", size: size, relativeTo: .caption).weight(weight)
+    }
+}
+
+/// The colours a highlight can have, by the names the server knows them by (owner's choice,
+/// 2026-12-27). The next is made in the one last picked on this device.
+enum Tint: String, CaseIterable, Identifiable {
+    case amber, blue, red, violet
+
+    var id: Self { self }
+    var name: String { rawValue.capitalized }
+
+    static var now: Tint {
+        get { Tint(rawValue: UserDefaults.standard.string(forKey: "munim.colour") ?? "") ?? .amber }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "munim.colour") }
+    }
+
+    func tone(_ theme: Theme) -> Color {
+        switch self {
+        case .amber: theme.amber
+        case .blue: theme.a2
+        case .red: theme.a3
+        case .violet: theme.a4
+        }
+    }
+
+    /// What lies under the words.
+    func mark(_ theme: Theme) -> Color { tone(theme).opacity(self == .amber ? 0.22 : 0.26) }
+}
+
+/// The four colours to pick from. Where none is a choice, the one picked takes itself off.
+struct TintDots: View {
+    @Environment(\.theme) private var theme
+    let on: Tint?
+    let pick: (Tint) -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Tint.allCases) { tint in
+                Button { pick(tint) } label: {
+                    Circle().fill(tint.tone(theme)).frame(width: 24, height: 24)
+                        .padding(4)
+                        .overlay { if on == tint { Circle().strokeBorder(theme.ink, lineWidth: 2) } }
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tint.name)
+                .accessibilityAddTraits(on == tint ? .isSelected : [])
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Colour")
     }
 }

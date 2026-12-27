@@ -18,7 +18,8 @@ It follows the web app in look, wording and behaviour; where iOS has its own way
 - Colours come only from `Theme`, type only from `Font.sans`, `Font.meta` (dates, counts, small labels) and `Font.mono` (code, sign-in code boxes). Row separators take `Theme.rule`, not `theme.line`, or they keep the old theme's colour.
 - What takes a touch is at least 44 pt tall. What a swipe does, a long press offers too.
 - Forms follow the web's rules. Two buttons do wait: Send in Ask, and Delete everything.
-- Five tabs at most (Today, Stream, Library, Ask, Settings): a sixth hides behind "More". The Library opens on its last list, not on a menu.
+- Five tabs at most (Today, Stream, Library, Books, Ask): a sixth hides behind "More". Settings is a sheet from the top of Today; an iPad has it in the sidebar.
+- What covers the main screen (a sheet, an open book) takes `Everywhere`, or a link in it is not asked about and Undo is hidden behind it. The Library opens on its last list, not on a menu.
 - A tab's header is the app's `ScreenHeader`, never the system's bar; pushed screens keep the system's.
 - The bar under an open item is the app's own, with words under its icons. A bar floating over text uses `.buttonStyle(TapOnly())`: the system's button takes scroll flicks as presses.
 
@@ -31,6 +32,9 @@ It follows the web app in look, wording and behaviour; where iOS has its own way
 
 ## Code
 
+- A book is not drawn as an item is: `BookPart` lays a part out once as pages, in the system's own text, whose characters are the server's (UTF-16). Its places come from `BookText`. Each page tells VoiceOver its own words alone.
+- An open book keeps its page's size while it is read: the bars, the clock and a keyboard must not change it, or the words move.
+- In a book, Look Up is the system's, not Wiktionary.
 - **Draw item text only through `Blocks` or `UnitText`, never SwiftUI's `Text`**: selection, highlights and the owner's text settings depend on it.
 - A screen reached from several tabs is a `Place`, added once in `.readerPlaces($path)`.
 - A list passes `ItemList`'s `open` on as it is, so an open item has its previous and next.
@@ -63,7 +67,7 @@ It follows the web app in look, wording and behaviour; where iOS has its own way
 
 ## Tests
 
-- `MunimTests` for logic, `MunimUITests` against the real test server. Parts: SignIn, Stream, Article, Video, Highlights, Library, Offline, Ask, Settings; `Unit` for the unit tests. Run the part a change touches and look at its screens (`TEST_RUNNER_MUNIM_SHOTS=<folder>`).
+- `MunimTests` for logic, `MunimUITests` against the real test server. Parts: SignIn, Today, Stream, Article, Video, Highlights, Library, Books, Marks, Offline, Ask, Settings; `Unit` for the unit tests. Run the part a change touches and look at its screens (`TEST_RUNNER_MUNIM_SHOTS=<folder>`).
 - Each part passes on the seed alone and after the ones before it: keep both true.
-- `Pad` and `Pencil` are the iPad's parts (in `Pencil` a finger draws): run them on an iPad simulator (`MUNIM_SIMULATOR`). It runs with animations, or iOS leaves part of a turned screen undrawn.
+- `Pad`, `PadBooks` and `Pencil` are the iPad's parts (in `Pencil` a finger draws): run them on an iPad simulator (`MUNIM_SIMULATOR`). It runs with animations, or iOS leaves part of a turned screen undrawn.
 - `-munim.still` and `-munim.offline` are launch arguments only the tests pass.

@@ -5,6 +5,8 @@ struct AskBar: View {
     @Environment(\.theme) private var theme
     let prompt: String
     let busy: Bool
+    /// What it holds to begin with, to be gone on with.
+    var begun = ""
     let send: (String) -> Void
     @State private var question = ""
     @FocusState private var typing: Bool
@@ -35,6 +37,7 @@ struct AskBar: View {
         .frame(minHeight: 50)
         .background(theme.bg, in: .rect(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(theme.dim))
+        .onChange(of: begun, initial: true) { if !begun.isEmpty { question = begun; typing = true } }
     }
 
     private func submit() {

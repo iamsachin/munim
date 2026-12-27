@@ -13,6 +13,9 @@ struct TodayView: View {
     /// Which of the day's highlights is shown.
     @State private var shown = 0
     @State private var settings = false
+    /// A book opened from here, and one that came by mail whose details are shown.
+    @State private var opened: BookAt?
+    @State private var came: Api.BookOut?
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -25,12 +28,14 @@ struct TodayView: View {
                             fresh.frame(maxWidth: .infinity)
                             digest.frame(maxWidth: .infinity)
                         }
+                        YourReading()
                         HStack(alignment: .top, spacing: 16) {
                             later.boxed().frame(maxWidth: .infinity)
                             watches.boxed().frame(maxWidth: .infinity)
                             highlights.boxed().frame(maxWidth: .infinity)
                         }
                     } else {
+                        YourReading()
                         digest
                         fresh
                         later
@@ -59,13 +64,31 @@ struct TodayView: View {
             } below: {
                 if pad == nil { date.padding(.horizontal, 16).padding(.top, -10) }
             }
-            .sheet(isPresented: $settings) { SettingsView() }
+            .sheet(isPresented: $settings) { SettingsView().modifier(Everywhere()) }
+            .sheet(item: $came) { BookDetails(id: $0.id, title: $0.title) { opened = BookAt(id: $0.id, title: $0.title) }.modifier(Everywhere()) }
+            .fullScreenCover(item: $opened) { BookScreen(id: $0.id, title: $0.title, at: $0.at, until: $0.until) }
+            .onChange(of: opened == nil) {
+                guard opened == nil else { return }
+                sit()
+                Task { await loadBooks() }
+            }
             .refreshable { await load() }
             // Read again when the app is come back to: the day has moved on meanwhile.
             .task(id: session.returns) { await load() }
             .readerPlaces($path)
             .onChange(of: Push.shared.leads, initial: true) { follow() }
         }
+    }
+
+    private func loadBooks() async {
+        async let books: Void = reader.loadBooks()
+        async let read: Void = reader.loadReading()
+        _ = await (books, read)
+    }
+
+    /// What came by mail in the last day and was not begun yet.
+    private var mailed: [Api.BookOut] {
+        (reader.books ?? []).filter { $0.mailed && $0.shelf == .want && $0.addedAt > .now.addingTimeInterval(-86400) }
     }
 
     private var date: some View {
@@ -93,7 +116,8 @@ struct TodayView: View {
         async let highlights: Void = reader.loadTodaysHighlights()
         async let counts: Void = reader.loadCounts()
         async let checked: Void = reader.loadChecked()
-        _ = await (items, queue, digests, watches, highlights, counts, checked, begun)
+        async let books: Void = loadBooks()
+        _ = await (items, queue, digests, watches, highlights, counts, checked, begun, books)
         sit()
     }
 
@@ -112,9 +136,13 @@ struct TodayView: View {
     private func sit() {
         guard let offer else { return }
         let today = dayWritten()
-        if sitting?.day == today, sitting?.plan.contains(where: { offer.items[$0] != nil }) == true { return }
+        // Read again where it is kept: the open book notes there that its part was read.
         var now = Sitting.kept(for: today)
-        if !now.plan.contains(where: { offer.items[$0] != nil }) { now = now.lasting(now.minutes, offer.pieces) }
+        if let sitting, sitting.day == today, !sitting.plan.isEmpty || sitting.book != nil {
+            if let part = sitting.book, (now.book?.id == part.id && now.book?.done == true) || reader.bookEnded == part.id { self.sitting?.book?.done = true }
+            return
+        }
+        if now.book == nil, !now.plan.contains(where: { offer.items[$0] != nil }) { now = now.lasting(now.minutes, offer.pieces, book: reader.bookSitting) }
         sitting = now
     }
 
@@ -126,27 +154,37 @@ struct TodayView: View {
     @ViewBuilder private var stretch: some View {
         if let sitting, let offer {
             let items = sitting.plan.compactMap { offer.items[$0] }
+            // It may have been taken off the shelf since.
+            let book = sitting.book.flatMap { part in reader.books?.first { $0.id == part.id } }
             let more = offer.pieces.contains { !sitting.plan.contains($0.id) && !sitting.opened.contains($0.id) }
-            if items.isEmpty, !more {
+            if items.isEmpty, !more, book == nil {
                 // A new install has nothing at all yet, and says where things come from.
                 Quiet(reader.counts?.stream == 0 ? "Nothing here yet. Switch on a source or add a feed, in your Munim in a browser." : "Nothing is waiting. New items show up here as they come in.")
                     .frame(maxWidth: .infinity, minHeight: 160)
                     .background(theme.panel, in: .rect(cornerRadius: 20))
             } else {
                 StretchView(
-                    sitting: sitting, items: items, more: more, across: pad != nil,
-                    // Opened from here, or read elsewhere meanwhile.
-                    done: { sitting.opened.contains($0.id) || !($0.unread || Piece($0).begun) },
-                    last: { keep(sitting.lasting($0, offer.pieces)) },
+                    sitting: sitting, items: items.map { part($0, of: sitting) } + [book].compactMap { $0 }.map { part($0, of: sitting) }, more: more, across: pad != nil,
+                    last: { keep(sitting.lasting($0, offer.pieces, book: reader.bookSitting)) },
                     swap: { id in
                         // What was opened may be swapped too, so it counts for the room it takes.
                         let there = items.map(Piece.init).filter { one in !offer.pieces.contains { $0.id == one.id } }
+                        if id < 0 {
+                            keep(sitting.withoutBook(offer.pieces + there))
+                            return true
+                        }
                         guard let next = sitting.swapping(id, offer.pieces + there) else { return false }
                         keep(next)
                         return true
                     },
-                    shuffle: { keep(sitting.shuffled(offer.pieces)) },
+                    shuffle: { keep(sitting.shuffled(offer.pieces, book: reader.bookSitting)) },
                     open: { id in
+                        if id < 0 {
+                            // Kept as it is, so that what is read of it is known afterwards.
+                            keep(sitting)
+                            if let book { opened = BookAt(id: book.id, title: book.title, until: sitting.book?.to) }
+                            return
+                        }
                         var now = sitting
                         if !now.opened.contains(id) { now.opened.append(id) }
                         keep(now)
@@ -158,6 +196,35 @@ struct TodayView: View {
             Quiet(problem, bad: true)
         } else {
             ProgressView().frame(maxWidth: .infinity, minHeight: 340)
+        }
+    }
+
+    private func part(_ item: Api.ItemOut, of sitting: Sitting) -> StretchPart {
+        let piece = Piece(item)
+        // Opened from here, or read elsewhere meanwhile.
+        let done = sitting.opened.contains(item.id) || !(item.unread || piece.begun)
+        let why = if done { "Opened" } else if piece.begun { "You are \(Int((item.progress * 100).rounded()))% through" } else if item.replies > 0 {
+            "\(item.replies.formatted(.number.locale(Locale(identifier: "en_US")))) \(item.replies == 1 ? "reply" : "replies")"
+        } else { item.laterAt == nil ? "New" : "In Read later" }
+        return StretchPart(id: item.id, title: item.title, takes: piece.takes, why: why, done: done, progress: piece.begun ? item.progress : nil, left: piece.begun) {
+            AnyView(StandIn(picture: item.picture, source: item.source.rawValue, icon: item.icon, at: $0))
+        }
+    }
+
+    /// The part of the book, which is last. Its cover is drawn without its words: they are on it already.
+    private func part(_ book: Api.BookOut, of sitting: Sitting) -> StretchPart {
+        let part = sitting.book
+        let (from, to) = (part?.from ?? 0, part?.to ?? 0)
+        let read = part?.done == true || book.shelf == .done || book.at >= to
+        let why = read ? "Read" : book.at > from ? "\(BookMeasure.time(to - book.at)) to go" : part?.says ?? ""
+        return StretchPart(id: -book.id, title: book.title, takes: part?.minutes ?? 0, why: why, done: read, progress: BookMeasure.share(book.at, of: book.letters)) { _ in
+            AnyView(theme.card.overlay {
+                if let src = book.cover, let url = URL(string: src, relativeTo: session.server) {
+                    AsyncImage(url: url.absoluteURL) { $0.resizable().scaledToFill() } placeholder: { theme.card }
+                } else {
+                    Image(systemName: "book").font(.system(size: 26)).foregroundStyle(theme.mute)
+                }
+            }.clipped())
         }
     }
 
@@ -262,16 +329,20 @@ struct TodayView: View {
                     .filter { $0.unread && $0.laterAt == nil && sitting?.plan.contains($0.id) != true }
                     .sorted { ($0.replies, $0.picture == nil ? 0 : 1) > ($1.replies, $1.picture == nil ? 0 : 1) }
                     .prefix(pad == nil ? 6 : 4)
-                if others.isEmpty {
+                if others.isEmpty, mailed.isEmpty {
                     Quiet(recent.isEmpty ? Empty.newItems : "All of it is in your sitting, or read.")
                 } else if pad == nil {
                     ScrollView(.horizontal) {
-                        HStack(alignment: .top, spacing: 12) { ForEach(Array(others)) { tile($0).frame(width: 240) } }
+                        HStack(alignment: .top, spacing: 12) {
+                            ForEach(mailed) { tile($0).frame(width: 240) }
+                            ForEach(Array(others)) { tile($0).frame(width: 240) }
+                        }
                     }
                     .scrollIndicators(.hidden)
                     .scrollClipDisabled()
                 } else {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: 2), spacing: 16) {
+                        ForEach(mailed) { tile($0) }
                         ForEach(Array(others)) { tile($0) }
                     }
                 }
@@ -281,6 +352,18 @@ struct TodayView: View {
                 ProgressView().padding(.vertical, 10)
             }
         }
+    }
+
+    private func tile(_ book: Api.BookOut) -> some View {
+        Button { came = book } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                theme.panel.aspectRatio(16 / 9, contentMode: .fit).overlay { BookCover(title: "", author: "", src: book.cover, width: 76) }.clipShape(.rect(cornerRadius: 14))
+                Text(book.title).font(.sans(15.5, .semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                Text([book.author, "by mail"].filter { !$0.isEmpty }.joined(separator: " · ")).font(.meta(12.5)).foregroundStyle(theme.mute).lineLimit(1)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
     }
 
     private func tile(_ item: Api.ItemOut) -> some View {
@@ -387,7 +470,7 @@ struct TodayView: View {
                     let said = VStack(alignment: .leading, spacing: 6) {
                         QuoteMarked(place: highlight.place, size: 15.5)
                         HStack(spacing: 6) {
-                            if highlight.source == nil { AIBadge() }
+                            if highlight.source == nil, highlight.bookId == nil { AIBadge() }
                             Text("\(highlight.title) · \(highlight.origin)").font(.meta(12)).foregroundStyle(theme.mute).lineLimit(1)
                         }
                     }
@@ -398,6 +481,8 @@ struct TodayView: View {
                     Group {
                         if let item = highlight.itemId {
                             NavigationLink(value: Opened(id: item, highlight: highlight.id)) { said }.buttonStyle(.plain)
+                        } else if let book = highlight.bookId {
+                            Button { opened = BookAt(id: book, title: highlight.title, at: highlight.at) } label: { said }.buttonStyle(.plain)
                         } else {
                             said
                         }

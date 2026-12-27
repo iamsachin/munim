@@ -42,7 +42,7 @@ extension Api.HighlightPlace {
 
 extension Api.HighlightIn {
     init(_ passage: Passage) {
-        self.init(reply: passage.reply, unit: passage.unit, start: passage.start, end: passage.end, endUnit: passage.endUnit, quote: passage.quote)
+        self.init(reply: passage.reply, unit: passage.unit, start: passage.start, end: passage.end, endUnit: passage.endUnit, quote: passage.quote, colour: .init(rawValue: Tint.now.rawValue))
     }
 }
 
@@ -52,7 +52,7 @@ extension Api.HighlightOut {
         .init(
             id: id, reply: reply, unit: unit, start: start, end: end, endUnit: endUnit, quote: quote,
             kind: kind.flatMap { .init(rawValue: $0.rawValue) }, strokes: strokes, note: note,
-            how: how.flatMap { .init(rawValue: $0.rawValue) }, ink: ink
+            how: how.flatMap { .init(rawValue: $0.rawValue) }, ink: ink, colour: colour.flatMap { .init(rawValue: $0.rawValue) }
         )
     }
 }

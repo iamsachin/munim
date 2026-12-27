@@ -808,6 +808,11 @@ import UIKit
         cookies.setCookie(try #require(HTTPCookie(properties: [.name: "csrftoken", .value: "newer", .domain: "lost.example.com", .path: "/"])))
         Handoff.restore(for: server)
         #expect(held() == ["sessionid": "kept", "csrftoken": "newer"])
+        // Refused with an older one in hand, the app takes the whole of what was kept, and once only.
+        cookies.setCookie(try #require(HTTPCookie(properties: [.name: "sessionid", .value: "older", .domain: "lost.example.com", .path: "/"])))
+        #expect(Handoff.replace(for: server))
+        #expect(held() == ["sessionid": "kept", "csrftoken": "kept-too"])
+        #expect(!Handoff.replace(for: server))
         // Signed out, nothing is kept, so nothing comes back.
         cookies.cookies(for: server)?.forEach(cookies.deleteCookie)
         Handoff.clear()
@@ -999,9 +1004,76 @@ import UIKit
         #expect(BookMeasure.read(on: page, now: 90_000..<90_900, pages: false) == 1000..<1000)
     }
 
+    @Test func aHighlightIsWhereItWasMadeOrNowhere() {
+        let part = BookPart(text([.block(.heading(level: 2, [span("One")])), .block(.paragraph([span("It began.")])), .block(.paragraph([span("It ended.")]))]), page: CGSize(width: 320, height: 600))
+        func made(_ unit: Int, _ start: Int, _ end: Int, to last: Int? = nil) -> Api.HighlightOut {
+            Api.HighlightOut(id: 1, unit: unit, start: start, end: end, endUnit: last, quote: "", createdAt: .now, tags: [], bookId: 1, title: "", origin: "")
+        }
+        let words = part.text.text.string as NSString
+        // The part's first unit is the tenth of the book.
+        func marked(_ one: Api.HighlightOut) -> [String] { part.highlighted([one], first: 10).map { words.substring(with: $0.range) } }
+        #expect(marked(made(11, 3, 8)) == ["began"])
+        #expect(marked(made(11, 3, 2, to: 12)) == ["began.", "It"])
+        #expect(marked(made(3, 0, 2)).isEmpty && marked(made(40, 0, 2)).isEmpty && marked(made(11, 3, 80)).isEmpty)
+        // One that begins before the part is marked in it all the same.
+        #expect(marked(made(9, 0, 2, to: 10)) == ["On"])
+    }
+
+    @Test func whatIsReadTwiceIsCountedOnce() {
+        #expect(BookMeasure.covered([3000..<4000, 0..<1500, 1000..<2000]) == 3000)
+        #expect([200, 3000, 1_800_000].map(BookMeasure.inPages) == ["1 page", "2 pages", "1,200 pages"])
+    }
+
     @Test func lengthIsToldInPagesAndTime() {
         #expect([0, 1499, 1500].map(BookMeasure.page) == [1, 1, 2])
         #expect([1, 1500, 1501].map(BookMeasure.pages) == [1, 1, 2])
         #expect([1, 1311 * 8, 1311 * 111, 1311 * 120].map { BookMeasure.time($0) } == ["1 min", "8 min", "1 h 51 min", "2 h"])
+    }
+}
+
+/// A part of a book in the sitting: the web's cases (`reader/sitting.test.ts`).
+@Suite struct BookInASitting {
+    private func stop(_ sitting: Int, _ minutes: Int, _ ends: Api.StopOut.EndsPayload) -> Api.StopOut {
+        .init(sitting: sitting, minutes: minutes, to: 3000, ends: ends, chapter: ends == .chapter ? "The hall" : "")
+    }
+
+    private var offer: Api.BookSitting { .init(id: 9, at: 100, stops: [stop(10, 5, .page), stop(25, 12, .chapter)]) }
+    private let all = Sitting.choices(
+        begun: [Piece(id: 1, minutes: 14, progress: 0.3), Piece(id: 2, minutes: 11, progress: 0.75)],
+        fresh: [Piece(id: 3, minutes: 14, replies: 388), Piece(id: 4, minutes: 3, video: true, sub: "video 12:07", picture: true), Piece(id: 5, minutes: 8, picture: true), Piece(id: 6, minutes: 6)],
+        later: [Piece(id: 7, minutes: 9, later: true)]
+    )
+
+    @Test func itHasThePartItsLengthAllows() {
+        #expect(BookPiece(offer, 5) == nil && BookPiece(nil, 40) == nil)
+        let part = BookPiece(offer, 25)
+        #expect(part?.says == "To the end of The hall" && part?.minutes == 12 && part?.from == 100 && part?.to == 3000)
+        #expect(BookPiece(offer, 10)?.says == "To page 2")
+    }
+
+    @Test func theRestFitsBesideIt() {
+        let now = Sitting(day: "2026-12-27").lasting(25, all, book: offer)
+        #expect(now.plan == [2, 1] && now.book != nil)
+        #expect(Sitting.fill((0..<9).map { Piece(id: $0, minutes: 1) }, 60, book: now.book).count == 5)
+        #expect(now.swapping(1, all)?.plan == [2, 5])
+    }
+
+    @Test func swappedAwayItStaysOutUntilTheShuffleStartsOver() {
+        var now = Sitting(day: "2026-12-27").lasting(25, all, book: offer).withoutBook(all)
+        #expect(now.plan == [2, 1, 5] && now.book == nil && now.out == true)
+        #expect(now.lasting(25, all, book: offer).book == nil)
+        for plan in [[3, 7], [4, 6]] {
+            now = now.shuffled(all, book: offer)
+            #expect(now.plan == plan && now.book == nil)
+        }
+        now = now.shuffled(all, book: offer)
+        #expect(now.book != nil && now.out == nil)
+        // With nothing else to read it comes back by itself.
+        #expect(Sitting(day: "2026-12-27", minutes: 25).shuffled([], book: offer).book != nil)
+    }
+
+    @Test func aSittingKeptBeforeThereWereBooksIsStillRead() throws {
+        let kept = Data(#"{"day":"2026-12-27","minutes":30,"plan":[1],"opened":[],"passed":[]}"#.utf8)
+        #expect(try JSONDecoder().decode(Sitting.self, from: kept).plan == [1])
     }
 }

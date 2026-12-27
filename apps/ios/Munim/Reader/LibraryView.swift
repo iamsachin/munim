@@ -67,7 +67,7 @@ struct LibraryView: View {
         case .later: reader.counts?.later
         case .saved: reader.counts?.saved
         case .newsletters: reader.counts?.sources.additionalProperties["NL"]
-        case .highlights: reader.counts?.highlights
+        case .highlights: reader.counts.map { $0.highlights + ($0.bookHighlights ?? 0) }
         case .tags: reader.tags?.count
         case .watches: reader.counts?.watches
         case .feeds: reader.feeds?.count

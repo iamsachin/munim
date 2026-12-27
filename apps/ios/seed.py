@@ -18,7 +18,7 @@ from account.auth import OWNER
 from account.models import Device
 from reader import ask, blocks, books, links
 from ai.models import Usage
-from reader.models import Activity, Ask, Book, BookPart, Digest, FactCheck, Feed, Highlight, Item, Link, Match, Mute, NotifyRule, Source, Tag, Watch, Worth
+from reader.models import Activity, Ask, Book, BookPart, BookSession, Digest, FactCheck, Feed, Highlight, Item, Link, Match, Mute, NotifyRule, Source, Tag, Watch, Worth
 
 PASSPHRASE = "four unrelated words"
 
@@ -354,6 +354,21 @@ def shelved(key: str, title: str, author: str, **more: object) -> Book:
     return book
 
 
-shelved("ios-clock", "The Slow Clock", "Ada Finch", shelf="reading", read_at=now, year=1931, about="A clock that is always eleven minutes behind, and why.", genres=["Mystery", "Clocks"])
+clock = shelved("ios-clock", "The Slow Clock", "Ada Finch", shelf="reading", read_at=now, year=1931, about="A clock that is always eleven minutes behind, and why.", genres=["Mystery", "Clocks"])
 shelved("ios-flat", "Flatland", "Edwin A. Abbott", shelf="done", rating=4, finished_at=now)
 shelved("ios-moby", "Moby-Dick", "Herman Melville", series="Whales", series_number="2")
+shelved("ios-mailed", "Gitanjali", "Rabindranath Tagore", mailed=True)
+
+# A question about it, answered; and what two sessions read of another part than the first.
+Ask.objects.create(
+    question="Why is the clock slow?",
+    scope="book",
+    book=clock,
+    upto=6000,
+    answer="Nobody ever put it right [1].\nFrom general knowledge: old clocks often run behind.",
+    cites=[{"quote": "The eddying clock was slow.", "chapter": CHAPTERS[0], "unit": 5, "char": 24, "at": len(CHAPTERS[0]) + 1 + 5 * 24 + 4 * len(f" The eddying clock was slow. {FILLER} {FILLER}")}],
+    answered_at=now,
+)
+for days, start, end in ((2, 9000, 11000), (1, 11000, 12500)):
+    began = now - timedelta(days=days)
+    BookSession.objects.create(book=clock, began_at=began, ended_at=began, seconds=240, letters=end - start, pieces=[[start, end]])

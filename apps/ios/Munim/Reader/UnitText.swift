@@ -199,7 +199,7 @@ private let cites = try! NSRegularExpression(pattern: #"\[(\d+)\]"#)
         for range in composed.drawn(of: mark.range) {
             // The tag makes the highlight something that can be tapped, to add a note or remove it.
             // The other marks are lines, which the text view draws round the words.
-            if mark.kind == .highlight { composed.text.addAttribute(.backgroundColor, value: UIColor(theme.mark), range: range) }
+            if mark.kind == .highlight { composed.text.addAttribute(.backgroundColor, value: UIColor(mark.tint.mark(theme)), range: range) }
             if mark.kind != .note { composed.text.addAttribute(.textItemTag, value: "mark:\(mark.id)", range: range) }
         }
     }

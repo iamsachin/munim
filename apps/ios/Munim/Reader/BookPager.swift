@@ -7,6 +7,8 @@ struct BookPager: UIViewControllerRepresentable {
     let reading: BookReading
     /// Read here, so that SwiftUI calls again when it changes.
     let version: Int
+    /// The room beside the words, which is part of the page: a thumb turns it from there.
+    let margin: CGFloat
     let gap: CGFloat
     let accent: UIColor
     let tapped: (Tap) -> Void
@@ -19,7 +21,7 @@ struct BookPager: UIViewControllerRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeUIViewController(context: Context) -> UIPageViewController {
-        let pager = UIPageViewController(transitionStyle: .scroll, navigationOrientation: .horizontal, options: [.interPageSpacing: 40])
+        let pager = UIPageViewController(transitionStyle: .scroll, navigationOrientation: .horizontal, options: nil)
         pager.dataSource = context.coordinator
         pager.delegate = context.coordinator
         pager.view.backgroundColor = .clear
@@ -38,20 +40,23 @@ struct BookPager: UIViewControllerRepresentable {
         pager.setViewControllers([its.leaf(reading.leaf)], direction: by < 0 ? .reverse : .forward, animated: by != 0 && !still)
     }
 
-    @MainActor final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate, UIGestureRecognizerDelegate, UITextViewDelegate {
+    @MainActor final class Coordinator: BookTextDelegate, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
         var parent: BookPager
         var version = -1
         /// A page is made once for each laying out: a column of text belongs to one view.
         private var made: [BookReading.Leaf: LeafController] = [:]
 
-        init(_ parent: BookPager) { self.parent = parent }
+        init(_ parent: BookPager) {
+            self.parent = parent
+            super.init(parent.reading)
+        }
 
         func leaf(_ leaf: BookReading.Leaf) -> LeafController {
-            guard let part = parent.reading.laidOut(leaf.part) else { return LeafController(leaf, part: nil, across: 1, gap: 0, accent: parent.accent, delegate: self) }
+            guard let part = parent.reading.laidOut(leaf.part) else { return LeafController(leaf, part: nil, across: 1, margin: 0, gap: 0, accent: parent.accent, delegate: self) }
             if let ready = made[leaf], ready.part === part { return ready }
             // Those of an earlier size, and of parts long passed, are let go.
             made = made.filter { $0.value.part === parent.reading.laidOut($0.key.part) && abs($0.key.part - leaf.part) < 2 }
-            let page = LeafController(leaf, part: part, across: parent.reading.across, gap: parent.gap, accent: parent.accent, delegate: self)
+            let page = LeafController(leaf, part: part, across: parent.reading.across, margin: parent.margin, gap: parent.gap, accent: parent.accent, delegate: self)
             made[leaf] = page
             return page
         }
@@ -71,27 +76,76 @@ struct BookPager: UIViewControllerRepresentable {
         }
 
         @objc func tap(_ tap: UITapGestureRecognizer) {
-            guard let view = tap.view else { return }
+            guard let view = tap.view, !pressed(tap) else { return }
             let x = tap.location(in: view).x / max(1, view.bounds.width)
             parent.tapped(x < 0.2 ? .back : x > 0.8 ? .on : .middle)
         }
+    }
+}
 
-        /// A tap on a link, or one that lets go of chosen words, is the text's own.
-        func gestureRecognizerShouldBegin(_ tap: UIGestureRecognizer) -> Bool {
-            guard let view = tap.view, let text = view.hitTest(tap.location(in: view), with: nil)?.closest(UITextView.self) else { return true }
-            if text.selectedRange.length > 0 {
-                text.selectedRange = NSRange(location: text.selectedRange.location, length: 0)
-                return false
-            }
-            return text.link(at: tap.location(in: text)) == nil
+/// What the pages and the scrolled text do alike: links, the menu over chosen words, and a tap on
+/// a highlight.
+@MainActor class BookTextDelegate: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate {
+    let reading: BookReading
+
+    init(_ reading: BookReading) { self.reading = reading }
+
+    /// The text under a tap, and the character there, if a word is really under it.
+    private func under(_ tap: UIGestureRecognizer) -> (text: PageText, index: Int)? {
+        guard let view = tap.view, let text = view.hitTest(tap.location(in: view), with: nil)?.closest(PageText.self) else { return nil }
+        let at = tap.location(in: text)
+        let point = CGPoint(x: at.x - text.textContainerInset.left, y: at.y - text.textContainerInset.top)
+        guard text.textStorage.length > 0 else { return nil }
+        let index = text.layoutManager.characterIndex(for: point, in: text.textContainer, fractionOfDistanceBetweenInsertionPoints: nil)
+        let glyph = NSRange(location: text.layoutManager.glyphIndexForCharacter(at: min(index, text.textStorage.length - 1)), length: 1)
+        return text.layoutManager.boundingRect(forGlyphRange: glyph, in: text.textContainer).insetBy(dx: -6, dy: -4).contains(point) ? (text, index) : nil
+    }
+
+    /// Whether a tap was on a highlight, whose note is then shown.
+    func pressed(_ tap: UIGestureRecognizer) -> Bool {
+        guard let (text, index) = under(tap), let part = text.part, let id = reading.highlight(at: index, in: part) else { return false }
+        reading.noting = id
+        return true
+    }
+
+    /// When the finger came down, and whether words were chosen then.
+    private var down = (at: Date.distantPast, chosen: false)
+
+    func gestureRecognizer(_ tap: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        down = (.now, (touch.view?.closest(PageText.self)?.selectedRange.length ?? 0) > 0)
+        return true
+    }
+
+    /// A tap on a link, or one that lets go of chosen words, is the text's own. A long press is no
+    /// tap: it has just chosen a word.
+    func gestureRecognizerShouldBegin(_ tap: UIGestureRecognizer) -> Bool {
+        guard Date.now.timeIntervalSince(down.at) < 0.4 else { return false }
+        guard let view = tap.view, let text = view.hitTest(tap.location(in: view), with: nil)?.closest(PageText.self) else { return true }
+        if down.chosen {
+            text.selectedRange = NSRange(location: text.selectedRange.location, length: 0)
+            return false
         }
+        return under(tap).map { $0.text.textStorage.attribute(.link, at: min($0.index, $0.text.textStorage.length - 1), effectiveRange: nil) == nil } ?? true
+    }
 
-        func gestureRecognizer(_: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith _: UIGestureRecognizer) -> Bool { true }
+    func gestureRecognizer(_: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith _: UIGestureRecognizer) -> Bool { true }
 
-        func textView(_: UITextView, primaryActionFor item: UITextItem, defaultAction: UIAction) -> UIAction? {
-            guard case .link(let url) = item.content, url.scheme == "munim-place", let unit = Int(url.absoluteString.dropFirst("munim-place:".count)) else { return defaultAction }
-            return UIAction { [weak self] _ in self?.parent.reading.jump(unit: unit) }
-        }
+    func textView(_: UITextView, primaryActionFor item: UITextItem, defaultAction: UIAction) -> UIAction? {
+        guard case .link(let url) = item.content else { return defaultAction }
+        guard url.scheme == "munim-place" else { return UIAction { [weak self] _ in self?.reading.leaving = url } }
+        let unit = Int(url.absoluteString.dropFirst("munim-place:".count)) ?? 0
+        return UIAction { [weak self] _ in self?.reading.jump(unit: unit) }
+    }
+
+    /// The book's own actions come first; Copy, Look Up and the rest are the system's.
+    func textView(_ view: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
+        guard let part = (view as? PageText)?.part, let passage = reading.passage(range, in: part) else { return nil }
+        let done = { view.selectedRange = NSRange(location: range.location, length: 0) }
+        return UIMenu(children: [
+            UIAction(title: "Highlight") { [reading] _ in done(); reading.highlight(passage) },
+            UIAction(title: "Note") { [reading] _ in done(); reading.highlight(passage, note: true) },
+            UIAction(title: "Ask") { [reading] _ in done(); reading.asking = passage },
+        ] + suggestedActions)
     }
 }
 
@@ -100,18 +154,11 @@ extension UIView {
 }
 
 extension UITextView {
-    /// The link under a point, if there is one.
-    func link(at point: CGPoint) -> Any? {
-        let index = layoutManager.characterIndex(for: point, in: textContainer, fractionOfDistanceBetweenInsertionPoints: nil)
-        guard index < textStorage.length else { return nil }
-        let line = layoutManager.boundingRect(forGlyphRange: NSRange(location: layoutManager.glyphIndexForCharacter(at: index), length: 1), in: textContainer)
-        return line.insetBy(dx: -8, dy: -8).contains(point) ? textStorage.attribute(.link, at: index, effectiveRange: nil) : nil
-    }
-
     /// A page of a book: read and chosen from, and never typed in. `range` is what is on it.
-    static func page(_ frame: CGRect, column: NSTextContainer, range: NSRange, accent: UIColor, delegate: any UITextViewDelegate) -> UITextView {
-        let text = PageText(frame: frame, textContainer: column)
-        text.range = range
+    static func page(_ frame: CGRect, of part: BookPart, column n: Int, accent: UIColor, delegate: any UITextViewDelegate) -> UITextView {
+        let text = PageText(frame: frame, textContainer: part.columns[n])
+        text.range = part.ranges[n]
+        text.part = part
         text.isEditable = false
         text.isScrollEnabled = false
         text.backgroundColor = .clear
@@ -126,8 +173,9 @@ extension UITextView {
 
 /// The view of one page. All pages of a part share one text, which the system would read out whole
 /// on each of them.
-private final class PageText: UITextView {
+final class PageText: UITextView {
     var range = NSRange()
+    weak var part: BookPart?
 
     override var accessibilityValue: String? {
         get { (textStorage.string as NSString).substring(with: NSIntersectionRange(range, NSRange(location: 0, length: textStorage.length))) }
@@ -140,12 +188,13 @@ final class LeafController: UIViewController {
     let leaf: BookReading.Leaf
     let part: BookPart?
     private let across: Int
+    private let margin: CGFloat
     private let gap: CGFloat
     private let accent: UIColor
     private weak var delegate: (any UITextViewDelegate)?
 
-    init(_ leaf: BookReading.Leaf, part: BookPart?, across: Int, gap: CGFloat, accent: UIColor, delegate: any UITextViewDelegate) {
-        (self.leaf, self.part, self.across, self.gap, self.accent, self.delegate) = (leaf, part, across, gap, accent, delegate)
+    init(_ leaf: BookReading.Leaf, part: BookPart?, across: Int, margin: CGFloat, gap: CGFloat, accent: UIColor, delegate: any UITextViewDelegate) {
+        (self.leaf, self.part, self.across, self.margin, self.gap, self.accent, self.delegate) = (leaf, part, across, margin, gap, accent, delegate)
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -155,8 +204,8 @@ final class LeafController: UIViewController {
         super.viewDidLoad()
         guard let part, let delegate else { return }
         for n in 0..<across where part.columns.indices.contains(leaf.first + n) {
-            let frame = CGRect(origin: CGPoint(x: CGFloat(n) * (part.page.width + gap), y: 0), size: part.page)
-            view.addSubview(UITextView.page(frame, column: part.columns[leaf.first + n], range: part.ranges[leaf.first + n], accent: accent, delegate: delegate))
+            let frame = CGRect(origin: CGPoint(x: margin + CGFloat(n) * (part.page.width + gap), y: 0), size: part.page)
+            view.addSubview(UITextView.page(frame, of: part, column: leaf.first + n, accent: accent, delegate: delegate))
         }
     }
 }
@@ -173,27 +222,29 @@ struct BookScroll: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
-    func makeUIView(context: Context) -> UIView {
-        let room = UIView()
-        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tap))
+    func makeUIView(context: Context) -> Room {
+        let room = Room()
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tap(_:)))
         tap.delegate = context.coordinator
         room.addGestureRecognizer(tap)
         return room
     }
 
-    func updateUIView(_ room: UIView, context: Context) {
+    func updateUIView(_ room: Room, context: Context) {
         let its = context.coordinator
         its.parent = self
-        guard its.version != version, let part = reading.laidOut(reading.leaf.part), let column = part.columns.first else { return }
+        guard its.version != version, let part = reading.laidOut(reading.leaf.part), !part.columns.isEmpty else { return }
         its.version = version
         let start = reading.book.parts[reading.leaf.part].start
-        let index = part.text.index(letters: reading.seen.lowerBound - start)
-        if its.part === part, let text = its.text {
-            its.go(to: index, in: text)
+        let index = part.text.index(letters: reading.target - start)
+        // Only once it has a size: until then there is no place to scroll to.
+        room.settled = { [weak its] in its?.text.map { its?.go(to: index, in: $0) } }
+        if its.part === part {
+            room.setNeedsLayout()
             return
         }
         its.text?.removeFromSuperview()
-        let text = UITextView.page(room.bounds, column: column, range: part.ranges[0], accent: accent, delegate: its)
+        let text = UITextView.page(room.bounds, of: part, column: 0, accent: accent, delegate: its)
         text.isScrollEnabled = true
         text.alwaysBounceVertical = true
         text.showsVerticalScrollIndicator = false
@@ -201,36 +252,42 @@ struct BookScroll: UIViewRepresentable {
         text.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         room.addSubview(text)
         (its.part, its.text, its.number) = (part, text, reading.leaf.part)
-        text.layoutIfNeeded()
-        its.go(to: index, in: text)
+        room.setNeedsLayout()
     }
 
-    @MainActor final class Coordinator: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate {
+    final class Room: UIView {
+        var settled: (() -> Void)?
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard bounds.height > 0, let settled else { return }
+            self.settled = nil
+            settled()
+        }
+    }
+
+    @MainActor final class Coordinator: BookTextDelegate {
         var parent: BookScroll
         var version = -1
         var part: BookPart?
         var number = 0
         weak var text: UITextView?
 
-        init(_ parent: BookScroll) { self.parent = parent }
-
-        @objc func tap() { parent.tapped() }
-
-        func gestureRecognizerShouldBegin(_ tap: UIGestureRecognizer) -> Bool {
-            guard let text else { return true }
-            if text.selectedRange.length > 0 {
-                text.selectedRange = NSRange(location: text.selectedRange.location, length: 0)
-                return false
-            }
-            return text.link(at: tap.location(in: text).inside(text)) == nil
+        init(_ parent: BookScroll) {
+            self.parent = parent
+            super.init(parent.reading)
         }
 
-        func gestureRecognizer(_: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith _: UIGestureRecognizer) -> Bool { true }
+        @objc func tap(_ tap: UITapGestureRecognizer) { if !pressed(tap) { parent.tapped() } }
 
         func go(to index: Int, in text: UITextView) {
             let glyph = text.layoutManager.glyphIndexForCharacter(at: min(index, max(0, text.textStorage.length - 1)))
             let line = text.layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
-            let most = max(0, text.contentSize.height - text.bounds.height)
+            text.layoutIfNeeded()
+            // Its own height is told late; the text's is known.
+            let height = text.layoutManager.usedRect(for: text.textContainer).height + text.textContainerInset.top + text.textContainerInset.bottom
+            if text.contentSize.height < height { text.contentSize.height = height }
+            let most = max(0, height - text.bounds.height)
             text.setContentOffset(CGPoint(x: 0, y: index == 0 ? 0 : min(most, line.minY)), animated: false)
             tell(text, keep: false)
         }
@@ -248,15 +305,5 @@ struct BookScroll: UIViewRepresentable {
 
         func scrollViewDidEndDecelerating(_ view: UIScrollView) { (view as? UITextView).map { tell($0, keep: true) } }
         func scrollViewDidEndDragging(_ view: UIScrollView, willDecelerate goes: Bool) { if !goes { (view as? UITextView).map { tell($0, keep: true) } } }
-
-        func textView(_: UITextView, primaryActionFor item: UITextItem, defaultAction: UIAction) -> UIAction? {
-            guard case .link(let url) = item.content, url.scheme == "munim-place", let unit = Int(url.absoluteString.dropFirst("munim-place:".count)) else { return defaultAction }
-            return UIAction { [weak self] _ in self?.parent.reading.jump(unit: unit) }
-        }
     }
-}
-
-@MainActor private extension CGPoint {
-    /// A point of a scrolled text, in its text's own measure.
-    func inside(_ text: UITextView) -> CGPoint { CGPoint(x: x - text.textContainerInset.left, y: y - text.textContainerInset.top) }
 }
