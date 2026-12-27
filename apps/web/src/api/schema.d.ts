@@ -631,7 +631,8 @@ export interface paths {
     };
     /**
      * List Highlights
-     * @description Every highlight, newest first.
+     * @description Every highlight, newest first. Those of books are given only to an app that asks for
+     *     them: to one that does not know books they look like words a model wrote.
      */
     get: operations['reader_api_list_highlights'];
     put?: never;
@@ -801,6 +802,26 @@ export interface paths {
      *     and its text.
      */
     post: operations['reader_api_add_digest_highlight'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/books/{book_id}/highlights': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Add Book Highlight
+     * @description Marks a passage of a book. `unit` is counted through the whole book.
+     */
+    post: operations['reader_api_add_book_highlight'];
     delete?: never;
     options?: never;
     head?: never;
@@ -1666,6 +1687,55 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/books/{book_id}/asks': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Book Asks
+     * @description What was asked about the book, oldest first.
+     */
+    get: operations['reader_book_api_list_book_asks'];
+    put?: never;
+    /**
+     * Ask Book
+     * @description Takes a question about the book. The worker answers it, as it does any other.
+     */
+    post: operations['reader_book_api_ask_book'];
+    /**
+     * Forget Book Asks
+     * @description Removes what was asked about the book. What it cost stays on the record of AI use.
+     */
+    delete: operations['reader_book_api_forget_book_asks'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/words': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Look Up Word
+     * @description What a word means, from Wiktionary; then the word it is a form of. Empty if Wiktionary
+     *     does not have it.
+     */
+    get: operations['reader_book_api_look_up_word'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/ai/keys': {
     parameters: {
       query?: never;
@@ -2394,6 +2464,12 @@ export interface components {
        */
       how: 'typed' | 'written' | 'spoken';
       ink?: components['schemas']['Ink'] | null;
+      /**
+       * Colour
+       * @default amber
+       * @enum {string}
+       */
+      colour: 'amber' | 'blue' | 'red' | 'violet';
     };
     /**
      * Ink
@@ -2615,6 +2691,12 @@ export interface components {
       how: 'typed' | 'written' | 'spoken';
       ink?: components['schemas']['Ink'] | null;
       /**
+       * Colour
+       * @default amber
+       * @enum {string}
+       */
+      colour: 'amber' | 'blue' | 'red' | 'violet';
+      /**
        * Created At
        * Format: date-time
        */
@@ -2631,6 +2713,10 @@ export interface components {
       digest_kind?: ('daily' | 'weekly') | null;
       /** Digest Day */
       digest_day?: string | null;
+      /** Book Id */
+      book_id?: number | null;
+      /** At */
+      at?: number | null;
       /** Picture */
       picture?: string | null;
       /** Source */
@@ -2709,6 +2795,12 @@ export interface components {
        */
       how: 'typed' | 'written' | 'spoken';
       ink?: components['schemas']['Ink'] | null;
+      /**
+       * Colour
+       * @default amber
+       * @enum {string}
+       */
+      colour: 'amber' | 'blue' | 'red' | 'violet';
     };
     /**
      * HighlightChange
@@ -2728,6 +2820,8 @@ export interface components {
       end?: number | null;
       /** Quote */
       quote?: string | null;
+      /** Colour */
+      colour?: ('amber' | 'blue' | 'red' | 'violet') | null;
     };
     /**
      * ConnectionOut
@@ -3497,6 +3591,11 @@ export interface components {
        * @default 0
        */
       books: number;
+      /**
+       * Book Highlights
+       * @default 0
+       */
+      book_highlights: number;
     };
     /**
      * ActivityOut
@@ -3777,6 +3876,73 @@ export interface components {
       words: string;
       /** After */
       after: string;
+    };
+    /**
+     * BookAskOut
+     * @description A question about a book and its answer, which cites places by number: [1] is the first.
+     */
+    BookAskOut: {
+      /** Id */
+      id: number;
+      /** Question */
+      question: string;
+      /** Upto */
+      upto: number | null;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'pending' | 'answered' | 'failed';
+      /** Answer */
+      answer: string;
+      /** Problem */
+      problem: string;
+      /** Cites */
+      cites: components['schemas']['BookCite'][];
+      /**
+       * Asked At
+       * Format: date-time
+       */
+      asked_at: string;
+    };
+    /**
+     * BookCite
+     * @description A place in the book that an answer rests on.
+     */
+    BookCite: {
+      /** Quote */
+      quote: string;
+      /** Unit */
+      unit: number;
+      /** Char */
+      char: number;
+      /** At */
+      at: number;
+      /** Chapter */
+      chapter: string;
+    };
+    /** BookAskIn */
+    BookAskIn: {
+      /** Question */
+      question: string;
+      /** Upto */
+      upto?: number | null;
+      /** Unit */
+      unit?: number | null;
+    };
+    /** Meaning */
+    Meaning: {
+      /** Kind */
+      kind: string;
+      /** Meanings */
+      meanings: string[];
+    };
+    /** WordOut */
+    WordOut: {
+      /** Word */
+      word: string;
+      /** Entries */
+      entries: components['schemas']['Meaning'][];
     };
     /**
      * KeyOut
@@ -4911,7 +5077,9 @@ export interface operations {
   };
   reader_api_list_highlights: {
     parameters: {
-      query?: never;
+      query?: {
+        books?: boolean;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -5122,6 +5290,41 @@ export interface operations {
       path: {
         kind: 'daily' | 'weekly';
         day: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['HighlightIn'];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HighlightOut'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  reader_api_add_book_highlight: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        book_id: number;
       };
       cookie?: never;
     };
@@ -6593,6 +6796,105 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['BookmarkOut'][];
+        };
+      };
+    };
+  };
+  reader_book_api_list_book_asks: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        book_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BookAskOut'][];
+        };
+      };
+    };
+  };
+  reader_book_api_ask_book: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        book_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BookAskIn'];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BookAskOut'][];
+        };
+      };
+    };
+  };
+  reader_book_api_forget_book_asks: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        book_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  reader_book_api_look_up_word: {
+    parameters: {
+      query: {
+        word: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WordOut'][];
+        };
+      };
+      /** @description Bad Gateway */
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
         };
       };
     };

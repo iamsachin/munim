@@ -28,6 +28,7 @@ from reader import (
     activity,
     ask,
     blocks,
+    books,
     code,
     digest,
     facts,
@@ -322,6 +323,7 @@ class Comment(Schema):
 
 MarkKind = Literal["highlight", "underline", "circle", "bar", "picture", "note"]
 NoteHow = Literal["typed", "written", "spoken"]
+Colour = Literal["amber", "blue", "red", "violet"]
 DigestKind = Literal["daily", "weekly"]
 # Where a line goes, as x and y in turn. The most a line and a drawing may have is far more than
 # a hand draws, and keeps one highlight from being megabytes.
@@ -378,6 +380,7 @@ class HighlightPlace(Schema):
     note: str = ""
     how: NoteHow = "typed"
     ink: Ink | None = None
+    colour: Colour = "amber"
 
 
 Strokes = Annotated[list[Stroke], Field(max_length=300)]
@@ -406,6 +409,7 @@ class HighlightIn(Schema):
     note: _Note = ""
     how: NoteHow = "typed"
     ink: Ink | None = None
+    colour: Colour = "amber"
 
 
 class HighlightOut(HighlightPlace):
@@ -414,15 +418,19 @@ class HighlightOut(HighlightPlace):
     created_at: datetime
     # The owner's tags for the highlight itself, by name.
     tags: list[str]
-    # One of these three: the item it is in, the question whose answer it is in, or the digest.
+    # One of these: the item it is in, the question whose answer it is in, the digest or the book.
     item_id: int | None
     ask_id: int | None
     digest_id: int | None = None
     digest_kind: DigestKind | None = None
     digest_day: date | None = None
+    book_id: int | None = None
+    # In a book, the letters before it, which its page is told from.
+    at: int | None = None
     # The picture it is drawn on.
     picture: str | None = None
-    # Null for a passage of an answer or a digest, which is told by its question or its day.
+    # Null for a passage of an answer or a digest, which is told by its question or its day, and
+    # for one of a book.
     source: SourceCode | None
     title: str
     origin: str
@@ -441,6 +449,7 @@ class HighlightChange(Schema):
     start: int | None = Field(None, ge=0)
     end: int | None = Field(None, gt=0)
     quote: str | None = Field(None, max_length=5000)
+    colour: Colour | None = None
 
 
 class LinkOut(Schema):
@@ -602,6 +611,8 @@ class Counts(Schema):
     # How many sources' latest look went wrong.
     problems: int
     books: int = 0
+    # The highlights in books, which `highlights` leaves out: see `list_highlights`.
+    book_highlights: int = 0
 
 
 def _thumb(item: Item) -> str | None:
@@ -1301,11 +1312,15 @@ def _highlight(highlight: Highlight) -> HighlightOut:
         digest_id=highlight.digest_id,
         digest_kind=written.kind if written else None,  # type: ignore[arg-type]
         digest_day=written.day if written else None,
+        book_id=highlight.book_id,
+        at=highlight.at,
         picture=f"/api/items/{item.pk}/images/{highlight.unit}" if item and drawn_on else None,
         source=item.source if item else None,  # type: ignore[arg-type]
         title=highlights.title_of(highlight),
         origin=(item.feed.title if item.feed else item.origin)
         if item
+        else highlight.book.author
+        if highlight.book
         else "Ask"
         if asked
         else "Digest",
@@ -1314,7 +1329,10 @@ def _highlight(highlight: Highlight) -> HighlightOut:
 
 
 # A highlight shows its item's name and source, never its text.
-_HIGHLIGHTS = Highlight.objects.select_related("item__feed", "ask", "digest").defer(
+_HIGHLIGHTS = Highlight.objects.select_related("item__feed", "ask", "digest", "book").defer(
+    "book__contents",
+    "book__images",
+    "book__about",
     "digest__sections",
     "digest__lead",
     *(f"item__{name}" for name in ("comments", "search", "folded", "blocks", "body", "said")),
@@ -1322,9 +1340,11 @@ _HIGHLIGHTS = Highlight.objects.select_related("item__feed", "ask", "digest").de
 
 
 @router.get("/highlights", response=list[HighlightOut])
-def list_highlights(request: HttpRequest) -> list[HighlightOut]:
-    """Every highlight, newest first."""
-    return [_highlight(h) for h in _HIGHLIGHTS.prefetch_related("tags")]
+def list_highlights(request: HttpRequest, books: bool = False) -> list[HighlightOut]:
+    """Every highlight, newest first. Those of books are given only to an app that asks for
+    them: to one that does not know books they look like words a model wrote."""
+    listed = _HIGHLIGHTS if books else _HIGHLIGHTS.filter(book=None)
+    return [_highlight(h) for h in listed.prefetch_related("tags")]
 
 
 @router.get("/highlights/today", response=list[HighlightOut])
@@ -1402,17 +1422,21 @@ def _mark(
     item: Item | None = None,
     asked: Ask | None = None,
     written: Digest | None = None,
+    book: Book | None = None,
 ) -> Status[HighlightOut] | Status[Error]:
-    """Marks a passage of an item, an answer or a digest, or draws on one of an item's pictures.
-    Marking the same words twice in the same way gives back the first highlight."""
+    """Marks a passage of an item, an answer, a digest or a book, or draws on one of an item's
+    pictures. Marking the same words twice in the same way gives back the first highlight."""
     quote = body.quote.strip()
     said = {"note": body.note.strip(), "how": body.how, "ink": _written(body.ink)}
     strokes = [stroke.model_dump() for stroke in body.strokes]
-    made = {"quote": quote, "strokes": strokes, **said}
+    made: dict[str, Any] = {"quote": quote, "strokes": strokes, "colour": body.colour, **said}
+    if book:
+        made["at"] = books.place_of(book, body.unit, body.start)[2]
     place = {
         "item": item,
         "ask": asked,
         "digest": written,
+        "book": book,
         "reply": body.reply if item else None,
         "kind": body.kind,
         "unit": body.unit,
@@ -1470,6 +1494,14 @@ def add_digest_highlight(
     if not written.lead:
         return Status(422, Error(detail="There is no written digest to highlight."))
     return _mark(body, written=written)
+
+
+@router.post("/books/{book_id}/highlights", response={201: HighlightOut, 422: Error})
+def add_book_highlight(
+    request: HttpRequest, book_id: int, body: HighlightIn
+) -> Status[HighlightOut] | Status[Error]:
+    """Marks a passage of a book. `unit` is counted through the whole book."""
+    return _mark(body, book=get_object_or_404(Book, pk=book_id))
 
 
 @router.patch("/highlights/{highlight_id}", response={200: HighlightOut, 422: Error})
@@ -1725,7 +1757,9 @@ MOST_ASKS = 50
 def list_asks(request: HttpRequest, limit: int = MOST_ASKS) -> list[AskOut]:
     """The latest questions asked, oldest first, as a conversation reads. A list exactly
     `limit` long may have older ones, which a larger `limit` asks for."""
-    newest = Ask.objects.select_related("item__feed").order_by("-asked_at", "-id")
+    # What was asked in a book is shown in the book.
+    asked = Ask.objects.exclude(scope=Ask.Scope.BOOK).select_related("item__feed")
+    newest = asked.order_by("-asked_at", "-id")
     latest = list(newest[: max(1, min(limit, MOST_ITEMS))])
     return _asks(latest[::-1])
 
@@ -2838,7 +2872,8 @@ def counts(request: HttpRequest) -> Counts:
         stream=sum(by_source.values()),
         later=Item.objects.filter(later_at__isnull=False).count(),
         saved=Item.objects.filter(saved_at__isnull=False).count(),
-        highlights=Highlight.objects.count(),
+        highlights=Highlight.objects.filter(book=None).count(),
+        book_highlights=Highlight.objects.exclude(book=None).count(),
         watches=_this_week().filter(watch__on=True).count(),
         sources={code: by_source.get(code, 0) for code in Source.values},
         fresh={code: fresh.get(code, 0) for code in Source.values},

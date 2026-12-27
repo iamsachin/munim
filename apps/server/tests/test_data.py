@@ -113,6 +113,9 @@ def test_the_export_holds_everything_the_owner_put_in_and_no_secrets(filled: Cli
             "item": sync["id"],
             "asked": None,
             "digest": None,
+            "book": None,
+            "page": None,
+            "colour": "amber",
             "kind": "highlight",
             "quote": "Incremental",
             "note": "Check this.",
@@ -145,6 +148,7 @@ def test_the_export_holds_everything_the_owner_put_in_and_no_secrets(filled: Cli
             "scope": "Saved",
             "named": "",
             "answer": "It is fast until it is wrong [1].",
+            "book": None,
             "cites": ["The case for boring sync protocols"],
             "asked_at": read("asks.json")[0]["asked_at"],
         }

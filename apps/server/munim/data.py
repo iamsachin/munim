@@ -48,8 +48,9 @@ Everything Munim held when this archive was made.
 feeds.json        the feeds you follow
 items.json        every item: where it came from, what you did with it (your tags
                   included), its text and replies
-highlights.json   your highlights, notes and tags, each with the id of its item, the question
-                  whose answer it is from or its digest, and what you drew and wrote by hand
+highlights.json   your highlights, notes and tags, each with the id of its item or book, the
+                  question whose answer it is from or its digest, and what you drew and
+                  wrote by hand
 asks.json         what you asked, what was answered, and the items each answer cited
 worth.json        what a model said when you asked whether something is worth reading
 fact-checks.json  the words you had checked, and what was found, with its sources
@@ -122,6 +123,9 @@ def export() -> IO[bytes]:
                     "item": h.item_id,
                     "asked": h.ask.question if h.ask else None,
                     "digest": f"{h.digest.kind} {h.digest.day}" if h.digest else None,
+                    "book": h.book_id,
+                    "page": None if h.at is None else books.page(h.at),
+                    "colour": h.colour,
                     "kind": h.kind,
                     "quote": h.quote,
                     "note": h.note,
@@ -171,7 +175,9 @@ def export() -> IO[bytes]:
                     "scope": a.get_scope_display(),
                     "named": a.named,
                     "answer": a.answer or a.problem,
-                    "cites": [cite["title"] for cite in a.cites],
+                    "book": a.book_id,
+                    # Of a book, the words it rests on.
+                    "cites": [cite.get("title") or cite["quote"] for cite in a.cites],
                     "asked_at": a.asked_at,
                 }
                 for a in Ask.objects.iterator()

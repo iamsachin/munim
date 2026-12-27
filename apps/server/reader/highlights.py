@@ -8,6 +8,7 @@ from itertools import groupby
 from django.db.models import F, QuerySet
 from django.utils import timezone
 
+from reader import books
 from reader.digest import zone
 from reader.models import Digest, Highlight
 
@@ -24,7 +25,10 @@ def todays() -> list[int]:
         # A drawing and a note by itself have no words of a text to bring back.
         wordless = (Highlight.Kind.PICTURE, Highlight.Kind.NOTE)
         rest = (
-            Highlight.objects.exclude(pk__in=ids)
+            # shortcut: not yet from books, which the iPhone app cannot tell from an answer;
+            # let them in when Today and the app know books.
+            Highlight.objects.filter(book=None)
+            .exclude(pk__in=ids)
             .exclude(kind__in=wordless)
             .order_by(F("seen_on").asc(nulls_first=True), "created_at", "pk")
         )
@@ -42,6 +46,8 @@ def title_of(highlight: Highlight) -> str:
     """The name of what a highlight is from: its item's title, the question, or the digest's day."""
     if highlight.item:
         return highlight.item.title
+    if highlight.book:
+        return highlight.book.title
     if highlight.ask:
         return highlight.ask.question
     if highlight.digest is None:
@@ -56,6 +62,8 @@ def title_of(highlight: Highlight) -> str:
 def _head(highlight: Highlight) -> list[str]:
     """What a highlight is from: its name, whose it is, and the way back to it."""
     item = highlight.item
+    if highlight.book:
+        return [f"# {_one_line(highlight.book.title)}", _one_line(highlight.book.author)]
     if item is None:
         # The words are the model's, and say so wherever they are taken.
         what = "An answer" if highlight.ask else "A digest"
@@ -68,14 +76,16 @@ def markdown(highlights: QuerySet[Highlight]) -> str:
     """The highlights as one Markdown file, grouped by what each is from: those with the newest
     highlight first, and in each the order they were made in."""
 
-    def source(highlight: Highlight) -> tuple[int, int, int]:
-        return highlight.item_id or 0, highlight.ask_id or 0, highlight.digest_id or 0
+    def source(highlight: Highlight) -> tuple[int, ...]:
+        of = (highlight.item_id, highlight.ask_id, highlight.digest_id, highlight.book_id)
+        return tuple(one or 0 for one in of)
 
     rows = list(highlights.prefetch_related("tags"))
-    newest: dict[tuple[int, int, int], int] = {}
+    newest: dict[tuple[int, ...], int] = {}
     for place, row in enumerate(rows):
         newest.setdefault(source(row), place)
-    rows.sort(key=lambda row: (newest[source(row)], row.created_at, row.pk))
+    # A book's are in the order of its pages; at anything else `at` is nothing.
+    rows.sort(key=lambda row: (newest[source(row)], row.at or 0, row.created_at, row.pk))
     parts: list[str] = []
     for _, group in groupby(rows, source):
         own = list(group)
@@ -90,6 +100,8 @@ def _marked(highlight: Highlight) -> Iterable[str]:
         yield "*Drawn on a picture*"
     elif highlight.kind != Highlight.Kind.NOTE:
         yield "\n".join(f"> {line}".rstrip() for line in highlight.quote.splitlines())
+    if highlight.at is not None:
+        yield f"Page {books.page(highlight.at)}"
     if highlight.note:
         yield highlight.note
     elif highlight.ink:
