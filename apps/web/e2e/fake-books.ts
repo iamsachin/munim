@@ -1,4 +1,4 @@
-import type { BookDetail, BookFound, BookMatch } from '../src/api/client';
+import type { BookAsk, BookDetail, BookFound, BookMatch } from '../src/api/client';
 
 /*
  * The owner's books, for the stand-in server: a shelf, and one book with text enough to turn its
@@ -98,6 +98,7 @@ export function fakeBooks(now: number) {
     ...more,
   });
   let books: BookDetail[] = [];
+  let asks: BookAsk[] = [];
   // The number the next file added gets.
   let next = 9;
   let answer: 'found' | 'none' | 'down' = 'found';
@@ -120,6 +121,12 @@ export function fakeBooks(now: number) {
       const added = book(next++, 'slow_clock_final', 'Unknown', { letters: LETTERS, found: false });
       books = [{ ...added, added_at: at(0) }, ...books];
       return { status: 201, data: books[0] };
+    }
+    if (call === 'GET words') {
+      const word = query.get('word') ?? '';
+      const slow = { kind: 'adjective', meanings: ['Taking a long time.', 'Of a clock: behind.'] };
+      const data = word === 'slow' ? [{ word, entries: [slow] }] : [];
+      return { status: 200, data };
     }
     const [, id, what, rest] = path.split('/');
     const one = books.find((b) => b.id === Number(id));
@@ -162,6 +169,30 @@ export function fakeBooks(now: number) {
           { cover: '', src: null },
         ],
       });
+    }
+    // Answered by the server, among all the other highlights.
+    if (what === 'highlights') return undefined;
+    if (what === 'asks') {
+      if (call.startsWith('DELETE')) asks = [];
+      if (call.startsWith('POST')) {
+        asks = [
+          ...asks,
+          {
+            ...{ id: asks.length + 1, question: String(body.question), problem: '' },
+            ...{ upto: body.upto as number | null, status: 'answered', asked_at: at(0) },
+            answer:
+              'It is not slow: a paper in the case says so [1].\nFrom general knowledge: clocks of that age often ran behind.',
+            cites: [
+              {
+                ...{ quote: 'the clock was not slow at all', unit: 4, char: 78 },
+                ...{ at: placed(4).at + 78, chapter: 'The hall' },
+              },
+            ],
+          },
+        ];
+        return { status: 201, data: asks };
+      }
+      return call.startsWith('DELETE') ? { status: 204 } : { status: 200, data: asks };
     }
     if (what === 'parts') return { status: 200, data: { blocks: blocks[Number(rest)] } };
     if (what === 'place') {
@@ -206,6 +237,9 @@ export function fakeBooks(now: number) {
     handle,
     count: () => books.length,
     find: (id: number) => books.find((b) => b.id === id),
+    lettersAt: (unit: number) => placed(unit).at,
+    /** The last question asked, as it was sent. */
+    asked: () => asks.at(-1),
     answers(as: typeof answer) {
       answer = as;
     },

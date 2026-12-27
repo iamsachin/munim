@@ -31,6 +31,14 @@ The approved design is a working mock outside the repository: ask the owner for 
 - Paper and Black are for books only. A book's text settings are apart from an article's.
 - The text does not move when the bars come and go.
 
+## Ask, highlights and words
+
+- Ask sends a book only as far as `Ask.upto`, the end of the page the owner is at, unless they allow all of it. The limit is put on the text that is sent, not only on what the model is told.
+- What the screen says a question sends (`BookAsk.tsx`) and the limits in `book_ask.py` are changed together.
+- Questions about a book are shown only in the book. Book highlights are listed only to an app that asks (`books=true`), and counted apart: an iPhone app that does not know books would take them for a model's words, or fail to read the list.
+- A book's text never changes, so its highlights are never looked for by their words.
+- Wiktionary is sent the word alone, when Look up is pressed.
+
 ## Open Library
 
 - Asked when a book is added and when the owner searches, never otherwise. It is sent an ISBN, or a title and author, and nothing else. A match is taken without asking only if title and author agree (`_is`).

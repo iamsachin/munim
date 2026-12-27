@@ -631,7 +631,17 @@ export async function fakeServer(page: Page, start: State = 'open') {
   // What a highlight made here is; one from an iPad can be more (`pencil()` below).
   const PLAIN: Pick<
     Highlight,
-    'kind' | 'strokes' | 'how' | 'ink' | 'digest_id' | 'digest_kind' | 'digest_day' | 'picture'
+    | 'kind'
+    | 'strokes'
+    | 'how'
+    | 'ink'
+    | 'digest_id'
+    | 'digest_kind'
+    | 'digest_day'
+    | 'picture'
+    | 'colour'
+    | 'book_id'
+    | 'at'
   > = {
     kind: 'highlight',
     strokes: [],
@@ -641,6 +651,9 @@ export async function fakeServer(page: Page, start: State = 'open') {
     digest_kind: null,
     digest_day: null,
     picture: null,
+    colour: 'amber',
+    book_id: null,
+    at: null,
   };
   let highlights = [
     sample(
@@ -1172,6 +1185,20 @@ export async function fakeServer(page: Page, start: State = 'open') {
       highlights = [...highlights, made];
       return reply(201, told(made));
     }
+    const [, bookId] = /^POST books\/(\d+)\/highlights$/.exec(call) ?? [];
+    if (bookId) {
+      const book = books.find(Number(bookId));
+      const made = {
+        ...PLAIN,
+        ...{ id: Math.max(0, ...highlights.map((highlight) => highlight.id)) + 1 },
+        ...{ reply: null, item_id: null, ask_id: null, source: null, icon: null, note: '' },
+        ...{ title: book?.title ?? '', origin: book?.author ?? '', created_at: ago(0) },
+        ...(body as Pick<Highlight, 'unit' | 'start' | 'end' | 'quote'>),
+        ...{ book_id: Number(bookId), at: books.lettersAt(Number(body.unit)) + Number(body.start) },
+      };
+      highlights = [...highlights, made];
+      return reply(201, told(made));
+    }
     const [, verb, highlightId] = /^(PATCH|DELETE) highlights\/(\d+)$/.exec(call) ?? [];
     if (verb === 'DELETE') {
       highlights = highlights.filter((highlight) => highlight.id !== Number(highlightId));
@@ -1180,7 +1207,11 @@ export async function fakeServer(page: Page, start: State = 'open') {
     if (verb === 'PATCH') {
       highlights = highlights.map((highlight) =>
         highlight.id === Number(highlightId)
-          ? { ...highlight, note: String(body.note).trim() }
+          ? {
+              ...highlight,
+              ...(typeof body.note === 'string' && { note: body.note.trim() }),
+              ...(body.colour ? { colour: body.colour as Highlight['colour'] } : {}),
+            }
           : highlight,
       );
       return reply(
@@ -1840,7 +1871,8 @@ export async function fakeServer(page: Page, start: State = 'open') {
         stream: items.length,
         later: items.filter((item) => item.laterAt).length,
         saved: items.filter((item) => item.savedAt).length,
-        highlights: highlights.length,
+        highlights: highlights.filter((one) => one.book_id === null).length,
+        book_highlights: highlights.filter((one) => one.book_id !== null).length,
         watches: watches.reduce((n, watch) => n + (watch.on ? watch.week : 0), 0),
         sources,
         fresh: Object.fromEntries(
