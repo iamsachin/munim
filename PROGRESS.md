@@ -134,7 +134,7 @@ What Munim takes from Readwise Reader (owner's decisions, 2026-12-03). Each piec
   - [x] On the web: a file (EPUB, MOBI or AZW3) is added, looked up at Open Library and put on a shelf of covers; an open book turns its pages or scrolls, with contents, bookmarks, a search, and its own text settings
   - [x] On the web: four highlight colours, in articles too; in a book highlights with notes, Look up (Wiktionary), and Ask, which uses the book only as far as it was read unless allowed more
   - [x] On the web: a book's series, genres, publisher and translator, with a way to refresh them; and Your reading on Books and Today (time, pages, pace and sessions, of one book and of all)
-  - [x] On the web: a part of the book in Today's sitting, its highlights among the day's three, and books by mail from the senders listed. Mail waits for the owner's address to be tried for real
+  - [x] On the web: a part of the book in Today's sitting, its highlights among the day's three, and books by mail from the senders listed. The addresses are set in Settings. Mail is still to be tried for real
   - [ ] The iPad and the iPhone, the four colours there, and pages read there counted in Your reading
 - [ ] PDF uploads: fixed pages, so a design of their own
 - [x] Reading settings on the web: the Text button on an open item sets its font (Sans, Serif, System), size, line spacing and width, for the item's text and its replies, kept in the browser (approved by the owner, 2026-12-06). Reading progress was done on 2026-12-04

@@ -734,8 +734,11 @@ class Book(models.Model):
 
 
 class BookMail(models.Model):
-    """How far the mail with books was read, in one row (`reader/book_mail.py`)."""
+    """Books by mail, in one row (`reader/book_mail.py`): where they are sent and by whom, as
+    the owner set it, and how far that mail was read. Off without an address."""
 
+    address = models.CharField(max_length=320, blank=True)
+    senders = models.JSONField(default=list, blank=True)
     cursor = models.CharField(max_length=100, blank=True)
     # Why the last book mailed is not on the shelf, or the mail was not read, in words for the
     # owner. Empty once one was added.

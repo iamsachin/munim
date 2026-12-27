@@ -5212,3 +5212,27 @@ test('books by mail: the address, what went wrong, and what came today', async (
   await fresh.getByRole('button', { name: /Gitanjali/ }).click();
   await expect(page.getByRole('dialog', { name: 'Book' })).toContainText('Gitanjali');
 });
+
+test('settings: the addresses books are mailed to and from', async ({ page }) => {
+  const server = await open(page, '/settings');
+  const card = page.getByRole('region', { name: 'Books by mail' });
+  await expect(card).toContainText('needs a Resend key');
+  server.books.canMail();
+  await page.reload();
+  const [to, from] = [card.getByLabel('Address for books'), card.getByLabel('Addresses you send')];
+  await expect(to).toHaveAttribute('placeholder', 'book@news.example.com');
+  await to.fill('book@news.example.com');
+  await from.fill('me@example.com, work@example.com');
+  await from.press('Enter');
+  await expect(page.getByText('Books can now be mailed to book@news.example.com')).toBeAttached();
+  await page.reload();
+  await expect(from).toHaveValue('me@example.com, work@example.com');
+  await card.scrollIntoViewIfNeeded();
+  await expect(card).toHaveScreenshot('settings-book-mail-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+  // Emptied, it is off.
+  await to.fill('');
+  await from.fill('');
+  await card.getByRole('button', { name: 'Save addresses' }).click();
+  await expect(page.getByText('Books by mail is off')).toBeAttached();
+});

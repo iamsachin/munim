@@ -3755,6 +3755,50 @@
             "Open": []
           }
         ]
+      },
+      "put": {
+        "operationId": "reader_book_api_set_book_mail",
+        "summary": "Set Book Mail",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookMailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Sets where books are mailed to and who may send them.",
+        "tags": ["books"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookMailIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "Open": []
+          }
+        ]
       }
     },
     "/api/books/matches": {
@@ -8518,6 +8562,7 @@
       "BookMailOut": {
         "properties": {
           "address": {
+            "maxLength": 320,
             "title": "Address",
             "type": "string"
           },
@@ -8525,16 +8570,45 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 20,
             "title": "Senders",
             "type": "array"
+          },
+          "can": {
+            "title": "Can",
+            "type": "boolean"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
           },
           "problem": {
             "title": "Problem",
             "type": "string"
           }
         },
-        "required": ["address", "senders", "problem"],
+        "required": ["address", "senders", "can", "domain", "problem"],
         "title": "BookMailOut",
+        "type": "object"
+      },
+      "BookMailIn": {
+        "properties": {
+          "address": {
+            "maxLength": 320,
+            "title": "Address",
+            "type": "string"
+          },
+          "senders": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Senders",
+            "type": "array"
+          }
+        },
+        "required": ["address", "senders"],
+        "title": "BookMailIn",
         "type": "object"
       },
       "BookMatch": {

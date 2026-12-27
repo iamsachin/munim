@@ -193,6 +193,8 @@ export const api = {
   bookSitting: () => call<BookSitting | null>('GET', 'books/sitting'),
   /** Where books are mailed to, and from which addresses. */
   bookMail: () => call<Schemas['BookMailOut']>('GET', 'books/mail'),
+  setBookMail: (addresses: Schemas['BookMailIn']) =>
+    call<Schemas['BookMailOut']>('PUT', 'books/mail', addresses),
   /** How long and how much was read: each book, and the one being read by its sessions. */
   reading: () => call<Reading>('GET', 'books/reading'),
   addBookmark: (id: number, place: Schemas['BookPlace']) =>

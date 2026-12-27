@@ -19,6 +19,16 @@ export const useBookSitting = () =>
 
 export const useBookMail = () => useQuery({ queryKey: ['book-mail'], queryFn: api.bookMail });
 
+export function useSetBookMail() {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: api.setBookMail,
+    onSuccess: (mail) => {
+      queries.setQueryData(['book-mail'], mail);
+    },
+  });
+}
+
 /** How long and how much the owner has read, in all books and in the one being read. */
 export const useReading = () => useQuery({ queryKey: ['reading'], queryFn: api.reading });
 

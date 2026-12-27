@@ -1,5 +1,5 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useSession } from '../account/session';
 
 /**
@@ -8,7 +8,7 @@ import { useSession } from '../account/session';
  * or over, the app follows the server there.
  */
 export function Queries({ children }: { children: ReactNode }) {
-  const { refused } = useSession();
+  const { refused, state } = useSession();
   const [client] = useState(
     () =>
       new QueryClient({
@@ -17,5 +17,10 @@ export function Queries({ children }: { children: ReactNode }) {
         defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
       }),
   );
+  // What was asked for while Munim was locked failed, and is asked for again once it is open.
+  useEffect(() => {
+    if (state !== 'open') return;
+    void client.refetchQueries({ predicate: ({ state: { status } }) => status === 'error' });
+  }, [client, state]);
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }

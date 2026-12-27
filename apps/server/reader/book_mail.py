@@ -1,9 +1,9 @@
 """Books by mail.
 
-The owner sends a file to an address of theirs (`MUNIM_BOOK_ADDRESS`), whose mail Resend
-receives as it does newsletters. The worker asks what has arrived and puts the books on the
-shelf. Only mail from the addresses the owner listed (`MUNIM_BOOK_SENDERS`) is retrieved, and
-only if it was really sent by them: anyone can write any name in the From line.
+The owner sends a file to an address of theirs, whose mail Resend receives as it does
+newsletters. The worker asks what has arrived and puts the books on the shelf. Both that address
+and the ones books may come from are set in Settings. Only mail from those is retrieved, and only
+if it was really sent by them: anyone can write any name in the From line.
 """
 
 import logging
@@ -79,13 +79,13 @@ def _fetch(client: httpx.Client, url: str, out: IO[bytes]) -> None:
     out.seek(0)
 
 
-def _shelve(client: httpx.Client, email: str) -> str:
+def _shelve(client: httpx.Client, email: str, senders: list[str]) -> str:
     """Puts what is attached to an email on the shelf, and says what went wrong."""
     # Its text is not wanted, and as references its pictures are not sent.
     got = newsletters.get(client, f"{newsletters.API}/{email}", html_format="cid")
     mail = _Mail.model_validate_json(got)
     sender = _address(mail.sender)
-    if sender not in settings.BOOK_SENDERS:
+    if sender not in senders:
         return ""
     if not _genuine(mail):
         return FORGED.format(sender)
@@ -119,17 +119,17 @@ def _shelve(client: httpx.Client, email: str) -> str:
 def collect() -> None:
     """Reads the mail that has arrived since the last pass, oldest first. Run again, or after
     stopping halfway, it goes on from the last email read; a book already there stays one."""
-    if not settings.BOOK_ADDRESS:
+    state = BookMail.objects.first()
+    if state is None or not state.address or not settings.RESEND_KEY:
         return
-    state = BookMail.objects.get_or_create(pk=1)[0]
     try:
         with httpx.Client(timeout=newsletters.TIMEOUT_SECONDS) as client:
-            listed = newsletters.arrived(client, settings.BOOK_ADDRESS, state.cursor)
+            listed = newsletters.arrived(client, state.address, state.cursor)
             for one in reversed(listed):
                 # Anyone can write to an address. What strangers send is not even retrieved.
-                if _address(one.sender) in settings.BOOK_SENDERS:
+                if _address(one.sender) in state.senders:
                     try:
-                        state.problem = _shelve(client, one.id)
+                        state.problem = _shelve(client, one.id, state.senders)
                     except (newsletters.Problem, httpx.HTTPError):
                         raise
                     except Exception as error:  # noqa: BLE001
@@ -137,7 +137,8 @@ def collect() -> None:
                         log.warning("Email %s was skipped: %s.", one.id, type(error).__name__)
                         state.problem = "The last book mailed could not be read."
                 state.cursor = one.id
-                state.save()
+                # Not the addresses, which may be changed meanwhile.
+                state.save(update_fields=["cursor", "problem"])
         if state.problem.startswith("Resend"):
             # It answers again. What is wrong with a book is said until another arrives.
             state.problem = ""
