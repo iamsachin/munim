@@ -12,6 +12,7 @@ struct TodayView: View {
     @State private var sitting: Sitting?
     /// Which of the day's highlights is shown.
     @State private var shown = 0
+    @State private var settings = false
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -42,17 +43,35 @@ struct TodayView: View {
             }
             .foregroundStyle(theme.ink)
             .background(theme.bg)
+            // On an iPhone the button for Settings takes the date's place, and the date stands
+            // under the title (owner's choice, 2026-12-27). An iPad has Settings in its sidebar.
             .screenHeader("Today") {
-                Text(Date.now.formatted(Date.FormatStyle(locale: Locale(identifier: "en_GB")).weekday(.wide).day().month(.wide)))
-                    .font(.meta(12))
-                    .foregroundStyle(theme.mute)
+                if pad == nil {
+                    Button("Settings", systemImage: "slider.horizontal.3") { settings = true }
+                        .labelStyle(.iconOnly)
+                        .font(.system(size: 19, weight: .medium))
+                        .foregroundStyle(theme.accent)
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
+                } else {
+                    date
+                }
+            } below: {
+                if pad == nil { date.padding(.horizontal, 16).padding(.top, -10) }
             }
+            .sheet(isPresented: $settings) { SettingsView() }
             .refreshable { await load() }
             // Read again when the app is come back to: the day has moved on meanwhile.
             .task(id: session.returns) { await load() }
             .readerPlaces($path)
             .onChange(of: Push.shared.leads, initial: true) { follow() }
         }
+    }
+
+    private var date: some View {
+        Text(Date.now.formatted(Date.FormatStyle(locale: Locale(identifier: "en_GB")).weekday(.wide).day().month(.wide)))
+            .font(.meta(12))
+            .foregroundStyle(theme.mute)
     }
 
     /// Goes where a notification that was tapped leads.

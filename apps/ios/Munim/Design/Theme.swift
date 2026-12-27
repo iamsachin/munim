@@ -101,12 +101,15 @@ struct Theme {
     /// system's light or dark itself, which the app sets from the owner's choice.
     static let rule = Color(uiColor: UIColor { $0.userInterfaceStyle == .light ? UIColor(Theme(light: true).line) : UIColor(Theme().line) })
 
-    init(light: Bool = false, accent: Accent = .amber, density: Density = .comfortable) {
+    /// `ground` is the page of an open book, which may have colours of its own: the web's
+    /// `[data-ground]`.
+    init(light chosenLight: Bool = false, accent: Accent = .amber, density: Density = .comfortable, ground page: BookLook.Ground = .app) {
+        let light = page == .paper || (page == .app && chosenLight)
         func gray(_ dark: Double, _ lit: Double) -> Oklch { Oklch(light ? lit : dark, 0.008, 255) }
         func tone(_ dark: Double, _ chroma: Double, _ hue: Double) -> Oklch { Oklch(light ? 0.45 : dark, chroma, hue) }
-        let ground = gray(0.16, 0.975)
-        let raised = gray(0.225, 0.925)
-        let sheet = gray(0.185, 0.955)
+        let ground = [.paper: Oklch(0.95, 0.022, 85), .black: Oklch(0, 0, 0)][page] ?? gray(0.16, 0.975)
+        let raised = [.paper: Oklch(0.9, 0.026, 85), .black: Oklch(0.19, 0, 0)][page] ?? gray(0.225, 0.925)
+        let sheet = [.paper: Oklch(0.93, 0.024, 85), .black: Oklch(0.14, 0, 0)][page] ?? gray(0.185, 0.955)
         let model = light ? Oklch(0.43, 0.065, 205) : Oklch(0.77, 0.065, 200)
         let chosen = accent.tone(light: light)
 
@@ -114,10 +117,23 @@ struct Theme {
         bg = ground.color
         panel = sheet.color
         card = raised.color
-        line = gray(0.285, 0.87).color
-        ink = gray(0.93, 0.2).color
-        mute = gray(0.71, 0.46).color
-        dim = gray(0.54, 0.6).color
+        switch page {
+        case .app:
+            line = gray(0.285, 0.87).color
+            ink = gray(0.93, 0.2).color
+            mute = gray(0.71, 0.46).color
+            dim = gray(0.54, 0.6).color
+        case .paper:
+            line = Oklch(0.84, 0.028, 85).color
+            ink = Oklch(0.26, 0.02, 60).color
+            mute = Oklch(0.43, 0.02, 60).color
+            dim = Oklch(0.58, 0.02, 60).color
+        case .black:
+            line = Oklch(0.27, 0, 0).color
+            ink = Oklch(0.83, 0, 0).color
+            mute = Oklch(0.68, 0, 0).color
+            dim = Oklch(0.54, 0, 0).color
+        }
         self.accent = chosen.color
         onAccent = ground.color
         a2 = tone(0.78, 0.09, 240).color
@@ -185,6 +201,30 @@ struct TextLook: Equatable {
     var width = Width.normal
 }
 
+/// How a book's text is set, apart from an article's: a novel is read in another way. The web's
+/// choices (`reader/book.ts`), kept on this device.
+struct BookLook: Equatable {
+    enum Layout: String, CaseIterable, Identifiable { case pages, scrolling; var id: Self { self } }
+    /// The page's own ground, for whoever does not want the app's. For books only.
+    enum Ground: String, CaseIterable, Identifiable {
+        case app, paper, black
+        var id: Self { self }
+        var name: String { self == .app ? "As the app" : rawValue.capitalized }
+    }
+
+    var layout = Layout.pages
+    var face = TextLook.Face.serif
+    var size = TextLook.Size.normal
+    var spacing = TextLook.Spacing.normal
+    var width = TextLook.Width.normal
+    var ground = Ground.app
+
+    /// The room at either side of a page on a phone.
+    var margin: CGFloat { [.narrow: 40, .normal: 26, .wide: 16][width] ?? 26 }
+    /// The widest a column is on an iPad.
+    var column: CGFloat { ([.narrow: 440, .normal: 520, .wide: 620][width] ?? 520) * max(1, size.scale * 0.95) }
+}
+
 /// How much of what a hand drew is put in order. The drawing itself is kept as it was: this is
 /// only how it is shown.
 enum Tidying: String, CaseIterable {
@@ -234,6 +274,19 @@ struct PencilLook: Equatable {
         }
     }
 
+    /// How a book's pages are set.
+    var book: BookLook {
+        didSet {
+            let kept = UserDefaults.standard
+            kept.set(book.layout.rawValue, forKey: "munim.book.layout")
+            kept.set(book.face.rawValue, forKey: "munim.book.face")
+            kept.set(book.size.rawValue, forKey: "munim.book.size")
+            kept.set(book.spacing.rawValue, forKey: "munim.book.spacing")
+            kept.set(book.width.rawValue, forKey: "munim.book.width")
+            kept.set(book.ground.rawValue, forKey: "munim.book.ground")
+        }
+    }
+
     var pencil: PencilLook {
         didSet {
             if pencil.tool != oldValue.tool { pencil.before = oldValue.tool }
@@ -246,6 +299,12 @@ struct PencilLook: Equatable {
     }
 
     init(_ kept: UserDefaults = .standard) {
+        func said(_ name: String) -> String { kept.string(forKey: "munim.book.\(name)") ?? "" }
+        book = BookLook(
+            layout: .init(rawValue: said("layout")) ?? .pages, face: .init(rawValue: said("face")) ?? .serif,
+            size: .init(rawValue: said("size")) ?? .normal, spacing: .init(rawValue: said("spacing")) ?? .normal,
+            width: .init(rawValue: said("width")) ?? .normal, ground: .init(rawValue: said("ground")) ?? .app
+        )
         pencil = PencilLook(
             marks: Tidying(rawValue: kept.string(forKey: "munim.pencil.marks") ?? "") ?? .off, hand: Tidying(rawValue: kept.string(forKey: "munim.pencil.hand") ?? "") ?? .off,
             writing: !kept.bool(forKey: "munim.pencil.words"), finger: kept.bool(forKey: "munim.pencil.finger")
@@ -263,6 +322,8 @@ struct PencilLook: Equatable {
     }
 
     var theme: Theme { Theme(light: light, accent: accent, density: density) }
+    /// What an open book is drawn in.
+    var page: Theme { Theme(light: light, accent: accent, density: density, ground: book.ground) }
 }
 
 extension Font {
