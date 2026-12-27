@@ -265,7 +265,8 @@ export function AddBook({ dropped, onClose }: { dropped?: File; onClose: () => v
     send(dropped);
   };
 
-  const book = look.data ?? add.data;
+  // As it now is: another match may be chosen, with a title and a cover of its own.
+  const book = useBook(add.data?.id).data ?? add.data;
   if (book && (look.isSuccess || look.isError)) {
     const cancel = () => {
       remove(book, `${book.title} was not added`);

@@ -12,7 +12,7 @@ Everything on screen comes from the server: RSS, Hacker News and YouTube; the St
 
 Not possible today: replies to any source. X is read for watches only. Reddit and Instagram are dropped: Reddit stopped accepting requests for API access (its answer, 2026-11-20), and Instagram has no official way to read a personal feed.
 
-Milestone 5 has begun: a web page can be saved by its address and removed again. Newsletters by email are built, and wait for the owner's Resend key and subdomain to be tried for real. Next, in the order the owner chose on 2026-12-06: reading settings (font, size, line spacing, width; both apps), tags and filtered views, then PDF and EPUB uploads. Each needs a design first.
+Milestone 5 has begun: a web page can be saved by its address and removed again. Newsletters by email are built, and wait for the owner's Resend key and subdomain to be tried for real. Next, in the order the owner chose on 2026-12-06: reading settings (font, size, line spacing, width; both apps), tags and filtered views, then books, of which the first step (the web) is built. PDF comes later, with its own design.
 
 Milestone 6 has begun: a native iPhone app (`apps/ios`) signs in, reads the Stream and an item with its discussion, and keeps things for later. It runs on the owner's iPhone against their live server.
 
@@ -130,7 +130,12 @@ What Munim takes from Readwise Reader (owner's decisions, 2026-12-03). Each piec
 
 - [x] Saved pages: paste an address on Read later or in the palette; the page is fetched while the owner waits, cleaned to its article and lands in Read later, as the source "Web pages"; a page with no text is refused with the reason; a saved page can be removed (approved by the owner, 2026-12-03)
 - [x] Newsletters: an install with a Resend key and an address collects the mail sent to it every fifteen minutes, as the source "Newsletters"; an email is cleaned of its hidden preview line, tracking pixels, header line and footer; its pictures are fetched as it arrives; senders are listed on Connections, where one can be blocked, or unsubscribed from where it offers the one-click unsubscribe; an email can be removed (approved by the owner, 2026-12-03; not yet run against the real Resend or a real newsletter)
-- [ ] Uploads: PDF and EPUB, read as cleaned text
+- [ ] Books (design approved by the owner, 2026-12-27, as a working mock), in four steps:
+  - [x] On the web: a file (EPUB, MOBI or AZW3) is added, looked up at Open Library and put on a shelf of covers; an open book turns its pages or scrolls, with contents, bookmarks, a search, and its own text settings
+  - [ ] Four highlight colours (in articles too), notes, looking a word up, and Ask about a book
+  - [ ] A part of the book in Today's sitting, and books by mail
+  - [ ] The iPad and the iPhone
+- [ ] PDF uploads: fixed pages, so a design of their own
 - [x] Reading settings on the web: the Text button on an open item sets its font (Sans, Serif, System), size, line spacing and width, for the item's text and its replies, kept in the browser (approved by the owner, 2026-12-06). Reading progress was done on 2026-12-04
 - [x] Reading settings on the iPhone: Aa on an open item opens a sheet with the same four choices, kept on the phone (approved by the owner, 2026-12-06)
 - [ ] A table of contents

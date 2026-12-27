@@ -1,0 +1,36 @@
+---
+paths:
+  - 'apps/server/reader/book*.py'
+  - 'apps/server/reader/openlibrary.py'
+  - 'apps/web/src/reader/Book*'
+  - 'apps/web/src/reader/book*'
+  - 'apps/web/src/reader/Cover.tsx'
+---
+
+# Books
+
+The approved design is a working mock outside the repository: ask the owner for its link.
+
+## The file
+
+- A book is not an `Item`: it is kept out of the Stream, digests, mutes, Worth reading, Fact check and the yearly removal.
+- The file is a stranger's: nothing in it is run, drawn as markup or fetched, and a picture is served only if the text shows it. What it unpacks to is limited in `_open` and `_get`; read it no other way.
+- A Kindle file is converted in a process of its own with a time limit, never inside the server.
+- Copy-protected files are refused with the reason. Never add a way round it.
+- A book's files are in `books/<id>/` under the data folder and go with it; `images.sweep` does not look there.
+
+## Places
+
+- A place is a unit of the whole book and a character in it. Page numbers and time left come from letters (1,500 to a page), never from the screen, so that they agree on every device. `book.ts` and `books.py` count the same letters, in UTF-16 units.
+- A book is drawn a part at a time (`BookPart`), with the next beside it so that a spread runs on. Never lay out a whole book.
+- What turns or scrolls a page must not draw the text again (`BookPage` is memoised).
+- A place is noted only when the owner moves, not when the window or the text changes: the same words are found again.
+
+## The reader
+
+- Paper and Black are for books only. A book's text settings are apart from an article's.
+- The text does not move when the bars come and go.
+
+## Open Library
+
+- Asked when a book is added and when the owner searches, never otherwise. It is sent an ISBN, or a title and author, and nothing else. A match is taken without asking only if title and author agree (`_is`).

@@ -12,10 +12,12 @@ export const useBooks = () => {
   });
 };
 
-export const useBook = (id: number) =>
+/** One book. Not asked for until there is an id. */
+export const useBook = (id: number | undefined) =>
   useQuery({
     queryKey: ['book', id],
-    queryFn: () => api.book(id),
+    queryFn: () => api.book(id ?? 0),
+    enabled: id !== undefined,
     // Asked for afresh each time it is opened: the place may have moved on another device.
     gcTime: 0,
     // Not while it is open: what the server says of the place would be older than the page.

@@ -19,7 +19,7 @@ export const GO: Record<string, { name: string; to: string }> = {
   ',': { name: 'Security and settings', to: '/settings' },
 };
 
-/** The shortcut list shown by "?". Keys handled in a screen are listed here by hand; keep them in step. */
+/** The shortcut list shown by "?", in three columns. Keys handled in a screen are listed here by hand; keep them in step. */
 export const HELP: { title: string; rows: { keys: string[]; what: string }[] }[] = [
   {
     title: 'Anywhere',
@@ -28,6 +28,17 @@ export const HELP: { title: string; rows: { keys: string[]; what: string }[] }[]
       { keys: ['/'], what: 'Search' },
       { keys: ['?'], what: 'This list' },
       { keys: ['Esc'], what: 'Close' },
+    ],
+  },
+  {
+    title: 'An open book',
+    rows: [
+      { keys: ['→', 'Space'], what: 'Next page' },
+      { keys: ['←'], what: 'Previous page' },
+      { keys: ['c'], what: 'Contents' },
+      { keys: ['b'], what: 'Bookmark the page' },
+      { keys: ['f'], what: 'Search the book' },
+      { keys: ['t'], what: 'Text' },
     ],
   },
   {
@@ -44,17 +55,6 @@ export const HELP: { title: string; rows: { keys: string[]; what: string }[] }[]
       { keys: ['u'], what: 'Mark as unread (Stream)' },
       { keys: ['x'], what: 'Select it, to mark several read (Stream)' },
       { keys: ['r'], what: 'Mark the selected as read (Stream)' },
-    ],
-  },
-  {
-    title: 'An open book',
-    rows: [
-      { keys: ['→', 'Space'], what: 'Next page' },
-      { keys: ['←'], what: 'Previous page' },
-      { keys: ['c'], what: 'Contents' },
-      { keys: ['b'], what: 'Bookmark the page' },
-      { keys: ['f'], what: 'Search the book' },
-      { keys: ['t'], what: 'Text' },
     ],
   },
   {

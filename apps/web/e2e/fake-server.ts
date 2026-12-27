@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import type { Digests, Highlight } from '../src/api/client';
+import { fakeBooks } from './fake-books';
 import { FAKE_ITEMS } from './fake-items';
 
 /*
@@ -986,10 +987,14 @@ export async function fakeServer(page: Page, start: State = 'open') {
         kept: items.filter((item) => item.feed === f.id && isKept(item)).length,
       }));
 
+  const books = fakeBooks(NOW);
+
   await page.route('**/api/**', async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname.slice('/api/'.length);
-    const body = (request.postDataJSON() ?? {}) as Record<string, unknown>;
+    // A file is sent as a form, which is not JSON.
+    const form = request.headers()['content-type']?.startsWith('multipart/') ?? false;
+    const body = (form ? {} : (request.postDataJSON() ?? {})) as Record<string, unknown>;
     const reply = (status: number, data?: unknown) =>
       route.fulfill({
         status,
@@ -1057,6 +1062,9 @@ export async function fakeServer(page: Page, start: State = 'open') {
     // Everything below needs the session to be open.
     if (state === 'locked') return refuse(423, 'Locked');
     if (call === 'POST active') return reply(204);
+    const said = books.handle(call, path, body, new URL(request.url()).searchParams);
+    if (said?.picture) return route.fulfill({ contentType: 'image/png', body: SAMPLE_PNG });
+    if (said) return reply(said.status, said.data);
     if (call === 'GET devices') return reply(200, devices);
     if (call === 'GET ai-tools') return reply(200, { shown: aiTools });
     if (call === 'PUT ai-tools') {
@@ -1842,6 +1850,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
           ]),
         ),
         problems,
+        books: books.count(),
       });
     }
     const [, iconLink] = /^GET items\/\d+\/links\/(\d+)\/icon$/.exec(call) ?? [];
@@ -2028,6 +2037,8 @@ export async function fakeServer(page: Page, start: State = 'open') {
   });
 
   return {
+    /** The owner's books, none until a test fills the shelf. */
+    books,
     /** A search looks inside text and replies, and says where it matched. */
     searchesText() {
       deep = true;
