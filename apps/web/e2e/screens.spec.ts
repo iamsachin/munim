@@ -4648,3 +4648,269 @@ test('one story: it takes one row in the Stream, unfolds, and each place opens',
   await expect(table.getByText(copy.title)).toBeVisible();
   await expect(table.getByRole('button', { name: /^Also in/ })).toHaveCount(0);
 });
+
+// --- books
+
+/** Opens the shelf with books on it. */
+async function openShelf(page: Page, theme = 'Dark', path = '/books') {
+  const server = await open(page, '/books', theme);
+  server.books.fill();
+  await page.goto(path);
+  await page.locator('main h1').waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  return server;
+}
+/** The line under an open book: "Page 1 of 9 · 4 min left in chapter". */
+const footOf = (page: Page) => page.getByRole('button', { name: /^Page \d+ of/ });
+const pageNow = async (page: Page) =>
+  Number(/Page (\d+)/.exec((await footOf(page).textContent()) ?? '')?.[1]);
+/** Opens the one book that has text, once its first page is drawn. */
+async function openBook(page: Page, theme = 'Dark') {
+  const server = await openShelf(page, theme, '/books/1');
+  await expect(page.getByRole('heading', { level: 2, name: 'The hall' })).toBeVisible();
+  return server;
+}
+
+for (const v of VARIANTS) {
+  test(`books: ${v.name}`, async ({ page }) => {
+    await page.setViewportSize({ width: v.width, height: 800 });
+    const server = await open(page, '/books', v.theme, v.density);
+    server.books.fill();
+    await page.reload();
+    await expect(page.getByRole('link', { name: 'Continue reading' })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page).toHaveScreenshot(`books-${v.name}.png`);
+    if (v.axe) expect(await axeFailures(page)).toEqual([]);
+  });
+}
+
+test('books: an empty shelf says how to fill it', async ({ page }) => {
+  await open(page, '/books');
+  await expect(page.getByRole('heading', { name: 'No books yet' })).toBeVisible();
+  await expect(page).toHaveScreenshot('books-empty-dark.png');
+});
+
+test('books: the shelves, and finding a book by its words', async ({ page }) => {
+  await openShelf(page);
+  const shelf = page.getByRole('group', { name: 'Shelf' });
+  await shelf.getByRole('button', { name: 'Finished' }).click();
+  await expect(page.getByRole('link', { name: /^Open / })).toHaveCount(2);
+  await expect(page.getByRole('img', { name: '5 of 5 stars' })).toBeVisible();
+  await shelf.getByRole('button', { name: 'All' }).click();
+  await page.getByRole('searchbox', { name: 'Find a book' }).fill('eliot');
+  await expect(page.getByRole('link', { name: 'Open Middlemarch' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Open / })).toHaveCount(1);
+  await page.getByRole('searchbox', { name: 'Find a book' }).fill('nothing like it');
+  await expect(page.getByText('No book here has those words')).toBeVisible();
+});
+
+const FILE = { name: 'slow_clock_final.epub', mimeType: 'application/epub+zip' };
+
+test('books: a file is read, looked up, put right and added', async ({ page }) => {
+  const server = await openShelf(page);
+  await page.getByRole('button', { name: 'Add a book' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add a book' });
+  await expect(dialog).toContainText('are sent to openlibrary.org');
+  await expect(page).toHaveScreenshot('book-add-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+  await dialog.getByLabel('Book file').setInputFiles({ ...FILE, buffer: Buffer.from('PK') });
+  await expect(dialog.getByRole('heading', { name: 'Is this the book?' })).toBeVisible();
+  await expect(dialog.getByLabel('Title')).toHaveValue('The Slow Clock');
+  await expect(page).toHaveScreenshot('book-check-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  // A title is needed, and the plain cover may be preferred.
+  await dialog.getByLabel('Title').fill(' ');
+  await dialog.getByRole('button', { name: 'Add to Books' }).click();
+  await expect(dialog.getByRole('alert').filter({ hasText: 'Give it a title.' })).toBeVisible();
+  await dialog.getByLabel('Title').fill('My clock');
+  await dialog.getByRole('button', { name: 'Plain' }).click();
+  await dialog.getByRole('button', { name: 'Add to Books' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('My clock is on your shelf')).toBeVisible();
+  expect(server.books.find(9)).toMatchObject({ title: 'My clock', cover: null });
+  await expect(page.getByRole('link', { name: /^Books/ })).toContainText('7');
+});
+
+test('books: another match can be chosen, and Cancel takes the book off again', async ({
+  page,
+}) => {
+  const server = await openShelf(page);
+  server.books.answers('none');
+  await page.getByRole('button', { name: 'Add a book' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add a book' });
+  await dialog.getByLabel('Book file').setInputFiles({ ...FILE, buffer: Buffer.from('PK') });
+  await expect(dialog).toContainText('Open Library has no sure match');
+  await dialog.getByRole('button', { name: 'Search Open Library' }).click();
+  await dialog.getByRole('button', { name: 'Search', exact: true }).click();
+  await dialog.getByRole('button', { name: /^The Slow Clock/ }).click();
+  await expect(dialog.getByLabel('Author', { exact: true })).toHaveValue('Ada Finch');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByText('The Slow Clock was not added')).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Books/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  expect(server.books.find(9)).toBeDefined();
+
+  // Open Library out of reach is no reason not to have the book.
+  server.books.answers('down');
+  await page.getByRole('button', { name: 'Add a book' }).click();
+  await dialog.getByLabel('Book file').setInputFiles({ ...FILE, buffer: Buffer.from('PK') });
+  await expect(dialog).toContainText('Open Library could not be asked');
+  await expect(dialog.getByRole('button', { name: 'Add to Books' })).toBeEnabled();
+});
+
+test('books: details, with a rating, a shelf, and removing with Undo', async ({ page }) => {
+  const server = await openShelf(page);
+  await page.getByRole('button', { name: 'Details', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Book' });
+  await expect(dialog).toContainText('Description from Open Library');
+  await expect(page).toHaveScreenshot('book-details-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+  await dialog.getByRole('button', { name: '4 of 5' }).click();
+  await expect(dialog.getByRole('button', { name: '4 of 5' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await dialog.getByRole('button', { name: 'Finished' }).click();
+  await expect.poll(() => server.books.find(1)).toMatchObject({ rating: 4, shelf: 'done' });
+  await dialog.getByRole('button', { name: 'Remove book' }).click();
+  await expect(page.getByRole('link', { name: 'Open The Slow Clock' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('link', { name: 'Open The Slow Clock' })).toBeVisible();
+  expect(server.books.find(1)).toBeDefined();
+});
+
+for (const [name, theme, width] of [
+  ['dark', 'Dark', 1280],
+  ['light', 'Light', 1280],
+  ['dark-920', 'Dark', 920],
+] as const) {
+  test(`an open book: ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openBook(page, theme);
+    await expect(page).toHaveScreenshot(`book-${name}.png`);
+    expect(await axeFailures(page)).toEqual([]);
+  });
+}
+
+test('an open book: pages turn, and the place is kept', async ({ page }) => {
+  const server = await openBook(page);
+  await expect(page.getByRole('button', { name: 'Previous page' })).toBeDisabled();
+  await page.keyboard.press('ArrowRight');
+  // The bars go while reading, and come back when the pointer goes to them.
+  const bar = page.locator('main header');
+  await expect(bar).toHaveAttribute('inert', '');
+  await expect.poll(() => server.books.find(1)?.at).toBeGreaterThan(0);
+  const kept = server.books.find(1)?.at;
+  await expect(page).toHaveScreenshot('book-quiet-dark.png');
+  await page.mouse.move(600, 200);
+  await page.mouse.move(600, 10);
+  await expect(bar).not.toHaveAttribute('inert', '');
+
+  // Opened again, it is where it was left.
+  await page.reload();
+  await expect(footOf(page)).not.toHaveText(/^Page 1 /);
+  const left = await pageNow(page);
+  // To the end and back to the start, and no page is skipped or shown twice.
+  const next = page.getByRole('button', { name: 'Next page' });
+  let last = left;
+  while (await next.isEnabled()) {
+    await next.click();
+    await page.mouse.move(600, 10);
+    const now = await pageNow(page);
+    expect(now).toBeGreaterThanOrEqual(last);
+    last = now;
+  }
+  await expect(page.getByRole('heading', { level: 2, name: 'Notes' })).toBeVisible();
+  await expect.poll(() => server.books.find(1)?.at).not.toBe(kept);
+  for (
+    let n = 0;
+    n < 40 && (await page.getByRole('button', { name: 'Previous page' }).isEnabled());
+    n++
+  ) {
+    await page.keyboard.press('ArrowLeft');
+  }
+  await expect(page.getByRole('heading', { level: 2, name: 'The hall' })).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/\/books$/);
+});
+
+test('an open book: contents, a note and the way back', async ({ page }) => {
+  await openBook(page);
+  await page.keyboard.press('c');
+  const panel = page.getByRole('complementary', { name: 'Contents' });
+  await expect(panel.getByRole('button', { name: /^The hall/ })).toHaveAttribute(
+    'aria-current',
+    'location',
+  );
+  await expect(page).toHaveScreenshot('book-contents-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+  await panel.getByRole('button', { name: /^Eleven minutes/ }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Eleven minutes' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to page 1' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'The hall' })).toBeVisible();
+  // The mark of a note leads to the note.
+  await page.getByRole('link', { name: '1', exact: true }).click();
+  await expect(page.getByText('The hand was her own.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Back to page 1' })).toBeVisible();
+});
+
+test('an open book: bookmarks', async ({ page }) => {
+  const server = await openBook(page);
+  await page.keyboard.press('b');
+  await expect(page.getByRole('button', { name: 'Bookmarked' })).toBeVisible();
+  await page.keyboard.press('c');
+  const panel = page.getByRole('complementary', { name: 'Contents' });
+  await panel.getByRole('button', { name: /^Bookmarks/ }).click();
+  await panel.getByRole('button', { name: /^Eleven|^The hall/ }).waitFor();
+  await panel.getByRole('button', { name: 'Remove the bookmark on page 1' }).click();
+  await expect(panel).toContainText('No bookmarks yet');
+  expect(server.books.find(1)?.bookmarks).toEqual([]);
+});
+
+test('an open book: a search leads to the words and marks them', async ({ page }) => {
+  await openBook(page);
+  await page.keyboard.press('f');
+  const box = page.getByRole('searchbox', { name: 'Search this book' });
+  await expect(box).toBeFocused();
+  await box.fill('her own');
+  const panel = page.getByRole('complementary', { name: 'Search this book' });
+  await expect(panel.getByText('1 place', { exact: true })).toBeVisible();
+  await panel.getByRole('button', { name: /her own/ }).click();
+  await expect(page.locator('main [lang] mark')).toHaveText('her own');
+  await expect(page).toHaveScreenshot('book-search-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+});
+
+test('an open book: how its text is set, and its page', async ({ page }) => {
+  await openBook(page);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('t');
+  const before = await footOf(page).textContent();
+  const choose = (group: string, name: string) =>
+    page
+      .getByRole('group', { name: group, exact: true })
+      .getByRole('button', { name, exact: true });
+  for (const [group, name] of [
+    ['Size', 'Largest'],
+    ['Font', 'Sans'],
+    ['Move by', 'Scrolling'],
+    ['Page', 'Paper'],
+  ] as const) {
+    await choose(group, name).click();
+    await expect(choose(group, name)).toHaveAttribute('aria-pressed', 'true');
+    // The same words are on screen, however they are set.
+    await expect(footOf(page)).toHaveText(before ?? '');
+  }
+  await expect(page).toHaveScreenshot('book-paper-scrolling.png');
+  expect(await axeFailures(page)).toEqual([]);
+  await choose('Page', 'Black').click();
+  await choose('Move by', 'Pages').click();
+  await expect(footOf(page)).toHaveText(before ?? '');
+  await expect(page).toHaveScreenshot('book-black-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+  // Kept for the next book, and for none of the rest of the app.
+  await page.reload();
+  await expect(page.locator('main')).toHaveAttribute('data-ground', 'black');
+});

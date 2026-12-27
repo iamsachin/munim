@@ -162,6 +162,13 @@ MUNIM_APNS_TEAM_ID=your team's ten characters
 Everything is off until you choose what to hear of. Apple sees what a notification says: "Source
 only" leaves the titles out.
 
+## Books
+
+Under Books you can add an EPUB, MOBI or AZW3 file, up to 100 MB, without copy protection. The
+file is kept in the data volume and read on your server. To find a cover, a description and the
+year, Munim asks [Open Library](https://openlibrary.org) once, sending the book's ISBN, or its
+title and author.
+
 ## What is kept, and for how long
 
 What Munim fetches from the sources you follow (feeds, Hacker News, YouTube, X) is kept for a
@@ -189,7 +196,7 @@ docker compose exec -T db pg_dump -U munim munim > munim.sql
 docker compose cp app:/data ./munim-data
 ```
 
-`munim-data` holds `master.key`, which seals the API keys you give Munim, and `secret.key`,
+`munim-data` holds the files of your books, `master.key`, which seals the API keys you give Munim, and `secret.key`,
 which signs sessions. Without `master.key` the stored keys cannot be read and must be entered
 again; nothing else is lost.
 

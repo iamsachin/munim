@@ -13,9 +13,9 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
           <h2 className="text-title font-semibold">Keyboard shortcuts</h2>
           <Button onClick={onClose}>Close</Button>
         </div>
-        <div className="grid grid-cols-3 items-start gap-16">
+        <div className="columns-3 gap-16">
           {HELP.map((section) => (
-            <section key={section.title}>
+            <section key={section.title} className="break-inside-avoid pb-16">
               <SectionLabel as="h3" className="pb-4">
                 {section.title}
               </SectionLabel>

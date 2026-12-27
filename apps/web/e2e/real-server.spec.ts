@@ -1,6 +1,7 @@
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
 import type { AddressInfo } from 'node:net';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -379,6 +380,29 @@ test('a fresh install, from set-up to the admin, against the real server', async
     );
   });
 
+  await test.step('a book is added from its file, read, and opened where it was left', async () => {
+    // Not asked of the real Open Library by a test.
+    await page.route('**/details', (route) =>
+      route.fulfill({ status: 502, json: { detail: 'Out of reach.' } }),
+    );
+    await page.goto('/books');
+    await page.getByRole('button', { name: 'Add a book' }).click();
+    const file = new URL('./slow-clock.epub', import.meta.url);
+    await page.getByLabel('Book file').setInputFiles(fileURLToPath(file));
+    await page.getByRole('button', { name: 'Add to Books' }).click();
+    await page.getByRole('link', { name: 'Open The Slow Clock' }).click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Chapter One' })).toBeVisible();
+    await page.keyboard.press('c');
+    const kept = page.waitForResponse((r) => r.url().endsWith('/place') && r.ok());
+    await page.getByRole('button', { name: /^Chapter Two/ }).click();
+    await kept;
+    await expect(page.getByRole('heading', { level: 2, name: 'Chapter Two' })).toBeVisible();
+    await page.goto('/books');
+    await expect(page.getByRole('link', { name: 'Continue reading' })).toBeVisible();
+    await page.getByRole('link', { name: 'Continue reading' }).click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Chapter Two' })).toBeVisible();
+  });
+
   await test.step('everything can be exported, then deleted with the passphrase', async () => {
     await page.goto('/settings');
     const downloading = page.waitForEvent('download');
@@ -389,6 +413,7 @@ test('a fresh install, from set-up to the admin, against the real server', async
     const archive = readFileSync(await download.path());
     expect(archive.subarray(0, 2).toString()).toBe('PK');
     expect(archive.includes('saved/')).toBe(true);
+    expect(archive.includes('slow-clock.epub')).toBe(true);
 
     await page.getByRole('button', { name: 'Delete all data' }).click();
     await page.getByLabel('Passphrase to confirm deleting').fill('not the passphrase');

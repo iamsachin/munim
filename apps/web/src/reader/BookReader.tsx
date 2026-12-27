@@ -10,6 +10,7 @@ import {
   type PointerEvent,
 } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { useSession } from '../account/session';
 import { api, type BookDetail, type BookFound } from '../api/client';
 import { useTheme } from '../settings';
 import { focusWhenDrawn, shortcutKey } from '../shell/keys';
@@ -146,6 +147,7 @@ function OpenBook({ book }: { book: BookDetail }) {
   const navigate = useNavigate();
   const queries = useQueryClient();
   const { theme } = useTheme();
+  const { refused } = useSession();
   const [text, setText] = useBookText();
   const pages = text.layout === 'Pages';
 
@@ -193,7 +195,7 @@ function OpenBook({ book }: { book: BookDetail }) {
     if (waiting.current) clearTimeout(waiting.current.timer);
     const send = () => {
       waiting.current = null;
-      api.setBookPlace(book.id, { unit, char }).catch(() => undefined);
+      api.setBookPlace(book.id, { unit, char }).catch(refused);
     };
     waiting.current = { timer: window.setTimeout(send, 800), send };
   };
@@ -389,8 +391,8 @@ function OpenBook({ book }: { book: BookDetail }) {
 
   const mark = marks.find((one) => one.at >= seen.from && one.at < seen.to);
   const toggleMark = () => {
-    const wrong = () => {
-      say('The bookmark was not changed. Try again.');
+    const wrong = (error: unknown) => {
+      if (!refused(error)) say('The bookmark was not changed. Try again.');
     };
     if (mark) {
       api.removeBookmark(book.id, mark.id).then(setMarks, wrong);
@@ -546,7 +548,7 @@ function OpenBook({ book }: { book: BookDetail }) {
         <p
           aria-hidden="true"
           className={cx(
-            'pointer-events-none absolute inset-x-0 top-20 px-60 text-center text-sm text-mute',
+            'pointer-events-none absolute inset-x-0 top-20 px-40 text-center text-sm text-mute',
             !quiet && 'opacity-0',
           )}
         >
@@ -623,7 +625,7 @@ function OpenBook({ book }: { book: BookDetail }) {
               })}
             </div>
             {!pages && blocks && (
-              <div className="flex justify-between gap-16 border-t border-line pt-16 pb-60">
+              <div className="flex justify-between gap-16 border-t border-line pt-16 pb-40">
                 {parts[n - 1] ? (
                   <Button
                     size="md"
@@ -747,8 +749,8 @@ function OpenBook({ book }: { book: BookDetail }) {
             jump({ unit: hit.unit, char: hit.start });
           }}
           onUnmark={(one) => {
-            api.removeBookmark(book.id, one).then(setMarks, () => {
-              say('The bookmark was not removed. Try again.');
+            api.removeBookmark(book.id, one).then(setMarks, (error: unknown) => {
+              if (!refused(error)) say('The bookmark was not removed. Try again.');
             });
           }}
           onClose={() => {

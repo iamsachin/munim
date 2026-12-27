@@ -13,6 +13,7 @@ This file holds what every session needs. The rest is in `.claude/rules/` and lo
 - `ai.md`: providers, spending, Ask, Digest, Worth reading, watches, X and AI
 - `reader.md`: how reading features behave in both apps
 - `web.md`: the web app: the look, forms, shell, data
+- `books.md`: books: reading the file, places, the reader, Open Library
 - `ios.md`: the iPhone app: build, design, behaviour, tests
 
 A rule there or here is a decision already made: ask before changing it, unless it is marked "open". Why and when it was made is in git history (`git log -p .claude/`).
@@ -37,8 +38,9 @@ Keeping these short: write a rule only if breaking it would cause harm and the c
 - **Install**: Docker Compose: one app container (web app, API, worker) plus Postgres. `docker compose up` is all of it.
 - **Search**: Postgres full-text. Room for pgvector later; no embeddings now.
 - **Scope**: Code organised by module; the reader is the first. No plugin framework until a second module exists. Undesigned modules get one line of words on Connections, no row or button.
-- **Sources**: RSS, Hacker News, YouTube (own OAuth client), newsletters through Resend, pages saved by address, and X for watches only. Reddit and Instagram are dropped.
+- **Sources**: RSS, Hacker News, YouTube (own OAuth client), newsletters through Resend, pages saved by address, X for watches only, and books as files (EPUB, MOBI, AZW3; PDF later with its own design). Reddit and Instagram are dropped.
 - **Official APIs only**: No scraping, bridges or crawling. The only exceptions: a page the owner saves or previews, a video's transcript, the pages a Hacker News post links to once the owner opens it, the preview picture of an item a digest names or Today can offer (its page asked once), and the web search the AI provider makes when the owner presses Fact check.
+- **Books**: Details and covers from Open Library, words from Wiktionary, both asked by the server. No Goodreads: it gives out no API keys. No Fact check in books.
 - **Writing back**: None: no source allows it today. No reply control is shown.
 - **Saving**: Full text, whole comment thread, pictures. Never download video.
 - **AI**: OpenAI and Anthropic by their official SDKs, owner's keys. Digest, Ask, Watch matching, Worth reading and Fact check, each with its own model. Nothing is summarised automatically. No LiteLLM, no agent framework.

@@ -34,9 +34,9 @@ function Tile({ book, onDetails }: { book: Book; onDetails: () => void }) {
     <li className="flex flex-col gap-8">
       <Link
         to={bookPlace(book.id)}
-        aria-label={`Open ${book.title}`}
         className="rounded-4 motion-safe:transition-transform hover:-translate-y-4"
       >
+        <span className="sr-only">Open {book.title}</span>
         <Cover book={book} />
       </Link>
       {book.shelf === 'reading' && <Progress book={book} bare />}
@@ -189,7 +189,8 @@ export function Books() {
                   aria-label="Being read"
                   className="grid max-w-620 flex-1 basis-420 grid-cols-[172px_minmax(0,1fr)] items-center gap-24"
                 >
-                  <Link to={bookPlace(now.id)} aria-label={`Open ${now.title}`}>
+                  <Link to={bookPlace(now.id)}>
+                    <span className="sr-only">Open {now.title}</span>
                     <Cover book={now} />
                   </Link>
                   <div className="flex flex-col gap-8">

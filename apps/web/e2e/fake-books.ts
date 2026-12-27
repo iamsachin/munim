@@ -1,0 +1,246 @@
+import type { BookDetail, BookFound, BookMatch } from '../src/api/client';
+
+/*
+ * The owner's books, for the stand-in server: a shelf, and one book with text enough to turn its
+ * pages. Its letters and units are counted from the text, as the real server counts them.
+ */
+
+const HOUR = 3_600_000;
+const SAID = [
+  'The clock in the hall had been slow for as long as anyone could remember, and nobody in the house had ever thought of putting it right.',
+  'Visitors remarked on it. They took out their own watches, and looked from one to the other, and were told that it was eleven minutes behind and always had been.',
+  'It was only when my aunt went away for the winter, and left me the keys, that I climbed on a chair and looked inside the case.',
+  'There was a folded paper behind the pendulum. It said, in a hand I knew, that the clock was not slow at all.',
+];
+const span = (text: string, more: object = {}) => ({
+  text,
+  marks: [],
+  href: null,
+  to: null,
+  ...more,
+});
+const paragraph = (text: string) => ({ type: 'paragraph', spans: [span(text)] });
+const NAMES = ['The hall', 'What the paper said', 'Eleven minutes', 'Notes'];
+
+const texts = NAMES.map((name, n) =>
+  n === 3
+    ? [name, 'The hand was her own.']
+    : [name, ...Array.from({ length: 24 }, (_, i) => SAID[(i + n) % SAID.length] ?? '')],
+);
+const blocks = texts.map((units, n) => [
+  { type: 'heading', level: 2, spans: [span(units[0] ?? '')] },
+  ...units.slice(1).flatMap((text, i) => {
+    // A mark that leads to the note at the end, a gap between two scenes, and a picture.
+    if (n === 0 && i === 1)
+      return [{ type: 'paragraph', spans: [span(text), span('1', { to: 76 })] }];
+    if (n === 0 && i === 3) return [{ type: 'break' }, paragraph(text)];
+    if (n === 1 && i === 2) {
+      return [{ type: 'image', src: '/api/books/1/images/0', alt: 'The clock' }, paragraph(text)];
+    }
+    return [paragraph(text)];
+  }),
+]);
+const lettersOf = (n: number) =>
+  (texts[n] ?? []).reduce((sum, text) => sum + text.length, 0) + (n === 0 ? 1 : 0);
+const parts = NAMES.map((title, n) => ({
+  title,
+  begins: true,
+  first: texts.slice(0, n).reduce((sum, units) => sum + units.length, 0),
+  start: NAMES.slice(0, n).reduce((sum, _, i) => sum + lettersOf(i), 0),
+}));
+const LETTERS = NAMES.reduce((sum, _, n) => sum + lettersOf(n), 0);
+
+/** The letters before a unit of the book, and its text. */
+function placed(unit: number) {
+  const n = parts.findLastIndex((part) => part.first <= unit);
+  const [part, units] = [parts[n], texts[n] ?? []];
+  const before = units.slice(0, unit - (part?.first ?? 0));
+  return {
+    at: (part?.start ?? 0) + before.reduce((sum, text) => sum + text.length, 0),
+    text: units[before.length] ?? '',
+  };
+}
+
+type Call = (
+  call: string,
+  path: string,
+  body: Record<string, unknown>,
+  query: URLSearchParams,
+) => { status: number; data?: unknown; picture?: true } | undefined;
+
+export function fakeBooks(now: number) {
+  const at = (hours: number) => new Date(now - hours * HOUR).toISOString();
+  const book = (id: number, title: string, author: string, more: Partial<BookDetail>) => ({
+    id,
+    title,
+    author,
+    year: null,
+    shelf: 'want' as const,
+    rating: 0,
+    cover: null,
+    letters: 400_000,
+    at: 0,
+    chapter: '',
+    added_at: at(100 + id),
+    read_at: null,
+    finished_at: null,
+    about: '',
+    found: true,
+    covers: [{ cover: '' as const, src: null }],
+    format: 'EPUB',
+    size: 1_100_000,
+    language: 'en',
+    unit: 0,
+    char: 0,
+    parts,
+    contents: [],
+    bookmarks: [],
+    ...more,
+  });
+  let books: BookDetail[] = [];
+  // The number the next file added gets.
+  let next = 9;
+  let answer: 'found' | 'none' | 'down' = 'found';
+
+  const handle: Call = (call, path, body, query) => {
+    if (call === 'GET books') return { status: 200, data: books };
+    if (call === 'GET books/matches') {
+      const matches: BookMatch[] = [
+        { key: '/works/OL1W', title: 'The Slow Clock', author: 'Ada Finch', year: 1931 },
+        {
+          key: '/works/OL2W',
+          title: 'Slow Clocks and How to Mend Them',
+          author: 'J. Orr',
+          year: 1902,
+        },
+      ];
+      return { status: 200, data: query.get('q') ? matches : [] };
+    }
+    if (call === 'POST books') {
+      const added = book(next++, 'slow_clock_final', 'Unknown', { letters: LETTERS, found: false });
+      books = [{ ...added, added_at: at(0) }, ...books];
+      return { status: 201, data: books[0] };
+    }
+    const [, id, what, rest] = path.split('/');
+    const one = books.find((b) => b.id === Number(id));
+    if (!path.startsWith('books/')) return undefined;
+    if (!one) return { status: 404, data: { detail: 'Not Found' } };
+    const change = (patch: Partial<BookDetail>) => {
+      const changed = { ...one, ...patch };
+      books = books.map((b) => (b.id === one.id ? changed : b));
+      return { status: 200, data: changed };
+    };
+    if (what === 'images' || what === 'cover') return { status: 200, picture: true };
+    if (what === undefined) {
+      if (call.startsWith('DELETE')) {
+        books = books.filter((b) => b !== one);
+        return { status: 204 };
+      }
+      if (!call.startsWith('PATCH')) return { status: 200, data: one };
+      const { cover, ...patch } = body as Partial<BookDetail>;
+      const src = one.covers.find((c) => c.cover === cover)?.src ?? null;
+      return change({ ...patch, ...(cover === undefined ? {} : { cover: src }) });
+    }
+    if (what === 'details') {
+      if (answer === 'down') {
+        return {
+          status: 502,
+          data: { detail: "The book catalogue's server could not be reached." },
+        };
+      }
+      if (answer === 'none' && !body.key) return { status: 200, data: one };
+      const src = `/api/books/${String(one.id)}/cover/found?v=1`;
+      return change({
+        title: 'The Slow Clock',
+        author: 'Ada Finch',
+        year: 1931,
+        found: true,
+        about: 'A clock that is always eleven minutes behind, and why.',
+        cover: src,
+        covers: [
+          { cover: 'found', src },
+          { cover: '', src: null },
+        ],
+      });
+    }
+    if (what === 'parts') return { status: 200, data: { blocks: blocks[Number(rest)] } };
+    if (what === 'place') {
+      const [unit, char] = [Number(body.unit), Number(body.char)];
+      const place = { at: placed(unit).at + char, shelf: 'reading' as const };
+      change({ ...place, unit, char, read_at: at(0) });
+      return { status: 200, data: place };
+    }
+    if (what === 'search') {
+      const q = (query.get('q') ?? '').toLowerCase();
+      const hits: BookFound[] = parts.flatMap((part, n) =>
+        (texts[n] ?? []).flatMap((text, i) => {
+          const start = text.toLowerCase().indexOf(q);
+          return start < 0
+            ? []
+            : [
+                {
+                  ...{ unit: part.first + i, start, end: start + q.length, at: part.start },
+                  ...{ chapter: part.title, before: text.slice(0, start) },
+                  ...{
+                    words: text.slice(start, start + q.length),
+                    after: text.slice(start + q.length),
+                  },
+                },
+              ];
+        }),
+      );
+      return { status: 200, data: hits };
+    }
+    if (what === 'bookmarks') {
+      const kept = one.bookmarks.filter((mark) => mark.id !== Number(rest));
+      const [unit, char] = [Number(body.unit), Number(body.char)];
+      const { at: before, text } = placed(unit);
+      const made = { id: kept.length + 1, unit, char, at: before + char, words: text.slice(char) };
+      const { data } = change({ bookmarks: call.startsWith('POST') ? [...kept, made] : kept });
+      return { status: 200, data: data.bookmarks };
+    }
+    return undefined;
+  };
+
+  return {
+    handle,
+    count: () => books.length,
+    find: (id: number) => books.find((b) => b.id === id),
+    answers(as: typeof answer) {
+      answer = as;
+    },
+    /** A shelf with books in every state. The first is the one being read. */
+    fill() {
+      const cover = (id: number) => `/api/books/${String(id)}/cover/file?v=1`;
+      books = [
+        book(1, 'The Slow Clock', 'Ada Finch', {
+          ...{ shelf: 'reading', letters: LETTERS, year: 1931, read_at: at(2) },
+          ...{
+            chapter: NAMES[0],
+            at: 0,
+            contents: parts.map((part) => ({
+              text: part.title,
+              depth: 0,
+              unit: part.first,
+              at: part.start,
+            })),
+          },
+          about: 'A clock that is always eleven minutes behind, and why.',
+        }),
+        book(2, 'The Moonstone', 'Wilkie Collins', {
+          ...{
+            shelf: 'reading',
+            at: 248_000,
+            letters: 1_080_000,
+            read_at: at(30),
+            cover: cover(2),
+          },
+        }),
+        book(3, 'Middlemarch', 'George Eliot', { letters: 1_790_000, cover: cover(3) }),
+        book(4, 'Notes on the binding of books that have come apart', '', {}),
+        book(5, 'Frankenstein', 'Mary Shelley', { shelf: 'done', rating: 5, finished_at: at(900) }),
+        book(6, 'Flatland', 'Edwin A. Abbott', { shelf: 'done', finished_at: at(2000) }),
+      ];
+    },
+  };
+}
