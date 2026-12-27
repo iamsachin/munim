@@ -132,9 +132,9 @@ What Munim takes from Readwise Reader (owner's decisions, 2026-12-03). Each piec
 - [x] Newsletters: an install with a Resend key and an address collects the mail sent to it every fifteen minutes, as the source "Newsletters"; an email is cleaned of its hidden preview line, tracking pixels, header line and footer; its pictures are fetched as it arrives; senders are listed on Connections, where one can be blocked, or unsubscribed from where it offers the one-click unsubscribe; an email can be removed (approved by the owner, 2026-12-03; not yet run against the real Resend or a real newsletter)
 - [ ] Books (design approved by the owner, 2026-12-27, as a working mock), in four steps:
   - [x] On the web: a file (EPUB, MOBI or AZW3) is added, looked up at Open Library and put on a shelf of covers; an open book turns its pages or scrolls, with contents, bookmarks, a search, and its own text settings
-  - [ ] Four highlight colours (in articles too), notes, looking a word up, and Ask about a book
+  - [x] On the web: four highlight colours, in articles too; in a book highlights with notes, Look up (Wiktionary), and Ask, which uses the book only as far as it was read unless allowed more
   - [ ] A part of the book in Today's sitting, and books by mail
-  - [ ] The iPad and the iPhone
+  - [ ] The iPad and the iPhone, and the four colours there
 - [ ] PDF uploads: fixed pages, so a design of their own
 - [x] Reading settings on the web: the Text button on an open item sets its font (Sans, Serif, System), size, line spacing and width, for the item's text and its replies, kept in the browser (approved by the owner, 2026-12-06). Reading progress was done on 2026-12-04
 - [x] Reading settings on the iPhone: Aa on an open item opens a sheet with the same four choices, kept on the phone (approved by the owner, 2026-12-06)

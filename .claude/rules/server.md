@@ -32,7 +32,7 @@ paths:
 ## Jobs
 
 - Background work is a Procrastinate task in the app's `tasks.py`. A scheduled task takes both `queueing_lock` and `lock`. `recover_jobs` puts back jobs a dead worker left, so every task must be safe to run again from the start.
-- Reading the API never fetches from outside. Only tasks do, and these calls: add a feed, save or preview a page, search a topic, unsubscribe, and the first request for an image.
+- Reading the API never fetches from outside. Only tasks do, and these calls: add a feed, save or preview a page, search a topic, unsubscribe, a book's details, a word's meaning, and the first request for an image.
 - One bad item must never stop the work queued behind it. NULs are dropped in `Item.save()` and `from_html`.
 
 ## Migrations

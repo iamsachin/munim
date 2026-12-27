@@ -548,45 +548,45 @@ function OpenBook({ book }: { book: BookDetail }) {
           if (e.clientY < box.top + 44 || e.clientY > box.bottom - 44) setQuiet(false);
         }}
       >
-        <header
-          inert={quiet}
-          className={cx(bar, 'top-0 flex h-46 items-center gap-8 border-b border-line px-16')}
-        >
-          <Link to="/books" className={buttonClass({ size: 'md' })}>
-            <span aria-hidden="true">‹</span> Books
-          </Link>
-          <h1 className="min-w-0 flex-1 truncate px-8">
-            <span className="font-semibold">{book.title}</span>
-            {chapter && <span className="text-mute"> · {chapter}</span>}
-          </h1>
-          {PANELS.map(({ name, key, says }) => (
+        <header inert={quiet} className={cx(bar, '@container top-0 border-b border-line')}>
+          {/* Beside a panel in a narrow window the title and the keys give way to the buttons. */}
+          <div className="flex h-46 items-center gap-8 px-16 @max-[760px]:gap-4 @max-[760px]:[&_kbd]:hidden">
+            <Link to="/books" className={buttonClass({ size: 'md' })}>
+              <span aria-hidden="true">‹</span> Books
+            </Link>
+            <h1 className="mr-auto min-w-0 truncate px-8 @max-[760px]:invisible @max-[760px]:flex-1">
+              <span className="font-semibold">{book.title}</span>
+              {chapter && <span className="text-mute"> · {chapter}</span>}
+            </h1>
+            {PANELS.map(({ name, key, says }) => (
+              <Button
+                key={name}
+                aria-pressed={panel === name}
+                aria-keyshortcuts={key}
+                variant={name === 'ask' ? 'ai' : 'ghost'}
+                className={cx(
+                  name === 'ask'
+                    ? 'aria-pressed:border-ai'
+                    : 'aria-pressed:border-ink aria-pressed:bg-card',
+                )}
+                onClick={() => {
+                  open(name);
+                }}
+              >
+                {says}
+                <Kbd aria-hidden="true">{key.toUpperCase()}</Kbd>
+              </Button>
+            ))}
             <Button
-              key={name}
-              aria-pressed={panel === name}
-              aria-keyshortcuts={key}
-              variant={name === 'ask' ? 'ai' : 'ghost'}
-              className={cx(
-                name === 'ask'
-                  ? 'aria-pressed:border-ai'
-                  : 'aria-pressed:border-ink aria-pressed:bg-card',
-              )}
-              onClick={() => {
-                open(name);
-              }}
+              aria-pressed={mark !== undefined}
+              aria-keyshortcuts="b"
+              className="aria-pressed:border-ink aria-pressed:bg-card"
+              onClick={toggleMark}
             >
-              {says}
-              <Kbd aria-hidden="true">{key.toUpperCase()}</Kbd>
+              {mark ? 'Bookmarked' : 'Bookmark'}
+              <Kbd aria-hidden="true">B</Kbd>
             </Button>
-          ))}
-          <Button
-            aria-pressed={mark !== undefined}
-            aria-keyshortcuts="b"
-            className="aria-pressed:border-ink aria-pressed:bg-card"
-            onClick={toggleMark}
-          >
-            {mark ? 'Bookmarked' : 'Bookmark'}
-            <Kbd aria-hidden="true">B</Kbd>
-          </Button>
+          </div>
         </header>
         <p
           aria-hidden="true"

@@ -203,8 +203,11 @@ def test_a_question_about_all_of_it_is_given_the_ends_of_every_chapter(
     held = Book.objects.get()
     recap = Ask(question="What has happened so far?", book=held, scope="book")
     assert len(book_ask.chosen(recap, held)) == len(book_ask.passages(held, None))
-    monkeypatch.setattr(book_ask, "WIDE", 12 * book_ask.PASSAGE)
+    monkeypatch.setattr(book_ask, "WIDE", 14_000)
+    monkeypatch.setattr(book_ask, "NEAR", 0)
     some = book_ask.chosen(recap, held)
+    # What is sent is no more than the screen says it is, but for the page the owner is at.
+    assert sum(one.size for one in some[:-1]) <= 14_000
     assert len(some) < len(book_ask.passages(held, None))
     assert {one.chapter for one in some} >= {f"Chapter {n}" for n in range(1, 5)}
     # Any other question gets the passages that match it, however the words are bent.

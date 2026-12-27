@@ -4856,6 +4856,26 @@ test('an open book: contents, a note and the way back', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Back to page 1' })).toBeVisible();
 });
 
+test('an open book: every button is in reach beside a panel in the narrowest window', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 920, height: 800 });
+  await openBook(page);
+  await page.keyboard.press('b');
+  await page.keyboard.press('a');
+  await expect(page.getByRole('complementary', { name: 'Ask about this book' })).toBeVisible();
+  const [bar, first, last] = await Promise.all([
+    page.locator('main header').boundingBox(),
+    page.getByRole('link', { name: 'Books', exact: true }).boundingBox(),
+    page.getByRole('button', { name: 'Bookmarked' }).boundingBox(),
+  ]);
+  expect(first?.x).toBeGreaterThanOrEqual(bar?.x ?? 0);
+  expect((last?.x ?? 0) + (last?.width ?? 0)).toBeLessThanOrEqual(
+    (bar?.x ?? 0) + (bar?.width ?? 0),
+  );
+  await expect(page).toHaveScreenshot('book-panel-920.png');
+});
+
 test('an open book: bookmarks', async ({ page }) => {
   const server = await openBook(page);
   await page.keyboard.press('b');
@@ -4913,4 +4933,134 @@ test('an open book: how its text is set, and its page', async ({ page }) => {
   // Kept for the next book, and for none of the rest of the app.
   await page.reload();
   await expect(page.locator('main')).toHaveAttribute('data-ground', 'black');
+});
+
+/** Selects words on the page of an open book with the mouse, as a hand does. */
+async function selectIn(page: Page, words: string) {
+  const ends = await page.locator('[data-highlight-book]').evaluate((root, wanted) => {
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+      const at = node.textContent?.indexOf(wanted) ?? -1;
+      if (at < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, at);
+      range.setEnd(node, at + wanted.length);
+      const boxes = [...range.getClientRects()];
+      const [first, last] = [boxes[0], boxes.at(-1)];
+      if (!first || !last || first.left < 0 || first.left > window.innerWidth) continue;
+      return [first.left, first.top + first.height / 2, last.right, last.top + last.height / 2];
+    }
+    return null;
+  }, words);
+  const [x = 0, y = 0, toX = 0, toY = 0] = ends ?? [];
+  await page.mouse.move(x + 0.5, y);
+  await page.mouse.down();
+  await page.mouse.move((x + toX) / 2, toY);
+  await page.mouse.move(toX, toY);
+  await page.mouse.up();
+}
+
+test('an open book: words are highlighted, noted and coloured', async ({ page }) => {
+  await openBook(page);
+  await selectIn(page, 'folded paper');
+  // No Fact check in a book.
+  await expect(page.getByRole('button', { name: 'Fact check' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Note', exact: true }).click();
+  const card = page.getByRole('dialog', { name: 'Highlight' });
+  await expect(card.getByLabel('Note')).toBeFocused();
+  await page.keyboard.type('Whose hand?');
+  await card.getByRole('button', { name: 'Violet' }).click();
+  await expect(card.getByRole('button', { name: 'Violet' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  expect(await axeFailures(page)).toEqual([]);
+  await expect(page).toHaveScreenshot('book-note-dark.png');
+  await card.getByRole('button', { name: 'Save note' }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.locator('mark.bg-mark-violet')).toHaveText('folded paper');
+
+  // The next is made in the colour last picked, by its key.
+  await selectIn(page, 'eleven minutes behind');
+  await page.keyboard.press('h');
+  await expect(page.locator('mark.bg-mark-violet')).toHaveCount(2);
+  await page.keyboard.press('n');
+  const panel = page.getByRole('complementary', { name: 'Highlights' });
+  await expect(panel.getByRole('listitem')).toHaveCount(2);
+  await panel.getByRole('button', { name: 'With a note' }).click();
+  await expect(panel.getByRole('listitem')).toHaveText(/folded paperWhose hand\?Page 1/);
+  await panel.getByRole('button', { name: 'Blue' }).click();
+  await expect(panel).toContainText('Nothing matches this filter.');
+
+  // Among all the highlights it is the book's, not a model's, and leads to its page.
+  await page.goto('/highlights');
+  await page.getByRole('button', { name: 'In books' }).click();
+  await expect(page.getByRole('link', { name: 'The Slow Clock' })).toHaveCount(2);
+  await expect(page.getByText('· Ada Finch · Page 1').first()).toBeVisible();
+  await expect(page.locator('main').getByText('AI', { exact: true })).toHaveCount(0);
+  await expect(page).toHaveScreenshot('highlights-books-dark.png');
+  await page.getByRole('link', { name: 'The Slow Clock' }).first().click();
+  await expect(page).toHaveURL(/\/books\/1$/);
+  await expect(page.locator('mark.bg-mark-violet').first()).toBeVisible();
+});
+
+test('an open book: a word is looked up, and Escape puts one thing away at a time', async ({
+  page,
+}) => {
+  await openBook(page);
+  await selectIn(page, 'slow');
+  await page.getByRole('button', { name: 'Look up' }).click();
+  const meaning = page.getByRole('dialog', { name: 'Meaning of slow' });
+  await expect(meaning).toContainText('Of a clock: behind.');
+  await expect(meaning.getByRole('link', { name: 'From Wiktionary' })).toBeVisible();
+  await expect(page).toHaveScreenshot('book-look-up-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(meaning).toHaveCount(0);
+  await expect(page).toHaveURL(/\/books\/1$/);
+  // More than one word has no entry to look up: it can be copied.
+  await selectIn(page, 'folded paper');
+  await expect(page.getByRole('button', { name: 'Look up' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Copy' })).toBeVisible();
+});
+
+test('an open book: a question is answered from what was read, and leads to its page', async ({
+  page,
+}) => {
+  const server = await openBook(page);
+  await selectIn(page, 'folded paper');
+  await page.getByRole('button', { name: 'Ask about these words' }).click();
+  const panel = page.getByRole('complementary', { name: 'Ask about this book' });
+  const field = panel.getByRole('textbox', { name: 'Ask about this book' });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('What does “folded paper” mean here?');
+  await page.keyboard.press('Enter');
+  await expect(panel.getByText('It is not slow')).toBeVisible();
+  const first = server.books.asked();
+  expect(first?.upto).toBeGreaterThan(0);
+  expect(first?.upto).toBeLessThan(server.books.find(1)?.letters ?? 0);
+  await expect(panel).toContainText(/From the book up to page \d/);
+  await expect(page).toHaveScreenshot('book-ask-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  // The words it rests on are marked on their page.
+  await panel.getByRole('button', { name: /the clock was not slow at all/ }).click();
+  await expect(page.locator('[data-highlight-book] mark')).toHaveText(
+    'the clock was not slow at all',
+  );
+  await panel.getByRole('switch', { name: 'No spoilers' }).click();
+  await panel.getByRole('button', { name: 'What has happened so far?' }).click();
+  await expect(panel).toContainText('From the whole book');
+  expect(server.books.asked()?.upto).toBeNull();
+
+  await panel.getByRole('button', { name: 'Remove these questions' }).click();
+  await expect(panel.getByText('It is not slow')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(panel.getByText('It is not slow').first()).toBeVisible();
+});
+
+test('an article: a highlight is given another colour', async ({ page }) => {
+  await open(page, '/highlights');
+  await page.getByRole('group', { name: 'Colour' }).getByRole('button', { name: 'Red' }).click();
+  await expect(page.getByText('No highlight here is red.')).toBeVisible();
 });

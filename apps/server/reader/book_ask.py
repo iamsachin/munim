@@ -13,9 +13,11 @@ from django.db import connection
 from reader import books
 from reader.models import SEARCH_LANGUAGE, Ask, Book
 
-# Letters to a passage, and how many are sent: about 5,000 tokens.
+# Letters to a passage, at least: it ends with a paragraph. As many are sent as make about
+# 5,000 tokens, which is what the web app says a question sends.
 PASSAGE = 1200
 MOST = 14
+FITS = 16_000
 # Beside those, the ones the owner is at, since "he" and "this" are about the open page.
 NEAR = 3
 # A question about all that has happened needs more: as much as an open article may be.
@@ -54,6 +56,10 @@ class Passage:
     at: int
     chapter: str
     texts: list[str]
+
+    @property
+    def size(self) -> int:
+        return sum(len(text) for text in self.texts)
 
 
 def instructions(ask: Ask) -> str:
@@ -104,14 +110,21 @@ def _best(all_: list[Passage], words: list[str]) -> list[int]:
                 MOST,
             ],
         )
-        return [n - 1 for (n,) in cursor.fetchall()]
+        picked: list[int] = []
+        room = FITS
+        for (n,) in cursor.fetchall():
+            room -= all_[n - 1].size
+            if room >= 0:
+                picked.append(n - 1)
+        return picked
 
 
 def _over(all_: list[Passage]) -> list[int]:
     """Passages from the whole of what was read, for a question about all of it: everything if
     it is short, or else how each chapter begins and ends, thinned evenly to what may be sent."""
-    most = WIDE // PASSAGE
-    if len(all_) <= most:
+    whole = sum(one.size for one in all_)
+    most = max(1, WIDE * len(all_) // max(1, whole))
+    if whole <= WIDE:
         return list(range(len(all_)))
     edges = [
         n
@@ -121,8 +134,11 @@ def _over(all_: list[Passage]) -> list[int]:
         or one.chapter != all_[n + 1].chapter
     ]
     pool = edges if len(edges) >= most else list(range(len(all_)))
-    even = {pool[n * len(pool) // most] for n in range(most)}
-    return sorted(even | set(edges[: most // 2] if pool is not edges else ()))
+    even = sorted({pool[n * len(pool) // most] for n in range(most)})
+    # Passages differ in length, so some are left out until they fit: every so many of them.
+    while len(even) > 1 and sum(all_[n].size for n in even) > WIDE:
+        del even[len(even) // 2 :: max(2, len(even) // 4)]
+    return even
 
 
 def chosen(ask: Ask, book: Book) -> list[Passage]:

@@ -180,6 +180,18 @@ export function SelectionHighlight({
     done();
   };
   useKeys({ h: save }, theme.shortcuts === 'On' && found?.fresh === true);
+  // Escape puts away what is open here first, and only then what lies under it.
+  const escape = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || !found) return;
+    event.preventDefault();
+    done();
+  });
+  useEffect(() => {
+    document.addEventListener('keydown', escape, true);
+    return () => {
+      document.removeEventListener('keydown', escape, true);
+    };
+  }, []);
 
   if (!found) return null;
   const { item, entry } = found;
@@ -250,7 +262,7 @@ export function SelectionHighlight({
             ) : (
               <CopyQuote quote={entry.quote} />
             )}
-            <Button variant="ai" onClick={ask}>
+            <Button variant="ai" aria-label="Ask about these words" onClick={ask}>
               Ask
             </Button>
           </div>
