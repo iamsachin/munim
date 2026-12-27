@@ -1049,9 +1049,11 @@ import XCTest
         XCTAssert(app.buttons["Speak"].waitForNonExistence(timeout: 5))
         tool("Redo")
 
-        // The margin takes no lines: notes are for what was marked.
+        // The margin takes no lines: notes are for what was marked. The empty place is found from the
+        // note above it, not from the screen: the keyboard may have moved the page.
         tool("Pen")
-        draw(app.coordinate(withNormalizedOffset: CGVector(dx: 0.84, dy: 0.62)), 60, 12)
+        let above = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Ask them for the whole text")).firstMatch
+        draw(above.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 1)).withOffset(CGVector(dx: 0, dy: 45)), 60, 12)
         XCTAssertFalse(app.buttons["Speak"].waitForExistence(timeout: 2))
 
         // An open note is pulled larger by its corner, written in, and tidied by itself.
@@ -1102,8 +1104,14 @@ import XCTest
         side("Stream").tap()
         // What a part before this one read is listed too.
         app.buttons["All"].firstMatch.tap()
-        XCTAssert(row("Postgres 19").waitForExistence(timeout: 10))
-        row("Postgres 19").tap()
+        XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
+        // The oldest: on a small iPad it is under the edge of the screen, and not there until scrolled to.
+        let oldest = row("Postgres 19")
+        for _ in 0..<4 where !oldest.exists {
+            let list = app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.85))
+            list.press(forDuration: 0.05, thenDragTo: list.withOffset(CGVector(dx: 0, dy: -300)))
+        }
+        oldest.tap()
         let picture = app.descendants(matching: .any)["Time by version"].firstMatch
         XCTAssert(picture.waitForExistence(timeout: 10))
         draw(picture.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3)), 90, 30)
