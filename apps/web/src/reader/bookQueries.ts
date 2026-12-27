@@ -12,6 +12,13 @@ export const useBooks = () => {
   });
 };
 
+/** What a sitting may hold of the book being read. Kept under the books, so that it is asked for
+ * again whenever they change. */
+export const useBookSitting = () =>
+  useQuery({ queryKey: ['books', 'sitting'], queryFn: api.bookSitting });
+
+export const useBookMail = () => useQuery({ queryKey: ['book-mail'], queryFn: api.bookMail });
+
 /** How long and how much the owner has read, in all books and in the one being read. */
 export const useReading = () => useQuery({ queryKey: ['reading'], queryFn: api.reading });
 

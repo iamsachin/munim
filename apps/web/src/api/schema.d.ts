@@ -653,7 +653,8 @@ export interface paths {
     /**
      * Todays Highlights
      * @description Three of the owner's highlights, the same three all day, those not shown for longest
-     *     first (owner's request, 2026-12-25).
+     *     first (owner's request, 2026-12-25). Those in books are among them only for an app that
+     *     asks (`books`).
      */
     get: operations['reader_api_todays_highlights'];
     put?: never;
@@ -1542,6 +1543,43 @@ export interface paths {
      *     session.
      */
     get: operations['reader_book_api_reading'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/books/sitting': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Sitting
+     * @description For the book read last of those being read, or null if there is none with more to read.
+     */
+    get: operations['reader_book_api_sitting'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/books/mail': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Book Mail */
+    get: operations['reader_book_api_book_mail'];
     put?: never;
     post?: never;
     delete?: never;
@@ -3697,6 +3735,8 @@ export interface components {
       series: string;
       /** Series Number */
       series_number: string;
+      /** Mailed */
+      mailed: boolean;
       /**
        * Added At
        * Format: date-time
@@ -3736,6 +3776,8 @@ export interface components {
       series: string;
       /** Series Number */
       series_number: string;
+      /** Mailed */
+      mailed: boolean;
       /**
        * Added At
        * Format: date-time
@@ -3870,6 +3912,47 @@ export interface components {
       current: number | null;
       /** Sessions */
       sessions: components['schemas']['ReadSession'][];
+    };
+    /**
+     * BookSitting
+     * @description The part of the book being read that a sitting on Today may hold, for each length.
+     */
+    BookSitting: {
+      /** Id */
+      id: number;
+      /** At */
+      at: number;
+      /** Stops */
+      stops: components['schemas']['StopOut'][];
+    };
+    /**
+     * StopOut
+     * @description How far to read in so many minutes: to this many letters of the book, which is the end of
+     *     the book, of the chapter named, or of a paragraph.
+     */
+    StopOut: {
+      /** Sitting */
+      sitting: number;
+      /** Minutes */
+      minutes: number;
+      /** To */
+      to: number;
+      /**
+       * Ends
+       * @enum {string}
+       */
+      ends: 'book' | 'chapter' | 'page';
+      /** Chapter */
+      chapter: string;
+    };
+    /** BookMailOut */
+    BookMailOut: {
+      /** Address */
+      address: string;
+      /** Senders */
+      senders: string[];
+      /** Problem */
+      problem: string;
     };
     /**
      * BookMatch
@@ -5228,7 +5311,9 @@ export interface operations {
   };
   reader_api_todays_highlights: {
     parameters: {
-      query?: never;
+      query?: {
+        books?: boolean;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -6689,6 +6774,46 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ReadingOut'];
+        };
+      };
+    };
+  };
+  reader_book_api_sitting: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BookSitting'] | null;
+        };
+      };
+    };
+  };
+  reader_book_api_book_mail: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BookMailOut'];
         };
       };
     };

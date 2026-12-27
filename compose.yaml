@@ -33,9 +33,12 @@ services:
       MUNIM_CODES_TO_LOG: ${MUNIM_CODES_TO_LOG:-0}
       # How many processes answer the browser. 1 on a server with little memory.
       MUNIM_WEB_PROCESSES: ${MUNIM_WEB_PROCESSES:-2}
-      # Both set: newsletters sent to that address are collected from Resend.
+      # Set with the key: newsletters sent to the first address are collected from Resend, and
+      # books mailed to the second from the senders listed.
       MUNIM_RESEND_KEY: ${MUNIM_RESEND_KEY:-}
       MUNIM_NEWSLETTER_ADDRESS: ${MUNIM_NEWSLETTER_ADDRESS:-}
+      MUNIM_BOOK_ADDRESS: ${MUNIM_BOOK_ADDRESS:-}
+      MUNIM_BOOK_SENDERS: ${MUNIM_BOOK_SENDERS:-}
       MUNIM_WEBSHARE_USERNAME: ${MUNIM_WEBSHARE_USERNAME:-}
       MUNIM_WEBSHARE_PASSWORD: ${MUNIM_WEBSHARE_PASSWORD:-}
       # All three set: notifications can be sent to the iPhone app, through Apple.

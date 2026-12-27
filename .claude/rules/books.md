@@ -36,6 +36,13 @@ The approved design is a working mock outside the repository: ask the owner for 
 - An app tells of a page once, as it is left (`POST /books/{id}/read`): the seconds it was in view, and its letters only if the next page goes on from it. What counts is decided on the server (`count_page`), the same for every app: not what was leafed through, nor a page left open for more than five minutes.
 - The figures come from sessions alone. Nothing is guessed for what was read before they were counted: the strip shows it paler and says so.
 
+## Today and mail
+
+- How far a sitting goes in a book is reckoned on the server (`stops`), for every app. The part is fixed when the sitting is made; the notice on the page it ends on never stops the reading.
+- Books in the day's three highlights go only to an app that asks (`books=true`); another gets others in their place, without changing the day's three.
+- Mail with books has its own address and its own list of senders, set where Munim is installed. Mail from anyone else is never retrieved, and nothing is said of it. One in a listed name is taken only if Resend found it signed by that domain (DKIM or DMARC; SPF alone is not enough).
+- Resend documents no limit on the size of what it receives: promise none.
+
 ## Ask, highlights and words
 
 - Ask sends a book only as far as `Ask.upto`, the end of the page the owner is at, unless they allow all of it. The limit is put on the text that is sent, not only on what the model is told.

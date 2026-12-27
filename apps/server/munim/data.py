@@ -19,6 +19,7 @@ from reader.models import (
     Activity,
     Ask,
     Book,
+    BookMail,
     Channel,
     Connection,
     Digest,
@@ -377,6 +378,8 @@ def delete_all() -> None:
         Link.objects.all().delete()
         Item.objects.all().delete()
         Book.objects.all().delete()
+        # Where the mail was read to stays, or books removed here would arrive again.
+        BookMail.objects.update(problem="")
         Tag.objects.all().delete()
         Feed.objects.all().delete()
         Connection.objects.all().delete()

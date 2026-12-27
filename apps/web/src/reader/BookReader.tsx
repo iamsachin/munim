@@ -9,7 +9,7 @@ import {
   useState,
   type PointerEvent,
 } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useSession } from '../account/session';
 import { api, type BookDetail } from '../api/client';
 import { useTheme } from '../settings';
@@ -46,6 +46,7 @@ import { useBook } from './bookQueries';
 import { useHighlights } from './queries';
 import { SelectionHighlight } from './SelectionHighlight';
 import { bookMarks } from './units';
+import { bookDone } from './useSitting';
 
 const TEXT_KEY = 'munim.book';
 /** The space at each side of the text, and between two pages. */
@@ -151,6 +152,9 @@ function firstPlace(units: readonly HTMLElement[], past: (box: DOMRect) => boole
 function OpenBook({ book }: { book: BookDetail }) {
   const { parts, letters } = book;
   const navigate = useNavigate();
+  // Opened from Today's sitting: how far that goes. The book goes on after it.
+  const { until } = (useLocation().state ?? {}) as { until?: unknown };
+  const [on, setOn] = useState(false);
   const queries = useQueryClient();
   const { theme } = useTheme();
   const { refused } = useSession();
@@ -478,6 +482,11 @@ function OpenBook({ book }: { book: BookDetail }) {
     };
   }, []);
 
+  const ended = typeof until === 'number' && seen.from < until && seen.to >= until;
+  useEffect(() => {
+    if (ended) bookDone(book.id, until);
+  }, [ended, book.id, until]);
+
   const mark = marks.find((one) => one.at >= seen.from && one.at < seen.to);
   const toggleMark = () => {
     const wrong = (error: unknown) => {
@@ -777,7 +786,37 @@ function OpenBook({ book }: { book: BookDetail }) {
           </>
         )}
 
-        {back !== null && !quiet && (
+        {ended && !on && (
+          <div
+            className={cx(
+              'absolute left-1/2 z-5 flex -translate-x-1/2 items-center overflow-hidden rounded-pill border border-dim bg-card text-sm font-semibold',
+              // With the bars away it lies in the margin under the page, and covers no words.
+              quiet ? 'bottom-10' : 'bottom-76',
+            )}
+          >
+            <span role="status" className="px-16 whitespace-nowrap">
+              That was your sitting
+            </span>
+            <Link
+              to="/"
+              className="grid min-h-36 place-items-center border-l border-line px-16 whitespace-nowrap hover:bg-panel"
+            >
+              Back to Today
+            </Link>
+            <button
+              type="button"
+              aria-label="Keep reading"
+              title="Keep reading"
+              className="min-h-36 cursor-pointer border-l border-line px-16 hover:bg-panel"
+              onClick={() => {
+                setOn(true);
+              }}
+            >
+              <span aria-hidden="true">✕</span>
+            </button>
+          </div>
+        )}
+        {back !== null && !quiet && (!ended || on) && (
           <div className="absolute bottom-76 left-1/2 z-5 flex -translate-x-1/2 overflow-hidden rounded-pill border border-dim bg-card text-sm font-semibold">
             <button
               type="button"

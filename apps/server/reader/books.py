@@ -21,8 +21,9 @@ import zlib
 from collections.abc import Iterator
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta
+from itertools import pairwise
 from pathlib import Path
-from typing import IO, Any
+from typing import IO, Any, Literal
 from urllib.parse import quote, unquote, urldefrag, urljoin, urlsplit
 
 from django.conf import settings
@@ -899,6 +900,63 @@ def count_page(book: Book, seconds: int, start: int, end: int, now: datetime) ->
             session.pieces = _joined([*session.pieces, [start, end]])
             session.letters = sum(b - a for a, b in session.pieces)
         session.save()
+
+
+# How much of a book a sitting may be given: half of each length Today can ask for, in minutes
+# (`sitting.ts`). A sitting shorter than ten has no room for one.
+HALVES = [minutes / 2 for minutes in range(10, 61, 5)]
+# A chapter that ends sooner than this is too little to sit down for.
+SHORTEST = 3
+
+
+@dataclass
+class Stop:
+    """A place in a book to read to from where the owner is."""
+
+    minutes: int
+    to: int
+    # What ends there, and the name of the chapter if it is one.
+    ends: Literal["book", "chapter", "page"]
+    chapter: str = ""
+
+
+def stops(book: Book) -> list[Stop]:
+    """How far to read in each of `HALVES`: to the end of the last chapter that ends in that
+    time, or else of a paragraph."""
+    minute = USUAL * 60
+    parts = list(book.parts.values("title", "begins", "start"))
+    # Where each chapter ends, and its name.
+    names = [part for part in parts if part["begins"]]
+    ends = [(after["start"], one["title"]) for one, after in pairwise(names)]
+    if names:
+        ends.append((book.letters, names[-1]["title"]))
+    # Where each paragraph ends, as far as the longest of them reaches.
+    far = book.at + int(HALVES[-1] * minute)
+    paragraphs: list[int] = []
+    for part in book.parts.filter(start__lte=far).order_by("n"):
+        at = part.start
+        for text in units_of(part.blocks):
+            at += length(text)
+            if book.at < at <= far:
+                paragraphs.append(at)
+
+    found = []
+    for half in HALVES:
+        # Half a minute over is still about as long as was asked for.
+        near = [
+            one for one in ends if SHORTEST * minute <= one[0] - book.at <= (half + 0.5) * minute
+        ]
+        to, chapter = near[-1] if near else (0, "")
+        if not near:
+            upto = int(book.at + half * minute)
+            # One paragraph longer than the time is left in the middle.
+            to = max((at for at in paragraphs if at <= upto), default=min(upto, book.letters))
+        kind: Literal["book", "chapter", "page"] = "chapter" if near else "page"
+        if to >= book.letters:
+            to, kind = book.letters, "book"
+        minutes = max(1, int((to - book.at) / minute + 0.5))
+        found.append(Stop(minutes=minutes, to=to, ends=kind, chapter=chapter))
+    return found
 
 
 MOST_FOUND = 200

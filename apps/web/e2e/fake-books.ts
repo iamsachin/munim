@@ -1,4 +1,11 @@
-import type { BookAsk, BookDetail, BookFound, BookMatch, Reading } from '../src/api/client';
+import type {
+  BookAsk,
+  BookDetail,
+  BookFound,
+  BookMatch,
+  BookSitting,
+  Reading,
+} from '../src/api/client';
 
 /*
  * The owner's books, for the stand-in server: a shelf, and one book with text enough to turn its
@@ -92,6 +99,7 @@ export function fakeBooks(now: number) {
     language: 'en',
     series: '',
     series_number: '',
+    mailed: false,
     about_in_file: false,
     publisher: '',
     translator: '',
@@ -107,6 +115,8 @@ export function fakeBooks(now: number) {
   let books: BookDetail[] = [];
   let asks: BookAsk[] = [];
   let reading: Reading = { books: [], current: null, sessions: [] };
+  let sitting: BookSitting | null = null;
+  let mail = { address: '', senders: [] as string[], problem: '' };
   const pagesRead: Record<string, unknown>[] = [];
   // The number the next file added gets.
   let next = 9;
@@ -114,6 +124,8 @@ export function fakeBooks(now: number) {
 
   const handle: Call = (call, path, body, query) => {
     if (call === 'GET books') return { status: 200, data: books };
+    if (call === 'GET books/sitting') return { status: 200, data: sitting };
+    if (call === 'GET books/mail') return { status: 200, data: mail };
     if (call === 'GET books/reading') return { status: 200, data: reading };
     if (call === 'GET books/matches') {
       const matches: BookMatch[] = [
@@ -260,6 +272,12 @@ export function fakeBooks(now: number) {
     answers(as: typeof answer) {
       answer = as;
     },
+    /** Books can be mailed; one came today, and with it what is wrong with the last, if anything. */
+    byMail(problem = '') {
+      mail = { address: 'book@news.example.com', senders: ['me@example.com'], problem };
+      const came = book(8, 'Gitanjali', 'Rabindranath Tagore', { mailed: true, added_at: at(3) });
+      books = [came, ...books];
+    },
     /** Sessions with three books, the last of them the one being read. */
     fillReading() {
       const one = (id: number, letters: number, at: number, seconds: number, read: number) => ({
@@ -286,6 +304,14 @@ export function fakeBooks(now: number) {
     },
     /** A shelf with books in every state. The first is the one being read. */
     fill() {
+      // The first chapter, but for a sitting of ten minutes, which goes to its second page.
+      sitting = {
+        ...{ id: 1, at: 0 },
+        stops: Array.from({ length: 11 }, (_, n) => ({
+          ...{ sitting: 10 + 5 * n, minutes: n ? 3 : 2, to: n ? (parts[1]?.start ?? 0) : 1800 },
+          ...{ ends: n ? ('chapter' as const) : ('page' as const), chapter: n ? 'The hall' : '' },
+        })),
+      };
       const cover = (id: number) => `/api/books/${String(id)}/cover/file?v=1`;
       books = [
         book(1, 'The Slow Clock', 'Ada Finch', {

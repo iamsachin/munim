@@ -13,6 +13,7 @@ from procrastinate.jobs import Status
 from reader import (
     activity,
     ask,
+    book_mail,
     digest,
     facts,
     feeds,
@@ -82,13 +83,21 @@ def poll_hacker_news(timestamp: int) -> None:
 def collect_newsletters(timestamp: int) -> None:
     """Every fifteen minutes, on an install set up for it: keep the emails that have arrived
     at the newsletter address. Run again, it goes on from the last one kept."""
-    if settings.RESEND_KEY:
+    if settings.NEWSLETTER_ADDRESS:
         activity.noted(
             Source.NEWSLETTER,
             settings.NEWSLETTER_ADDRESS,
             newsletters.collect,
             _said(Source.NEWSLETTER),
         )
+
+
+@app.periodic(cron=POLL_EVERY)
+@app.task(queueing_lock="collect_books", lock="collect_books")
+def collect_books(timestamp: int) -> None:
+    """Every fifteen minutes, on an install set up for it: put the books that were mailed on the
+    shelf. Run again, it goes on from the last email read."""
+    book_mail.collect()
 
 
 # A few minutes after the sources are asked, so that what has just come has its picture.
