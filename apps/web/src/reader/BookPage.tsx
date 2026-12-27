@@ -3,6 +3,8 @@ import type { BookBlock } from '../api/client';
 import { cx } from '../ui/cx';
 import { Marked } from './Marked';
 import { within, type Range } from './found';
+import { Sign } from './Pencil';
+import { drawnWithin, isNoted, type Drawn, type Marks } from './units';
 
 type Span = Extract<BookBlock, { type: 'paragraph' }>['spans'][number];
 
@@ -10,15 +12,31 @@ const NONE: readonly Range[] = [];
 
 function Run({
   span,
+  marked,
+  pencilled,
   found,
   onGo,
 }: {
   span: Span;
+  marked: readonly Range[];
+  pencilled: readonly Drawn[];
   found: readonly Range[];
   onGo: (unit: number) => void;
 }) {
   const { marks, to, href } = span;
-  const words = <Marked text={span.text} marked={NONE} found={found} />;
+  const words = (
+    <Marked
+      text={span.text}
+      marked={marked}
+      pencilled={pencilled}
+      found={found}
+      // In a link a press belongs to the link.
+      still={typeof to === 'number' || Boolean(href)}
+    />
+  );
+  const signs = pencilled
+    .filter((mark) => !mark.cut && isNoted(mark.place))
+    .map(({ place }) => <Sign key={place.id} place={place} />);
   const styled = marks.length ? (
     <span
       className={cx(
@@ -35,23 +53,29 @@ function Run({
   if (typeof to === 'number') {
     // A note, the way back from it, or another chapter: a place in the same book.
     return (
-      <a
-        href={`#unit-${String(to)}`}
-        className="underline underline-offset-2"
-        onClick={(e) => {
-          e.preventDefault();
-          onGo(to);
-        }}
-      >
-        {styled}
-      </a>
+      <>
+        <a
+          href={`#unit-${String(to)}`}
+          className="underline underline-offset-2"
+          onClick={(e) => {
+            e.preventDefault();
+            onGo(to);
+          }}
+        >
+          {styled}
+        </a>
+        {signs}
+      </>
     );
   }
   if (!href) return styled;
   return (
-    <a href={href} target="_blank" rel="noreferrer" className="underline underline-offset-2">
-      {styled}
-    </a>
+    <>
+      <a href={href} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+        {styled}
+      </a>
+      {signs}
+    </>
   );
 }
 
@@ -63,6 +87,7 @@ function Run({
 export const BookPage = memo(function BookPage({
   blocks,
   first,
+  marks,
   found,
   onGo,
   onPicture,
@@ -70,6 +95,8 @@ export const BookPage = memo(function BookPage({
   blocks: readonly BookBlock[];
   /** The number of its first unit in the book. */
   first: number;
+  /** What the owner highlighted, for each of its units. */
+  marks: readonly Marks[];
   /** The words a search found and led to, if they are in this part. */
   found: { unit: number; start: number; end: number } | null;
   onGo: (unit: number) => void;
@@ -80,14 +107,25 @@ export const BookPage = memo(function BookPage({
   /** The words of the next unit, and its number. */
   const run = (spans: readonly Span[]): { 'data-unit': number; children: ReactNode } => {
     const here = unit++;
+    const own = marks[here - first];
     let at = 0;
     return {
       'data-unit': here,
       children: spans.map((span, n) => {
-        const own =
+        const hit =
           found?.unit === here ? within([[found.start, found.end]], at, span.text.length) : NONE;
+        const from = at;
         at += span.text.length;
-        return <Run key={n} span={span} found={own} onGo={onGo} />;
+        return (
+          <Run
+            key={n}
+            span={span}
+            marked={within(own?.marked ?? NONE, from, span.text.length)}
+            pencilled={drawnWithin(own?.pencilled ?? [], from, span.text.length)}
+            found={hit}
+            onGo={onGo}
+          />
+        );
       }),
     };
   };

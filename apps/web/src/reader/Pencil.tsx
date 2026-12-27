@@ -126,7 +126,7 @@ export function Quoted({ h }: { h: HighlightOut }) {
       // One that runs over several paragraphs has each on a line.
       return (
         <span className="whitespace-pre-line">
-          <Highlight>{h.quote}</Highlight>
+          <Highlight colour={h.colour}>{h.quote}</Highlight>
         </span>
       );
     case 'underline':
@@ -272,7 +272,7 @@ export function MarginNotes({
       ...marks.flatMap((units, part) =>
         units.flatMap((unit, n) =>
           (unit.pencilled ?? [])
-            .filter(({ place }) => isNoted(place))
+            .filter(({ place, cut }) => !cut && isNoted(place))
             .map(({ place, range }) => ({
               place,
               range,

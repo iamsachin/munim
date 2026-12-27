@@ -34,6 +34,8 @@ export type BookDetail = Schemas['BookDetail'];
 export type BookBlock = Schemas['PartText']['blocks'][number];
 export type BookPatch = Schemas['BookPatch'];
 export type BookFound = Schemas['BookFound'];
+/** A question about a book, answered from it. */
+export type BookAsk = Schemas['BookAskOut'];
 export type BookMatch = Schemas['BookMatch'];
 
 export type Ask = Schemas['AskOut'];
@@ -184,6 +186,13 @@ export const api = {
     call<BookDetail['bookmarks']>('POST', `books/${String(id)}/bookmarks`, place),
   removeBookmark: (id: number, bookmark: number) =>
     call<BookDetail['bookmarks']>('DELETE', `books/${String(id)}/bookmarks/${String(bookmark)}`),
+  bookAsks: (id: number) => call<BookAsk[]>('GET', `books/${String(id)}/asks`),
+  askBook: (id: number, asked: Schemas['BookAskIn']) =>
+    call<BookAsk[]>('POST', `books/${String(id)}/asks`, asked),
+  forgetBookAsks: (id: number) => call<undefined>('DELETE', `books/${String(id)}/asks`),
+  /** What a word means, from Wiktionary through the server. */
+  lookUp: (word: string) =>
+    call<Schemas['WordOut'][]>('GET', `words?word=${encodeURIComponent(word)}`),
   feeds: () => call<Feed[]>('GET', 'feeds'),
   addFeed: (url: string) => call<Feed>('POST', 'feeds', { url } satisfies Schemas['FeedIn']),
   /** Sites the owner saved pages from and does not follow. Nothing is fetched for it. */
@@ -243,23 +252,29 @@ export const api = {
     call<Item>('PUT', `items/${String(id)}/tags`, { tags } satisfies Schemas['TagsIn']),
   tagHighlight: ({ id, tags }: { id: number; tags: string[] }) =>
     call<Highlight>('PUT', `highlights/${String(id)}/tags`, { tags } satisfies Schemas['TagsIn']),
-  highlights: () => call<Highlight[]>('GET', 'highlights'),
+  /** Those in books too, which are given only to an app that asks for them. */
+  highlights: () => call<Highlight[]>('GET', 'highlights?books=true'),
   todaysHighlights: () => call<Highlight[]>('GET', 'highlights/today'),
   highlightsAsMarkdown: (ids: number[]) =>
     call<Schemas['MarkdownOut']>('POST', 'highlights/markdown', {
       ids,
     } satisfies Schemas['MarkdownIn']),
-  /** `of` is what the passage is in: an item ("items/3"), an answer ("asks/5") or a
-   * digest ("digests/daily/2026-12-26"). */
+  /** `of` is what the passage is in: an item ("items/3"), an answer ("asks/5"), a
+   * digest ("digests/daily/2026-12-26") or a book ("books/2"). */
   addHighlight: ({
     of,
     ...place
   }: Pick<Schemas['HighlightIn'], 'reply' | 'unit' | 'start' | 'end' | 'end_unit' | 'quote'> & {
     of: string;
+    colour?: Highlight['colour'];
   }) => call<Highlight>('POST', `${of}/highlights`, place),
   noteHighlight: ({ id, note }: { id: number; note: string }) =>
     call<Highlight>('PATCH', `highlights/${String(id)}`, {
       note,
+    } satisfies Schemas['HighlightChange']),
+  colourHighlight: ({ id, colour }: { id: number; colour: Highlight['colour'] }) =>
+    call<Highlight>('PATCH', `highlights/${String(id)}`, {
+      colour,
     } satisfies Schemas['HighlightChange']),
   removeHighlight: (id: number) => call<undefined>('DELETE', `highlights/${String(id)}`),
   asks: (limit?: number) => call<Ask[]>('GET', `asks${limit ? `?limit=${String(limit)}` : ''}`),

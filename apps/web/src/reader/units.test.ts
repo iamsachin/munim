@@ -1,5 +1,6 @@
-import { expect, test } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import {
+  bookMarks,
   hasWords,
   highlightAt,
   marksFor,
@@ -29,6 +30,7 @@ const place = (unit: number, start: number, quote: string, reply: number | null 
   strokes: [],
   note: '',
   how: 'typed',
+  colour: 'amber',
 });
 
 const ARTICLE: Block[] = [
@@ -173,4 +175,36 @@ test('a highlight over several units has a piece in each, and is found again as 
   expect(moved?.map((unit) => unit.marked)).toEqual([[], [[6, 12]], [[0, 10]], [[0, 5]]]);
   expect(highlightAt([over], { reply: null, unit: 2 }, 'Keep a log', [0, 10])).toBe(over);
   expect(highlightAt([over], { reply: null, unit: 1 }, 'Check weekly', [0, 5])).toBeUndefined();
+});
+
+describe('highlights in a book', () => {
+  const units = ['The hall', 'The clock was slow.', 'Nobody knew.'];
+  const made = (more: object) => ({
+    ...{
+      id: 1,
+      reply: null,
+      unit: 11,
+      start: 4,
+      end: 9,
+      quote: 'clock',
+      kind: 'highlight' as const,
+    },
+    ...{ strokes: [], note: '', how: 'typed' as const, colour: 'amber' as const, ...more },
+  });
+
+  it('are marked by their unit in the whole book, and never moved', () => {
+    const [, marked] = bookMarks(units, 10, [made({}), made({ quote: 'watch' })]);
+    expect(marked).toEqual({ marked: [[4, 9]], found: [] });
+    // In another part: nothing here.
+    expect(bookMarks(units, 40, [made({})]).flatMap((unit) => unit.marked)).toEqual([]);
+  });
+
+  it('keep their colour in each unit, and tell of a note once, where they end', () => {
+    const over = { end_unit: 12, end: 6, quote: 'clock was slow.\nNobody', note: 'Why?' };
+    const [, first, last] = bookMarks(units, 10, [made({ ...over, colour: 'blue' })]);
+    expect(first?.pencilled?.map(({ range, cut }) => [range, cut])).toEqual([[[4, 19], true]]);
+    expect(last?.pencilled?.map(({ range, cut }) => [range, cut])).toEqual([[[0, 6], undefined]]);
+    // One that begins before the part is marked in it all the same.
+    expect(bookMarks(units.slice(2), 12, [made(over)])[0]?.marked).toEqual([[0, 6]]);
+  });
 });

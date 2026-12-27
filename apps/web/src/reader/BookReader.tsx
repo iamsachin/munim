@@ -9,9 +9,9 @@ import {
   useState,
   type PointerEvent,
 } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useSession } from '../account/session';
-import { api, type BookDetail, type BookFound } from '../api/client';
+import { api, type BookDetail } from '../api/client';
 import { useTheme } from '../settings';
 import { focusWhenDrawn, shortcutKey } from '../shell/keys';
 import { say } from '../shell/Undo';
@@ -39,7 +39,11 @@ import {
 } from './book';
 import { BookPage } from './BookPage';
 import { BookPanel, PANELS, type PanelName } from './BookPanel';
+import type { Begun, Passage } from './BookAsk';
 import { useBook } from './bookQueries';
+import { useHighlights } from './queries';
+import { SelectionHighlight } from './SelectionHighlight';
+import { bookMarks } from './units';
 
 const TEXT_KEY = 'munim.book';
 /** The space at each side of the text, and between two pages. */
@@ -153,16 +157,27 @@ function OpenBook({ book }: { book: BookDetail }) {
 
   // Where to go once the part it is in has been drawn. It stays what it is while the window or
   // the text changes, so that the same words are found again and nothing creeps.
-  const target = useRef<Target>({ unit: book.unit, char: book.char });
+  // A highlight in the list of them all leads to its own page (`?at=`), with a way back.
+  const [asked, setAsked] = useSearchParams();
+  const [start] = useState((): Spot => {
+    const at = Number(asked.get('at') ?? NaN);
+    return Number.isInteger(at) ? { at } : { unit: book.unit, char: book.char };
+  });
+  useEffect(() => {
+    if (asked.has('at')) setAsked({}, { replace: true });
+  }, [asked, setAsked]);
+  const target = useRef<Target>(start);
   // Whether that is somewhere new, to be kept, and not the same place laid out again.
   const moved = useRef(false);
-  const [n, setN] = useState(() => partOf(parts, { unit: book.unit, char: book.char }));
+  const [n, setN] = useState(() => partOf(parts, start));
   // The letters before what is on screen, and before what follows it.
   const [seen, setSeen] = useState({ from: book.at, to: book.at });
   const [panel, setPanel] = useState<PanelName | null>(null);
   const [quiet, setQuiet] = useState(false);
-  const [back, setBack] = useState<number | null>(null);
-  const [found, setFound] = useState<BookFound | null>(null);
+  const [back, setBack] = useState<number | null>('at' in start && book.at ? book.at : null);
+  const [found, setFound] = useState<Passage | null>(null);
+  // A question begun by selecting words, for the panel to go on with.
+  const [begun, setBegun] = useState<Begun | null>(null);
   const [marks, setMarks] = useState(book.bookmarks);
   const [foot, setFoot] = useState(0);
 
@@ -179,6 +194,24 @@ function OpenBook({ book }: { book: BookDetail }) {
   const ahead = useQuery({ ...partQuery(n + 1), enabled: pages && n + 1 < parts.length });
   const after = pages ? ahead.data?.blocks : undefined;
   const units = useMemo(() => unitsOf([...(blocks ?? []), ...(after ?? [])]), [blocks, after]);
+
+  const highlights = useHighlights().data;
+  const own = useMemo(
+    () =>
+      (highlights ?? [])
+        .filter((h) => h.book_id === book.id)
+        .sort((a, b) => a.unit - b.unit || a.start - b.start),
+    [highlights, book.id],
+  );
+  // For each of the two parts drawn. The same while nothing in them changes, so that turning a
+  // page draws no text again.
+  const drawn = useMemo(
+    () =>
+      [blocks, after].map((some, k) =>
+        bookMarks(unitsOf(some ?? []), parts[n + k]?.first ?? 0, own),
+      ),
+    [blocks, after, parts, n, own],
+  );
 
   useEffect(() => {
     // The parts on either side, so that turning into them waits for nothing.
@@ -328,6 +361,7 @@ function OpenBook({ book }: { book: BookDetail }) {
     const view = stage.current;
     if (!view || !here || !blocks) return;
     setFound(null);
+    document.getSelection()?.removeAllRanges();
     if (!panel) setQuiet(true);
     if (pages) {
       const { column, across, own, columns } = laid.current;
@@ -370,7 +404,8 @@ function OpenBook({ book }: { book: BookDetail }) {
   // Its size changes with the window and with the panel beside it.
   useLayoutEffect(() => {
     latest.current.lay();
-  }, [blocks, after, text, n]);
+    // A highlight's sign takes room in its line.
+  }, [blocks, after, text, n, own]);
   useEffect(() => {
     const view = stage.current;
     if (!view) return;
@@ -405,7 +440,9 @@ function OpenBook({ book }: { book: BookDetail }) {
   const open = (name: PanelName) => {
     setPanel(panel === name ? null : name);
     setQuiet(false);
-    if (name === 'search' && panel !== name) focusWhenDrawn('book-search');
+    if (panel === name) return;
+    if (name === 'search') focusWhenDrawn('book-search');
+    if (name === 'ask') focusWhenDrawn('book-ask');
   };
   const leave = () => {
     void navigate('/books');
@@ -481,6 +518,7 @@ function OpenBook({ book }: { book: BookDetail }) {
   const wheel = useRef(0);
   const press = useRef(0);
 
+  const unitNow = here ? here.first + within(units, here, { at: seen.from }).n : 0;
   const chapter = here?.title ?? '';
   const end = chapterEnd(parts, n, letters);
   const measures = [
@@ -526,7 +564,12 @@ function OpenBook({ book }: { book: BookDetail }) {
               key={name}
               aria-pressed={panel === name}
               aria-keyshortcuts={key}
-              className="aria-pressed:border-ink aria-pressed:bg-card"
+              variant={name === 'ask' ? 'ai' : 'ghost'}
+              className={cx(
+                name === 'ask'
+                  ? 'aria-pressed:border-ai'
+                  : 'aria-pressed:border-ink aria-pressed:bg-card',
+              )}
               onClick={() => {
                 open(name);
               }}
@@ -574,7 +617,8 @@ function OpenBook({ book }: { book: BookDetail }) {
           }}
           onClick={(e) => {
             clearTimeout(press.current);
-            const link = e.target instanceof Element && e.target.closest('a, button');
+            const link =
+              e.target instanceof Element && e.target.closest('a, button, mark[data-pressable]');
             if (link || !document.getSelection()?.isCollapsed) return;
             const box = flow.current?.parentElement?.getBoundingClientRect();
             if (pages && box && e.clientX < box.left) turn(-1);
@@ -594,6 +638,7 @@ function OpenBook({ book }: { book: BookDetail }) {
           <div className={cx('mx-auto', pages && 'h-full overflow-clip')}>
             <div
               ref={flow}
+              data-highlight-book={book.id}
               lang={book.language || undefined}
               style={{
                 fontFamily: FACES[text.face],
@@ -615,6 +660,7 @@ function OpenBook({ book }: { book: BookDetail }) {
                       <BookPage
                         blocks={some}
                         first={its.first}
+                        marks={drawn[k] ?? []}
                         found={found}
                         onGo={goTo}
                         onPicture={drawAgain}
@@ -735,12 +781,27 @@ function OpenBook({ book }: { book: BookDetail }) {
           </div>
         </footer>
       </div>
+      <SelectionHighlight
+        onAsk={(words, unit) => {
+          const cut = words.length > 120 ? `${words.slice(0, 120)}…` : words;
+          setBegun((was) => ({
+            question: `What does “${cut}” mean here?`,
+            unit,
+            times: (was?.times ?? 0) + 1,
+          }));
+          setPanel('ask');
+          setQuiet(false);
+          focusWhenDrawn('book-ask');
+        }}
+      />
       {panel && (
         <BookPanel
           name={panel}
           book={book}
           at={seen.from}
           marks={marks}
+          highlights={own}
+          ask={{ upto: seen.to, unit: unitNow, begun }}
           text={text}
           onText={setText}
           onJump={jump}

@@ -41,8 +41,34 @@ export const isNoted = (place: Pick<Place, 'note' | 'ink'>) => Boolean(place.not
 function put(marks: Marks | undefined, place: Place, range: Range, last = true) {
   if (!marks) return;
   if (place.kind === 'highlight') marks.marked.push(range);
-  if (place.kind !== 'highlight' || (last && isNoted(place)))
-    marks.pencilled = [...(marks.pencilled ?? []), { place, range }];
+  // One in another colour is told by its place too, in each unit it is in.
+  const tinted = place.kind === 'highlight' && place.colour !== 'amber';
+  if (place.kind !== 'highlight' || tinted || (last && isNoted(place)))
+    marks.pencilled = [
+      ...(marks.pencilled ?? []),
+      { place, range, ...(tinted && !last && { cut: true }) },
+    ];
+}
+
+/**
+ * What to mark in each unit of a part of a book, whose first is number `first`. A book's text
+ * never changes, so a highlight is where it was made or nowhere.
+ */
+export function bookMarks(
+  units: readonly string[],
+  first: number,
+  places: readonly Place[],
+): Marks[] {
+  const marks = units.map((): Marks => ({ marked: [], found: [] }));
+  for (const place of places) {
+    const last = place.end_unit ?? place.unit;
+    for (let unit = Math.max(first, place.unit); unit <= last; unit++) {
+      const text = units[unit - first];
+      const range = text === undefined ? undefined : rangeIn(place, unit, text);
+      if (range) put(marks[unit - first], place, range, unit === last);
+    }
+  }
+  return marks;
 }
 
 /** What to mark in a text of one line: an answer's, or a part of a digest. Each highlight is
@@ -249,4 +275,5 @@ export const drawnWithin = (drawn: readonly Drawn[], from: number, length: numbe
   });
 
 /** What a text whose units can be highlighted is in. */
-export const TEXTS = '[data-highlight-item], [data-highlight-ask], [data-highlight-digest]';
+export const TEXTS =
+  '[data-highlight-item], [data-highlight-ask], [data-highlight-digest], [data-highlight-book]';

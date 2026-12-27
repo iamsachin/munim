@@ -234,6 +234,7 @@ export function useTagItem() {
   });
 }
 export const useNoteHighlight = () => useHighlightChange(api.noteHighlight);
+export const useColourHighlight = () => useHighlightChange(api.colourHighlight);
 export const useRemoveHighlight = () => useHighlightChange(api.removeHighlight);
 
 /**

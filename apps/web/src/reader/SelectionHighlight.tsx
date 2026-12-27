@@ -1,10 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useState, type MouseEvent } from 'react';
 import { useTheme } from '../settings';
 import { useKeys } from '../shell/keys';
-import { buttonClass } from '../ui/Button';
+import { Button, buttonClass } from '../ui/Button';
+import { cx } from '../ui/cx';
 import { reason, sessionOver, type ItemDetail } from '../api/client';
+import { colourNow } from './colour';
 import { useCheckFact } from './Facts';
+import { openHighlight } from './HighlightCard';
+import { CopyQuote } from './Highlights';
+import { LookUp } from './LookUp';
 import { useAddHighlight } from './queries';
 import { TEXTS } from './units';
 
@@ -20,6 +25,7 @@ const nameOf = ({ dataset }: HTMLElement) =>
     dataset.highlightReply,
     dataset.highlightAsk,
     dataset.highlightDigest,
+    dataset.highlightBook,
   ].join(' ');
 const bare = (words: string) => words.replace(/\s+/g, '');
 
@@ -72,7 +78,13 @@ function passageOf(range: Range, text: HTMLElement) {
  * characters within the unit. In an item's text there is "Fact check" beside it, which nothing
  * but a press starts: it costs the owner money.
  */
-export function SelectionHighlight() {
+export function SelectionHighlight({
+  onAsk,
+}: {
+  /** In an open book: asks about the words. There is then a note, a dictionary and Ask beside
+   * the first button, and no Fact check (owner's choice, 2026-12-27). */
+  onAsk?: (words: string, unit: number) => void;
+}) {
   const add = useAddHighlight();
   const { theme } = useTheme();
   const queries = useQueryClient();
@@ -85,7 +97,12 @@ export function SelectionHighlight() {
     fresh: boolean;
     /** The item it can be checked in, if any. */
     item: number | null;
+    /** Where the words end, for what opens under them. */
+    bottom: number;
   } | null>(null);
+
+  // The word whose meaning is shown.
+  const [looked, setLooked] = useState<string | null>(null);
 
   const read = useEffectEvent(() => {
     const selection = document.getSelection();
@@ -102,24 +119,30 @@ export function SelectionHighlight() {
       .getQueriesData<ItemDetail>({ queryKey: ['item', id] })
       .some(([, open]) => open?.source === 'X');
     const item = id && !isX ? id : null;
-    if (!place || (inHighlight && !item)) {
+    if (!place || (inHighlight && !item && !onAsk)) {
       setFound(null);
+      setLooked(null);
       return;
     }
     if (check.isError) check.reset();
+    if (looked !== null && looked !== place.quote) setLooked(null);
     const box = range.getBoundingClientRect();
     setFound({
       // One that began above what is in view keeps its buttons in view.
       top: Math.max(box.top, 80),
       left: box.left + box.width / 2,
+      bottom: box.bottom,
       fresh: !inHighlight,
       item,
       entry: {
-        of: text.dataset.highlightDigest
-          ? `digests/${text.dataset.highlightDigest}`
-          : text.dataset.highlightAsk
-            ? `asks/${text.dataset.highlightAsk}`
-            : `items/${text.dataset.highlightItem ?? ''}`,
+        colour: colourNow(),
+        of: text.dataset.highlightBook
+          ? `books/${text.dataset.highlightBook}`
+          : text.dataset.highlightDigest
+            ? `digests/${text.dataset.highlightDigest}`
+            : text.dataset.highlightAsk
+              ? `asks/${text.dataset.highlightAsk}`
+              : `items/${text.dataset.highlightItem ?? ''}`,
         reply: text.dataset.highlightReply ? Number(text.dataset.highlightReply) : null,
         ...place,
       },
@@ -136,16 +159,56 @@ export function SelectionHighlight() {
     };
   }, []);
 
+  const done = () => {
+    document.getSelection()?.removeAllRanges();
+    setFound(null);
+    setLooked(null);
+  };
   const save = () => {
     if (!found) return;
     add.mutate(found.entry);
-    document.getSelection()?.removeAllRanges();
-    setFound(null);
+    done();
+  };
+  /** Highlights the words and opens their card, where the note is written. */
+  const note = () => {
+    if (!found) return;
+    add.mutate(found.entry, {
+      onSuccess: (made) => {
+        openHighlight(made);
+      },
+    });
+    done();
   };
   useKeys({ h: save }, theme.shortcuts === 'On' && found?.fresh === true);
 
   if (!found) return null;
   const { item, entry } = found;
+  // Pressing a button must not take the selection away.
+  const stay = (e: MouseEvent) => {
+    e.preventDefault();
+  };
+  const ask = () => {
+    onAsk?.(entry.quote, entry.unit);
+    done();
+  };
+  if (looked !== null) {
+    // Under the word, or over it where there is no room below.
+    const over = found.bottom + 330 > window.innerHeight;
+    return (
+      // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+      <div
+        style={{
+          top: over ? found.top - 6 : found.bottom + 6,
+          left: Math.max(8, Math.min(found.left - 180, window.innerWidth - 368)),
+        }}
+        onMouseDown={stay}
+        className={cx('fixed z-10', over && '-translate-y-full')}
+      >
+        <LookUp word={looked} onAsk={ask} />
+      </div>
+    );
+  }
+  const word = /^[\p{L}\p{M}’'-]+$/u.test(entry.quote);
   return (
     <div
       // Follows the selection, so its position is computed, not a design value.
@@ -170,6 +233,27 @@ export function SelectionHighlight() {
           >
             Highlight
           </button>
+        )}
+        {onAsk && (
+          // On a ground of their own: they lie over the page's words.
+          // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+          <div onMouseDown={stay} className="flex gap-4 rounded-5 bg-panel">
+            {found.fresh && <Button onClick={note}>Note</Button>}
+            {word ? (
+              <Button
+                onClick={() => {
+                  setLooked(entry.quote);
+                }}
+              >
+                Look up
+              </Button>
+            ) : (
+              <CopyQuote quote={entry.quote} />
+            )}
+            <Button variant="ai" onClick={ask}>
+              Ask
+            </Button>
+          </div>
         )}
         {item !== null && (
           <button

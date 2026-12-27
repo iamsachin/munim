@@ -7,16 +7,19 @@ export function AskField({
   id,
   label,
   name = label,
+  start = '',
   onAsk,
 }: {
   id?: string;
   label: string;
   /** What it is called when read out, where the label alone does not say. */
   name?: string;
+  /** What it holds to begin with. */
+  start?: string;
   /** Whether it was sent, which empties the field. */
   onAsk: (question: string) => boolean;
 }) {
-  const [question, setQuestion] = useState('');
+  const [question, setQuestion] = useState(start);
   return (
     <form
       onSubmit={(e) => {
