@@ -23,6 +23,14 @@ import SwiftUI
     @ObservationIgnored private(set) var turning = 0
     /// Where the owner was before they went elsewhere, in letters.
     var back: Int?
+    /// A highlight whose note is to be shown, and words to ask about.
+    var noting: Int?
+    var asking: Passage?
+    /// A link that leads out of the book, to be asked about.
+    var leaving: URL?
+    /// How far today's sitting goes in it, in letters, and whether the owner chose to go on.
+    let until: Int?
+    var goesOn = false
     /// Words a search led to, in letters of the book.
     private(set) var found: Range<Int>?
 
@@ -34,14 +42,15 @@ import SwiftUI
     @ObservationIgnored private(set) var page = CGSize.zero
     @ObservationIgnored private(set) var across = 1
     /// The place wanted, in letters: the same words are found again when the page changes size.
-    @ObservationIgnored private var target: Int
+    @ObservationIgnored private(set) var target: Int
     @ObservationIgnored private var going: Task<Void, Never>?
     @ObservationIgnored private var placing: Task<Void, Never>?
     @ObservationIgnored private var place: (unit: Int, char: Int)?
     /// The page in view, how long it has been, and since when it is again.
     @ObservationIgnored private var view: (seen: Range<Int>, spent: TimeInterval, since: Date?)?
 
-    init(_ book: Api.BookDetail, reader: Reader, at: Int? = nil) {
+    init(_ book: Api.BookDetail, reader: Reader, at: Int? = nil, until: Int? = nil) {
+        self.until = until
         self.book = book
         self.reader = reader
         target = at ?? book.at
@@ -49,6 +58,12 @@ import SwiftUI
     }
 
     var pages: Bool { look.layout == .pages }
+    /// Whether the sitting ends on the page shown.
+    var ended: Bool { until.map { seen.lowerBound < $0 && seen.upperBound >= $0 } ?? false }
+    /// The highlights in it, in the order of its pages.
+    var highlights: [Api.HighlightOut] {
+        (reader.highlights ?? []).filter { $0.bookId == book.id }.sorted { ($0.unit, $0.start) < ($1.unit, $1.start) }
+    }
 
     // MARK: Parts
 
@@ -128,11 +143,18 @@ import SwiftUI
 
     private func land(_ n: Int, keep: Bool) {
         guard let part = laidOut(n) else { return }
-        let column = part.column(of: part.text.index(letters: target - book.parts[n].start))
+        let index = part.text.index(letters: target - book.parts[n].start)
         waiting = false
         problem = nil
         turning = 0
-        settle(Leaf(part: n, first: column / across * across), keep: keep)
+        if pages {
+            settle(Leaf(part: n, first: part.column(of: index) / across * across), keep: keep)
+        } else {
+            // Scrolled, a part is one long page: where in it is told by the place alone.
+            leaf = Leaf(part: n, first: 0)
+            saw(target..<min(book.letters + 1, target + 900), at: index, in: n, keep: keep)
+            ready(around: leaf)
+        }
         version += 1
     }
 
@@ -255,12 +277,53 @@ import SwiftUI
     private func paint(_ n: Int) {
         guard let part = laid[n] else { return }
         let start = book.parts[n].start
-        var marks: [(NSRange, UIColor)] = []
+        var marks = part.highlighted(highlights, first: book.parts[n].first).map { ($0.range, UIColor($0.highlight.place.tint.mark(theme))) }
         if let found, found.lowerBound >= start, found.lowerBound < max(start + 1, end(of: n)) {
             let from = part.text.index(letters: found.lowerBound - start)
             marks.append((NSRange(location: from, length: found.count), UIColor(theme.found)))
         }
         part.paint(marks)
+    }
+
+    /// Draws the highlights anew, once one was made, changed or removed.
+    func repaint() {
+        for n in laid.keys { paint(n) }
+    }
+
+    /// The highlight that has a character of a part.
+    func highlight(at index: Int, in part: BookPart) -> Int? {
+        guard let n = laid.first(where: { $0.value === part })?.key else { return nil }
+        return part.highlighted(highlights, first: book.parts[n].first).first { NSLocationInRange(index, $0.range) }?.highlight.id
+    }
+
+    /// What is chosen in a part, as the server counts it. Nil if it has no words.
+    func passage(_ range: NSRange, in part: BookPart) -> Passage? {
+        guard let n = laid.first(where: { $0.value === part })?.key else { return nil }
+        let words = part.text.text.string as NSString
+        let pieces = part.text.units.enumerated().compactMap { unit, own -> (unit: Int, start: Int, words: String)? in
+            let both = NSIntersectionRange(own, range)
+            return both.length == 0 ? nil : (book.parts[n].first + unit, both.location - own.location, words.substring(with: both))
+        }
+        return Passage(reply: nil, pieces)
+    }
+
+    /// Keeps some words as a highlight, and shows its note to be written if that is wanted.
+    func highlight(_ passage: Passage, note: Bool = false) {
+        Task {
+            await reader.call(or: { self.reader.say("Not highlighted. \($0)") }) { api in
+                let made = try await api.readerApiAddBookHighlight(path: .init(bookId: self.book.id), body: .json(.init(passage))).created.body.json
+                self.reader.took(made)
+                self.repaint()
+                if note { self.noting = made.id }
+            }
+            await reader.loadCounts()
+        }
+    }
+
+    /// The unit of the book the page begins with.
+    var unitShown: Int {
+        guard let part = laid[leaf.part] else { return 0 }
+        return book.parts[leaf.part].first + part.text.place(at: part.text.index(letters: seen.lowerBound - book.parts[leaf.part].start)).unit
     }
 
     var bookmark: Api.BookmarkOut? { book.bookmarks.first { seen.contains($0.at) } }

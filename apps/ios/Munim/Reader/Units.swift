@@ -8,12 +8,13 @@ struct Marked: Equatable {
     var kind = MarkKind.highlight
     var strokes: [Api.Stroke] = []
     var how: NoteHow?
+    var tint = Tint.amber
 }
 
 extension Marked {
     /// `last` is whether its words end here: its note is told of once, there.
     init(_ place: Api.HighlightPlace, at range: Range<Int>, last: Bool = true) {
-        self.init(range: range, id: place.id, kind: place.mark, strokes: place.strokes ?? [], how: place.noted && last ? place.made : nil)
+        self.init(range: range, id: place.id, kind: place.mark, strokes: place.strokes ?? [], how: place.noted && last ? place.made : nil, tint: place.tint)
     }
 }
 
@@ -43,6 +44,7 @@ func unitsOf(_ blocks: [Block]) -> [[Api.Span]] {
 }
 
 extension Api.HighlightPlace {
+    var tint: Tint { colour.flatMap { Tint(rawValue: $0.rawValue) } ?? .amber }
     var passage: Passage { Passage(reply: reply, unit: unit, start: start, end: end, endUnit: endUnit, quote: quote) }
 }
 

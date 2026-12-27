@@ -46,6 +46,15 @@ extension Reader {
         }
     }
 
+    /// What Today says of books beside the shelf.
+    func loadReading() async {
+        await call { api in
+            async let sitting = api.readerBookApiSitting().ok.body.json
+            async let reading = api.readerBookApiReading().ok.body.json
+            (self.bookSitting, self.reading) = try await (sitting, reading)
+        }
+    }
+
     /// Puts a file on the shelf and looks it up at Open Library. Nil if the session is over.
     func addBook(_ file: URL) async throws -> Api.BookDetail? {
         let reached = file.startAccessingSecurityScopedResource()

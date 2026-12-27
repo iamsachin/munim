@@ -34,6 +34,20 @@ struct StandIn: View {
     }
 }
 
+/// One thing in the strip: an item, or the part of the book, whose number is below nought.
+struct StretchPart: Identifiable {
+    let id: Int
+    let title: String
+    let takes: Int
+    let why: String
+    let done: Bool
+    /// How far it is read, if it is begun.
+    var progress: Double?
+    /// Whether its minutes are those that are left of it.
+    var left = false
+    let picture: (Alignment) -> AnyView
+}
+
 /// How long the owner has, and what fits in it: a strip of pictures, each as long as the minutes
 /// it takes, pulled longer or shorter by its handle (owner's choice of several, 2026-12-27). It
 /// runs across on an iPad, and down on an iPhone, where a thumb pulls it and titles have the
@@ -43,11 +57,10 @@ struct StretchView: View {
     @Environment(\.accessibilityReduceMotion) private var still
     let sitting: Sitting
     /// What is in it, as it is now.
-    let items: [Api.ItemOut]
+    let items: [StretchPart]
     /// Whether there is anything to put in it that is not there already.
     let more: Bool
     let across: Bool
-    let done: (Api.ItemOut) -> Bool
     let last: (Int) -> Void
     /// False if nothing else fits in its place.
     let swap: (Int) -> Bool
@@ -69,9 +82,9 @@ struct StretchView: View {
     private var point: CGFloat { across ? max(1, room - Self.handle) / CGFloat(Sitting.most) : 10 }
     private var length: CGFloat { max(CGFloat(minutes) * point, CGFloat(items.count) * (least + Self.gap)) }
     private var least: CGFloat { across ? 46 : 56 }
-    private var total: Int { items.reduce(0) { $0 + Piece($1).takes } }
+    private var total: Int { items.reduce(0) { $0 + $1.takes } }
     private var spare: Int { max(0, sitting.minutes - total) }
-    private var next: Api.ItemOut? { items.first { !done($0) } }
+    private var next: StretchPart? { items.first { !$0.done } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -118,7 +131,7 @@ struct StretchView: View {
 
     private var parts: some View {
         // The time nothing fills is a part as well, the last one.
-        let takes = items.map { Piece($0).takes }
+        let takes = items.map(\.takes)
         let gaps = Self.gap * CGFloat(items.count)
         // Each by its minutes; what the thinnest need beyond theirs comes from the time to spare
         // first, and only then from the longer ones.
@@ -141,16 +154,9 @@ struct StretchView: View {
         }
     }
 
-    private func why(_ item: Api.ItemOut) -> String {
-        if done(item) { return "Opened" }
-        if Piece(item).begun { return "You are \(Int((item.progress * 100).rounded()))% through" }
-        if item.replies > 0 { return "\(item.replies.formatted(.number.locale(Locale(identifier: "en_US")))) \(item.replies == 1 ? "reply" : "replies")" }
-        return item.laterAt == nil ? "New" : "In Read later"
-    }
-
-    private func slab(_ item: Api.ItemOut, long: CGFloat) -> some View {
+    private func slab(_ item: StretchPart, long: CGFloat) -> some View {
         let thin = long < (across ? 144 : 104)
-        let takes = Piece(item).takes
+        let takes = item.takes
         return ZStack {
             Button {
                 if across, thin, wide != item.id {
@@ -163,15 +169,15 @@ struct StretchView: View {
                     if across { upright(item, thin: thin, takes: takes) } else { level(item, thin: thin, takes: takes) }
                 }
                 .overlay(alignment: .bottomLeading) {
-                    if Piece(item).begun {
-                        GeometryReader { bar in theme.accent.frame(width: bar.size.width * item.progress) }.frame(height: 4).background(theme.scrim)
+                    if let progress = item.progress {
+                        GeometryReader { bar in theme.accent.frame(width: bar.size.width * progress) }.frame(height: 4).background(theme.scrim)
                     }
                 }
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(item.title), \(takes) min\(Piece(item).begun ? " left" : ""), \(why(item))")
+            .accessibilityLabel("\(item.title), \(takes) min\(item.left ? " left" : ""), \(item.why)")
             .accessibilityAddTraits(.isButton)
             if !across || !thin {
                 Button { stuck = !swap(item.id) } label: {
@@ -192,13 +198,13 @@ struct StretchView: View {
         }
     }
 
-    private func picture(_ item: Api.ItemOut, _ at: Alignment) -> some View {
-        StandIn(picture: item.picture, source: item.source.rawValue, icon: item.icon, at: at).opacity(done(item) ? 0.45 : 1)
+    private func picture(_ item: StretchPart, _ at: Alignment) -> some View {
+        item.picture(at).opacity(item.done ? 0.45 : 1)
     }
 
     /// Across: its minutes at the top and its title at the foot. One too narrow for that has its
     /// title upright, as on the spine of a book.
-    private func upright(_ item: Api.ItemOut, thin: Bool, takes: Int) -> some View {
+    private func upright(_ item: StretchPart, thin: Bool, takes: Int) -> some View {
         picture(item, .top)
             .overlay(alignment: thin ? .top : .topLeading) {
                 Text("\(takes) min").font(.meta(thin ? 11.5 : 13, .semibold)).lineLimit(1).fixedSize()
@@ -216,7 +222,7 @@ struct StretchView: View {
     }
 
     /// Down: its title across the foot, or beside its picture where it is short.
-    private func level(_ item: Api.ItemOut, thin: Bool, takes: Int) -> some View {
+    private func level(_ item: StretchPart, thin: Bool, takes: Int) -> some View {
         Group {
             if thin {
                 HStack(spacing: 0) {
@@ -229,10 +235,10 @@ struct StretchView: View {
         }
     }
 
-    private func caption(_ item: Api.ItemOut, takes: Int?, filling: Bool = false) -> some View {
+    private func caption(_ item: StretchPart, takes: Int?, filling: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(item.title).font(.sans(15, .semibold)).lineLimit(across ? 2 : 1)
-            Text([takes.map { "\($0) min" + (Piece(item).begun ? " left" : "") }, why(item)].compactMap { $0 }.joined(separator: " · "))
+            Text([takes.map { "\($0) min" + (item.left ? " left" : "") }, item.why].compactMap { $0 }.joined(separator: " · "))
                 .font(.meta(12.5)).foregroundStyle(theme.mute).lineLimit(1)
         }
         .multilineTextAlignment(.leading)
@@ -298,7 +304,7 @@ struct StretchView: View {
         let buttons = HStack(spacing: 8) {
             if more { Button("Shuffle") { stuck = false; shuffle() }.buttonStyle(MunimButton(quiet: true, corner: 24)).frame(width: 110) }
             if let next {
-                Button(items.contains(where: done) ? "Open the next one" : "Start reading") { open(next.id) }
+                Button(items.contains(where: \.done) ? "Open the next one" : "Start reading") { open(next.id) }
                     .buttonStyle(MunimButton(corner: 24)).frame(maxWidth: across ? 200 : .infinity)
             }
         }

@@ -10,13 +10,15 @@ struct BookScreen: View {
     let title: String
     /// A place to open at, in letters, if not where the owner was.
     var at: Int?
+    /// How far today's sitting goes in it.
+    var until: Int?
     @State private var reading: BookReading?
     @State private var wrong: String?
 
     var body: some View {
         Group {
             if let reading {
-                OpenBook(reading: reading) { dismiss() }
+                OpenBook(reading: reading) { dismiss() }.modifier(Everywhere(above: 60))
             } else {
                 VStack(spacing: 24) {
                     if let wrong { Problem(reason: wrong, retry: load) } else { ProgressView() }
@@ -28,7 +30,8 @@ struct BookScreen: View {
         .background(look.page.bg.ignoresSafeArea())
         .environment(\.theme, look.page)
         .tint(look.page.accent)
-        .environment(\.colorScheme, look.page.light ? .light : .dark)
+        // The whole of the cover, so that the clock is seen on paper too.
+        .preferredColorScheme(look.page.light ? .light : .dark)
         .task { if reading == nil { await load() } }
     }
 
@@ -36,15 +39,20 @@ struct BookScreen: View {
         wrong = nil
         await reader.call(or: { wrong = $0 }) { api in
             let book = try await api.readerBookApiGetBook(path: .init(bookId: id)).ok.body.json
-            reading = BookReading(book, reader: reader, at: at)
+            reading = BookReading(book, reader: reader, at: at, until: until)
+            Task { if reader.highlights == nil { await reader.loadHighlights() }; reading?.repaint() }
         }
     }
 }
 
+private struct Noting: Identifiable { let id: Int }
+
 private struct OpenBook: View {
+    @Environment(Reader.self) private var reader
     @Environment(Look.self) private var look
     @Environment(\.theme) private var theme
     @Environment(\.scenePhase) private var phase
+    @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var type
     let reading: BookReading
     let close: () -> Void
@@ -62,25 +70,38 @@ private struct OpenBook: View {
         _quiet = State(initialValue: reading.book.at > 0)
     }
 
-    enum Panel: String, Identifiable { case contents, search, text; var id: Self { self } }
+    enum Panel: String, Identifiable { case contents, highlights, search, ask, text; var id: Self { self } }
 
     var body: some View {
         GeometryReader { room in
             ZStack {
                 pages(room.size)
                 if quiet { running } else { bars }
+                // In the margin under the page, where neither covers a word of it.
+                if quiet {
+                    VStack {
+                        Spacer()
+                        if reading.ended, !reading.goesOn { sitting } else if let back = reading.back { wayBack(back) }
+                    }
+                }
                 if reading.waiting { ProgressView() }
                 if let problem = reading.problem { Problem(reason: problem) { reading.retry() }.background(theme.bg) }
             }
         }
         .foregroundStyle(theme.ink)
-        .statusBarHidden(quiet)
+        // On an iPad the page would grow with the clock gone, and its words move.
+        .statusBarHidden(quiet && UIDevice.current.userInterfaceIdiom == .phone)
+        // No page makes room for a keyboard: only its panels are typed in. After a turn of an iPad
+        // iOS goes on keeping the place of one that is gone (see `PadView`).
+        .ignoresSafeArea(.keyboard)
         .persistentSystemOverlays(quiet ? .hidden : .automatic)
         .sheet(item: $panel) { panel in
             Group {
                 switch panel {
-                case .contents: BookContents(reading: reading) { self.panel = nil }
-                case .search: BookSearch(reading: reading) { self.panel = nil }
+                case .contents: BookContents(reading: reading) { away() }
+                case .highlights: BookHighlights(reading: reading) { away() }
+                case .ask: BookAsk(reading: reading) { away() }
+                case .search: BookSearch(reading: reading) { away() }
                 case .text: BookTextSettings()
                 }
             }
@@ -89,6 +110,19 @@ private struct OpenBook: View {
             .environment(\.colorScheme, theme.light ? .light : .dark)
             .presentationDetents(panel == .text ? [.height(470), .large] : [.medium, .large])
             .presentationBackground(theme.panel)
+        }
+        .sheet(item: Binding(get: { reading.noting.map(Noting.init) }, set: { reading.noting = $0?.id })) { NoteSheet(id: $0.id) }
+        .onChange(of: reader.highlights) { reading.repaint() }
+        .onChange(of: reading.leaving) {
+            guard let url = reading.leaving else { return }
+            reading.leaving = nil
+            openURL(url)
+        }
+        .onChange(of: reading.asking) { if reading.asking != nil { panel = .ask } }
+        .onChange(of: reading.ended, initial: true) {
+            guard reading.ended else { return }
+            reader.bookEnded = reading.book.id
+            Sitting.bookDone(reading.book.id)
         }
         .onChange(of: phase) { reading.inView(phase == .active) }
         .onDisappear { Task { await reading.close() } }
@@ -100,8 +134,9 @@ private struct OpenBook: View {
 
     private func pages(_ room: CGSize) -> some View {
         let kept = look.book
-        // Two pages side by side where there is room for them, as on the web.
-        let two = kept.layout == .pages && room.width >= 900
+        // Two pages side by side where there is room for them, as on the web. Upright, even a
+        // large iPad is one page.
+        let two = kept.layout == .pages && room.width >= 900 && room.width > room.height
         let gap: CGFloat = 72
         let most = two ? 2 * kept.column + gap : kept.column
         let margin = room.width > 700 ? 60 : kept.margin
@@ -109,7 +144,7 @@ private struct OpenBook: View {
         let page = CGSize(width: (two ? (width - gap) / 2 : width).rounded(.down), height: (room.height - above - below).rounded(.down))
         return Group {
             if kept.layout == .pages {
-                BookPager(reading: reading, version: reading.version, gap: gap, accent: UIColor(theme.accent)) { tap in
+                BookPager(reading: reading, version: reading.version, margin: ((room.width - width) / 2).rounded(), gap: gap, accent: UIColor(theme.accent)) { tap in
                     switch tap {
                     case .middle: withAnimation(.easeOut(duration: 0.16)) { quiet.toggle() }
                     case .back: turn(-1)
@@ -118,10 +153,7 @@ private struct OpenBook: View {
                 } turned: {
                     withAnimation(.easeOut(duration: 0.16)) { quiet = true }
                 }
-                .frame(width: width, height: page.height)
-                // The whole width takes a touch, though the words keep their margins.
-                .padding(.horizontal, max(0, (room.width - width) / 2))
-                .contentShape(.rect)
+                .frame(width: room.width, height: page.height)
                 .padding(.top, above)
                 .padding(.bottom, below)
             } else {
@@ -137,6 +169,12 @@ private struct OpenBook: View {
 
     private func fit(_ page: CGSize, _ two: Bool) {
         reading.fit(page, across: two ? 2 : 1, look: look.book, theme: look.page, ground: "\(look.book.ground) \(look.light) \(look.accent) \(type)")
+    }
+
+    /// From a panel to a page, which is then seen whole.
+    private func away() {
+        panel = nil
+        quiet = true
     }
 
     private func turn(_ by: Int) {
@@ -171,7 +209,8 @@ private struct OpenBook: View {
         VStack {
             Text(reading.chapter.title).lineLimit(1).padding(.top, 18)
             Spacer()
-            Text(place).padding(.bottom, 12)
+            // What stands in the margin instead would let its ends be seen.
+            if reading.back == nil, !reading.ended || reading.goesOn { Text(place).padding(.bottom, 12) }
         }
         .font(.meta(12.5))
         .foregroundStyle(theme.mute)
@@ -201,10 +240,25 @@ private struct OpenBook: View {
             .background(theme.panel.ignoresSafeArea(edges: .top))
             .overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1) }
             Spacer()
-            if let back = reading.back { wayBack(back).padding(.bottom, 12) }
+            Group {
+                if reading.ended, !reading.goesOn { sitting } else if let back = reading.back { wayBack(back) }
+            }
+            .padding(.bottom, 12)
             lower
         }
         .transition(.opacity)
+    }
+
+    private var sitting: some View {
+        HStack(spacing: 0) {
+            Button("That was your sitting. Back to Today", action: close).padding(.horizontal, 16).frame(minHeight: 44)
+            Rectangle().fill(theme.line).frame(width: 1, height: 44)
+            Button("Keep reading", systemImage: "xmark") { reading.goesOn = true }.labelStyle(.iconOnly).frame(width: 48, height: 44)
+        }
+        .font(.sans(14.5, .semibold))
+        .foregroundStyle(theme.ink)
+        .background(theme.card, in: .capsule)
+        .overlay(Capsule().strokeBorder(theme.dim))
     }
 
     private func wayBack(_ back: Int) -> some View {
@@ -236,7 +290,9 @@ private struct OpenBook: View {
             .accessibilityHint("Shows another measure")
             HStack(spacing: 0) {
                 tool("Contents", "list.bullet", .contents)
+                tool("Highlights", "highlighter", .highlights)
                 tool("Search", "magnifyingglass", .search)
+                tool("Ask", "sparkles", .ask)
                 tool("Text", "textformat.size", .text)
             }
             .frame(maxWidth: 520)
@@ -250,7 +306,7 @@ private struct OpenBook: View {
         Button { panel = opens } label: {
             Label(name, systemImage: picture).labelStyle(Stacked(even: true)).font(.system(size: 19)).frame(maxWidth: .infinity, minHeight: 50).contentShape(.rect)
         }
-        .foregroundStyle(theme.ink)
+        .foregroundStyle(opens == .ask ? theme.ai : theme.ink)
     }
 }
 

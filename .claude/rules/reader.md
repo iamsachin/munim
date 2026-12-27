@@ -31,7 +31,7 @@ paths:
 - A digest's units are its lead, then each section's heading and text in turn.
 - Stored by item, reply, unit and characters, plus the words, and found again by the words if the text moved. **Never put anything into an item's text that was not in it** (titles, icons, labels): it shifts every highlight.
 - One may run over several units: `end_unit` is the last, `end` is counted there, and the quote has each unit's words on a line. It is one highlight, with its note told of where it ends. A Fact check is placed the same way.
-- A highlight has one of four colours; amber is what it is unless another was picked, whatever the accent. The iPhone does not show the colours yet.
+- A highlight has one of four colours; amber is what it is unless another was picked, whatever the accent. The Pencil's highlighter is always amber.
 - A highlight is in an item, an answer, a digest or a book, and only one of them. Three a day on Today, with no quiz and no streak.
 
 ## Tags
@@ -57,7 +57,7 @@ paths:
 ## Today and Digest
 
 - Today asks for nothing beyond what the app already reads and the activity log.
-- It opens on a sitting: the time the owner has, filled with what is begun, then the most discussed, then what is new or queued. Plain sums, never a model. A video counts by its own length, never by its text's, and is left out while it is live or yet to begin. On the web, until the apps have books, the last thing in it is a part of the book read last, up to half the time. What comes in never changes a sitting already made, and what was opened from it stays in its place, dimmed.
+- It opens on a sitting: the time the owner has, filled with what is begun, then the most discussed, then what is new or queued. Plain sums, never a model. A video counts by its own length, never by its text's, and is left out while it is live or yet to begin. The last thing in it is a part of the book read last, up to half the time. What comes in never changes a sitting already made, and what was opened from it stays in its place, dimmed.
 - The handle stays round while it is held: a squeeze was tried and found ugly.
 
 ## Removing

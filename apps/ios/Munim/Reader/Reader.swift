@@ -53,6 +53,11 @@ import UIKit
     /// The shelf, what was read last first (`Books.swift`).
     var books: [Api.BookOut]?
     var booksProblem: String?
+    /// What a sitting may hold of the book being read, and how long and how much was read.
+    var bookSitting: Api.BookSitting?
+    var reading: Api.ReadingOut?
+    /// The book whose part of today's sitting was read to its end since the app was opened.
+    @ObservationIgnored var bookEnded: Int?
     /// Those taken off it and not yet off the server.
     @ObservationIgnored var hiddenBooks: Set<Int> = []
     /// Whether X is set up, which a watch needs before it can be looked for there.
@@ -351,11 +356,11 @@ import UIKit
     }
 
     func loadHighlights() async {
-        await call { self.highlights = try await $0.readerApiListHighlights().ok.body.json }
+        await call { self.highlights = try await $0.readerApiListHighlights(query: .init(books: true)).ok.body.json }
     }
 
     func loadTodaysHighlights() async {
-        await call { self.todaysHighlights = try await $0.readerApiTodaysHighlights().ok.body.json }
+        await call { self.todaysHighlights = try await $0.readerApiTodaysHighlights(query: .init(books: true)).ok.body.json }
     }
 
     /// Highlights as one Markdown file, written by the server, ready to be shared. Nil if it
@@ -426,6 +431,14 @@ import UIKit
     func note(_ id: Int, _ note: String) async {
         await call { api in
             self.took(try await api.readerApiChangeHighlight(path: .init(highlightId: id), body: .json(.init(note: note))).ok.body.json)
+        }
+    }
+
+    /// Gives a highlight another colour, which the next is made in too.
+    func tint(_ id: Int, _ tint: Tint) async {
+        Tint.now = tint
+        await call { api in
+            self.took(try await api.readerApiChangeHighlight(path: .init(highlightId: id), body: .json(.init(colour: .init(rawValue: tint.rawValue)))).ok.body.json)
         }
     }
 
@@ -583,6 +596,9 @@ import UIKit
         checked = nil
         asks = nil
         books = nil
+        bookSitting = nil
+        reading = nil
+        bookEnded = nil
         hiddenBooks = []
         // A removal still waiting belongs to the session that is over: it is not sent.
         timer?.cancel()

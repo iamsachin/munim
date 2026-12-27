@@ -85,7 +85,6 @@ struct MainView: View {
     @Environment(Session.self) private var session
     @Environment(Reader.self) private var reader
     @Environment(\.theme) private var theme
-    @State private var pressed: Pressed?
     @State private var tab: Screen
     @State private var screen: PadScreen
     @AppStorage("munim.library") private var shelf = LibraryView.Shelf.later
@@ -155,16 +154,31 @@ struct MainView: View {
                 }
             }
         }
-        // Under the lines below, so that a link in a previewed page asks as well.
-        .sheet(item: $pressed) { LinkSheet(url: $0.url) }
-        // Every link that leaves Munim asks what to do with it (owner's request, 2026-12-04), as
-        // in the web app. It is asked here, once, so a link added later asks too.
-        .environment(\.openURL, OpenURLAction { url in
-            guard leaves(url, from: session.server) else { return .systemAction }
-            pressed = Pressed(url: url)
-            return .handled
-        })
-        .overlay(alignment: .bottom) { UndoBanner(above: pad ? 16 : 70) }
+        .modifier(Everywhere(above: pad ? 16 : 70))
+    }
+}
+
+/// What every screen that has the window to itself must have: the way a link is asked about, and
+/// what was just removed. A sheet or an open book covers the screen under it, and with it that
+/// screen's own.
+struct Everywhere: ViewModifier {
+    @Environment(Session.self) private var session
+    /// The room under the banner.
+    var above: CGFloat = 16
+    @State private var pressed: Pressed?
+
+    func body(content: Content) -> some View {
+        content
+            // Under the lines below, so that a link in a previewed page asks as well.
+            .sheet(item: $pressed) { LinkSheet(url: $0.url) }
+            // Every link that leaves Munim asks what to do with it (owner's request, 2026-12-04), as
+            // in the web app. It is asked here, once, so a link added later asks too.
+            .environment(\.openURL, OpenURLAction { url in
+                guard leaves(url, from: session.server) else { return .systemAction }
+                pressed = Pressed(url: url)
+                return .handled
+            })
+            .overlay(alignment: .bottom) { UndoBanner(above: above) }
     }
 }
 

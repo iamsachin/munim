@@ -55,7 +55,12 @@ import Observation
             return
         }
         do {
-            took(try await api.accountApiSession().ok.body.json)
+            var session = try await api.accountApiSession().ok.body.json
+            // At launch only: iOS can hold an older sign-in than the one in the keychain.
+            if place == .starting, session.state == .signedOut, let server, Handoff.replace(for: server) {
+                session = try await api.accountApiSession().ok.body.json
+            }
+            took(session)
             offline = false
         } catch {
             // A session that was open stays on screen: what is already loaded can still be read.

@@ -54,6 +54,18 @@ enum Handoff {
         put(kept) { !held.contains($0) }
     }
 
+    /// Puts back the whole of the sign-in that was kept, over what the app holds, and says whether
+    /// that was another. For when the server does not know the one it holds: signed in anew and
+    /// killed within a moment, an app came up with the cookie of the session before (found
+    /// 2026-12-27).
+    static func replace(for server: URL) -> Bool {
+        guard let kept = read(), kept.server == server else { return false }
+        let held = Dictionary((HTTPCookieStorage.shared.cookies(for: server) ?? []).map { ($0.name, $0.value) }) { $1 }
+        guard kept.cookies.contains(where: { held[$0.key] != $0.value }) else { return false }
+        put(kept) { _ in true }
+        return true
+    }
+
     private static func put(_ kept: Kept, which wanted: (String) -> Bool) {
         guard let host = kept.server.host() else { return }
         for (name, value) in kept.cookies where wanted(name) {

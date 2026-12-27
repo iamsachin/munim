@@ -9,7 +9,7 @@ func hasWords(_ highlight: Api.HighlightOut, _ typed: String) -> Bool {
 
 /// Which highlights are listed. The web's `KINDS`.
 enum Noted: String, CaseIterable {
-    case all = "All", noted = "With a note", written = "Handwritten", spoken = "Spoken"
+    case all = "All", noted = "With a note", written = "Handwritten", spoken = "Spoken", books = "In books"
 
     func has(_ highlight: Api.HighlightOut) -> Bool {
         let place = highlight.place
@@ -18,6 +18,7 @@ enum Noted: String, CaseIterable {
         case .noted: place.noted
         case .written: place.ink != nil
         case .spoken: place.noted && place.made == .spoken
+        case .books: highlight.bookId != nil
         }
     }
 }
@@ -35,7 +36,7 @@ struct QuoteMarked: View {
         let words = Text(place.quote).font(.sans(size)).foregroundStyle(theme.ink)
         switch place.mark {
         case .highlight:
-            words.padding(.horizontal, 3).background(theme.mark, in: .rect(cornerRadius: 2)).multilineTextAlignment(.leading)
+            words.padding(.horizontal, 3).background(place.tint.mark(theme), in: .rect(cornerRadius: 2)).multilineTextAlignment(.leading)
         case .underline: words.underline(color: theme.accent).multilineTextAlignment(.leading)
         case .circle:
             words.padding(.horizontal, 10).padding(.vertical, 3).multilineTextAlignment(.leading)
@@ -63,11 +64,11 @@ struct QuoteMarked: View {
 }
 
 /// A file to hand to iOS's share sheet, once it has been made.
-private struct Shared: Identifiable {
+struct Shared: Identifiable {
     let id: URL
 }
 
-private struct ShareSheet: UIViewControllerRepresentable {
+struct ShareSheet: UIViewControllerRepresentable {
     let file: URL
     func makeUIViewController(context: Context) -> UIActivityViewController {
         UIActivityViewController(activityItems: [file], applicationActivities: nil)
@@ -88,6 +89,9 @@ struct HighlightsView: View {
     @State private var tagging: Api.HighlightOut?
     @State private var typed = ""
     @State private var kind = Noted.all
+    @State private var tint: Tint?
+    /// A book opened at a highlight in it.
+    @State private var book: BookAt?
     @State private var sharing: Shared?
     @State private var preparing = false
 
@@ -106,6 +110,7 @@ struct HighlightsView: View {
         }
         .sheet(item: $sharing) { ShareSheet(file: $0.id).presentationDetents([.medium, .large]) }
         .sheet(item: $editing) { NoteSheet(id: $0.id) }
+        .fullScreenCover(item: $book) { BookScreen(id: $0.id, title: $0.title, at: $0.at) }
         .sheet(item: $tagging) { highlight in
             TagSheet(tags: highlight.tags) { names in Task { await reader.tag(highlight: highlight.id, names) } }
         }
@@ -117,7 +122,7 @@ struct HighlightsView: View {
                 if highlights.isEmpty {
                     none.listRowSeparator(.hidden).listRowBackground(theme.bg)
                 } else {
-                    let shown = highlights.filter { kind.has($0) && hasWords($0, typed) }
+                    let shown = highlights.filter { kind.has($0) && hasWords($0, typed) && (tint == nil || $0.place.tint == tint) }
                     VStack(alignment: .leading, spacing: 8) { search; kinds }
                         .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                         .listRowSeparator(.hidden)
@@ -150,7 +155,7 @@ struct HighlightsView: View {
                     if highlights.isEmpty {
                         none
                     } else {
-                        let shown = highlights.filter { kind.has($0) && hasWords($0, typed) }
+                        let shown = highlights.filter { kind.has($0) && hasWords($0, typed) && (tint == nil || $0.place.tint == tint) }
                         HStack(spacing: 12) { search.frame(maxWidth: 420); kinds }
                         HStack(alignment: .top, spacing: 16) {
                             ForEach(0..<2, id: \.self) { column in
@@ -180,7 +185,7 @@ struct HighlightsView: View {
 
     @ViewBuilder private func share(_ shown: [Api.HighlightOut], of all: Int) -> some View {
         if shown.isEmpty {
-            Text(typed.isEmpty ? "No highlight is of that kind." : "No highlight has those words.").font(.sans(15)).foregroundStyle(theme.mute)
+            Text(typed.isEmpty ? "No highlight is of that kind or colour." : "No highlight has those words.").font(.sans(15)).foregroundStyle(theme.mute)
         } else {
             Button(preparing ? "Preparing the file…" : "Share \(shown.count == all ? "all" : "\(shown.count)") as Markdown") {
                 preparing = true
@@ -199,6 +204,7 @@ struct HighlightsView: View {
     private var kinds: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
+                TintDots(on: tint) { tint = tint == $0 ? nil : $0 }
                 ForEach(Noted.allCases, id: \.self) { each in Chip(title: each.rawValue, on: kind == each) { kind = each } }
             }
         }
@@ -221,7 +227,9 @@ struct HighlightsView: View {
     private func row(_ highlight: Api.HighlightOut) -> some View {
         Button {
             // One made in an item opens the item at it; one made in an answer, its conversation.
-            if let item = highlight.itemId {
+            if let id = highlight.bookId {
+                book = BookAt(id: id, title: highlight.title, at: highlight.at)
+            } else if let item = highlight.itemId {
                 open(Opened(id: item, highlight: highlight.id))
             } else if let ask = highlight.askId, let first = conversations(reader.asks ?? []).first(where: { $0.contains { $0.id == ask } })?.first {
                 go(.conversation(first: first.id))
@@ -235,10 +243,12 @@ struct HighlightsView: View {
                 HStack(spacing: 8) {
                     if let source = highlight.source {
                         SourceTag(source: source.rawValue, icon: highlight.icon, size: 14)
+                    } else if highlight.bookId != nil {
+                        Image(systemName: "book").font(.system(size: 12)).foregroundStyle(theme.mute).accessibilityLabel("Book")
                     } else {
                         AIBadge()
                     }
-                    Text(highlight.title).font(.meta(12)).foregroundStyle(theme.mute).lineLimit(1)
+                    Text(highlight.at.map { "\(highlight.title), page \(BookMeasure.page(at: $0))" } ?? highlight.title).font(.meta(12)).foregroundStyle(theme.mute).lineLimit(1)
                 }
                 // Its own tags, apart from its item's.
                 if !highlight.tags.isEmpty {
@@ -280,6 +290,9 @@ struct NoteSheet: View {
                             .padding(12)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(theme.card, in: .rect(cornerRadius: 8))
+                    }
+                    if let highlight, highlight.place.mark == .highlight {
+                        TintDots(on: highlight.place.tint) { tint in Task { await reader.tint(id, tint) } }.padding(.leading, -8)
                     }
                     SectionLabel("Note")
                     // What was written or said is read into words, which can be put right here.

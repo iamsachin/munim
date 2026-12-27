@@ -170,13 +170,15 @@ import XCTest
         // The Stream, newest first.
         app.tabBars.buttons["Stream"].tap()
         XCTAssert(app.staticTexts["Stream"].waitForExistence(timeout: 10))
-        XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
+        // It begins with what is unread, which leaves out the one item the seed marked read. Today's
+        // part has read one more, whichever its sitting began with: of these two one is always left.
+        XCTAssert(row("A year o").waitForExistence(timeout: 10))
+        XCTAssertFalse(row("Show HN").exists)
+        app.buttons["All"].tap()
+        XCTAssert(row("Show HN").waitForExistence(timeout: 10))
+        XCTAssert(row("What finally got you").exists)
         XCTAssert(row("How to do great work").exists)
         shot("03-stream")
-
-        // It begins with what is unread, which leaves out the one item the seed marked read.
-        XCTAssert(row("A year of running").waitForExistence(timeout: 5))
-        XCTAssertFalse(row("Show HN").exists)
         app.buttons["Video"].tap()
         XCTAssert(row("Building a home server").waitForExistence(timeout: 5))
         XCTAssertFalse(row("A year of running").exists)
@@ -734,7 +736,7 @@ import XCTest
         app.tabBars.buttons["Books"].tap()
         let go = app.buttons["Continue reading The Slow Clock"]
         XCTAssert(go.waitForExistence(timeout: 10))
-        XCTAssert(app.staticTexts["Want to read"].exists && app.staticTexts["★★★★"].exists)
+        XCTAssert(app.staticTexts["Your reading"].exists && app.staticTexts["Want to read"].exists)
         shot("books-01-shelf")
         go.tap()
         XCTAssert(page("Chapter 1, paragraph 1.").waitForExistence(timeout: 10))
@@ -746,8 +748,10 @@ import XCTest
         XCTAssert(foot.waitForExistence(timeout: 5))
         sleep(1)
         XCTAssertFalse(page("Chapter 1, paragraph 1.").isHittable)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
+        let third = app.textViews.containing(NSPredicate(format: "value CONTAINS %@", "Chapter 1, paragraph 8.")).firstMatch
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5)).tap()
         sleep(1)
+        XCTAssert(third.isHittable, "a tap in the margin turns the page")
         shot("books-03-turned")
 
         // Its bookmark, from the bars that a tap in the middle brings.
@@ -762,10 +766,13 @@ import XCTest
         shot("books-04-contents")
         app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Eleven minutes")).firstMatch.tap()
         XCTAssert(page("Chapter 3, paragraph 1.").waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Contents"].exists, "the page is seen whole")
         let back = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Back to page")).firstMatch
         XCTAssert(back.waitForExistence(timeout: 5))
         shot("books-05-chapter")
         back.tap()
+        XCTAssert(back.waitForNonExistence(timeout: 5))
+        bars()
         XCTAssert(app.buttons["Bookmarked"].waitForExistence(timeout: 10))
 
         // Words found lead to their page.
@@ -773,15 +780,19 @@ import XCTest
         app.textFields["Words in the book"].typeText("Chapter 2, paragraph 9")
         let hit = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "What the paper said")).firstMatch
         XCTAssert(hit.waitForExistence(timeout: 10))
+        // The panel grows with the keyboard, and a touch while it does is lost.
+        sleep(1)
         hit.tap()
         XCTAssert(page("Chapter 2, paragraph 9.").waitForExistence(timeout: 10))
         shot("books-06-found")
+        bars()
 
         // Set larger, on paper: the same words are still there.
         app.buttons["Text"].tap()
         app.buttons["Largest"].firstMatch.tap()
         app.swipeUp()
         app.buttons["Paper"].firstMatch.tap()
+        sleep(1)
         shot("books-07-text")
         app.buttons["Done"].firstMatch.tap()
         XCTAssert(page("Chapter 2, paragraph 9.").waitForExistence(timeout: 10))
@@ -792,7 +803,15 @@ import XCTest
         app.buttons["Scrolling"].tap()
         app.buttons["Done"].firstMatch.tap()
         XCTAssert(page("Chapter 2, paragraph 9.").waitForExistence(timeout: 10))
+        // The same place as before, by what the foot of the page says, and further on from there.
+        func number() -> Int { Int(foot.label.split(separator: " ")[1]) ?? 0 }
+        bars()
+        let before = number()
+        XCTAssertGreaterThanOrEqual(before, 7)
         app.swipeUp()
+        sleep(1)
+        bars()
+        XCTAssertGreaterThanOrEqual(number(), before)
         shot("books-09-scrolled")
         bars()
         app.buttons["Text"].tap()
@@ -814,6 +833,84 @@ import XCTest
         XCTAssert(app.textViews.containing(NSPredicate(format: "value CONTAINS %@", "Chapter 2")).firstMatch.waitForExistence(timeout: 10))
         bars()
         app.buttons["Close the book"].tap()
+    }
+
+    /// Words of a book are marked, noted and coloured, asked about, and part of a day's sitting.
+    func test6Marks() {
+        open()
+        // The book's part is last in the sitting, and opens at its place.
+        let slab = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", "The Slow Clock, ", "To ")).firstMatch
+        XCTAssert(slab.waitForExistence(timeout: 15))
+        shot("marks-01-today")
+        for _ in 0..<4 where !slab.isHittable { app.swipeUp(velocity: .slow) }
+        slab.tap()
+        XCTAssert(app.textViews.firstMatch.waitForExistence(timeout: 10))
+        // From its beginning, wherever the part before this one left it.
+        bars()
+        app.buttons["Contents"].tap()
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "The hall")).firstMatch.tap()
+        XCTAssert(page("Chapter 1, paragraph 1.").waitForExistence(timeout: 10))
+        // The same page was there under the panel, which is still going away.
+        sleep(2)
+
+        // A word is chosen, noted, and given a colour.
+        let text = page("Chapter 1, paragraph 1.")
+        text.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2)).press(forDuration: 1.2)
+        XCTAssert(app.menuItems["Highlight"].waitForExistence(timeout: 5))
+        XCTAssert(app.menuItems["Note"].exists && app.menuItems["Ask"].exists)
+        XCTAssertFalse(app.menuItems["Fact check"].exists, "not in a book")
+        shot("marks-02-menu")
+        app.menuItems["Note"].tap()
+        let note = app.textViews["Note"].exists ? app.textViews["Note"] : app.textFields["Note"]
+        XCTAssert(app.buttons["Violet"].waitForExistence(timeout: 10))
+        app.buttons["Violet"].tap()
+        (note.exists ? note : app.descendants(matching: .any)["Note"].firstMatch).tap()
+        app.typeText("Whose clock?")
+        shot("marks-03-note")
+        app.buttons["Save"].tap()
+        sleep(1)
+        shot("marks-04-marked")
+
+        // The panel lists it, and the questions asked are there with what they rest on.
+        bars()
+        app.buttons["Highlights"].firstMatch.tap()
+        XCTAssert(app.staticTexts["Whose clock?"].waitForExistence(timeout: 5))
+        shot("marks-05-list")
+        app.buttons["Done"].firstMatch.tap()
+        app.buttons["Ask"].firstMatch.tap()
+        let cite = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "The eddying clock was slow.")).firstMatch
+        XCTAssert(cite.waitForExistence(timeout: 10))
+        XCTAssert(app.switches.firstMatch.value as? String == "1")
+        shot("marks-06-ask")
+        cite.tap()
+        XCTAssert(page("Chapter 1, paragraph 5.").waitForExistence(timeout: 10))
+        shot("marks-07-cited")
+
+        // Read on to where the sitting ends, which is said there.
+        let end = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "That was your sitting")).firstMatch
+        bars()
+        app.buttons["Contents"].tap()
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Eleven minutes")).firstMatch.tap()
+        XCTAssert(page("Chapter 3, paragraph 1.").waitForExistence(timeout: 10))
+        for _ in 0..<40 where !end.exists {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
+            usleep(400_000)
+        }
+        shot("marks-08-ends")
+        XCTAssert(end.exists)
+        end.tap()
+        XCTAssert(app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", "The Slow Clock, ", "Read")).firstMatch.waitForExistence(timeout: 10))
+        shot("marks-09-read")
+
+        // It is among all the highlights, and no model's.
+        library()
+        shelf("Highlights").tap()
+        XCTAssert(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "The Slow Clock, page 1")).firstMatch.waitForExistence(timeout: 10))
+        shot("marks-10-highlights")
+        app.tabBars.buttons["Books"].tap()
+        XCTAssert(app.staticTexts["Your reading"].waitForExistence(timeout: 10))
+        app.staticTexts["Your reading"].swipeUp()
+        shot("marks-11-reading")
     }
 
     /// Brings the bars of an open book, if they are away.
@@ -988,7 +1085,10 @@ import XCTest
         XCTAssert(unmute.waitForExistence(timeout: 10))
         XCTAssert(says("Hidden by home server").waitForExistence(timeout: 5))
         shot("11b-muted")
-        app.buttons["Undo"].tap()
+        // The one over Settings, not the one on the screen under it.
+        let undo = app.buttons.matching(identifier: "Undo").allElementsBoundByIndex.first { $0.isHittable }
+        XCTAssertNotNil(undo)
+        undo?.tap()
         XCTAssert(unmute.waitForNonExistence(timeout: 10))
         app.navigationBars.buttons.firstMatch.tap()
 
@@ -1279,6 +1379,41 @@ import XCTest
         app.buttons["Pencil and notes"].tap()
         app.buttons["Off"].firstMatch.tap()
         app.buttons.matching(identifier: "Off").element(boundBy: 1).tap()
+    }
+
+    /// A book on an iPad: the shelf from the sidebar, two pages side by side, and one upright.
+    func testPadBooks() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "An iPad's.")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        open()
+        shot("pad-books-01-today")
+        side("Books").tap()
+        let go = app.buttons["Continue reading The Slow Clock"]
+        XCTAssert(go.waitForExistence(timeout: 10))
+        shot("pad-books-02-shelf")
+        go.tap()
+        XCTAssert(page("Chapter 1, paragraph 1.").waitForExistence(timeout: 10))
+        // Two pages, of which each says only what is on it.
+        let pages = app.textViews.containing(NSPredicate(format: "value CONTAINS %@", "Chapter 1, paragraph"))
+        XCTAssertEqual(pages.allElementsBoundByIndex.filter { $0.isHittable }.count, 2)
+        shot("pad-books-03-spread")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        sleep(1)
+        XCTAssert(app.textViews.containing(NSPredicate(format: "value CONTAINS %@ AND NOT value CONTAINS %@", "Chapter 1, paragraph 1", "Chapter 1, paragraph 1.")).firstMatch.isHittable, "turned")
+        XCTAssertGreaterThan(pages.firstMatch.frame.height, app.frame.height * 0.75, "the page has the whole height")
+        shot("pad-books-04-turned")
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
+        XCTAssertEqual(pages.allElementsBoundByIndex.filter { $0.isHittable }.count, 1)
+        shot("pad-books-05-upright")
+        bars()
+        app.buttons["Highlights"].firstMatch.tap()
+        sleep(1)
+        shot("pad-books-06-panel")
+        app.buttons["Done"].firstMatch.tap()
+        app.buttons["Close the book"].tap()
+        XCTAssert(go.waitForExistence(timeout: 10))
+        XCUIDevice.shared.orientation = .landscapeLeft
     }
 
     /// The iPad's own shell: the sidebar, a list with the item beside it, and both ways up. Run

@@ -207,6 +207,20 @@ struct BookText {
         ranges.lastIndex { $0.location <= index } ?? 0
     }
 
+    /// Where the highlights are that touch this part, whose first unit is number `first` of the
+    /// book. A book's text never changes, so one is where it was made or nowhere.
+    func highlighted(_ all: [Api.HighlightOut], first: Int) -> [(range: NSRange, highlight: Api.HighlightOut)] {
+        all.flatMap { highlight -> [(range: NSRange, highlight: Api.HighlightOut)] in
+            let last = highlight.endUnit ?? highlight.unit
+            return (max(first, highlight.unit)...max(first, last)).compactMap { unit in
+                guard unit >= highlight.unit, unit <= last, text.units.indices.contains(unit - first) else { return nil }
+                let own = text.units[unit - first]
+                let (from, to) = (unit == highlight.unit ? highlight.start : 0, unit == last ? highlight.end : own.length)
+                return from < to && to <= own.length ? (NSRange(location: own.location + from, length: to - from), highlight) : nil
+            }
+        }
+    }
+
     /// Colours some characters, or takes the colour off all of them.
     func paint(_ marks: [(NSRange, UIColor)]) {
         let all = NSRange(location: 0, length: storage.length)

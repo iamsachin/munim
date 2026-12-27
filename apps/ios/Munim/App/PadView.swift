@@ -276,7 +276,7 @@ private struct PadSidebar: View {
                         row("Newsletters", .at(.source("NL")), letters)
                     }
                     row("Books", .books, counts?.books)
-                    row("Highlights", .at(.highlights), counts?.highlights)
+                    row("Highlights", .at(.highlights), counts.map { $0.highlights + ($0.bookHighlights ?? 0) })
                 }
                 group("Made for you") {
                     row("Digest", .at(.digest))
