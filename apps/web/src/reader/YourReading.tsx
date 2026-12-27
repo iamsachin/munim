@@ -103,7 +103,7 @@ function Strip({
         <span className="text-center text-ink">
           {told ??
             [
-              pieces.length > 0 ? 'Each piece is one session.' : 'No session yet.',
+              pieces.length > 0 ? 'Each piece was read in one session.' : 'No session yet.',
               untold && 'The paler part was not timed.',
             ]
               .filter(Boolean)
