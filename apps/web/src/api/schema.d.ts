@@ -3606,6 +3606,8 @@ export interface components {
       format: string;
       /** Size */
       size: number;
+      /** Language */
+      language: string;
       /** Unit */
       unit: number;
       /** Char */

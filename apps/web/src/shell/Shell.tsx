@@ -1,13 +1,14 @@
 import { HighlightCards } from '../reader/HighlightCard';
 import { LinkMenus } from '../reader/LinkMenu';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { Outlet, useNavigate } from 'react-router';
+import { Outlet, useMatch, useNavigate } from 'react-router';
 import { IDLE_TICK_MS, idleStep } from '../account/auth';
 import { LockScreen } from '../account/LockScreen';
 import { useSession } from '../account/session';
 import { api } from '../api/client';
 import { SelectionHighlight } from '../reader/SelectionHighlight';
 import { useTheme } from '../settings';
+import { cx } from '../ui/cx';
 import { AskBar } from './AskBar';
 import { focusId, shortcutKey } from './keys';
 import { Palette } from './Palette';
@@ -27,6 +28,8 @@ const GO_WAIT_MS = 1500;
 export function Shell() {
   const session = useSession();
   const locked = session.state === 'locked';
+  // An open book has the whole window: the sidebar and the box come back when it is left.
+  const reading = useMatch('/books/:id') !== null;
   const { theme } = useTheme();
   const navigate = useNavigate();
   const [overlay, setOverlay] = useState<'palette' | 'help' | null>(null);
@@ -121,18 +124,23 @@ export function Shell() {
       {/* While locked the app stays mounted, so drafts survive, but cannot be reached or read aloud. */}
       <div
         inert={locked}
-        className="grid h-screen min-w-920 grid-cols-[200px_minmax(0,1fr)] overflow-hidden"
+        className={cx(
+          'grid h-screen min-w-920 overflow-hidden',
+          !reading && 'grid-cols-[200px_minmax(0,1fr)]',
+        )}
       >
-        <Sidebar
-          onCommands={() => {
-            setOverlay('palette');
-          }}
-        />
+        {!reading && (
+          <Sidebar
+            onCommands={() => {
+              setOverlay('palette');
+            }}
+          />
+        )}
         {/* Positioned, so that a label hidden from sight inside a screen (it is taken out of
             the flow) is placed and cut off here. Left to the page, each one far down a long
             screen made the page itself taller, and the whole app could be scrolled off. */}
         <div className="relative flex min-h-0 min-w-0 flex-col">
-          <AskBar />
+          {!reading && <AskBar />}
           <Outlet context={context} />
         </div>
       </div>

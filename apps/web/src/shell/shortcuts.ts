@@ -8,6 +8,7 @@ export const GO: Record<string, { name: string; to: string }> = {
   s: { name: 'Stream', to: '/stream' },
   l: { name: 'Read later', to: '/later' },
   v: { name: 'Saved', to: '/saved' },
+  b: { name: 'Books', to: '/books' },
   h: { name: 'Highlights', to: '/highlights' },
   r: { name: 'RSS', to: '/rss' },
   d: { name: 'Digest', to: '/digest' },
@@ -43,6 +44,17 @@ export const HELP: { title: string; rows: { keys: string[]; what: string }[] }[]
       { keys: ['u'], what: 'Mark as unread (Stream)' },
       { keys: ['x'], what: 'Select it, to mark several read (Stream)' },
       { keys: ['r'], what: 'Mark the selected as read (Stream)' },
+    ],
+  },
+  {
+    title: 'An open book',
+    rows: [
+      { keys: ['→', 'Space'], what: 'Next page' },
+      { keys: ['←'], what: 'Previous page' },
+      { keys: ['c'], what: 'Contents' },
+      { keys: ['b'], what: 'Bookmark the page' },
+      { keys: ['f'], what: 'Search the book' },
+      { keys: ['t'], what: 'Text' },
     ],
   },
   {

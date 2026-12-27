@@ -46,10 +46,13 @@ ONE = f"""<html><head><title>x</title></head><body>
 <p class="big" id="ch1">Chapter One</p>
 <p>It <span class="slant">began</span> 😀 late.<a href="notes.xhtml#n1" id="r1">1</a></p>
 <hr/><p id="s1">{LONG}</p><img src="../pic.png" alt="A clock"/><img src="https://spy.example/x.png"/>
-<div id="ch2"/><h2>Chapter Two</h2><p>The clock’s hands   <a id="nowhere"></a> stopped.</p>
+<hr/><div id="ch2"/><h2>Chapter Two</h2><p>The clock’s hands   <a id="nowhere"></a> stopped.</p>
 <p><a href="missing.xhtml">Lost</a> and <a href="https://example.com/">out</a>.</p>
 <script>alert(1)</script></body></html>"""
-NOTES = '<html><body><p id="n1">1. A note. <a href="one%20two.xhtml#r1">Back</a></p></body></html>'
+NOTES = (
+    '<html><body><p id="n1">1. A note. <a href="one%20two.xhtml#r1">Back</a></p>'
+    "<p>Café noir.</p></body></html>"
+)
 
 
 def epub(**changes: str | bytes | None) -> bytes:
@@ -306,6 +309,9 @@ def test_words_are_found_however_they_were_typed(
     # After the face, which the browser counts as two.
     (late,) = look("late")
     assert (late["start"], late["end"]) == (12, 16)
+    # Accents do not matter, and the words are given as they are printed.
+    (cafe,) = look("cafe noir")
+    assert cafe["words"] == "Café noir"
     assert len(look("twice")) == 100
     assert look("  ") == [] and look("a.b") == []
 
