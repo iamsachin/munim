@@ -5101,6 +5101,22 @@ test('your reading: on the shelf and on Today, of one book and of all', async ({
   expect(await axeFailures(page)).toEqual([]);
 });
 
+test('your reading: what was read aloud is told apart', async ({ page }) => {
+  const server = await openShelf(page);
+  server.books.fillReading();
+  server.books.listen();
+  await page.reload();
+  const box = page.getByRole('region', { name: 'Your reading' });
+  await expect(box.locator('dl')).toHaveText(
+    /Time read7 minLength.*Time listened10 minUsual speed1\.5×Saved by speed5 minPages a minute0\.6Sessions4Average session4 min/,
+  );
+  await expect(box).toContainText('What you listened to is blue.');
+  await expect(
+    box.getByRole('button', { name: /: listened to 1 page in 10 min, from page 6/ }),
+  ).toBeVisible();
+  expect(await axeFailures(page)).toEqual([]);
+});
+
 test('an open book: a page counts once it is left, for as long as it was in view', async ({
   page,
 }) => {

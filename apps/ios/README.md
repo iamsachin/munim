@@ -17,14 +17,14 @@ You need a Mac with the current Xcode and [XcodeGen](https://github.com/yonaskol
 ## Tests
 
 - `MunimTests`: the logic, with nothing running.
-- `MunimUITests`: the whole app against a real server, in nine parts (sign-in, the Stream, an article, a video, highlights, the Library, reading with no connection, Ask, Settings). Start the disposable server, then run them; the script puts the server's data back to `seed.py` first:
+- `MunimUITests`: the whole app against a real server, in parts (sign-in, the Stream, an article, books, reading aloud, Settings and so on). Start the disposable server, then run them; the script puts the server's data back to `seed.py` first:
 
   ```sh
   pnpm db && pnpm test-stack:server        # in one terminal, from the repository root
   MUNIM_SIMULATOR="platform=iOS Simulator,name=iPhone 18 Pro" apps/ios/build.sh test
   ```
 
-  To try one screen, name its part, or several: `apps/ios/build.sh test Stream Article`. `Unit` names the unit tests. A part alone takes about two minutes; all of them about nine.
+  To try one screen, name its part, or several: `apps/ios/build.sh test Stream Article`. `Unit` names the unit tests. A part alone takes about two minutes; all of them over twenty.
 
   Set `TEST_RUNNER_MUNIM_SHOTS` to a folder to keep a picture of each screen.
 
@@ -35,4 +35,5 @@ You need a Mac with the current Xcode and [XcodeGen](https://github.com/yonaskol
 - `project.yml` is the project; `Munim.xcodeproj` is generated from it.
 - `Munim/Api/openapi.json` is written by `pnpm gen:api` from the server's document (`openapi.py` says why it is not the same file). The Swift client and types are generated from it at build time: nothing about the API is written by hand.
 - `Munim/Design/Theme.swift` holds every colour, as the same OKLCH values the web app's token block has.
+- **Reading aloud** happens on the device (`Munim/Voice`): [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0), which the app fetches once from Hugging Face when asked to, and [espeak-ng](https://github.com/espeak-ng/espeak-ng) (GPL 3 or later) for how words are pronounced.
 - IBM Plex is bundled under the SIL Open Font License (`Munim/Resources/Fonts/OFL.txt`).

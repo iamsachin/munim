@@ -49,6 +49,29 @@ struct VoiceOffer: View {
     private static func size(_ bytes: Int) -> String { "\(bytes / 1_000_000) MB" }
 }
 
+extension View {
+    /// Asks, over the screen of what was to be read, whether to fetch the voices, and then reads it.
+    func offersVoices(for home: Home, theme: Theme) -> some View { modifier(OffersVoices(home: home, theme: theme)) }
+}
+
+private struct OffersVoices: ViewModifier {
+    @Environment(AloudPlayer.self) private var player
+    @Environment(Reader.self) private var reader
+    let home: Home
+    let theme: Theme
+
+    func body(content: Content) -> some View {
+        content.sheet(item: Binding { player.offering.flatMap { $0.reading.home == home ? $0 : nil } } set: { player.offering = $0 }) { offer in
+            VoiceOffer(files: player.voices) { player.read(offer.reading, at: offer.at) { reader.say($0) } }
+                .environment(\.theme, theme)
+                .tint(theme.accent)
+                .environment(\.colorScheme, theme.light ? .light : .dark)
+                .presentationDetents([.height(340), .large])
+                .presentationBackground(theme.panel)
+        }
+    }
+}
+
 /// The controls in the margin under a page that is read aloud. They take no room from the words.
 struct ListenFoot: View {
     @Environment(\.theme) private var theme
@@ -93,7 +116,6 @@ struct ListenPanel: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     let listening: Listening
-    let title: String
     /// Where the slider is while it is held: each change makes the sentence again.
     @State private var held: Double?
 
@@ -102,7 +124,7 @@ struct ListenPanel: View {
             BookPanelHead(title: "Reading aloud")
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Text([title, listening.left].joined(separator: " · ")).font(.meta(14)).foregroundStyle(theme.mute)
+                    Text([listening.reading.title, listening.left].joined(separator: " · ")).font(.meta(14)).foregroundStyle(theme.mute)
                     HStack(spacing: 28) {
                         button("Back a sentence", "backward.end.fill", 22) { listening.step(-1) }
                         Button { listening.toggle() } label: {
@@ -131,6 +153,21 @@ struct ListenPanel: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Text("Voice").font(.meta(14)).foregroundStyle(theme.mute)
                         HStack(spacing: 8) { ForEach(Voice.Name.allCases) { name in Chip(title: name.name, on: listening.name == name) { listening.name = name }.accessibilityHint(name.says) } }
+                    }
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack {
+                            Text("Stop after").foregroundStyle(theme.mute)
+                            Spacer()
+                            if listening.sleep.left > 0 { Text("\(max(1, Int((listening.sleep.left / 60).rounded(.up)))) min left").fontWeight(.semibold).foregroundStyle(theme.ink).monospacedDigit() }
+                        }
+                        .font(.meta(14))
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach([(SleepTimer.Choice.off, "Off"), (.minutes(15), "15 min"), (.minutes(30), "30 min"), (.minutes(45), "45 min"), (.chapter, "End of \(listening.reading.stretch)")], id: \.0) { choice, name in
+                                    Chip(title: name, on: listening.sleep.choice == choice) { listening.sleep(choice) }
+                                }
+                            }
+                        }
                     }
                     Button("Stop reading aloud") { dismiss(); listening.stop() }.buttonStyle(MunimButton(quiet: true))
                 }

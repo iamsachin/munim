@@ -36,7 +36,10 @@ It follows the web app in look, wording and behaviour; where iOS has its own way
 - An open book keeps its page's size while it is read: the bars, the clock and a keyboard must not change it, or the words move.
 - What is read aloud runs on the processor alone: iOS forbids the graphics one behind a locked screen. Short sentences are made together (`Voice.say`), or a phone gets hot. The pauses in `BookText.spoken` are the owner's choice, by ear.
 - `Munim/Resources/Voice` is made with the same commit of espeak-ng as `project.yml` names: change both or neither.
-- While a book is read aloud its pages are not counted as read.
+- One voice for the app (`AloudPlayer`). It reads a `Sayable`; one whose own screen is not up has the small player over the tabs. X's posts are never read aloud.
+- The word's mark is a layer that slides (`SaidMarks`); marking a word must not draw or lay out the text again.
+- While a book is read aloud its pages are not counted as read, but as listened to (`POST /books/{id}/listened`).
+- A call that was cancelled is not a lost connection (`unreached`), and never a reason to drop what waits to be sent (`cancelled`).
 - In a book, Look Up is the system's, not Wiktionary.
 - **Draw item text only through `Blocks` or `UnitText`, never SwiftUI's `Text`**: selection, highlights and the owner's text settings depend on it.
 - A screen reached from several tabs is a `Place`, added once in `.readerPlaces($path)`.
@@ -70,7 +73,7 @@ It follows the web app in look, wording and behaviour; where iOS has its own way
 
 ## Tests
 
-- `MunimTests` for logic, `MunimUITests` against the real test server. Parts: SignIn, Today, Stream, Article, Video, Highlights, Library, Books, Listen, Marks, Offline, Ask, Settings; `Unit` for the unit tests. Run the part a change touches and look at its screens (`TEST_RUNNER_MUNIM_SHOTS=<folder>`).
+- `MunimTests` for logic, `MunimUITests` against the real test server. Parts: SignIn, Today, Stream, Article, Video, Highlights, Library, Books, Listen, ListenOn, Marks, Offline, Ask, Settings; `Unit` for the unit tests. Run the part a change touches and look at its screens (`TEST_RUNNER_MUNIM_SHOTS=<folder>`).
 - Each part passes on the seed alone and after the ones before it: keep both true.
 - `Pad`, `PadBooks`, `PadListen` and `Pencil` are the iPad's parts (in `Pencil` a finger draws): run them on an iPad simulator (`MUNIM_SIMULATOR`). It runs with animations, or iOS leaves part of a turned screen undrawn.
 - `-munim.still` and `-munim.offline` are launch arguments only the tests pass.

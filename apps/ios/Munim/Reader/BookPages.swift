@@ -72,11 +72,50 @@ struct BookText {
 /// A sentence of a book as it is read aloud, and where on its pages it is.
 struct Spoken: Equatable, Sendable {
     var line: Utterance
-    /// Where in the part's text it is, and where each of its words begins there.
+    /// The unit of the part it is in.
+    var unit: Int
+    /// Where in the part's text it is, and where each of its words begins there. For an item,
+    /// whose units are drawn apart, where in the unit.
     var range: NSRange
     var words: [Int]
     /// The letters of the book before it.
     var letters: Int
+}
+
+/// The sentences of one unit of text as they are said: the words, where the sentence is and where
+/// each word begins. `without` are characters that are not said, such as the mark of a note.
+func sentences(of own: NSString, without notes: IndexSet = []) -> [(text: String, range: NSRange, words: [Int])] {
+    let text = own as String
+    let cutter = NLTokenizer(unit: .sentence)
+    cutter.string = text
+    var places: [NSRange] = []
+    for token in cutter.tokens(for: text.startIndex..<text.endIndex) {
+        // “Is it late?” said Filby: what goes on with a small letter is the same sentence.
+        if text[token].first(where: \.isLetter)?.isLowercase == true, let last = places.popLast() {
+            places.append(NSUnionRange(last, NSRange(token, in: text)))
+        } else {
+            places.append(NSRange(token, in: text))
+        }
+    }
+    return places.compactMap { place in
+        var words: [String] = [], begins: [Int] = [], word = "", end = place.location
+        var next = place.location
+        while next < NSMaxRange(place) {
+            let at = next, one = own.substring(with: own.rangeOfComposedCharacterSequence(at: at))
+            next += (one as NSString).length
+            let gap = one.allSatisfy(\.isWhitespace)
+            if gap || notes.contains(at) {
+                if gap, !word.isEmpty { words.append(word); word = "" }
+                continue
+            }
+            if word.isEmpty { begins.append(at) }
+            word += one
+            end = next
+        }
+        if !word.isEmpty { words.append(word) }
+        guard words.contains(where: { $0.contains { $0.isLetter || $0.isNumber } }), let first = begins.first else { return nil }
+        return (words.joined(separator: " "), NSRange(location: first, length: end - first), begins)
+    }
 }
 
 extension BookText {
@@ -93,37 +132,9 @@ extension BookText {
                 let words = whole.substring(with: range).trimmingCharacters(in: .whitespaces)
                 if (link as? URL)?.scheme == "munim-place", words.count <= 5, !words.contains(where: \.isLetter) { notes.insert(integersIn: Range(range)!) }
             }
-            let own = whole.substring(with: unit)
-            let cutter = NLTokenizer(unit: .sentence)
-            cutter.string = own
-            var said: [Spoken] = [], places: [NSRange] = []
-            for token in cutter.tokens(for: own.startIndex..<own.endIndex) {
-                // “Is it late?” said Filby: what goes on with a small letter is the same sentence.
-                if own[token].first(where: \.isLetter)?.isLowercase == true, let last = places.popLast() {
-                    places.append(NSUnionRange(last, NSRange(token, in: own)))
-                } else {
-                    places.append(NSRange(token, in: own))
-                }
-            }
-            for place in places {
-                var words: [String] = [], begins: [Int] = [], word = "", end = place.location
-                var next = place.location
-                while next < NSMaxRange(place) {
-                    let at = unit.location + next, one = whole.substring(with: whole.rangeOfComposedCharacterSequence(at: at))
-                    let index = next + (one as NSString).length
-                    next = index
-                    let gap = one.allSatisfy(\.isWhitespace)
-                    if gap || notes.contains(at) {
-                        if gap, !word.isEmpty { words.append(word); word = "" }
-                        continue
-                    }
-                    if word.isEmpty { begins.append(at) }
-                    word += one
-                    end = index
-                }
-                if !word.isEmpty { words.append(word) }
-                guard words.contains(where: { $0.contains { $0.isLetter || $0.isNumber } }), let first = begins.first else { continue }
-                said.append(Spoken(line: Utterance(text: words.joined(separator: " "), pause: 0.32), range: NSRange(location: first, length: unit.location + end - first), words: begins, letters: start + before[n] + first - unit.location))
+            let own = whole.substring(with: unit) as NSString
+            var said = sentences(of: own, without: IndexSet(notes.map { $0 - unit.location })).map { one in
+                Spoken(line: Utterance(text: one.text, pause: 0.32), unit: n, range: NSRange(location: unit.location + one.range.location, length: one.range.length), words: one.words.map { $0 + unit.location }, letters: start + before[n] + one.range.location)
             }
             guard !said.isEmpty else { continue }
             let heading = headings.contains(n)
@@ -247,39 +258,15 @@ extension BookText {
     return BookText(text: text, units: units, before: before, headings: headings, scenes: scenes)
 }
 
-/// Draws the voice's marks behind the words as a marker pen would: round at the ends and close
-/// around the letters. The system's own background is a square block as tall as the line.
-final class VoiceMarks: NSLayoutManager {
-    var marks: [(range: NSRange, color: UIColor)] = []
-
-    override func drawBackground(forGlyphRange shown: NSRange, at origin: CGPoint) {
-        super.drawBackground(forGlyphRange: shown, at: origin)
-        guard let storage = textStorage else { return }
-        for (range, color) in marks {
-            let glyphs = NSIntersectionRange(glyphRange(forCharacterRange: range, actualCharacterRange: nil), shown)
-            guard glyphs.length > 0 else { continue }
-            color.setFill()
-            enumerateLineFragments(forGlyphRange: glyphs) { line, _, column, own, _ in
-                let part = NSIntersectionRange(own, glyphs)
-                guard part.length > 0, let font = storage.attribute(.font, at: self.characterIndexForGlyph(at: part.location), effectiveRange: nil) as? UIFont else { return }
-                let words = self.boundingRect(forGlyphRange: part, in: column)
-                let base = line.minY + self.location(forGlyphAt: part.location).y
-                let (top, foot) = (base - font.ascender * 0.98, base - font.descender * 1.05)
-                // A little wider than the words, but never past the page's edge, where it would be cut.
-                let (left, right) = (max(0, words.minX - 2.5), min(column.size.width, words.maxX + 2.5))
-                let shape = CGRect(x: left, y: top, width: right - left, height: foot - top).offsetBy(dx: origin.x, dy: origin.y)
-                UIBezierPath(roundedRect: shape, cornerRadius: min(7, shape.height * 0.3)).fill()
-            }
-        }
-    }
-}
-
 /// A part laid out as pages: one text flowing through as many columns as it takes.
 @MainActor final class BookPart {
     let text: BookText
     let page: CGSize
     private let storage: NSTextStorage
-    private let manager = VoiceMarks()
+    private let manager = NSLayoutManager()
+    /// The pages of it that are drawn, on which the voice's marks are.
+    private let shown = NSHashTable<PageText>.weakObjects()
+    private var said: (sentence: NSRange, word: NSRange?, color: UIColor)?
     private(set) var columns: [NSTextContainer] = []
     /// The characters each column holds.
     private(set) var ranges: [NSRange] = []
@@ -323,10 +310,34 @@ final class VoiceMarks: NSLayoutManager {
 
     /// Marks what is read aloud: the sentence, and the word in it more strongly.
     func say(_ sentence: NSRange?, word: NSRange?, in color: UIColor) {
-        let was = manager.marks
-        manager.marks = [(sentence, 0.18), (word, 0.42)].compactMap { range, strength in range.map { ($0, color.withAlphaComponent(strength)) } }
-        let all = NSRange(location: 0, length: storage.length)
-        for (range, _) in was + manager.marks { manager.invalidateDisplay(forCharacterRange: NSIntersectionRange(range, all)) }
+        said = sentence.map { ($0, word, color) }
+        for page in shown.allObjects { mark(page) }
+    }
+
+    func drawn(on page: PageText) {
+        shown.add(page)
+        mark(page)
+    }
+
+    private func mark(_ page: PageText) {
+        guard let said, NSIntersectionRange(said.sentence, page.range).length > 0 else { return page.said.clear() }
+        page.said.show(boxes(of: said.sentence, on: page), word: said.word.map { boxes(of: $0, on: page) } ?? [], in: said.color, on: page)
+    }
+
+    /// Where some characters are on a page, line by line: as tall as the letters, not the line.
+    private func boxes(of range: NSRange, on page: PageText) -> [CGRect] {
+        let glyphs = NSIntersectionRange(manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil), manager.glyphRange(for: page.textContainer))
+        guard glyphs.length > 0 else { return [] }
+        let (manager, storage, inset) = (manager, storage, page.textContainerInset)
+        var boxes: [CGRect] = []
+        manager.enumerateLineFragments(forGlyphRange: glyphs) { line, _, column, own, _ in
+            let part = NSIntersectionRange(own, glyphs)
+            guard part.length > 0, let font = storage.attribute(.font, at: manager.characterIndexForGlyph(at: part.location), effectiveRange: nil) as? UIFont else { return }
+            let words = manager.boundingRect(forGlyphRange: part, in: column)
+            let base = line.minY + manager.location(forGlyphAt: part.location).y
+            boxes.append(CGRect(x: words.minX + inset.left, y: base - font.ascender * 0.98 + inset.top, width: words.width, height: font.ascender * 0.98 - font.descender * 1.05))
+        }
+        return boxes
     }
 
     /// Colours some characters, or takes the colour off all of them.

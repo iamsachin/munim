@@ -6,6 +6,7 @@ struct BookScreen: View {
     @Environment(Reader.self) private var reader
     @Environment(Look.self) private var look
     @Environment(\.dismiss) private var dismiss
+    @Environment(AloudPlayer.self) private var player
     let id: Int
     let title: String
     /// A place to open at, in letters, if not where the owner was.
@@ -37,6 +38,12 @@ struct BookScreen: View {
 
     private func load() async {
         wrong = nil
+        // Read aloud while it was closed: the same book is opened, where the voice is.
+        if let open = player.listening(to: .book(id))?.reading as? BookReading {
+            open.onScreen = true
+            if let at { open.jump(to: at) }
+            return reading = open
+        }
         await reader.call(or: { wrong = $0 }) { api in
             let book = try await api.readerBookApiGetBook(path: .init(bookId: id)).ok.body.json
             reading = BookReading(book, reader: reader, at: at, until: until)
@@ -63,17 +70,15 @@ private struct OpenBook: View {
     /// Where the slider is while it is held.
     @State private var held: Double?
     @AppStorage("munim.book.foot") private var foot = 0
-    @State private var listening: Listening
-    @State private var voices = VoiceFiles()
+    @Environment(AloudPlayer.self) private var player
 
     init(reading: BookReading, close: @escaping () -> Void) {
         self.reading = reading
         self.close = close
-        _listening = State(initialValue: Listening(reading))
         _quiet = State(initialValue: reading.book.at > 0)
     }
 
-    enum Panel: String, Identifiable { case contents, highlights, search, ask, text, voices, player; var id: Self { self } }
+    enum Panel: String, Identifiable { case contents, highlights, search, ask, text, player; var id: Self { self } }
 
     var body: some View {
         GeometryReader { room in
@@ -84,7 +89,7 @@ private struct OpenBook: View {
                 if quiet {
                     VStack {
                         Spacer()
-                        if listening.on { ListenFoot(listening: listening) { panel = .player }.padding(.horizontal, 8) } else if reading.ended, !reading.goesOn { sitting } else if let back = reading.back { wayBack(back) }
+                        if let listening { ListenFoot(listening: listening) { panel = .player }.padding(.horizontal, 8) } else if reading.ended, !reading.goesOn { sitting } else if let back = reading.back { wayBack(back) }
                     }
                 }
                 if reading.waiting { ProgressView() }
@@ -106,14 +111,13 @@ private struct OpenBook: View {
                 case .ask: BookAsk(reading: reading) { away() }
                 case .search: BookSearch(reading: reading) { away() }
                 case .text: BookTextSettings()
-                case .voices: VoiceOffer(files: voices) { listen() }
-                case .player: ListenPanel(listening: listening, title: reading.book.title)
+                case .player: if let listening { ListenPanel(listening: listening) }
                 }
             }
             .environment(\.theme, theme)
             .tint(theme.accent)
             .environment(\.colorScheme, theme.light ? .light : .dark)
-            .presentationDetents(panel == .text || panel == .player ? [.height(470), .large] : panel == .voices ? [.height(340), .large] : [.medium, .large])
+            .presentationDetents(panel == .text ? [.height(470), .large] : panel == .player ? [.height(560), .large] : [.medium, .large])
             .presentationBackground(theme.panel)
         }
         .sheet(item: Binding(get: { reading.noting.map(Noting.init) }, set: { reading.noting = $0?.id })) { NoteSheet(id: $0.id) }
@@ -123,10 +127,12 @@ private struct OpenBook: View {
             reading.leaving = nil
             openURL(url)
         }
+        .onChange(of: listening == nil) { if listening != nil { withAnimation(.easeOut(duration: 0.16)) { quiet = true } } }
         .onChange(of: reading.aloud) {
             guard let from = reading.aloud else { return }
             reading.aloud = nil
-            if listening.on { quiet = true; listening.start(at: from) } else { listen(at: from) }
+            quiet = true
+            player.read(reading, at: from) { reader.say($0) }
         }
         .onChange(of: reading.asking) { if reading.asking != nil { panel = .ask } }
         .onChange(of: reading.ended, initial: true) {
@@ -136,10 +142,20 @@ private struct OpenBook: View {
         }
         .onChange(of: phase) {
             reading.inView(phase == .active)
-            if phase == .active { listening.back() }
+            if phase == .active { listening?.back() }
         }
-        .onChange(of: listening.problem) { if let problem = listening.problem { reader.say("Not read aloud. \(problem)") } }
-        .onDisappear { listening.stop(); Task { await reading.close() } }
+        .onChange(of: listening?.problem) { if let problem = listening?.problem { reader.say("Not read aloud. \(problem)") } }
+        .onAppear {
+            player.shown(.book(reading.book.id))
+            reading.onScreen = true
+            listening?.back()
+        }
+        .onDisappear {
+            player.left(.book(reading.book.id))
+            reading.onScreen = false
+            Task { await reading.close() }
+        }
+        .offersVoices(for: .book(reading.book.id), theme: theme)
     }
 
     // MARK: Pages
@@ -209,17 +225,11 @@ private struct OpenBook: View {
 
     // MARK: Reading aloud
 
-    private func listen(at letters: Int? = nil) {
-        if listening.on {
-            panel = .player
-        } else if !Listening.can(reading.book.language) {
-            reader.say("The voices read English only.")
-        } else if voices.state == .ready || Voice.hums {
-            withAnimation(.easeOut(duration: 0.16)) { quiet = true }
-            listening.start(at: letters)
-        } else {
-            panel = .voices
-        }
+    private var listening: Listening? { player.listening(to: .book(reading.book.id)) }
+
+    private func listen() {
+        guard listening == nil else { return panel = .player }
+        player.read(reading) { reader.say($0) }
     }
 
     // MARK: Bars
@@ -239,7 +249,7 @@ private struct OpenBook: View {
             Text(reading.chapter.title).lineLimit(1).padding(.top, 18)
             Spacer()
             // What stands in the margin instead would let its ends be seen.
-            if !listening.on, reading.back == nil, !reading.ended || reading.goesOn { Text(place).padding(.bottom, 12) }
+            if listening == nil, reading.back == nil, !reading.ended || reading.goesOn { Text(place).padding(.bottom, 12) }
         }
         .font(.meta(12.5))
         .foregroundStyle(theme.mute)
@@ -260,8 +270,8 @@ private struct OpenBook: View {
                 }
                 .frame(maxWidth: .infinity)
                 Button { listen() } label: {
-                    Label(listening.on ? "Player" : "Read aloud", systemImage: "headphones")
-                        .labelStyle(.iconOnly).font(.system(size: 19, weight: .medium)).foregroundStyle(listening.on ? theme.accent : theme.ink).frame(width: 44, height: 44).contentShape(.rect)
+                    Label(listening == nil ? "Read aloud" : "Player", systemImage: "headphones")
+                        .labelStyle(.iconOnly).font(.system(size: 19, weight: .medium)).foregroundStyle(listening == nil ? theme.ink : theme.accent).frame(width: 44, height: 44).contentShape(.rect)
                 }
                 Button { Task { await reading.toggleBookmark() } } label: {
                     Label(reading.bookmark == nil ? "Bookmark" : "Bookmarked", systemImage: reading.bookmark == nil ? "bookmark" : "bookmark.fill")

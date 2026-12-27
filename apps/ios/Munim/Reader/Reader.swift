@@ -94,7 +94,7 @@ import UIKit
             session.reached(true)
             if Kept.on, let later = keptList(query) { store.keep(rows, later: later) }
         } catch {
-            if session.refused(error) { return }
+            if session.refused(error) || cancelled(error) { return }
             // With no connection, Read later and Saved are what this iPhone keeps of them.
             if unreached(error), Kept.on, let later = keptList(query), let rows = store.list(later: later) {
                 session.reached(false)
@@ -142,7 +142,7 @@ import UIKit
                 store.sent(change.id)
             } catch {
                 // Still no connection: it goes on waiting. Refused (the item is gone): it never can be sent.
-                if unreached(error) { return }
+                if unreached(error) || cancelled(error) { return }
                 store.sent(change.id)
             }
         }

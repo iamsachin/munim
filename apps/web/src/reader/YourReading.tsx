@@ -10,6 +10,11 @@ const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric',
 /** As many books are listed; the figures are of all of them. */
 const LISTED = 6;
 
+type Totals = Pick<
+  Reading['books'][number],
+  'seconds' | 'read' | 'sessions' | 'listened' | 'heard' | 'plain'
+>;
+
 /** The figures under the picture: what they are, and what they come to. */
 function Figures({ all }: { all: [string, string | null][] }) {
   return (
@@ -26,12 +31,18 @@ function Figures({ all }: { all: [string, string | null][] }) {
   );
 }
 
-const figuresOf = (seconds: number, read: number, sessions: number) => ({
-  time: ['Time read', sessions ? inTime(seconds / 60) : 'None yet'] as [string, string],
+const figuresOf = ({ seconds, read, sessions, listened, plain }: Totals) => ({
+  time: ['Time read', seconds ? inTime(seconds / 60) : 'None yet'] as [string, string],
+  // Read aloud, on an iPhone or iPad.
+  heard: [
+    ['Time listened', listened ? inTime(listened / 60) : null],
+    ['Usual speed', listened ? `${String(Math.round((plain / listened) * 20) / 20)}×` : null],
+    ['Saved by speed', plain - listened >= 60 ? inTime((plain - listened) / 60) : null],
+  ] as [string, string | null][],
   rest: [
     ['Pages a minute', paceOf(read, seconds)?.toFixed(1) ?? null],
     ['Sessions', String(sessions)],
-    ['Average session', sessions ? inTime(seconds / 60 / sessions) : null],
+    ['Average session', sessions ? inTime((seconds + listened) / 60 / sessions) : null],
   ] as [string, string | null][],
 });
 
@@ -46,7 +57,8 @@ function Strip({
     session.pieces.map(([from, to]) => ({
       from,
       to,
-      says: `${DAY.format(Date.parse(session.began_at))}: ${inPages(session.letters)} in ${inTime(session.seconds / 60)}, from page ${String(pageAt(from))}`,
+      aloud: session.aloud,
+      says: `${DAY.format(Date.parse(session.began_at))}: ${session.aloud ? 'listened to ' : ''}${inPages(session.letters)} in ${inTime(session.seconds / 60)}, from page ${String(pageAt(from))}`,
     })),
   );
   // One of them is reached with Tab, and the others from it with the arrows.
@@ -76,7 +88,7 @@ function Strip({
           className="absolute inset-y-0 left-0 bg-accent/25"
           style={{ width: share(at) }}
         />
-        {pieces.map(({ from, to, says }, n) => (
+        {pieces.map(({ from, to, says, aloud }, n) => (
           <button
             key={n}
             type="button"
@@ -94,7 +106,7 @@ function Strip({
             }}
             // Where it is in the book is computed, so it is not a design value.
             style={{ left: share(from), width: `max(2px, calc(${share(to - from)} - 2px))` }}
-            className="absolute inset-y-0 bg-accent hover:brightness-125 focus-visible:-outline-offset-4 focus-visible:outline-bg"
+            className={`absolute inset-y-0 hover:brightness-125 focus-visible:-outline-offset-4 focus-visible:outline-bg ${aloud ? 'bg-a2' : 'bg-accent'}`}
           />
         ))}
       </div>
@@ -104,6 +116,7 @@ function Strip({
           {told ??
             [
               pieces.length > 0 ? 'Each piece was read in one session.' : 'No session yet.',
+              pieces.some(({ aloud }) => aloud) && 'What you listened to is blue.',
               untold && 'The paler part was not timed.',
             ]
               .filter(Boolean)
@@ -137,7 +150,7 @@ function Rows({ books }: { books: Reading['books'] }) {
               />
             </span>
             <span className="text-right text-meta text-mute">
-              {inTime(book.seconds / 60)}, {book.sessions}{' '}
+              {inTime((book.seconds + book.listened) / 60)}, {book.sessions}{' '}
               {book.sessions === 1 ? 'session' : 'sessions'}
             </span>
           </li>
@@ -169,12 +182,18 @@ export function YourReading({ invite = false }: { invite?: boolean }) {
   if (timed.length === 0 && !invite) return null;
   const now = books.find((book) => book.id === current);
   const book = wide ? undefined : now;
-  const sum = (of: 'seconds' | 'read' | 'sessions') =>
-    timed.reduce((total, one) => total + one[of], 0);
+  const sum = (of: keyof Totals) => timed.reduce((total, one) => total + one[of], 0);
   const pace = book && paceOf(book.read, book.seconds);
-  const { time, rest } = book
-    ? figuresOf(book.seconds, book.read, book.sessions)
-    : figuresOf(sum('seconds'), sum('read'), sum('sessions'));
+  const { time, heard, rest } = figuresOf(
+    book ?? {
+      seconds: sum('seconds'),
+      read: sum('read'),
+      sessions: sum('sessions'),
+      listened: sum('listened'),
+      heard: sum('heard'),
+      plain: sum('plain'),
+    },
+  );
 
   return (
     <Card aria-label="Your reading" className="flex flex-col gap-16 p-16">
@@ -223,8 +242,9 @@ export function YourReading({ invite = false }: { invite?: boolean }) {
                 'Length',
                 book
                   ? `${String(Math.min(pageAt(book.at), pagesIn(book.letters)))} of ${inPages(book.letters)}`
-                  : `${inPages(sum('read'))} in ${String(timed.length)} ${timed.length === 1 ? 'book' : 'books'}`,
+                  : `${inPages(sum('read') + sum('heard'))} in ${String(timed.length)} ${timed.length === 1 ? 'book' : 'books'}`,
               ],
+              ...heard,
               ...rest,
               [
                 'Left at your pace',

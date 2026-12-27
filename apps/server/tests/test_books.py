@@ -72,7 +72,8 @@ def epub(**changes: str | bytes | None) -> bytes:
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
         for name, data in files.items():
             if data is not None:
-                archive.writestr(name, data)
+                # With a date of its own: two made a second apart are the same file.
+                archive.writestr(zipfile.ZipInfo(name), data, zipfile.ZIP_DEFLATED)
     return out.getvalue()
 
 

@@ -7,7 +7,7 @@ from typing import Annotated, Any, Literal
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
-from django.db.models import Count, F, Sum
+from django.db.models import Count, F, Q, Sum
 from django.db.models.functions import Coalesce
 from django.http import FileResponse, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404
@@ -18,7 +18,7 @@ from ninja.files import UploadedFile
 from account.auth import Open
 from reader import ask, books, feeds, openlibrary, tasks, wiktionary
 from reader.api import Code, Error, Heading, ListBlock, Paragraph, Quote, Table
-from reader.models import Ask, Book, BookMail, Bookmark
+from reader.models import Ask, Book, BookMail, Bookmark, BookSession
 
 router = Router(tags=["books"], auth=Open())
 
@@ -267,6 +267,12 @@ class ReadSession(Schema):
     letters: int
     # What was read, as pairs of letters of the book: from, to.
     pieces: list[tuple[int, int]]
+    # Whether it was read aloud to the owner.
+    aloud: bool
+
+    @staticmethod
+    def resolve_aloud(session: BookSession) -> bool:
+        return session.plain is not None
 
 
 class BookRead(Schema):
@@ -276,10 +282,14 @@ class BookRead(Schema):
     letters: int
     at: int
     shelf: Shelf
-    # In all its sessions: how many, how long, and how many letters were read.
+    # How many sessions there were. In those the owner read themselves: how long, and how many
+    # letters. In those read aloud to them the same, and how long that is at normal speed.
     sessions: int
     seconds: int
     read: int
+    listened: int
+    heard: int
+    plain: int
 
 
 class ReadingOut(Schema):
@@ -294,10 +304,14 @@ class ReadingOut(Schema):
 def reading(request: HttpRequest) -> dict[str, Any]:
     """How long the owner has read, and how much: each book, and the one being read session by
     session."""
+    own = Q(sessions__plain=None)
     counted = Book.objects.annotate(
         times=Count("sessions"),
-        seconds=Coalesce(Sum("sessions__seconds"), 0),
-        read=Coalesce(Sum("sessions__letters"), 0),
+        seconds=Coalesce(Sum("sessions__seconds", filter=own), 0),
+        read=Coalesce(Sum("sessions__letters", filter=own), 0),
+        listened=Coalesce(Sum("sessions__seconds", filter=~own), 0),
+        heard=Coalesce(Sum("sessions__letters", filter=~own), 0),
+        plain=Coalesce(Sum("sessions__plain"), 0),
     ).order_by(F("read_at").desc(nulls_last=True), "-id")
     rows = list(counted)
     now = next((b for b in rows if b.shelf == Book.Shelf.READING), None)
@@ -312,6 +326,9 @@ def reading(request: HttpRequest) -> dict[str, Any]:
                 "sessions": b.times,
                 "seconds": b.seconds,
                 "read": b.read,
+                "listened": b.listened,
+                "heard": b.heard,
+                "plain": b.plain,
             }
             for b in rows
             if b.times or b == now
@@ -515,6 +532,24 @@ def read_page(request: HttpRequest, book_id: int, body: PageRead) -> Status[None
     minutes is left out, and so are pages passed too fast to be read."""
     book = get_object_or_404(Book, pk=book_id)
     books.count_page(book, body.seconds, body.start, body.end, timezone.now())
+    return Status(204, None)
+
+
+class Listened(Schema):
+    """What was just read aloud: the seconds it played, the letters of the book that were said,
+    and the speed."""
+
+    seconds: int = Field(ge=0, le=4 * 3600)
+    start: int = Field(ge=0, le=2**31 - 1)
+    end: int = Field(ge=0, le=2**31 - 1)
+    speed: float = Field(ge=0.5, le=3)
+
+
+@router.post("/books/{book_id}/listened", response={204: None})
+def listened(request: HttpRequest, book_id: int, body: Listened) -> Status[None]:
+    """Counts what was read aloud towards the owner's reading, as sessions of its own."""
+    book = get_object_or_404(Book, pk=book_id)
+    books.count_listened(book, body.seconds, body.start, body.end, body.speed, timezone.now())
     return Status(204, None)
 
 

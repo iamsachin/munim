@@ -616,7 +616,7 @@ extension EnvironmentValues {
                     kept[mark.id] = mark
                 }
             } catch {
-                guard unreached(error) || error is Reader.Closed else {
+                guard unreached(error) || cancelled(error) || error is Reader.Closed else {
                     // Refused, and would be again: said, and left as it is.
                     reader.say(reason(error))
                     kept = Dictionary(marks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })

@@ -21,7 +21,14 @@ func refusal(_ error: any Error) -> Refused? {
 /// Whether a call failed because the server could not be reached at all, as with no connection:
 /// it answered nothing, where a refusal is an answer.
 func unreached(_ error: any Error) -> Bool {
-    refusal(error) == nil
+    refusal(error) == nil && !cancelled(error)
+}
+
+/// Whether a call was given up because what asked for it went away, as a screen that is left.
+/// That says nothing of the connection (found 2026-12-27: it was taken for having none).
+func cancelled(_ error: any Error) -> Bool {
+    let own = (error as? ClientError)?.underlyingError ?? error
+    return own is CancellationError || (own as? URLError)?.code == .cancelled
 }
 
 /// The interface tests' way of having no connection: every call fails as one would with none.

@@ -14,6 +14,8 @@ struct SettingsView: View {
     /// The device a tap on Revoke named, until the owner has said yes or no.
     @State private var revoking: Api.DeviceOut?
     @State private var revokingOthers = false
+    @Environment(AloudPlayer.self) private var player
+    @State private var removing = false
 
     private var others: [Api.DeviceOut] { (devices ?? []).filter { !$0.current } }
 
@@ -161,6 +163,22 @@ struct SettingsView: View {
         }
         .listRowBackground(theme.panel)
         .listRowSeparatorTint(Theme.rule)
+        if player.voices.state == .ready {
+            Section {
+                LabeledContent("Voices on this \(thisDevice)", value: "\(VoiceFiles.whole / 1_000_000) MB")
+                Button("Remove the voices") { removing = true }
+                    .tint(theme.a3)
+                    .confirmationDialog("Remove the voices?", isPresented: $removing, titleVisibility: .visible) {
+                        Button("Remove them", role: .destructive) { player.removeVoices() }
+                    } message: {
+                        Text("Reading aloud then asks to download them again.")
+                    }
+            } header: {
+                SectionLabel("Reading aloud")
+            }
+            .listRowBackground(theme.panel)
+            .listRowSeparatorTint(Theme.rule)
+        }
     }
 
     /// How the Pencil works, and how what it made looks (an iPad's alone).

@@ -169,6 +169,7 @@ extension UITextView {
         text.linkTextAttributes = [.foregroundColor: accent, .underlineStyle: NSUnderlineStyle.single.rawValue]
         text.tintColor = accent
         text.delegate = delegate
+        part.drawn(on: text)
         return text
     }
 }
@@ -178,6 +179,7 @@ extension UITextView {
 final class PageText: UITextView {
     var range = NSRange()
     weak var part: BookPart?
+    let said = SaidMarks()
 
     override var accessibilityValue: String? {
         get { (textStorage.string as NSString).substring(with: NSIntersectionRange(range, NSRange(location: 0, length: textStorage.length))) }
@@ -251,6 +253,7 @@ struct BookScroll: UIViewRepresentable {
         text.alwaysBounceVertical = true
         text.showsVerticalScrollIndicator = false
         text.textContainerInset = UIEdgeInsets(top: 12, left: margin, bottom: 140, right: margin)
+        (text as? PageText).map(part.drawn)
         text.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         room.addSubview(text)
         (its.part, its.text, its.number) = (part, text, reading.leaf.part)

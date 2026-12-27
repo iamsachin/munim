@@ -3,7 +3,7 @@ import SwiftUI
 /// An open book: its parts as they are fetched and laid out, which page is shown, and what is
 /// told to the server of it. A book is drawn a part at a time, with the parts on either side
 /// ready, and is never laid out whole.
-@MainActor @Observable final class BookReading {
+@MainActor @Observable final class BookReading: Sayable {
     /// What is on screen at once: a page, or two side by side, by the first column of a part.
     struct Leaf: Hashable {
         var part: Int
@@ -38,6 +38,8 @@ import SwiftUI
 
     /// While it is read aloud, its pages are heard and not read: they are not counted as read.
     @ObservationIgnored var heard = false { didSet { if heard != oldValue { hears(heard) } } }
+    /// Whether its pages are up. It is read on without them.
+    @ObservationIgnored var onScreen = true
     /// Called when the owner goes to another page by themselves.
     @ObservationIgnored var looked: (() -> Void)?
     /// What the voice is saying: the sentence and the word in it.
@@ -90,10 +92,20 @@ import SwiftUI
         return (book.parts.indices.contains(leaf.part) ? book.parts[leaf.part].title : "", next?.start ?? book.letters)
     }
 
-    private func chapterAt(_ letters: Int) -> Int { book.parts[...part(at: letters)].lastIndex { $0.begins } ?? 0 }
-    func chapterName(at letters: Int) -> String { book.parts.indices.contains(part(at: letters)) ? book.parts[part(at: letters)].title : "" }
-    func chapterStart(at letters: Int) -> Int { book.parts.isEmpty ? 0 : book.parts[chapterAt(letters)].start }
-    func chapterEnd(at letters: Int) -> Int { book.parts.dropFirst(part(at: letters) + 1).first { $0.begins }?.start ?? book.letters }
+    var home: Home { .book(book.id) }
+    var title: String { book.title }
+    var language: String { book.language }
+    var speedKey: String { "\(book.id)" }
+    var stretch: String { "chapter" }
+    var begins: Int { seen.lowerBound }
+    var parts: Int { book.parts.count }
+
+    func chapter(at letters: Int) -> (name: String, start: Int, end: Int) {
+        let n = part(at: letters)
+        guard book.parts.indices.contains(n) else { return ("", 0, book.letters) }
+        let first = book.parts[...n].lastIndex { $0.begins } ?? 0
+        return (book.parts[n].title, book.parts[first].start, book.parts.dropFirst(n + 1).first { $0.begins }?.start ?? book.letters)
+    }
 
     private func fetch(_ n: Int) async throws {
         guard texts[n] == nil, book.parts.indices.contains(n) else { return }
@@ -380,17 +392,7 @@ import SwiftUI
         return made
     }
 
-    /// The sentence before or after one, in the part beside it if need be. The same at either end.
-    func beside(_ here: (part: Int, n: Int), by: Int) async throws -> (part: Int, n: Int) {
-        if try await spoken(here.part).indices.contains(here.n + by) { return (here.part, here.n + by) }
-        var part = here.part + by
-        while book.parts.indices.contains(part) {
-            let own = try await spoken(part)
-            if !own.isEmpty { return (part, by > 0 ? 0 : own.count - 1) }
-            part += by
-        }
-        return here
-    }
+    func hush() { mark(nil) }
 
     func mark(_ saying: (part: Int, sentence: NSRange, word: NSRange?)?) {
         let was = self.saying?.part
@@ -408,7 +410,7 @@ import SwiftUI
     /// place is kept. With the screen off only the last is done.
     func hear(_ n: Int, _ spoken: Spoken, word: Int?, show: Bool, turn: Bool) {
         let index = word.flatMap { spoken.words.indices.contains($0) ? spoken.words[$0] : nil } ?? spoken.range.location
-        if show, let part = laidOut(n) {
+        if show, onScreen, let part = laidOut(n) {
             let whole = part.text.text.string as NSString
             let end = whole.rangeOfCharacter(from: .whitespacesAndNewlines, range: NSRange(location: index, length: max(0, NSMaxRange(spoken.range) - index))).location
             mark((n, spoken.range, word == nil ? nil : NSRange(location: index, length: (end == NSNotFound ? NSMaxRange(spoken.range) : end) - index)))
@@ -459,9 +461,29 @@ import SwiftUI
             leave(nil)
             view = nil
         } else {
-            view = (seen, 0, .now)
+            view = onScreen ? (seen, 0, .now) : nil
         }
     }
+
+    /// What was heard, told to the server. With no connection it is told with the next.
+    func count(_ heard: Heard) async {
+        unsent.append(heard)
+        guard !counting else { return }
+        counting = true
+        defer { counting = false }
+        while let one = unsent.first, let letters = one.letters {
+            var told = false
+            await reader.call { api in
+                _ = try await api.readerBookApiListened(path: .init(bookId: self.book.id), body: .json(.init(seconds: max(1, Int(one.seconds.rounded())), start: letters.lowerBound, end: letters.upperBound, speed: one.speed))).noContent
+                told = true
+            }
+            guard told, !unsent.isEmpty else { return }
+            unsent.removeFirst()
+        }
+    }
+
+    @ObservationIgnored private var unsent: [Heard] = []
+    @ObservationIgnored private var counting = false
 
     // MARK: Time
 

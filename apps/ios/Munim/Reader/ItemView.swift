@@ -251,6 +251,10 @@ struct ItemView: View {
     @State private var refused: String?
     /// What the Pencil draws on, on an iPad.
     @State private var paper = Paper()
+    @Environment(AloudPlayer.self) private var player
+    /// The item as the voice reads it, once it was asked to.
+    @State private var aloud: ItemReading?
+    @State private var playing = false
 
     private var id: Int { opened.id }
 
@@ -281,6 +285,17 @@ struct ItemView: View {
         }
         .sheet(item: $editing) { NoteSheet(id: $0.id) }
         .task(id: id) { await reader.loadFacts(id) }
+        .onAppear {
+            player.shown(.item(id))
+            // Read on while its screen was away.
+            if let listening { aloud = listening.reading as? ItemReading; listening.back() }
+        }
+        .onDisappear { player.left(.item(id)) }
+        .offersVoices(for: .item(id), theme: theme)
+        .onChange(of: listening?.problem) { if let problem = listening?.problem { reader.say("Not read aloud. \(problem)") } }
+        .sheet(isPresented: $playing) {
+            if let listening { ListenPanel(listening: listening).presentationDetents([.height(560), .large]).presentationBackground(theme.panel) }
+        }
         .alert("Nothing was checked", isPresented: Binding { refused != nil } set: { if !$0 { refused = nil } }) {} message: { Text(refused ?? "") }
         // Low, and the item behind it still moves: each choice is seen at once in the text above.
         .sheet(isPresented: sheet($setting)) {
@@ -291,6 +306,14 @@ struct ItemView: View {
         .sheet(isPresented: sheet($listing)) {
             if let item = reader.items[id] { contents(item).presentationDetents([.medium, .large]) }
         }
+    }
+
+    private var listening: Listening? { player.listening(to: .item(id)) }
+
+    private func listen() {
+        if listening != nil { return playing = true }
+        guard let aloud else { return }
+        player.read(aloud) { reader.say($0) }
     }
 
     private func step(_ name: String, _ picture: String, _ by: Int) -> some View {
@@ -324,6 +347,11 @@ struct ItemView: View {
         }
         .accessibilityLabel(item.laterAt == nil ? "Read later" : "In Read later")
         .foregroundStyle(pad != nil && item.laterAt == nil ? theme.mute : theme.accent)
+        if ItemReading.can(item) {
+            Button { listen() } label: { Label("Listen", systemImage: "headphones").modifier(BarFace()) }
+                .accessibilityLabel(listening == nil ? "Read aloud" : "Player")
+                .foregroundStyle(pad != nil && listening == nil ? theme.mute : theme.accent)
+        }
         // Nothing is summarised automatically: a summary is one question away, and costs
         // tokens only when asked for.
         NavigationLink(value: Place.asking(item: id)) { Label("Ask", systemImage: "sparkles").modifier(BarFace()) }
@@ -569,11 +597,15 @@ struct ItemView: View {
                 // An item's own text and its replies are set as the owner chose; nothing else is.
                 .environment(\.textLook, look.text)
                 .environment(\.markedOn, .item(id))
+                .environment(\.readAloud, aloud)
                 .environment(\.drawings, places.filter { $0.mark == .picture }))
             }
             .pencilTools(pad == nil ? nil : paper, column: look.text.width.column)
+            // Made anew if the text has changed, unless it is being read.
+            .onChange(of: item.blocks, initial: true) { if listening == nil { aloud = ItemReading.can(item) ? ItemReading(item, reader: reader) : nil } }
             .onChange(of: item.highlights, initial: true) { paper.take(item.highlights, on: .item(id)) }
             .scrollPosition($position)
+            .onScrollPhaseChange { _, now in if now == .interacting { aloud?.looked?() } }
             .onScrollGeometryChange(for: [CGFloat].self) { scrolled in
                 // How far down it is, in four hundredths of the way, and how far down it can
                 // go: said only when one of them changes, not for every point scrolled.
@@ -641,6 +673,15 @@ struct ItemView: View {
         // back. The bar is the app's own, so that each picture has its word under it: the
         // system's bar draws the pictures alone (owner's decision, 2026-12-06).
         .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 6) {
+            if let listening {
+                ListenFoot(listening: listening) { playing = true }
+                    .padding(.horizontal, 6)
+                    .background(theme.panel.opacity(0.9), in: .capsule)
+                    .glassEffect(.regular, in: .capsule)
+                    .padding(.horizontal, 36)
+                    .padding(.bottom, pad == nil ? 0 : 10)
+            }
             if pad == nil {
                 HStack(spacing: 0) { buttons(item) }
                 .buttonStyle(TapOnly())
@@ -653,6 +694,7 @@ struct ItemView: View {
                 .glassEffect(.regular, in: .capsule)
                 .padding(.horizontal, 36)
                 .padding(.bottom, 2)
+            }
             }
         }
         .toolbar {

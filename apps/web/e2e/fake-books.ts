@@ -293,9 +293,10 @@ export function fakeBooks(now: number) {
       const one = (id: number, letters: number, at: number, seconds: number, read: number) => ({
         ...{ id, title: books.find((b) => b.id === id)?.title ?? '', letters, at, seconds, read },
         ...{ sessions: 3, shelf: books.find((b) => b.id === id)?.shelf ?? ('want' as const) },
+        ...{ listened: 0, heard: 0, plain: 0 },
       });
       const session = (days: number, seconds: number, from: number, to: number) => ({
-        ...{ began_at: at(days * 24), seconds, letters: to - from },
+        ...{ began_at: at(days * 24), seconds, letters: to - from, aloud: false },
         pieces: [[from, to]] as [number, number][],
       });
       reading = {
@@ -311,6 +312,17 @@ export function fakeBooks(now: number) {
           session(1, 180, 4900, 7500),
         ],
       };
+    },
+    /** The one being read was listened to as well, a while at one and a half times the speed. */
+    listen() {
+      const [first, ...others] = reading.books;
+      if (!first) return;
+      reading.books = [
+        { ...first, sessions: 4, listened: 600, heard: 1400, plain: 900 },
+        ...others,
+      ];
+      const aloud = { began_at: at(12), seconds: 600, letters: 1400, aloud: true };
+      reading.sessions.push({ ...aloud, pieces: [[7500, 8900]] });
     },
     /** A shelf with books in every state. The first is the one being read. */
     fill() {
