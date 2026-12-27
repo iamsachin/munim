@@ -373,6 +373,7 @@ def test_counts_cover_every_source_and_follow_changes(stream: Client) -> None:
         "sources": {**empty, "RSS": 3},
         "fresh": {**empty, "RSS": 0},
         "problems": 0,
+        "books": 0,
     }
     change(stream, the(stream, "Sync"), saved=True, later=True)
     change(stream, the(stream, "Reading"), later=True)
