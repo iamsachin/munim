@@ -1,4 +1,4 @@
-import type { BookAsk, BookDetail, BookFound, BookMatch } from '../src/api/client';
+import type { BookAsk, BookDetail, BookFound, BookMatch, Reading } from '../src/api/client';
 
 /*
  * The owner's books, for the stand-in server: a shelf, and one book with text enough to turn its
@@ -106,12 +106,15 @@ export function fakeBooks(now: number) {
   });
   let books: BookDetail[] = [];
   let asks: BookAsk[] = [];
+  let reading: Reading = { books: [], current: null, sessions: [] };
+  const pagesRead: Record<string, unknown>[] = [];
   // The number the next file added gets.
   let next = 9;
   let answer: 'found' | 'none' | 'down' = 'found';
 
   const handle: Call = (call, path, body, query) => {
     if (call === 'GET books') return { status: 200, data: books };
+    if (call === 'GET books/reading') return { status: 200, data: reading };
     if (call === 'GET books/matches') {
       const matches: BookMatch[] = [
         { key: '/works/OL1W', title: 'The Slow Clock', author: 'Ada Finch', year: 1931 },
@@ -209,6 +212,10 @@ export function fakeBooks(now: number) {
       change({ ...place, unit, char, read_at: at(0) });
       return { status: 200, data: place };
     }
+    if (what === 'read') {
+      pagesRead.push(body);
+      return { status: 204 };
+    }
     if (what === 'search') {
       const q = (query.get('q') ?? '').toLowerCase();
       const hits: BookFound[] = parts.flatMap((part, n) =>
@@ -246,10 +253,36 @@ export function fakeBooks(now: number) {
     count: () => books.length,
     find: (id: number) => books.find((b) => b.id === id),
     lettersAt: (unit: number) => placed(unit).at,
+    /** The pages told of as they were left. */
+    pagesRead,
     /** The last question asked, as it was sent. */
     asked: () => asks.at(-1),
     answers(as: typeof answer) {
       answer = as;
+    },
+    /** Sessions with three books, the last of them the one being read. */
+    fillReading() {
+      const one = (id: number, letters: number, at: number, seconds: number, read: number) => ({
+        ...{ id, title: books.find((b) => b.id === id)?.title ?? '', letters, at, seconds, read },
+        ...{ sessions: 3, shelf: books.find((b) => b.id === id)?.shelf ?? ('want' as const) },
+      });
+      const session = (days: number, seconds: number, from: number, to: number) => ({
+        ...{ began_at: at(days * 24), seconds, letters: to - from },
+        pieces: [[from, to]] as [number, number][],
+      });
+      reading = {
+        current: 1,
+        books: [
+          one(1, 10_000, 7500, 420, 6000),
+          one(2, 1_080_000, 248_000, 18_000, 248_000),
+          one(5, 400_000, 0, 20_460, 400_000),
+        ],
+        sessions: [
+          session(5, 180, 1800, 4000),
+          session(3, 60, 4000, 4900),
+          session(1, 180, 4900, 7500),
+        ],
+      };
     },
     /** A shelf with books in every state. The first is the one being read. */
     fill() {

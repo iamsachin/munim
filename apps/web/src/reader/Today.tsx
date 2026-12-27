@@ -24,6 +24,7 @@ import {
 import { choices, timeOf } from './sitting';
 import { Stretch } from './Stretch';
 import { useSitting } from './useSitting';
+import { YourReading } from './YourReading';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DATE = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -388,6 +389,8 @@ export function Today() {
           </Part>
           <DigestToday digests={digests} today={today} onRetry={() => void digests.refetch()} />
         </div>
+
+        <YourReading />
 
         <div className="grid grid-cols-3 items-start gap-24 border-t border-line pt-24">
           <Part label="Also in Read later" to="/later" all="Open Read later">

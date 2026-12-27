@@ -2447,6 +2447,24 @@
         "security": [{ "Open": [] }]
       }
     },
+    "/api/books/reading": {
+      "get": {
+        "operationId": "reader_book_api_reading",
+        "summary": "Reading",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ReadingOut" } }
+            }
+          }
+        },
+        "description": "How long the owner has read, and how much: each book, and the one being read session by\nsession.",
+        "tags": ["books"],
+        "security": [{ "Open": [] }]
+      }
+    },
     "/api/books/matches": {
       "get": {
         "operationId": "reader_book_api_search_catalogue",
@@ -2645,6 +2663,30 @@
         "requestBody": {
           "content": {
             "application/json": { "schema": { "$ref": "#/components/schemas/BookPlace" } }
+          },
+          "required": true
+        },
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/books/{book_id}/read": {
+      "post": {
+        "operationId": "reader_book_api_read_page",
+        "summary": "Read Page",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "schema": { "title": "Book Id", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "description": "Counts a page towards the owner's reading. Time in which nothing was turned for five\nminutes is left out, and so are pages passed too fast to be read.",
+        "tags": ["books"],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/PageRead" } }
           },
           "required": true
         },
@@ -5193,6 +5235,59 @@
         "title": "PartOut",
         "type": "object"
       },
+      "BookRead": {
+        "properties": {
+          "id": { "title": "Id", "type": "integer" },
+          "title": { "title": "Title", "type": "string" },
+          "letters": { "title": "Letters", "type": "integer" },
+          "at": { "title": "At", "type": "integer" },
+          "shelf": { "enum": ["reading", "want", "done"], "title": "Shelf", "type": "string" },
+          "sessions": { "title": "Sessions", "type": "integer" },
+          "seconds": { "title": "Seconds", "type": "integer" },
+          "read": { "title": "Read", "type": "integer" }
+        },
+        "required": ["id", "title", "letters", "at", "shelf", "sessions", "seconds", "read"],
+        "title": "BookRead",
+        "type": "object"
+      },
+      "ReadSession": {
+        "properties": {
+          "began_at": { "format": "date-time", "title": "Began At", "type": "string" },
+          "seconds": { "title": "Seconds", "type": "integer" },
+          "letters": { "title": "Letters", "type": "integer" },
+          "pieces": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [{ "type": "integer" }, { "type": "integer" }],
+              "type": "array"
+            },
+            "title": "Pieces",
+            "type": "array"
+          }
+        },
+        "required": ["began_at", "seconds", "letters", "pieces"],
+        "title": "ReadSession",
+        "type": "object"
+      },
+      "ReadingOut": {
+        "properties": {
+          "books": {
+            "items": { "$ref": "#/components/schemas/BookRead" },
+            "title": "Books",
+            "type": "array"
+          },
+          "current": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Current" },
+          "sessions": {
+            "items": { "$ref": "#/components/schemas/ReadSession" },
+            "title": "Sessions",
+            "type": "array"
+          }
+        },
+        "required": ["books", "current", "sessions"],
+        "title": "ReadingOut",
+        "type": "object"
+      },
       "BookMatch": {
         "description": "A book Open Library knows.",
         "properties": {
@@ -5316,6 +5411,29 @@
         },
         "required": ["unit", "char"],
         "title": "BookPlace",
+        "type": "object"
+      },
+      "PageRead": {
+        "description": "A page the owner has left: the seconds it was in view, and the letters of the book that\nwere read on it, from `start` to `end`. The two are the same if they went elsewhere.",
+        "properties": {
+          "seconds": { "maximum": 2147483647, "minimum": 0, "title": "Seconds", "type": "integer" },
+          "start": {
+            "default": 0,
+            "maximum": 2147483647,
+            "minimum": 0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "end": {
+            "default": 0,
+            "maximum": 2147483647,
+            "minimum": 0,
+            "title": "End",
+            "type": "integer"
+          }
+        },
+        "required": ["seconds"],
+        "title": "PageRead",
         "type": "object"
       },
       "BookFound": {

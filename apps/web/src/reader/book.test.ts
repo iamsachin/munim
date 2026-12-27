@@ -2,12 +2,16 @@ import { describe, expect, it } from 'vitest';
 import type { BookBlock } from '../api/client';
 import {
   chapterEnd,
+  covered,
+  inPages,
   lettersBefore,
   pageAt,
   pagesIn,
+  paceOf,
   parseBookText,
   partOf,
   readingTime,
+  readOn,
   unitsOf,
   within,
 } from './book';
@@ -82,5 +86,37 @@ describe('a book', () => {
     for (const bad of [null, '{', '[]', '3', '{"face":"toString"}']) {
       expect(parseBookText(bad).face).toBe('Serif');
     }
+  });
+});
+
+describe('what was read', () => {
+  it('is the page left behind when the next goes on from it, and nothing when it does not', () => {
+    const page = { from: 1000, to: 3000 };
+    expect(readOn(page, { from: 3000, to: 5000 }, true)).toEqual({ start: 1000, end: 3000 });
+    // One page of a spread seen again, back a page, and a chapter further on.
+    expect(readOn(page, { from: 2000, to: 4000 }, true)).toEqual({ start: 1000, end: 2000 });
+    expect(readOn(page, { from: 0, to: 1000 }, true)).toEqual({ start: 1000, end: 1000 });
+    expect(readOn(page, { from: 3001, to: 5000 }, true)).toEqual({ start: 1000, end: 1000 });
+    // Scrolled, more can have gone by than was known to be on screen.
+    expect(readOn(page, { from: 3400, to: 4300 }, false)).toEqual({ start: 1000, end: 3400 });
+    expect(readOn(page, { from: 90_000, to: 90_900 }, false)).toEqual({ start: 1000, end: 1000 });
+  });
+
+  it('is counted once however often it was read, and told in pages', () => {
+    expect(
+      covered([
+        [3000, 4000],
+        [0, 1500],
+        [1000, 2000],
+      ]),
+    ).toBe(3000);
+    expect([inPages(200), inPages(3000), inPages(1_800_000)]).toEqual([
+      '1 page',
+      '2 pages',
+      '1,200 pages',
+    ]);
+    expect(paceOf(3000, 120)).toBe(1);
+    // Too little to tell from.
+    expect(paceOf(700, 60)).toBeNull();
   });
 });

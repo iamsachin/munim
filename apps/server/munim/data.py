@@ -63,7 +63,8 @@ notifications.json  what your iPhone is told of, and how
 activity.json     what Munim fetched in the last thirty days, a line for each run
 settings.json     the settings kept on the server
 ai-usage.json     each call made to an AI model: when, by which feature, its tokens and cost
-books.json        the books on your shelf: where you are in each, your rating and bookmarks
+books.json        the books on your shelf: where you are in each, your rating, bookmarks
+                  and reading sessions
 books/            each book, as the file you added
 saved/            the text of each item you saved, as a plain file
 
@@ -305,7 +306,7 @@ def export() -> IO[bytes]:
                 for line in Activity.objects.order_by("at").iterator(chunk_size=ROWS)
             ),
         )
-        shelf = Book.objects.prefetch_related("bookmarks")
+        shelf = Book.objects.prefetch_related("bookmarks", "sessions")
         _rows(
             archive,
             "books.json",
@@ -326,6 +327,14 @@ def export() -> IO[bytes]:
                     "rating": b.rating,
                     "read": round(b.at / max(b.letters, 1), 3),
                     "bookmarks": [mark.words for mark in b.bookmarks.all()],
+                    "sessions": [
+                        {
+                            "began_at": s.began_at,
+                            "seconds": s.seconds,
+                            "pages": round(s.letters / books.PAGE, 1),
+                        }
+                        for s in b.sessions.all()
+                    ],
                     "added_at": b.added_at,
                     "read_at": b.read_at,
                     "finished_at": b.finished_at,

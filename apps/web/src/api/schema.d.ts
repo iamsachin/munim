@@ -1529,6 +1529,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/books/reading': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Reading
+     * @description How long the owner has read, and how much: each book, and the one being read session by
+     *     session.
+     */
+    get: operations['reader_book_api_reading'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/books/matches': {
     parameters: {
       query?: never;
@@ -1627,6 +1648,27 @@ export interface paths {
      */
     put: operations['reader_book_api_set_place'];
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/books/{book_id}/read': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Read Page
+     * @description Counts a page towards the owner's reading. Time in which nothing was turned for five
+     *     minutes is left out, and so are pages passed too fast to be read.
+     */
+    post: operations['reader_book_api_read_page'];
     delete?: never;
     options?: never;
     head?: never;
@@ -3784,6 +3826,51 @@ export interface components {
       /** Start */
       start: number;
     };
+    /** BookRead */
+    BookRead: {
+      /** Id */
+      id: number;
+      /** Title */
+      title: string;
+      /** Letters */
+      letters: number;
+      /** At */
+      at: number;
+      /**
+       * Shelf
+       * @enum {string}
+       */
+      shelf: 'reading' | 'want' | 'done';
+      /** Sessions */
+      sessions: number;
+      /** Seconds */
+      seconds: number;
+      /** Read */
+      read: number;
+    };
+    /** ReadSession */
+    ReadSession: {
+      /**
+       * Began At
+       * Format: date-time
+       */
+      began_at: string;
+      /** Seconds */
+      seconds: number;
+      /** Letters */
+      letters: number;
+      /** Pieces */
+      pieces: [number, number][];
+    };
+    /** ReadingOut */
+    ReadingOut: {
+      /** Books */
+      books: components['schemas']['BookRead'][];
+      /** Current */
+      current: number | null;
+      /** Sessions */
+      sessions: components['schemas']['ReadSession'][];
+    };
     /**
      * BookMatch
      * @description A book Open Library knows.
@@ -3877,6 +3964,25 @@ export interface components {
       unit: number;
       /** Char */
       char: number;
+    };
+    /**
+     * PageRead
+     * @description A page the owner has left: the seconds it was in view, and the letters of the book that
+     *     were read on it, from `start` to `end`. The two are the same if they went elsewhere.
+     */
+    PageRead: {
+      /** Seconds */
+      seconds: number;
+      /**
+       * Start
+       * @default 0
+       */
+      start: number;
+      /**
+       * End
+       * @default 0
+       */
+      end: number;
     };
     /**
      * BookFound
@@ -6567,6 +6673,26 @@ export interface operations {
       };
     };
   };
+  reader_book_api_reading: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReadingOut'];
+        };
+      };
+    };
+  };
   reader_book_api_search_catalogue: {
     parameters: {
       query: {
@@ -6747,6 +6873,30 @@ export interface operations {
         content: {
           'application/json': components['schemas']['BookPlaced'];
         };
+      };
+    };
+  };
+  reader_book_api_read_page: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        book_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PageRead'];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
     };
   };

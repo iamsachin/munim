@@ -13,8 +13,11 @@ export const pageAt = (at: number) => Math.floor(at / PAGE) + 1;
 export const pagesIn = (letters: number) => Math.max(1, Math.ceil(letters / PAGE));
 
 /** How long so many letters take, in words: "8 min", "1 h 51 min". */
-export function readingTime(letters: number): string {
-  const minutes = Math.max(1, Math.round(letters / MINUTE));
+export const readingTime = (letters: number) => inTime(letters / MINUTE);
+
+/** Minutes in words, and never none: "1 min", "1 h 51 min". */
+export function inTime(exact: number): string {
+  const minutes = Math.max(1, Math.round(exact));
   if (minutes < 60) return `${String(minutes)} min`;
   const rest = minutes % 60;
   return `${String(Math.floor(minutes / 60))} h${rest ? ` ${String(rest)} min` : ''}`;
@@ -22,6 +25,42 @@ export function readingTime(letters: number): string {
 
 export const percent = (at: number, letters: number) =>
   `${String(Math.round((at / Math.max(1, letters)) * 100))}%`;
+
+/** How many pages so many letters are, in words. What was read is never told as none. */
+export function inPages(letters: number): string {
+  const pages = Math.max(1, Math.round(letters / PAGE));
+  return `${pages.toLocaleString('en-US')} ${pages === 1 ? 'page' : 'pages'}`;
+}
+
+/** Pages a minute, once there is a page to tell it from. */
+export const paceOf = (letters: number, seconds: number) =>
+  letters >= PAGE && seconds > 0 ? letters / PAGE / (seconds / 60) : null;
+
+/** What is on screen: the letters before it, and before what follows it. */
+export interface Seen {
+  from: number;
+  to: number;
+}
+/**
+ * The letters read on a page, now that another is on screen: up to where that one begins, if it
+ * goes on from there, and none if the owner went elsewhere. Scrolled, a screen may hold more than
+ * is known, so what follows need only be near.
+ */
+export function readOn(was: Seen, now: Seen, pages: boolean): { start: number; end: number } {
+  const reach = pages ? was.to : was.from + 4 * PAGE;
+  const on = now.from > was.from && now.from <= reach;
+  return { start: was.from, end: on ? now.from : was.from };
+}
+
+/** How many letters some pieces of a book cover, with what is in two of them counted once. */
+export function covered(pieces: readonly (readonly number[])[]): number {
+  let [sum, upto] = [0, 0];
+  for (const [from = 0, to = 0] of [...pieces].sort((a, b) => (a[0] ?? 0) - (b[0] ?? 0))) {
+    sum += Math.max(0, to - Math.max(from, upto));
+    upto = Math.max(upto, to);
+  }
+  return sum;
+}
 
 /** Its series, with its number there if it has one: "The Slow Hours, 2". */
 export const seriesOf = (book: { series: string; series_number: string }) =>

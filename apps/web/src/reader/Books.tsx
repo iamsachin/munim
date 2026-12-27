@@ -11,6 +11,7 @@ import { AddBook, BookDetails, bookPlace, Progress, SHELVES } from './BookForms'
 import { useBooks } from './bookQueries';
 import { EMPTY } from './copy';
 import { Cover } from './Cover';
+import { YourReading } from './YourReading';
 
 /** What a book's tile says under its title. */
 function stands(book: Book) {
@@ -224,6 +225,7 @@ export function Books() {
                 )}
               </div>
             )}
+            <YourReading invite={now !== undefined} />
             {group('Also reading', on('reading').slice(3))}
             {group(SHELVES.want, on('want'))}
             {group(SHELVES.done, on('done'))}

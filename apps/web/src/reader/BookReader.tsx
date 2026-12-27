@@ -22,6 +22,7 @@ import { cx } from '../ui/cx';
 import { ErrorState, LoadingRows } from '../ui/States';
 import {
   BOOK_WIDTHS,
+  type BookText,
   chapterEnd,
   GROUNDS,
   lettersBefore,
@@ -31,11 +32,12 @@ import {
   partOf,
   percent,
   readingTime,
-  unitsOf,
-  within,
-  type BookText,
+  readOn,
+  type Seen,
   type Spot,
   type Target,
+  unitsOf,
+  within,
 } from './book';
 import { BookPage } from './BookPage';
 import { BookPanel, PANELS, type PanelName } from './BookPanel';
@@ -248,6 +250,53 @@ function OpenBook({ book }: { book: BookDetail }) {
     };
   }, [queries]);
 
+  // --- how long each page is in view, and what is read on it
+
+  const inView = useRef<(Seen & { spent: number; since: number | null }) | null>(null);
+  /** Tells the server of the page on screen, now that the owner leaves it for `next`, or closes
+   * the book. The last page of all is read once it is closed: nothing follows it. */
+  const countPage = (next: Seen | null) => {
+    const was = inView.current;
+    const now = Date.now();
+    if (was) {
+      const end = was.to >= letters ? was.to : was.from;
+      const read = next ? readOn(was, next, pages) : { start: was.from, end };
+      const seconds = Math.round((was.spent + (was.since === null ? 0 : now - was.since)) / 1000);
+      if (seconds > 0) {
+        api
+          .readPage(book.id, { seconds, ...read })
+          .then(() => queries.invalidateQueries({ queryKey: ['reading'] }), refused);
+      }
+    }
+    const page = next ?? was;
+    inView.current = page && {
+      ...{ from: page.from, to: page.to, spent: 0 },
+      since: document.hidden ? null : now,
+    };
+  };
+  const closePage = useEffectEvent(() => {
+    countPage(null);
+  });
+  useEffect(() => {
+    const close = () => {
+      closePage();
+    };
+    // Behind another tab or window the page is not being read.
+    const look = () => {
+      const page = inView.current;
+      if (!page) return;
+      if (page.since !== null) page.spent += Date.now() - page.since;
+      page.since = document.hidden ? null : Date.now();
+    };
+    window.addEventListener('pagehide', close);
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      window.removeEventListener('pagehide', close);
+      document.removeEventListener('visibilitychange', look);
+      close();
+    };
+  }, []);
+
   // --- laying out and turning
 
   const stage = useRef<HTMLDivElement>(null);
@@ -286,7 +335,12 @@ function OpenBook({ book }: { book: BookDetail }) {
         ? lettersBefore(units, here, placeAt(column + across))
         : end
       : Math.min(end, from + 900);
-    setSeen({ from, to: Math.max(to, from + 1) });
+    const next = { from, to: Math.max(to, from + 1) };
+    setSeen(next);
+    const page = inView.current;
+    // The same page laid out anew goes on being read.
+    if (page && (!keep || page.from === from)) page.to = next.to;
+    else countPage(next);
     if (!keep) return;
     target.current = { unit: here.first + at.n, char: at.char };
     keepPlace(here.first + at.n, at.char);

@@ -31,6 +31,11 @@ The approved design is a working mock outside the repository: ask the owner for 
 - Paper and Black are for books only. A book's text settings are apart from an article's.
 - The text does not move when the bars come and go.
 
+## Your reading
+
+- An app tells of a page once, as it is left (`POST /books/{id}/read`): the seconds it was in view, and its letters only if the next page goes on from it. What counts is decided on the server (`count_page`), the same for every app: not what was leafed through, nor a page left open for more than five minutes.
+- The figures come from sessions alone. Nothing is guessed for what was read before they were counted: the strip shows it paler and says so.
+
 ## Ask, highlights and words
 
 - Ask sends a book only as far as `Ask.upto`, the end of the page the owner is at, unless they allow all of it. The limit is put on the text that is sent, not only on what the model is told.
