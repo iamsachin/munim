@@ -3,6 +3,8 @@
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
+from django.db.models import Count, F, Sum
+from django.db.models.functions import Coalesce
 from django.http import FileResponse, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -252,6 +254,66 @@ def add_book(
     return Status(201 if new else 200, _detail(book))
 
 
+class ReadSession(Schema):
+    began_at: datetime
+    seconds: int
+    letters: int
+    # What was read, as pairs of letters of the book: from, to.
+    pieces: list[tuple[int, int]]
+
+
+class BookRead(Schema):
+    id: int
+    title: str
+    # How long it is, and how many of its letters are before the owner's place.
+    letters: int
+    at: int
+    shelf: Shelf
+    # In all its sessions: how many, how long, and how many letters were read.
+    sessions: int
+    seconds: int
+    read: int
+
+
+class ReadingOut(Schema):
+    # The books there was a session with, and the one being read. What was read last is first.
+    books: list[BookRead]
+    # The book being read, of the ones above, and each of its sessions.
+    current: int | None
+    sessions: list[ReadSession]
+
+
+@router.get("/books/reading", response=ReadingOut)
+def reading(request: HttpRequest) -> dict[str, Any]:
+    """How long the owner has read, and how much: each book, and the one being read session by
+    session."""
+    counted = Book.objects.annotate(
+        times=Count("sessions"),
+        seconds=Coalesce(Sum("sessions__seconds"), 0),
+        read=Coalesce(Sum("sessions__letters"), 0),
+    ).order_by(F("read_at").desc(nulls_last=True), "-id")
+    rows = list(counted)
+    now = next((b for b in rows if b.shelf == Book.Shelf.READING), None)
+    return {
+        "books": [
+            {
+                "id": b.pk,
+                "title": b.title,
+                "letters": b.letters,
+                "at": b.at,
+                "shelf": b.shelf,
+                "sessions": b.times,
+                "seconds": b.seconds,
+                "read": b.read,
+            }
+            for b in rows
+            if b.times or b == now
+        ],
+        "current": now.pk if now else None,
+        "sessions": list(now.sessions.all()) if now else [],
+    }
+
+
 @router.get("/books/matches", response={200: list[BookMatch], 502: Error})
 def search_catalogue(request: HttpRequest, q: str) -> list[dict[str, Any]] | Status[Error]:
     """What Open Library has for the words typed. One request to it for each search."""
@@ -340,6 +402,24 @@ def set_place(request: HttpRequest, book_id: int, body: BookPlace) -> dict[str, 
         book.shelf = Book.Shelf.READING
     book.save(update_fields=["unit", "char", "at", "read_at", "shelf"])
     return {"at": book.at, "shelf": book.shelf}
+
+
+class PageRead(Schema):
+    """A page the owner has left: the seconds it was in view, and the letters of the book that
+    were read on it, from `start` to `end`. The two are the same if they went elsewhere."""
+
+    seconds: int = Field(ge=0, le=2**31 - 1)
+    start: int = Field(default=0, ge=0, le=2**31 - 1)
+    end: int = Field(default=0, ge=0, le=2**31 - 1)
+
+
+@router.post("/books/{book_id}/read", response={204: None})
+def read_page(request: HttpRequest, book_id: int, body: PageRead) -> Status[None]:
+    """Counts a page towards the owner's reading. Time in which nothing was turned for five
+    minutes is left out, and so are pages passed too fast to be read."""
+    book = get_object_or_404(Book, pk=book_id)
+    books.count_page(book, body.seconds, body.start, body.end, timezone.now())
+    return Status(204, None)
 
 
 @router.get("/books/{book_id}/search", response=list[BookFound])

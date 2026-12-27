@@ -34,6 +34,7 @@ export type BookDetail = Schemas['BookDetail'];
 export type BookBlock = Schemas['PartText']['blocks'][number];
 export type BookPatch = Schemas['BookPatch'];
 export type BookFound = Schemas['BookFound'];
+export type Reading = Schemas['ReadingOut'];
 /** A question about a book, answered from it. */
 export type BookAsk = Schemas['BookAskOut'];
 export type BookMatch = Schemas['BookMatch'];
@@ -184,6 +185,11 @@ export const api = {
   /** Outlives the page: the last place is sent as the book is left. */
   setBookPlace: (id: number, place: Schemas['BookPlace']) =>
     call<Schemas['BookPlaced']>('PUT', `books/${String(id)}/place`, place, true),
+  /** Counts a page just left: how long it was in view, and the letters read on it. */
+  readPage: (id: number, page: Schemas['PageRead']) =>
+    call<undefined>('POST', `books/${String(id)}/read`, page, true),
+  /** How long and how much was read: each book, and the one being read by its sessions. */
+  reading: () => call<Reading>('GET', 'books/reading'),
   addBookmark: (id: number, place: Schemas['BookPlace']) =>
     call<BookDetail['bookmarks']>('POST', `books/${String(id)}/bookmarks`, place),
   removeBookmark: (id: number, bookmark: number) =>

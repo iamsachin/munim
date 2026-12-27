@@ -5067,3 +5067,66 @@ test('an article: a highlight is given another colour', async ({ page }) => {
   await page.getByRole('group', { name: 'Colour' }).getByRole('button', { name: 'Red' }).click();
   await expect(page.getByText('No highlight here is red.')).toBeVisible();
 });
+
+test('your reading: on the shelf and on Today, of one book and of all', async ({ page }) => {
+  const server = await openShelf(page);
+  const box = page.getByRole('region', { name: 'Your reading' });
+  // Nothing has been timed yet: the shelf says what will be here, and Today says nothing.
+  await expect(box).toContainText('Read a few pages');
+  server.books.fillReading();
+  await page.reload();
+  await expect(box).toContainText('The Slow Clock');
+  await expect(box.locator('dl')).toHaveText(
+    /Time read7 minLength6 of 7 pagesPages a minute0\.6Sessions3Average session2 minLeft at your pace3 min/,
+  );
+  await expect(box).toContainText('Each piece is one session. The paler part was not timed.');
+  const pieces = box.getByRole('toolbar').getByRole('button');
+  await pieces.nth(2).focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(pieces.nth(1)).toBeFocused();
+  await expect(box).toContainText(/: 1 page in 1 min, from page 3/);
+  await expect(page).toHaveScreenshot('books-reading-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  await page.goto('/');
+  await expect(box).toBeVisible();
+  await box.getByRole('button', { name: 'All books' }).click();
+  await expect(box.getByRole('listitem')).toHaveCount(3);
+  await expect(box.getByRole('img', { name: 'Finished' })).toBeVisible();
+  await expect(box).toContainText('436 pages in 3 books');
+  await box.scrollIntoViewIfNeeded();
+  await expect(box).toHaveScreenshot('today-reading-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+});
+
+test('an open book: a page counts once it is left, for as long as it was in view', async ({
+  page,
+}) => {
+  const server = await openBook(page);
+  const later = async (seconds: number) => {
+    await page.clock.setFixedTime(await page.evaluate((s) => Date.now() + s * 1000, seconds));
+  };
+  const { pagesRead } = server.books;
+  await later(40);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => pagesRead.length).toBe(1);
+  expect(pagesRead[0]).toMatchObject({ seconds: 40, start: 0 });
+  const { end } = pagesRead[0] as { end: number };
+  expect(end).toBeGreaterThan(1000);
+
+  // Elsewhere from the second page: it was looked at, and not read to its end.
+  await later(15);
+  await page.keyboard.press('c');
+  await page
+    .getByRole('complementary')
+    .getByRole('button', { name: /Eleven minutes/ })
+    .click();
+  await expect.poll(() => pagesRead.length).toBe(2);
+  expect(pagesRead[1]).toEqual({ seconds: 15, start: end, end });
+
+  // Closed, the page on screen is told of too.
+  await later(20);
+  await page.getByRole('link', { name: 'Books', exact: true }).click();
+  await expect.poll(() => pagesRead.length).toBe(3);
+  expect(pagesRead[2]).toMatchObject({ seconds: 20 });
+});

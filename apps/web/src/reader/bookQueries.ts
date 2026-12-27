@@ -12,6 +12,9 @@ export const useBooks = () => {
   });
 };
 
+/** How long and how much the owner has read, in all books and in the one being read. */
+export const useReading = () => useQuery({ queryKey: ['reading'], queryFn: api.reading });
+
 /** One book. Not asked for until there is an id. */
 export const useBook = (id: number | undefined) =>
   useQuery({
@@ -30,6 +33,7 @@ function useKeep() {
   return (book: BookDetail) => {
     queries.setQueryData(['book', book.id], book);
     void queries.invalidateQueries({ queryKey: ['books'] });
+    void queries.invalidateQueries({ queryKey: ['reading'] });
     void queries.invalidateQueries({ queryKey: ['counts'] });
   };
 }
@@ -58,6 +62,7 @@ export function useRemoveBook() {
       await api.removeBook(book.id);
       await Promise.all([
         queries.invalidateQueries({ queryKey: ['books'] }),
+        queries.invalidateQueries({ queryKey: ['reading'] }),
         queries.invalidateQueries({ queryKey: ['counts'] }),
       ]);
     });

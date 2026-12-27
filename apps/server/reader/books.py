@@ -20,6 +20,7 @@ import zipfile
 import zlib
 from collections.abc import Iterator
 from dataclasses import asdict, dataclass, field
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import IO, Any
 from urllib.parse import quote, unquote, urldefrag, urljoin, urlsplit
@@ -30,7 +31,7 @@ from lxml import etree, html  # type: ignore[import-untyped]
 
 from reader import blocks
 from reader.images import ALLOWED_TYPES
-from reader.models import Book, BookPart
+from reader.models import Book, BookPart, BookSession
 
 MAX_BYTES = 100_000_000
 # What a file may unpack to: a few kilobytes can be made to unpack to any size.
@@ -846,6 +847,58 @@ def place_of(book: Book, unit: int, char: int) -> tuple[int, int, int, str]:
             return now, char, at + char, words[:120]
         at += length(text)
     return part.first, 0, part.start, ""
+
+
+# After so many seconds on one page the owner has gone, and what follows is another session.
+IDLE = 300
+# Letters a second no one reads at: about 1,600 words a minute. Pages passed faster are leafed
+# through.
+LEAFING = 150
+# Letters a second at 230 words a minute, as `book.ts` reckons the time left.
+USUAL = 1311 / 60
+# A look at a page that is shorter than this begins no session.
+GLANCE = 30
+
+
+def _joined(pieces: list[list[int]]) -> list[list[int]]:
+    """The same letters with what overlaps or touches made one."""
+    done: list[list[int]] = []
+    for start, end in sorted(pieces):
+        if done and start <= done[-1][1]:
+            done[-1][1] = max(done[-1][1], end)
+        else:
+            done.append([start, end])
+    return done
+
+
+def count_page(book: Book, seconds: int, start: int, end: int, now: datetime) -> None:
+    """Counts a page the owner has just left: how long it was in view, and the letters read on
+    it, which are none if they went elsewhere from it."""
+    end = min(end, book.letters)
+    letters = max(0, end - start)
+    if letters > seconds * LEAFING:
+        return
+    gone = seconds > IDLE
+    if gone:
+        # Left open. What was read on it counts for the time that usually takes.
+        seconds = round(letters / USUAL)
+    if not seconds:
+        return
+    with transaction.atomic():
+        # One at a time: two pages can be told of at once.
+        Book.objects.select_for_update().get(pk=book.pk)
+        began = now - timedelta(seconds=seconds)
+        session = book.sessions.last()
+        if session is None or gone or began - session.ended_at > timedelta(seconds=IDLE):
+            if not letters and seconds < GLANCE:
+                return
+            session = BookSession(book=book, began_at=began)
+        session.ended_at = now
+        session.seconds += seconds
+        if letters:
+            session.pieces = _joined([*session.pieces, [start, end]])
+            session.letters = sum(b - a for a, b in session.pieces)
+        session.save()
 
 
 MOST_FOUND = 200

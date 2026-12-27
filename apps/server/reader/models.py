@@ -753,6 +753,26 @@ class BookPart(models.Model):
         return f"{self.book}: {self.n}"
 
 
+class BookSession(models.Model):
+    """One sitting with a book: how long, and which of its letters were read. It goes on for as
+    long as the pages do (`books.count_page`)."""
+
+    book = models.ForeignKey(Book, on_delete=models.CASCADE, related_name="sessions")
+    began_at = models.DateTimeField()
+    ended_at = models.DateTimeField()
+    seconds = models.PositiveIntegerField(default=0)
+    # What was read: [from, to] in letters of the book, in order and apart from each other, and
+    # how many letters that is.
+    pieces = models.JSONField(default=list)
+    letters = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["began_at", "id"]
+
+    def __str__(self) -> str:
+        return f"{self.book}: {self.began_at}"
+
+
 class Bookmark(models.Model):
     """A page of a book the owner wants to find again, by the place it begins at."""
 

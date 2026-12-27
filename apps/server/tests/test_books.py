@@ -339,6 +339,7 @@ def test_books_are_exported_and_deleted_with_everything(
     archive = zipfile.ZipFile(io.BytesIO(content))
     (line,) = json.loads(archive.read("books.json"))
     assert (line["title"], len(line["bookmarks"])) == ("The Slow Clock", 1)
+    assert line["sessions"] == []
     assert archive.read(line["file"]) == epub()
     assert post(owner_client, "delete-all", {"passphrase": PASSPHRASE}).status_code == 204
     assert (Book.objects.count(), Bookmark.objects.count()) == (0, 0)
