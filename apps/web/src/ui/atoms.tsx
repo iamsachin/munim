@@ -125,9 +125,60 @@ export function StatusDot({ tone, size = 6 }: { tone: Tone; size?: 6 | 7 }) {
   );
 }
 
-export function Highlight(props: ComponentProps<'mark'>) {
+/** The colours a highlight can have, by the names the server knows them by. */
+export const COLOURS = {
+  amber: { name: 'Amber', mark: 'bg-mark', dot: 'bg-amber' },
+  blue: { name: 'Blue', mark: 'bg-mark-blue', dot: 'bg-a2' },
+  red: { name: 'Red', mark: 'bg-mark-red', dot: 'bg-a3' },
+  violet: { name: 'Violet', mark: 'bg-mark-violet', dot: 'bg-a4' },
+} as const;
+export type Colour = keyof typeof COLOURS;
+
+export function Highlight({
+  colour = 'amber',
+  ...rest
+}: ComponentProps<'mark'> & { colour?: Colour }) {
   return (
-    <mark className="rounded-2 bg-mark box-decoration-clone px-2 py-2 text-inherit" {...props} />
+    <mark
+      className={cx('rounded-2 box-decoration-clone px-2 py-2 text-inherit', COLOURS[colour].mark)}
+      {...rest}
+    />
+  );
+}
+
+/** One of the four colours to pick, or none where that is a choice (`any`). */
+export function ColourDots({
+  label,
+  value,
+  onPick,
+}: {
+  label: string;
+  value: Colour | null;
+  onPick: (colour: Colour) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex">
+      {(Object.keys(COLOURS) as Colour[]).map((colour) => (
+        <button
+          key={colour}
+          type="button"
+          aria-label={COLOURS[colour].name}
+          title={COLOURS[colour].name}
+          aria-pressed={value === colour}
+          onClick={() => {
+            onPick(colour);
+          }}
+          className="group grid size-28 cursor-pointer place-items-center"
+        >
+          <span
+            className={cx(
+              'size-16 rounded-pill ring-offset-2 ring-offset-panel group-aria-pressed:ring-2 group-aria-pressed:ring-ink',
+              COLOURS[colour].dot,
+            )}
+          />
+        </button>
+      ))}
+    </div>
   );
 }
 

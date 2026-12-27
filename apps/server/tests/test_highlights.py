@@ -15,6 +15,7 @@ PLAIN: dict[str, Any] = {
     "note": "",
     "how": "typed",
     "ink": None,
+    "colour": "amber",
 }
 LINE = {"points": [0, 1, 1, 1.02], "start": 58, "end": 72, "lines": 1, "broad": False}
 INK = {"width": 216, "height": 92, "lines": [[10, 20, 30.5, 22]], "tidy": "strong"}
@@ -61,7 +62,6 @@ def test_a_passage_is_marked_and_listed_with_what_it_came_from(
         "digest_day": None,
         "book_id": None,
         "at": None,
-        "colour": "amber",
         "picture": None,
         "source": "RSS",
         "title": "The case for boring sync protocols",
@@ -200,7 +200,6 @@ def test_a_passage_of_an_answer_is_marked_once_it_is_finished(
         "digest_day": None,
         "book_id": None,
         "at": None,
-        "colour": "amber",
         "picture": None,
         "created_at": "",
         "tags": [],

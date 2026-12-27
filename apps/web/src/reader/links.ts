@@ -57,7 +57,10 @@ export function itemPlace(item: number, quote = '', reply: number | null = null)
 /** Where a highlight opens: its item at its words, or the digest it is in. An answer's has no
  * such place. */
 export const highlightPlace = (
-  h: Pick<Highlight, 'item_id' | 'quote' | 'reply' | 'kind' | 'digest_kind' | 'digest_day'>,
+  h: Pick<
+    Highlight,
+    'item_id' | 'quote' | 'reply' | 'kind' | 'digest_kind' | 'digest_day' | 'book_id' | 'at'
+  >,
 ) =>
   h.item_id !== null
     ? // A note by itself is beside a line, not on words of it.
@@ -65,4 +68,6 @@ export const highlightPlace = (
       itemPlace(h.item_id, h.kind === 'note' ? '' : h.quote.split('\n', 1)[0], h.reply)
     : h.digest_day
       ? `/digest?kind=${String(h.digest_kind)}&day=${h.digest_day}`
-      : null;
+      : h.book_id
+        ? `/books/${String(h.book_id)}?at=${String(h.at ?? 0)}`
+        : null;

@@ -27,7 +27,13 @@
   --color-ai-fill: color-mix(in oklab, var(--color-ai) 9%, var(--color-panel));
   --color-ai-chip: color-mix(in oklab, var(--color-ai) 18%, var(--color-panel));
   --color-ai-line: color-mix(in oklab, var(--color-ai) 45%, transparent);
-  --color-mark: color-mix(in oklch, var(--color-accent) 22%, transparent);
+  /* A highlight, in the four colours it can have (owner's choice, 2026-12-27). Each is what it
+     is called, whatever the accent. */
+  --color-amber: oklch(0.82 0.13 75);
+  --color-mark: color-mix(in oklch, var(--color-amber) 22%, transparent);
+  --color-mark-blue: color-mix(in oklch, var(--color-a2) 26%, transparent);
+  --color-mark-red: color-mix(in oklch, var(--color-a3) 26%, transparent);
+  --color-mark-violet: color-mix(in oklch, var(--color-a4) 26%, transparent);
   /* The time in a sitting that nothing fills, and the ground of the day's highlight. */
   --color-spare: color-mix(in oklab, var(--color-accent) 20%, var(--color-bg));
   /* Not in the handoff: a word a search matched. Blue, so it is not taken for a highlight. */
@@ -96,6 +102,7 @@
   --color-dim: oklch(0.6 0.008 255);
   /* The chosen accent keeps its hue and chroma but drops to a lightness that holds contrast on a light ground. */
   --color-accent: oklch(from var(--accent) 0.45 c h);
+  --color-amber: oklch(0.45 0.13 75);
   --color-a2: oklch(0.45 0.09 240);
   --color-a3: oklch(0.45 0.1 20);
   --color-a4: oklch(0.45 0.1 305);
@@ -118,8 +125,11 @@
   --color-mute: oklch(0.43 0.02 60);
   --color-dim: oklch(0.58 0.02 60);
   --color-accent: oklch(from var(--accent) 0.45 c h);
+  --color-amber: oklch(0.45 0.13 75);
   --color-a2: oklch(0.45 0.09 240);
   --color-a3: oklch(0.45 0.1 20);
+  --color-a4: oklch(0.45 0.1 305);
+  --color-ai: oklch(0.43 0.065 205);
 }
 [data-ground='black'] {
   color-scheme: dark;
@@ -131,12 +141,22 @@
   --color-mute: oklch(0.68 0 0);
   --color-dim: oklch(0.54 0 0);
   --color-accent: var(--accent);
+  --color-amber: oklch(0.82 0.13 75);
   --color-a2: oklch(0.78 0.09 240);
   --color-a3: oklch(0.76 0.1 20);
+  --color-a4: oklch(0.78 0.1 305);
+  --color-ai: oklch(0.77 0.065 200);
 }
 [data-ground] {
   --color-rule: color-mix(in oklch, var(--color-line) 55%, transparent);
   --color-found: color-mix(in oklch, var(--color-a2) 28%, transparent);
+  --color-mark: color-mix(in oklch, var(--color-amber) 22%, transparent);
+  --color-mark-blue: color-mix(in oklch, var(--color-a2) 26%, transparent);
+  --color-mark-red: color-mix(in oklch, var(--color-a3) 26%, transparent);
+  --color-mark-violet: color-mix(in oklch, var(--color-a4) 26%, transparent);
+  --color-ai-fill: color-mix(in oklab, var(--color-ai) 9%, var(--color-panel));
+  --color-ai-chip: color-mix(in oklab, var(--color-ai) 18%, var(--color-panel));
+  --color-ai-line: color-mix(in oklab, var(--color-ai) 45%, transparent);
 }
 
 @layer base {

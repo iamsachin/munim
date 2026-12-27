@@ -1,11 +1,12 @@
 import { useMutation } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { api, reason, sessionOver, type Highlight as HighlightOut } from '../api/client';
+import { pageAt } from './book';
 import { highlightPlace } from './links';
 import { useState } from 'react';
 import { ScreenHeader } from '../shell/ScreenHeader';
 import { say } from '../shell/Undo';
-import { AiBadge, SourceTag } from '../ui/atoms';
+import { AiBadge, ColourDots, SourceTag, type Colour } from '../ui/atoms';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { Chip } from '../ui/Chip';
@@ -31,6 +32,7 @@ const KINDS = {
   'With a note': isNoted,
   Handwritten: (h: HighlightOut) => Boolean(h.ink),
   Spoken: (h: HighlightOut) => isNoted(h) && h.how === 'spoken',
+  'In books': (h: HighlightOut) => typeof h.book_id === 'number',
 };
 type Kind = keyof typeof KINDS;
 
@@ -38,8 +40,11 @@ export function Highlights() {
   const highlights = useHighlights();
   const [kind, setKind] = useState<Kind>('All');
   const [typed, setTyped] = useState('');
+  const [colour, setColour] = useState<Colour | null>(null);
   const all = highlights.data;
-  const shown = all?.filter((h) => KINDS[kind](h) && hasWords(h, typed));
+  const shown = all?.filter(
+    (h) => KINDS[kind](h) && hasWords(h, typed) && (!colour || h.colour === colour),
+  );
   const sample = useMarkdownOf(shown?.[0]?.id);
   const download = useMutation({
     mutationFn: api.highlightsAsMarkdown,
@@ -71,6 +76,14 @@ export function Highlights() {
                 {each}
               </Chip>
             ))}
+            <ColourDots
+              label="Colour"
+              value={colour}
+              onPick={(picked) => {
+                // The one it has, pressed again, shows them all.
+                setColour(picked === colour ? null : picked);
+              }}
+            />
             <Input
               type="search"
               size="md"
@@ -107,12 +120,16 @@ export function Highlights() {
           {shown?.length === 0 && (
             <EmptyState compact>
               {all?.length === 0
-                ? `${EMPTY.highlights} Select text in any article, comment or answer to highlight it.`
+                ? `${EMPTY.highlights} Select text in any article, comment, answer or book to highlight it.`
                 : typed.trim()
                   ? 'No highlight has those words.'
-                  : kind === 'With a note'
-                    ? 'No highlight has a note.'
-                    : `No highlight has a ${kind.toLowerCase()} note.`}
+                  : colour
+                    ? `No highlight here is ${colour}.`
+                    : kind === 'In books'
+                      ? 'No highlight is in a book.'
+                      : kind === 'With a note'
+                        ? 'No highlight has a note.'
+                        : `No highlight has a ${kind.toLowerCase()} note.`}
             </EmptyState>
           )}
           <HighlightList shown={shown} />
@@ -222,8 +239,13 @@ export function HighlightList({ shown }: { shown: readonly HighlightOut[] | unde
               }}
             />
             <div className="flex items-baseline gap-8 text-meta text-mute">
-              {/* A passage of an answer is the model's words, and is marked as such. */}
-              {h.source ? <SourceTag src={h.source} icon={h.icon} /> : <AiBadge />}
+              {/* A passage of an answer is the model's words, and is marked as such. A book's
+                  are its author's: it is named, with the page. */}
+              {h.source ? (
+                <SourceTag src={h.source} icon={h.icon} />
+              ) : (
+                typeof h.book_id !== 'number' && <AiBadge />
+              )}
               <span className="min-w-0 truncate">
                 {/* An item's highlight opens the item at it, and a digest's its day; an answer's has
                     no such place. */}
@@ -237,7 +259,10 @@ export function HighlightList({ shown }: { shown: readonly HighlightOut[] | unde
                     {h.title}
                   </Link>
                 )}{' '}
-                · {h.origin}
+                {[h.origin, typeof h.at === 'number' && `Page ${String(pageAt(h.at))}`]
+                  .filter(Boolean)
+                  .map((one) => `· ${String(one)}`)
+                  .join(' ')}
               </span>
               <span className="ml-auto">{day(h.created_at, now)}</span>
               {h.quote && <CopyQuote quote={h.quote} of={which} />}

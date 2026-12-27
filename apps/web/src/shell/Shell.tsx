@@ -144,7 +144,8 @@ export function Shell() {
           <Outlet context={context} />
         </div>
       </div>
-      {!locked && <SelectionHighlight />}
+      {/* An open book has its own, with more to it. */}
+      {!locked && !reading && <SelectionHighlight />}
       {locked && <LockScreen />}
       {!locked && <LinkMenus />}
       {!locked && <HighlightCards />}

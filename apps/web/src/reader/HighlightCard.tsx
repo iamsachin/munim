@@ -6,7 +6,15 @@ import { Field } from '../ui/Field';
 import { TextArea } from '../ui/Input';
 import { CopyQuote } from './Highlights';
 import { Ink } from './Pencil';
-import { useHighlights, useNoteHighlight, useRemoveHighlight, useTagHighlight } from './queries';
+import { ColourDots } from '../ui/atoms';
+import { keepColour } from './colour';
+import {
+  useColourHighlight,
+  useHighlights,
+  useNoteHighlight,
+  useRemoveHighlight,
+  useTagHighlight,
+} from './queries';
 import { Tags } from './Tags';
 import { highlightAt, TEXTS } from './units';
 
@@ -16,6 +24,23 @@ const markOf = (target: EventTarget | null) =>
     ? target.closest<HTMLElement>('mark[data-pressable], [data-highlight-id]')
     : null;
 
+// What opens the card, while there is one to open.
+let opener: ((mark: HTMLElement) => void) | undefined;
+
+/** Opens the card of a highlight just made, to write its note, once its words are marked. */
+export function openHighlight(h: Highlight, frames = 60) {
+  const marks = document.querySelectorAll<HTMLElement>(
+    `[data-unit="${String(h.unit)}"] mark[data-pressable]`,
+  );
+  const mark = [...marks].find((one) => pressedIn(one, [h]));
+  if (mark) opener?.(mark);
+  else if (frames > 0) {
+    requestAnimationFrame(() => {
+      openHighlight(h, frames - 1);
+    });
+  }
+}
+
 /**
  * A highlight pressed in the text it was made in opens a card under it (owner's request,
  * mocked and approved 2026-12-25): its note, its tags, Copy and Remove. One listener for the
@@ -24,6 +49,7 @@ const markOf = (target: EventTarget | null) =>
 export function HighlightCards() {
   const [pressed, setPressed] = useState<HTMLElement | null>(null);
   useEffect(() => {
+    opener = setPressed;
     const press = (event: MouseEvent) => {
       const mark = markOf(event.target);
       // Words being selected across a highlight are not a press of it.
@@ -39,6 +65,7 @@ export function HighlightCards() {
     document.addEventListener('click', press);
     document.addEventListener('keydown', key, true);
     return () => {
+      opener = undefined;
       document.removeEventListener('click', press);
       document.removeEventListener('keydown', key, true);
     };
@@ -59,6 +86,7 @@ function HighlightCard({ mark, onClose }: { mark: HTMLElement; onClose: () => vo
   const highlights = useHighlights();
   const setNoteOf = useNoteHighlight();
   const setTagsOf = useTagHighlight();
+  const setColourOf = useColourHighlight();
   const remove = useRemoveHighlight();
   const box = useRef<HTMLDivElement>(null);
   // Undefined until the owner types: until then the note is what is kept.
@@ -153,6 +181,16 @@ function HighlightCard({ mark, onClose }: { mark: HTMLElement; onClose: () => vo
           />
         </Field>
       </form>
+      {h.kind === 'highlight' && (
+        <ColourDots
+          label="Colour"
+          value={h.colour}
+          onPick={(colour) => {
+            keepColour(colour);
+            setColourOf.mutate({ id: h.id, colour });
+          }}
+        />
+      )}
       <Tags
         tags={h.tags}
         of="this highlight"
@@ -188,7 +226,7 @@ function pressedIn(mark: HTMLElement, all: readonly Highlight[]) {
   const text = unit?.closest<HTMLElement>(TEXTS);
   if (!unit || !text) return undefined;
   const { highlightItem: item, highlightAsk: ask, highlightReply: reply } = text.dataset;
-  const digest = text.dataset.highlightDigest;
+  const { highlightDigest: digest, highlightBook: book } = text.dataset;
   const before = document.createRange();
   before.selectNodeContents(unit);
   before.setEndBefore(mark);
@@ -198,9 +236,11 @@ function pressedIn(mark: HTMLElement, all: readonly Highlight[]) {
       .filter((h) =>
         digest
           ? h.digest_day && `${String(h.digest_kind)}/${h.digest_day}` === digest
-          : ask
-            ? h.ask_id === Number(ask)
-            : h.item_id === Number(item),
+          : book
+            ? h.book_id === Number(book)
+            : ask
+              ? h.ask_id === Number(ask)
+              : h.item_id === Number(item),
       )
       // Of marks on the same words, the one on the fewest was meant: a bar is on a whole
       // paragraph, whatever is marked within it.

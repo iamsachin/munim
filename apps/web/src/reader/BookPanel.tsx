@@ -1,20 +1,25 @@
 import { useQuery } from '@tanstack/react-query';
-import { useDeferredValue, useEffect, useRef, useState } from 'react';
-import { api, type BookDetail, type BookFound } from '../api/client';
+import { useDeferredValue, useEffect, useRef, useState, type ComponentProps } from 'react';
+import { api, reason, type BookDetail, type BookFound, type Highlight } from '../api/client';
 import { FACES, SIZES, SPACINGS } from '../theme';
-import { Found } from '../ui/atoms';
+import { say } from '../shell/Undo';
+import { ColourDots, COLOURS, Found, type Colour } from '../ui/atoms';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { cx } from '../ui/cx';
 import { Input } from '../ui/Input';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
 import { BOOK_WIDTHS, GROUNDS, LAYOUTS, pageAt, type BookText, type Spot } from './book';
+import { AskBook, type Passage } from './BookAsk';
 import { EMPTY } from './copy';
+import { isNoted } from './units';
 
-export type PanelName = 'contents' | 'search' | 'text';
+export type PanelName = 'contents' | 'highlights' | 'search' | 'ask' | 'text';
 export const PANELS: { name: PanelName; key: string; says: string }[] = [
   { name: 'contents', key: 'c', says: 'Contents' },
+  { name: 'highlights', key: 'n', says: 'Highlights' },
   { name: 'search', key: 'f', says: 'Search' },
+  { name: 'ask', key: 'a', says: 'Ask' },
   { name: 'text', key: 't', says: 'Text' },
 ];
 
@@ -27,6 +32,8 @@ export function BookPanel({
   book,
   at,
   marks,
+  highlights,
+  ask,
   text,
   onText,
   onJump,
@@ -39,14 +46,23 @@ export function BookPanel({
   /** The letters before the page on screen. */
   at: number;
   marks: BookDetail['bookmarks'];
+  /** The highlights in it, in the order of its pages. */
+  highlights: readonly Highlight[];
+  ask: Omit<ComponentProps<typeof AskBook>, 'book' | 'onPassage'>;
   text: BookText;
   onText: (patch: Partial<BookText>) => void;
   onJump: Jump;
-  onFound: (hit: BookFound) => void;
+  onFound: (hit: Passage) => void;
   onUnmark: (id: number) => void;
   onClose: () => void;
 }) {
-  const title = { contents: 'Contents', search: 'Search this book', text: 'Text' }[name];
+  const title = {
+    contents: 'Contents',
+    highlights: 'Highlights',
+    search: 'Search this book',
+    ask: 'Ask about this book',
+    text: 'Text',
+  }[name];
   return (
     <aside
       aria-label={title}
@@ -56,13 +72,18 @@ export function BookPanel({
         <h2 className="text-read font-semibold">{title}</h2>
         <Button onClick={onClose}>Close</Button>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-16 overflow-y-auto p-16">
-        {name === 'contents' && (
-          <Contents book={book} at={at} marks={marks} onJump={onJump} onUnmark={onUnmark} />
-        )}
-        {name === 'search' && <Search book={book} onFound={onFound} />}
-        {name === 'text' && <TextChoices text={text} onText={onText} />}
-      </div>
+      {name === 'ask' ? (
+        <AskBook book={book} onPassage={onFound} {...ask} />
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col gap-16 overflow-y-auto p-16">
+          {name === 'highlights' && <BookHighlights highlights={highlights} onJump={onJump} />}
+          {name === 'contents' && (
+            <Contents book={book} at={at} marks={marks} onJump={onJump} onUnmark={onUnmark} />
+          )}
+          {name === 'search' && <Search book={book} onFound={onFound} />}
+          {name === 'text' && <TextChoices text={text} onText={onText} />}
+        </div>
+      )}
     </aside>
   );
 }
@@ -158,6 +179,94 @@ function Contents({
             </li>
           ))}
         </ul>
+      )}
+    </>
+  );
+}
+
+/** What was highlighted in the book, with its notes, each leading to its page. */
+function BookHighlights({
+  highlights,
+  onJump,
+}: {
+  highlights: readonly Highlight[];
+  onJump: Jump;
+}) {
+  const [noted, setNoted] = useState(false);
+  const [colour, setColour] = useState<Colour | null>(null);
+  const shown = highlights.filter(
+    (h) => (!noted || isNoted(h)) && (!colour || h.colour === colour),
+  );
+  const copy = async () => {
+    try {
+      const { markdown } = await api.highlightsAsMarkdown(shown.map((h) => h.id));
+      await navigator.clipboard.writeText(markdown);
+      say(`${String(shown.length)} copied as Markdown`);
+    } catch (error) {
+      say(
+        `Not copied. ${error instanceof DOMException ? 'The browser did not allow it.' : reason(error)}`,
+      );
+    }
+  };
+  if (highlights.length === 0) {
+    return <EmptyState compact>{EMPTY.bookHighlights}</EmptyState>;
+  }
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-8">
+        <Chip
+          on={!noted && !colour}
+          onClick={() => {
+            setNoted(false);
+            setColour(null);
+          }}
+        >
+          All <span className="font-normal text-mute">{highlights.length}</span>
+        </Chip>
+        <Chip
+          on={noted}
+          onClick={() => {
+            setNoted(!noted);
+          }}
+        >
+          With a note
+        </Chip>
+        <ColourDots
+          label="Colour"
+          value={colour}
+          onPick={(picked) => {
+            setColour(picked === colour ? null : picked);
+          }}
+        />
+      </div>
+      {shown.length === 0 && <EmptyState compact>{EMPTY.filter}</EmptyState>}
+      <ul className="flex flex-col">
+        {shown.map((h) => (
+          <li key={h.id} className="border-b border-rule">
+            <button
+              type="button"
+              onClick={() => {
+                onJump({ unit: h.unit, char: h.start });
+              }}
+              className="flex w-full cursor-pointer gap-8 rounded-5 px-8 py-8 text-left hover:bg-card"
+            >
+              <span
+                title={COLOURS[h.colour].name}
+                className={cx('w-4 flex-none rounded-2', COLOURS[h.colour].dot)}
+              />
+              <span className="flex min-w-0 flex-col gap-4">
+                <span className="line-clamp-4 whitespace-pre-line">{h.quote}</span>
+                {h.note && <span className="text-mute">{h.note}</span>}
+                <span className="text-meta text-mute">Page {pageAt(h.at ?? 0)}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {shown.length > 0 && (
+        <div>
+          <Button onClick={() => void copy()}>Copy as Markdown</Button>
+        </div>
       )}
     </>
   );

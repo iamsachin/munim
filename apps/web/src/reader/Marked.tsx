@@ -1,4 +1,4 @@
-import { Found, Highlight } from '../ui/atoms';
+import { COLOURS, Found, Highlight, type Colour } from '../ui/atoms';
 import { flagged, within, type Range } from './found';
 import { Sign } from './Pencil';
 import { drawnWithin, isNoted, type Drawn } from './units';
@@ -51,7 +51,20 @@ export function Marked({
   const lined = pencilled
     .filter(({ place }) => place.kind !== 'highlight' && place.kind !== 'note')
     .map(({ range }) => range);
-  const pieces = flagged(flagged([{ text }], marked, 'marked'), lined, 'lined');
+  // Amber is what a highlight is unless its place says another colour.
+  const tints = (Object.keys(COLOURS) as Colour[]).filter((colour) => colour !== 'amber');
+  const plain = flagged(flagged([{ text }], marked, 'marked'), lined, 'lined');
+  const pieces = tints.reduce<((typeof plain)[number] & Partial<Record<Colour, boolean>>)[]>(
+    (cut, colour) =>
+      flagged(
+        cut,
+        pencilled
+          .filter(({ place }) => place.kind === 'highlight' && place.colour === colour)
+          .map(({ range }) => range),
+        colour,
+      ),
+    plain,
+  );
   return flagged(pieces, found, 'found').map((piece, i) => {
     const words = piece.found ? <Found key={i}>{piece.text}</Found> : piece.text;
     if (!piece.marked && !piece.lined) return words;
@@ -60,7 +73,7 @@ export function Marked({
       ? {}
       : { 'data-pressable': true, role: 'button', tabIndex: 0, 'aria-haspopup': 'dialog' as const };
     return piece.marked ? (
-      <Highlight key={i} {...press}>
+      <Highlight key={i} colour={tints.find((colour) => piece[colour])} {...press}>
         {words}
       </Highlight>
     ) : (
