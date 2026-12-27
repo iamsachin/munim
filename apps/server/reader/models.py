@@ -634,3 +634,101 @@ class Sender(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+
+class Book(models.Model):
+    """A book the owner put on their shelf (`reader/books.py`). It is no `Item`: it has no
+    place in the Stream, a digest or the mutes, and is never removed for its age."""
+
+    class Shelf(models.TextChoices):
+        READING = "reading", "Reading"
+        WANT = "want", "Want to read"
+        DONE = "done", "Finished"
+
+    class Cover(models.TextChoices):
+        DRAWN = "", "Drawn by Munim"
+        FILE = "file", "From the file"
+        FOUND = "found", "From Open Library"
+
+    # The hash of the file it came as, so that one file is on the shelf once.
+    key = models.CharField(max_length=64, unique=True)
+    title = models.CharField(max_length=500)
+    author = models.CharField(max_length=300, blank=True)
+    # When it was first published, and what it is about: from Open Library.
+    year = models.IntegerField(null=True, blank=True)
+    about = models.TextField(blank=True)
+    isbn = models.CharField(max_length=13, blank=True)
+    # Its work at Open Library ("/works/OL52267W"), once it was found there.
+    work = models.CharField(max_length=50, blank=True)
+    language = models.CharField(max_length=20, blank=True)
+    # The file as it came: its name, its kind ("EPUB", "MOBI", "AZW3") and its bytes.
+    name = models.CharField(max_length=300)
+    format = models.CharField(max_length=4)
+    size = models.PositiveIntegerField()
+    cover = models.CharField(max_length=5, choices=Cover.choices, blank=True, default="")
+    # Its table of contents: each line's words, depth, unit and letters before it.
+    contents = models.JSONField(default=list, blank=True)
+    # The names of its pictures inside the file, in their order.
+    images = models.JSONField(default=list, blank=True)
+    # How long it is, in letters. Pages and time are reckoned from it, so that they are the
+    # same on every device and at every size of text. Counted in UTF-16 units, as places are.
+    letters = models.PositiveIntegerField()
+    shelf = models.CharField(max_length=7, choices=Shelf.choices, default=Shelf.WANT)
+    # The owner's stars, 1 to 5; 0 for none.
+    rating = models.PositiveSmallIntegerField(default=0)
+    # Where the owner is: the unit and the character in it, and the letters before that.
+    unit = models.PositiveIntegerField(default=0)
+    char = models.PositiveIntegerField(default=0)
+    at = models.PositiveIntegerField(default=0)
+    added_at = models.DateTimeField(default=timezone.now)
+    read_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-added_at", "-id"]
+
+    def __str__(self) -> str:
+        return self.title
+
+
+class BookPart(models.Model):
+    """A piece of a book that begins on a page of its own: a chapter, or a file of the book.
+    They are apart so that a long novel is never sent or laid out whole."""
+
+    book = models.ForeignKey(Book, on_delete=models.CASCADE, related_name="parts")
+    n = models.PositiveIntegerField()
+    # The chapter it is in, and whether that begins here.
+    title = models.CharField(max_length=300, blank=True)
+    begins = models.BooleanField(default=False)
+    # Its first unit, counted through the whole book, and the letters before it.
+    first = models.PositiveIntegerField()
+    start = models.PositiveIntegerField()
+    blocks = models.JSONField(default=list)
+
+    class Meta:
+        ordering = ["n"]
+        constraints = [models.UniqueConstraint(fields=["book", "n"], name="one_part_a_number")]
+
+    def __str__(self) -> str:
+        return f"{self.book}: {self.n}"
+
+
+class Bookmark(models.Model):
+    """A page of a book the owner wants to find again, by the place it begins at."""
+
+    book = models.ForeignKey(Book, on_delete=models.CASCADE, related_name="bookmarks")
+    unit = models.PositiveIntegerField()
+    char = models.PositiveIntegerField()
+    at = models.PositiveIntegerField()
+    # The words it begins with.
+    words = models.CharField(max_length=200)
+    made_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["at"]
+        constraints = [
+            models.UniqueConstraint(fields=["book", "unit", "char"], name="one_bookmark_a_place")
+        ]
+
+    def __str__(self) -> str:
+        return self.words

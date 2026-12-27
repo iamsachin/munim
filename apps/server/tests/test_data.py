@@ -83,6 +83,7 @@ def test_the_export_holds_everything_the_owner_put_in_and_no_secrets(filled: Cli
         "activity.json",
         "ai-usage.json",
         "asks.json",
+        "books.json",
         "digests.json",
         "fact-checks.json",
         "feeds.json",

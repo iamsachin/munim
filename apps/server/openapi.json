@@ -2338,6 +2338,384 @@
         "security": [{ "Open": [] }]
       }
     },
+    "/api/books": {
+      "get": {
+        "operationId": "reader_book_api_list_books",
+        "summary": "List Books",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": { "$ref": "#/components/schemas/BookOut" },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "The shelf: what was read last comes first, then what was added last.",
+        "tags": ["books"],
+        "security": [{ "Open": [] }]
+      },
+      "post": {
+        "operationId": "reader_book_api_add_book",
+        "summary": "Add Book",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/BookDetail" } }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/BookDetail" } }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Puts a file on the shelf: 201 if it is new there, 200 if that very file was there.",
+        "tags": ["books"],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": { "file": { "format": "binary", "title": "File", "type": "string" } },
+                "required": ["file"],
+                "title": "FileParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/books/matches": {
+      "get": {
+        "operationId": "reader_book_api_search_catalogue",
+        "summary": "Search Catalogue",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "schema": { "title": "Q", "type": "string" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": { "$ref": "#/components/schemas/BookMatch" },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "What Open Library has for the words typed. One request to it for each search.",
+        "tags": ["books"],
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/books/{book_id}": {
+      "get": {
+        "operationId": "reader_book_api_get_book",
+        "summary": "Get Book",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "schema": { "title": "Book Id", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/BookDetail" } }
+            }
+          }
+        },
+        "tags": ["books"],
+        "security": [{ "Open": [] }]
+      },
+      "patch": {
+        "operationId": "reader_book_api_change_book",
+        "summary": "Change Book",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "schema": { "title": "Book Id", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/BookDetail" } }
+            }
+          }
+        },
+        "tags": ["books"],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/BookPatch" } }
+          },
+          "required": true
+        },
+        "security": [{ "Open": [] }]
+      },
+      "delete": {
+        "operationId": "reader_book_api_remove_book",
+        "summary": "Remove Book",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "schema": { "title": "Book Id", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "description": "Takes a book off the shelf, with its file, the owner's place and their bookmarks.",
+        "tags": ["books"],
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/books/{book_id}/details": {
+      "post": {
+        "operationId": "reader_book_api_find_details",
+        "summary": "Find Details",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "schema": { "title": "Book Id", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/BookDetail" } }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Asks Open Library for the book's year, description and cover. `found` says whether it\nhas the book.",
+        "tags": ["books"],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/DetailsIn" } }
+          },
+          "required": true
+        },
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/books/{book_id}/parts/{n}": {
+      "get": {
+        "operationId": "reader_book_api_get_part",
+        "summary": "Get Part",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "schema": { "title": "Book Id", "type": "integer" },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "n",
+            "schema": { "title": "N", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/PartText" } }
+            }
+          }
+        },
+        "description": "The text of one part, by its number in the book's list of parts.",
+        "tags": ["books"],
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/books/{book_id}/place": {
+      "put": {
+        "operationId": "reader_book_api_set_place",
+        "summary": "Set Place",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "schema": { "title": "Book Id", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/BookPlaced" } }
+            }
+          }
+        },
+        "description": "Notes where the owner is. A book that is read is among those being read, unless it was\nfinished: looking something up in one does not begin it again.",
+        "tags": ["books"],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/BookPlace" } }
+          },
+          "required": true
+        },
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/books/{book_id}/search": {
+      "get": {
+        "operationId": "reader_book_api_search_book",
+        "summary": "Search Book",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "schema": { "title": "Book Id", "type": "integer" },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": { "title": "Q", "type": "string" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": { "$ref": "#/components/schemas/BookFound" },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Where the words are in the book: the first two hundred places.",
+        "tags": ["books"],
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/books/{book_id}/bookmarks": {
+      "post": {
+        "operationId": "reader_book_api_add_bookmark",
+        "summary": "Add Bookmark",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "schema": { "title": "Book Id", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": { "$ref": "#/components/schemas/BookmarkOut" },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["books"],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/BookPlace" } }
+          },
+          "required": true
+        },
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/books/{book_id}/bookmarks/{bookmark_id}": {
+      "delete": {
+        "operationId": "reader_book_api_remove_bookmark",
+        "summary": "Remove Bookmark",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "schema": { "title": "Book Id", "type": "integer" },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "bookmark_id",
+            "schema": { "title": "Bookmark Id", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": { "$ref": "#/components/schemas/BookmarkOut" },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["books"],
+        "security": [{ "Open": [] }]
+      }
+    },
     "/api/ai/keys": {
       "get": {
         "operationId": "ai_api_list_keys",
@@ -4402,7 +4780,8 @@
             "title": "Fresh",
             "type": "object"
           },
-          "problems": { "title": "Problems", "type": "integer" }
+          "problems": { "title": "Problems", "type": "integer" },
+          "books": { "default": 0, "title": "Books", "type": "integer" }
         },
         "required": [
           "stream",
@@ -4441,6 +4820,306 @@
         },
         "required": ["at", "source", "what", "found", "problem"],
         "title": "ActivityOut",
+        "type": "object"
+      },
+      "BookOut": {
+        "properties": {
+          "id": { "title": "Id", "type": "integer" },
+          "title": { "title": "Title", "type": "string" },
+          "author": { "title": "Author", "type": "string" },
+          "year": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Year" },
+          "shelf": { "enum": ["reading", "want", "done"], "title": "Shelf", "type": "string" },
+          "rating": { "title": "Rating", "type": "integer" },
+          "cover": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Cover" },
+          "letters": { "title": "Letters", "type": "integer" },
+          "at": { "title": "At", "type": "integer" },
+          "chapter": { "title": "Chapter", "type": "string" },
+          "added_at": { "format": "date-time", "title": "Added At", "type": "string" },
+          "read_at": {
+            "anyOf": [{ "format": "date-time", "type": "string" }, { "type": "null" }],
+            "title": "Read At"
+          },
+          "finished_at": {
+            "anyOf": [{ "format": "date-time", "type": "string" }, { "type": "null" }],
+            "title": "Finished At"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "author",
+          "year",
+          "shelf",
+          "rating",
+          "cover",
+          "letters",
+          "at",
+          "chapter",
+          "added_at",
+          "read_at",
+          "finished_at"
+        ],
+        "title": "BookOut",
+        "type": "object"
+      },
+      "BookDetail": {
+        "properties": {
+          "id": { "title": "Id", "type": "integer" },
+          "title": { "title": "Title", "type": "string" },
+          "author": { "title": "Author", "type": "string" },
+          "year": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Year" },
+          "shelf": { "enum": ["reading", "want", "done"], "title": "Shelf", "type": "string" },
+          "rating": { "title": "Rating", "type": "integer" },
+          "cover": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Cover" },
+          "letters": { "title": "Letters", "type": "integer" },
+          "at": { "title": "At", "type": "integer" },
+          "chapter": { "title": "Chapter", "type": "string" },
+          "added_at": { "format": "date-time", "title": "Added At", "type": "string" },
+          "read_at": {
+            "anyOf": [{ "format": "date-time", "type": "string" }, { "type": "null" }],
+            "title": "Read At"
+          },
+          "finished_at": {
+            "anyOf": [{ "format": "date-time", "type": "string" }, { "type": "null" }],
+            "title": "Finished At"
+          },
+          "about": { "title": "About", "type": "string" },
+          "found": { "title": "Found", "type": "boolean" },
+          "covers": {
+            "items": { "$ref": "#/components/schemas/CoverOut" },
+            "title": "Covers",
+            "type": "array"
+          },
+          "format": { "title": "Format", "type": "string" },
+          "size": { "title": "Size", "type": "integer" },
+          "unit": { "title": "Unit", "type": "integer" },
+          "char": { "title": "Char", "type": "integer" },
+          "parts": {
+            "items": { "$ref": "#/components/schemas/PartOut" },
+            "title": "Parts",
+            "type": "array"
+          },
+          "contents": {
+            "items": { "$ref": "#/components/schemas/BookLine" },
+            "title": "Contents",
+            "type": "array"
+          },
+          "bookmarks": {
+            "items": { "$ref": "#/components/schemas/BookmarkOut" },
+            "title": "Bookmarks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "author",
+          "year",
+          "shelf",
+          "rating",
+          "cover",
+          "letters",
+          "at",
+          "chapter",
+          "added_at",
+          "read_at",
+          "finished_at",
+          "about",
+          "found",
+          "covers",
+          "format",
+          "size",
+          "unit",
+          "char",
+          "parts",
+          "contents",
+          "bookmarks"
+        ],
+        "title": "BookDetail",
+        "type": "object"
+      },
+      "BookLine": {
+        "properties": {
+          "text": { "title": "Text", "type": "string" },
+          "depth": { "title": "Depth", "type": "integer" },
+          "unit": { "title": "Unit", "type": "integer" },
+          "at": { "title": "At", "type": "integer" }
+        },
+        "required": ["text", "depth", "unit", "at"],
+        "title": "BookLine",
+        "type": "object"
+      },
+      "BookmarkOut": {
+        "properties": {
+          "id": { "title": "Id", "type": "integer" },
+          "unit": { "title": "Unit", "type": "integer" },
+          "char": { "title": "Char", "type": "integer" },
+          "at": { "title": "At", "type": "integer" },
+          "words": { "title": "Words", "type": "string" }
+        },
+        "required": ["id", "unit", "char", "at", "words"],
+        "title": "BookmarkOut",
+        "type": "object"
+      },
+      "CoverOut": {
+        "properties": {
+          "cover": { "enum": ["", "file", "found"], "title": "Cover", "type": "string" },
+          "src": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Src" }
+        },
+        "required": ["cover", "src"],
+        "title": "CoverOut",
+        "type": "object"
+      },
+      "PartOut": {
+        "description": "A part of the book that begins on a page of its own.",
+        "properties": {
+          "title": { "title": "Title", "type": "string" },
+          "begins": { "title": "Begins", "type": "boolean" },
+          "first": { "title": "First", "type": "integer" },
+          "start": { "title": "Start", "type": "integer" }
+        },
+        "required": ["title", "begins", "first", "start"],
+        "title": "PartOut",
+        "type": "object"
+      },
+      "BookMatch": {
+        "description": "A book Open Library knows.",
+        "properties": {
+          "key": { "title": "Key", "type": "string" },
+          "title": { "title": "Title", "type": "string" },
+          "author": { "title": "Author", "type": "string" },
+          "year": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Year" }
+        },
+        "required": ["key", "title", "author", "year"],
+        "title": "BookMatch",
+        "type": "object"
+      },
+      "BookPatch": {
+        "properties": {
+          "title": {
+            "anyOf": [{ "maxLength": 500, "minLength": 1, "type": "string" }, { "type": "null" }],
+            "title": "Title"
+          },
+          "author": {
+            "anyOf": [{ "maxLength": 300, "type": "string" }, { "type": "null" }],
+            "title": "Author"
+          },
+          "shelf": {
+            "anyOf": [
+              { "enum": ["reading", "want", "done"], "type": "string" },
+              { "type": "null" }
+            ],
+            "title": "Shelf"
+          },
+          "rating": {
+            "anyOf": [{ "maximum": 5, "minimum": 0, "type": "integer" }, { "type": "null" }],
+            "title": "Rating"
+          },
+          "cover": {
+            "anyOf": [{ "enum": ["", "file", "found"], "type": "string" }, { "type": "null" }],
+            "title": "Cover"
+          }
+        },
+        "title": "BookPatch",
+        "type": "object"
+      },
+      "DetailsIn": {
+        "properties": {
+          "key": {
+            "default": "",
+            "pattern": "^(/works/OL\\d{1,15}W)?$",
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "title": "DetailsIn",
+        "type": "object"
+      },
+      "Break": {
+        "description": "A gap between two scenes, which a printed book leaves or marks with stars.",
+        "properties": { "type": { "const": "break", "title": "Type", "type": "string" } },
+        "required": ["type"],
+        "title": "Break",
+        "type": "object"
+      },
+      "PartText": {
+        "properties": {
+          "blocks": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "break": "#/components/schemas/Break",
+                  "code": "#/components/schemas/Code",
+                  "heading": "#/components/schemas/Heading",
+                  "image": "#/components/schemas/Picture",
+                  "list": "#/components/schemas/ListBlock",
+                  "paragraph": "#/components/schemas/Paragraph",
+                  "quote": "#/components/schemas/Quote",
+                  "table": "#/components/schemas/Table"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                { "$ref": "#/components/schemas/Paragraph" },
+                { "$ref": "#/components/schemas/Heading" },
+                { "$ref": "#/components/schemas/Quote" },
+                { "$ref": "#/components/schemas/ListBlock" },
+                { "$ref": "#/components/schemas/Table" },
+                { "$ref": "#/components/schemas/Code" },
+                { "$ref": "#/components/schemas/Picture" },
+                { "$ref": "#/components/schemas/Break" }
+              ]
+            },
+            "title": "Blocks",
+            "type": "array"
+          }
+        },
+        "required": ["blocks"],
+        "title": "PartText",
+        "type": "object"
+      },
+      "Picture": {
+        "properties": {
+          "type": { "const": "image", "title": "Type", "type": "string" },
+          "src": { "title": "Src", "type": "string" },
+          "alt": { "title": "Alt", "type": "string" }
+        },
+        "required": ["type", "src", "alt"],
+        "title": "Picture",
+        "type": "object"
+      },
+      "BookPlaced": {
+        "properties": {
+          "at": { "title": "At", "type": "integer" },
+          "shelf": { "enum": ["reading", "want", "done"], "title": "Shelf", "type": "string" }
+        },
+        "required": ["at", "shelf"],
+        "title": "BookPlaced",
+        "type": "object"
+      },
+      "BookPlace": {
+        "properties": {
+          "unit": { "maximum": 2147483647, "minimum": 0, "title": "Unit", "type": "integer" },
+          "char": { "maximum": 2147483647, "minimum": 0, "title": "Char", "type": "integer" }
+        },
+        "required": ["unit", "char"],
+        "title": "BookPlace",
+        "type": "object"
+      },
+      "BookFound": {
+        "description": "A place in a book that has the words searched for.",
+        "properties": {
+          "unit": { "title": "Unit", "type": "integer" },
+          "start": { "title": "Start", "type": "integer" },
+          "end": { "title": "End", "type": "integer" },
+          "at": { "title": "At", "type": "integer" },
+          "chapter": { "title": "Chapter", "type": "string" },
+          "before": { "title": "Before", "type": "string" },
+          "words": { "title": "Words", "type": "string" },
+          "after": { "title": "After", "type": "string" }
+        },
+        "required": ["unit", "start", "end", "at", "chapter", "before", "words", "after"],
+        "title": "BookFound",
         "type": "object"
       },
       "KeyOut": {

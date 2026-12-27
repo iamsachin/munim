@@ -56,6 +56,7 @@ from reader.models import (
     STARTED,
     Activity,
     Ask,
+    Book,
     Connection,
     Digest,
     FactCheck,
@@ -600,6 +601,7 @@ class Counts(Schema):
     fresh: dict[str, int]
     # How many sources' latest look went wrong.
     problems: int
+    books: int = 0
 
 
 def _thumb(item: Item) -> str | None:
@@ -2841,6 +2843,7 @@ def counts(request: HttpRequest) -> Counts:
         sources={code: by_source.get(code, 0) for code in Source.values},
         fresh={code: fresh.get(code, 0) for code in Source.values},
         problems=sum(bool(look.problem) for look in looks.distinct("source")),
+        books=Book.objects.count(),
     )
 
 

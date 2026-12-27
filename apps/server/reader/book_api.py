@@ -1,0 +1,392 @@
+"""The API of the owner's books: the shelf, and reading one."""
+
+from datetime import datetime
+from typing import Annotated, Any, Literal
+
+from django.http import FileResponse, HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from ninja import Field, File, Router, Schema, Status
+from ninja.files import UploadedFile
+
+from account.auth import Open
+from reader import books, feeds, openlibrary
+from reader.api import Code, Error, Heading, ListBlock, Paragraph, Quote, Table
+from reader.models import Book, Bookmark
+
+router = Router(tags=["books"], auth=Open())
+
+Shelf = Literal["reading", "want", "done"]
+Cover = Literal["", "file", "found"]
+
+
+class Picture(Schema):
+    type: Literal["image"]
+    src: str
+    alt: str
+
+
+class Break(Schema):
+    """A gap between two scenes, which a printed book leaves or marks with stars."""
+
+    type: Literal["break"]
+
+
+BookBlock = Annotated[
+    Paragraph | Heading | Quote | ListBlock | Table | Code | Picture | Break,
+    Field(discriminator="type"),
+]
+
+
+class BookOut(Schema):
+    id: int
+    title: str
+    author: str
+    year: int | None
+    shelf: Shelf
+    # The owner's stars, 0 for none.
+    rating: int
+    # Where its cover is, at Munim's server. Without one the app draws it.
+    cover: str | None
+    # How long it is in letters, and how many of them are before the owner's place.
+    letters: int
+    at: int
+    # The chapter the owner is in.
+    chapter: str
+    added_at: datetime
+    read_at: datetime | None
+    finished_at: datetime | None
+
+
+class PartOut(Schema):
+    """A part of the book that begins on a page of its own."""
+
+    # The chapter it is in, and whether that begins here.
+    title: str
+    begins: bool
+    # Its first unit, counted through the whole book, and the letters before it.
+    first: int
+    start: int
+
+
+class BookLine(Schema):
+    text: str
+    depth: int
+    unit: int
+    at: int
+
+
+class BookmarkOut(Schema):
+    id: int
+    unit: int
+    char: int
+    at: int
+    words: str
+
+
+class BookDetail(BookOut):
+    # From Open Library. Often empty.
+    about: str
+    # Whether it was found at Open Library.
+    found: bool
+    # The covers there are to choose from, each with where it is; "" is the one the app draws.
+    covers: list["CoverOut"]
+    format: str
+    size: int
+    # Where the owner is: a unit of the book and a character in it.
+    unit: int
+    char: int
+    parts: list[PartOut]
+    contents: list[BookLine]
+    bookmarks: list[BookmarkOut]
+
+
+class CoverOut(Schema):
+    cover: Cover
+    src: str | None
+
+
+class PartText(Schema):
+    blocks: list[BookBlock]
+
+
+class BookPatch(Schema):
+    title: str | None = Field(default=None, min_length=1, max_length=500)
+    author: str | None = Field(default=None, max_length=300)
+    shelf: Shelf | None = None
+    rating: int | None = Field(default=None, ge=0, le=5)
+    cover: Cover | None = None
+
+
+class BookPlace(Schema):
+    # No more than a column of the database holds.
+    unit: int = Field(ge=0, le=2**31 - 1)
+    char: int = Field(ge=0, le=2**31 - 1)
+
+
+class BookPlaced(Schema):
+    at: int
+    shelf: Shelf
+
+
+class BookFound(Schema):
+    """A place in a book that has the words searched for."""
+
+    unit: int
+    start: int
+    end: int
+    at: int
+    chapter: str
+    # The words themselves, and a little of the text on each side.
+    before: str
+    words: str
+    after: str
+
+
+class BookMatch(Schema):
+    """A book Open Library knows."""
+
+    key: str
+    title: str
+    author: str
+    year: int | None
+
+
+class DetailsIn(Schema):
+    # The one the owner chose of what was found. Without it Munim looks for the book itself.
+    key: str = Field(default="", pattern=r"^(/works/OL\d{1,15}W)?$")
+
+
+def _cover(book: Book, which: str) -> str | None:
+    """Where a cover is. The time it was written is in its address, so that a new one is seen."""
+    file = books.folder(book) / f"cover-{which}"
+    if not which or not file.exists():
+        return None
+    return f"/api/books/{book.pk}/cover/{which}?v={int(file.stat().st_mtime)}"
+
+
+def _chapter(book: Book) -> str:
+    return next((line["text"] for line in reversed(book.contents) if line["at"] <= book.at), "")
+
+
+def _book(book: Book) -> dict[str, Any]:
+    return {
+        "id": book.pk,
+        "title": book.title,
+        "author": book.author,
+        "year": book.year,
+        "shelf": book.shelf,
+        "rating": book.rating,
+        "cover": _cover(book, book.cover),
+        "letters": book.letters,
+        "at": book.at,
+        "chapter": _chapter(book),
+        "added_at": book.added_at,
+        "read_at": book.read_at,
+        "finished_at": book.finished_at,
+    }
+
+
+def _marks(book: Book) -> list[dict[str, Any]]:
+    return [dict(m) for m in book.bookmarks.values("id", "unit", "char", "at", "words")]
+
+
+def _detail(book: Book) -> dict[str, Any]:
+    there = [(which, _cover(book, which)) for which in ("file", "found")]
+    return {
+        **_book(book),
+        "about": book.about,
+        "found": bool(book.work),
+        "covers": [
+            *({"cover": which, "src": src} for which, src in there if src),
+            {"cover": "", "src": None},
+        ],
+        "format": book.format,
+        "size": book.size,
+        "unit": book.unit,
+        "char": book.char,
+        "parts": list(book.parts.values("title", "begins", "first", "start")),
+        "contents": book.contents,
+        "bookmarks": _marks(book),
+    }
+
+
+@router.get("/books", response=list[BookOut])
+def list_books(request: HttpRequest) -> list[dict[str, Any]]:
+    """The shelf: what was read last comes first, then what was added last."""
+    shelf = sorted(Book.objects.all(), key=lambda book: book.read_at or book.added_at, reverse=True)
+    return [_book(book) for book in shelf]
+
+
+@router.post("/books", response={200: BookDetail, 201: BookDetail, 422: Error})
+def add_book(
+    request: HttpRequest, file: File[UploadedFile]
+) -> Status[dict[str, Any]] | Status[Error]:
+    """Puts a file on the shelf: 201 if it is new there, 200 if that very file was there."""
+    if (file.size or 0) > books.MAX_BYTES:
+        return Status(422, Error(detail=books.TOO_LARGE))
+    try:
+        book, new = books.add(file, file.name or "")
+    except books.BookProblem as problem:
+        return Status(422, Error(detail=str(problem)))
+    return Status(201 if new else 200, _detail(book))
+
+
+@router.get("/books/matches", response={200: list[BookMatch], 502: Error})
+def search_catalogue(request: HttpRequest, q: str) -> list[dict[str, Any]] | Status[Error]:
+    """What Open Library has for the words typed. One request to it for each search."""
+    words = " ".join(q.split())[:200]
+    try:
+        found = openlibrary.matches(words) if words else []
+    except feeds.FeedProblem as problem:
+        return Status(502, Error(detail=str(problem)))
+    return [
+        {"key": m.key, "title": m.title, "author": m.author, "year": m.first_publish_year}
+        for m in found
+    ]
+
+
+@router.get("/books/{book_id}", response=BookDetail)
+def get_book(request: HttpRequest, book_id: int) -> dict[str, Any]:
+    return _detail(get_object_or_404(Book, pk=book_id))
+
+
+@router.patch("/books/{book_id}", response=BookDetail)
+def change_book(request: HttpRequest, book_id: int, body: BookPatch) -> dict[str, Any]:
+    book = get_object_or_404(Book, pk=book_id)
+    changed = body.dict(exclude_none=True)
+    for name, value in changed.items():
+        setattr(book, name, value.replace("\x00", "").strip() if name == "title" else value)
+    if body.shelf is not None:
+        book.finished_at = (book.finished_at or timezone.now()) if body.shelf == "done" else None
+        changed["finished_at"] = None
+    book.save(update_fields=list(changed))
+    return _detail(book)
+
+
+@router.delete("/books/{book_id}", response={204: None})
+def remove_book(request: HttpRequest, book_id: int) -> Status[None]:
+    """Takes a book off the shelf, with its file, the owner's place and their bookmarks."""
+    books.remove(get_object_or_404(Book, pk=book_id))
+    return Status(204, None)
+
+
+@router.post("/books/{book_id}/details", response={200: BookDetail, 502: Error})
+def find_details(
+    request: HttpRequest, book_id: int, body: DetailsIn
+) -> dict[str, Any] | Status[Error]:
+    """Asks Open Library for the book's year, description and cover. `found` says whether it
+    has the book."""
+    book = get_object_or_404(Book, pk=book_id)
+    try:
+        openlibrary.fill(book, body.key)
+    except feeds.FeedProblem as problem:
+        return Status(502, Error(detail=str(problem)))
+    return _detail(book)
+
+
+@router.get("/books/{book_id}/parts/{n}", response=PartText)
+def get_part(request: HttpRequest, book_id: int, n: int) -> dict[str, Any]:
+    """The text of one part, by its number in the book's list of parts."""
+    book = get_object_or_404(Book, pk=book_id)
+    part = get_object_or_404(book.parts, n=n)
+    return {
+        "blocks": [
+            {
+                "type": "image",
+                "src": f"/api/books/{book.pk}/images/{block['n']}",
+                "alt": block["alt"],
+            }
+            if block["type"] == "image"
+            else block
+            for block in part.blocks
+        ]
+    }
+
+
+@router.put("/books/{book_id}/place", response=BookPlaced)
+def set_place(request: HttpRequest, book_id: int, body: BookPlace) -> dict[str, Any]:
+    """Notes where the owner is. A book that is read is among those being read, unless it was
+    finished: looking something up in one does not begin it again."""
+    book = get_object_or_404(Book, pk=book_id)
+    book.unit, book.char, book.at, _ = books.place_of(book, body.unit, body.char)
+    book.read_at = timezone.now()
+    if book.shelf == Book.Shelf.WANT:
+        book.shelf = Book.Shelf.READING
+    book.save(update_fields=["unit", "char", "at", "read_at", "shelf"])
+    return {"at": book.at, "shelf": book.shelf}
+
+
+@router.get("/books/{book_id}/search", response=list[BookFound])
+def search_book(request: HttpRequest, book_id: int, q: str) -> list[dict[str, Any]]:
+    """Where the words are in the book: the first two hundred places."""
+    book = get_object_or_404(Book, pk=book_id)
+    words = q.strip()[:200]
+    return books.search(book, words) if words else []
+
+
+@router.post("/books/{book_id}/bookmarks", response=list[BookmarkOut])
+def add_bookmark(request: HttpRequest, book_id: int, body: BookPlace) -> list[dict[str, Any]]:
+    book = get_object_or_404(Book, pk=book_id)
+    unit, char, at, words = books.place_of(book, body.unit, body.char)
+    Bookmark.objects.get_or_create(
+        book=book, unit=unit, char=char, defaults={"at": at, "words": words}
+    )
+    return _marks(book)
+
+
+@router.delete("/books/{book_id}/bookmarks/{bookmark_id}", response=list[BookmarkOut])
+def remove_bookmark(request: HttpRequest, book_id: int, bookmark_id: int) -> list[dict[str, Any]]:
+    book = get_object_or_404(Book, pk=book_id)
+    book.bookmarks.filter(pk=bookmark_id).delete()
+    return _marks(book)
+
+
+def _picture(content: bytes, kind: str) -> HttpResponse:
+    response = HttpResponse(content, content_type=kind)
+    response["Cache-Control"] = "private, max-age=31536000, immutable"
+    # It is from a stranger's file: served only as the picture it claims to be, and inert.
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    return response
+
+
+# How the pictures a cover may be begin.
+_BEGINS = {
+    b"\xff\xd8": "image/jpeg",
+    b"\x89P": "image/png",
+    b"GI": "image/gif",
+    b"RI": "image/webp",
+}
+
+
+@router.get("/books/{book_id}/cover/{which}", include_in_schema=False)
+def get_cover(request: HttpRequest, book_id: int, which: Literal["file", "found"]) -> HttpResponse:
+    book = get_object_or_404(Book, pk=book_id)
+    file = books.folder(book) / f"cover-{which}"
+    if not file.exists():
+        return HttpResponse("There is no such cover.", status=404, content_type="text/plain")
+    content = file.read_bytes()
+    return _picture(content, _BEGINS.get(content[:2], "image/jpeg"))
+
+
+@router.get("/books/{book_id}/images/{n}", include_in_schema=False)
+def get_picture(request: HttpRequest, book_id: int, n: int) -> HttpResponse:
+    try:
+        return _picture(*books.picture(get_object_or_404(Book, pk=book_id), n))
+    except books.BookProblem as problem:
+        return HttpResponse(str(problem), status=404, content_type="text/plain")
+
+
+@router.get("/books/{book_id}/file", include_in_schema=False)
+def get_file(request: HttpRequest, book_id: int) -> FileResponse:
+    """The book as the file it came as, to be kept elsewhere."""
+    book = get_object_or_404(Book, pk=book_id)
+    response = FileResponse(
+        (books.folder(book) / "original").open("rb"),
+        as_attachment=True,
+        filename=book.name,
+        content_type="application/octet-stream",
+    )
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
