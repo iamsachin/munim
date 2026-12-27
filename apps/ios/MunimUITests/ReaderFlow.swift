@@ -1383,8 +1383,9 @@ import XCTest
 
     /// A book read aloud: begun, slowed and hurried, followed, left for another page and found again.
     /// The voice is silent (`-munim.hum`): the real one is too big to fetch for a test.
-    func test6Aloud() {
+    func test6Listen() {
         app.launchArguments.append("-munim.hum")
+        app.launch()
         open()
         app.tabBars.buttons["Books"].tap()
         let go = app.buttons["Continue reading The Slow Clock"]
@@ -1455,6 +1456,55 @@ import XCTest
         XCTAssert(app.buttons["Download the voices"].waitForExistence(timeout: 5))
         shot("aloud-06-offer")
         app.launchArguments.removeAll { $0 == "-munim.novoice" }
+    }
+
+    /// Read aloud on an iPad: both pages stay while the voice is on either, and turn after the second.
+    func testPadListen() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "An iPad's.")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        app.launchArguments.append("-munim.hum")
+        app.launch()
+        open()
+        side("Books").tap()
+        let go = app.buttons["Continue reading The Slow Clock"]
+        XCTAssert(go.waitForExistence(timeout: 10))
+        go.tap()
+        bars()
+        app.buttons["Contents"].tap()
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "The hall")).firstMatch.tap()
+        let first = page("Chapter 1, paragraph 1.")
+        XCTAssert(first.waitForExistence(timeout: 10))
+        sleep(2)
+        bars()
+        app.buttons["Read aloud"].tap()
+        let left = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "left in chapter")).firstMatch
+        XCTAssert(left.waitForExistence(timeout: 10))
+        left.tap()
+        XCTAssert(app.buttons["2×"].waitForExistence(timeout: 5))
+        shot("pad-aloud-01-player")
+        app.buttons["2×"].tap()
+        app.buttons["Done"].tap()
+        sleep(3)
+        shot("pad-aloud-02-left")
+        // On to near the end of the second page, a sentence at a time.
+        left.tap()
+        let on = app.buttons["On a sentence"]
+        XCTAssert(on.waitForExistence(timeout: 5))
+        for _ in 0..<34 { on.tap() }
+        app.buttons["Done"].tap()
+        sleep(2)
+        XCTAssert(first.isHittable, "the first page stays while the second is read")
+        shot("pad-aloud-03-right")
+        for _ in 0..<90 where first.exists && first.isHittable { sleep(1) }
+        XCTAssertFalse(first.exists && first.isHittable, "both turn after the second")
+        shot("pad-aloud-04-turned")
+        // Turned upright, the voice's page is still the one shown.
+        XCUIDevice.shared.orientation = .portrait
+        sleep(3)
+        XCTAssertFalse(app.buttons["Back to the voice"].exists)
+        shot("pad-aloud-05-upright")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        app.launchArguments.removeAll { $0 == "-munim.hum" }
     }
 
     /// A book on an iPad: the shelf from the sidebar, two pages side by side, and one upright.

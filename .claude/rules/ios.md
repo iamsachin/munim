@@ -70,7 +70,7 @@ It follows the web app in look, wording and behaviour; where iOS has its own way
 
 ## Tests
 
-- `MunimTests` for logic, `MunimUITests` against the real test server. Parts: SignIn, Today, Stream, Article, Video, Highlights, Library, Books, Marks, Aloud, Offline, Ask, Settings; `Unit` for the unit tests. Run the part a change touches and look at its screens (`TEST_RUNNER_MUNIM_SHOTS=<folder>`).
+- `MunimTests` for logic, `MunimUITests` against the real test server. Parts: SignIn, Today, Stream, Article, Video, Highlights, Library, Books, Listen, Marks, Offline, Ask, Settings; `Unit` for the unit tests. Run the part a change touches and look at its screens (`TEST_RUNNER_MUNIM_SHOTS=<folder>`).
 - Each part passes on the seed alone and after the ones before it: keep both true.
-- `Pad`, `PadBooks` and `Pencil` are the iPad's parts (in `Pencil` a finger draws): run them on an iPad simulator (`MUNIM_SIMULATOR`). It runs with animations, or iOS leaves part of a turned screen undrawn.
+- `Pad`, `PadBooks`, `PadListen` and `Pencil` are the iPad's parts (in `Pencil` a finger draws): run them on an iPad simulator (`MUNIM_SIMULATOR`). It runs with animations, or iOS leaves part of a turned screen undrawn.
 - `-munim.still` and `-munim.offline` are launch arguments only the tests pass.
