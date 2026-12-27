@@ -23,6 +23,10 @@ export function readingTime(letters: number): string {
 export const percent = (at: number, letters: number) =>
   `${String(Math.round((at / Math.max(1, letters)) * 100))}%`;
 
+/** Its series, with its number there if it has one: "The Slow Hours, 2". */
+export const seriesOf = (book: { series: string; series_number: string }) =>
+  [book.series, book.series_number].filter(Boolean).join(', ');
+
 type Parts = BookDetail['parts'];
 
 /** A place in the text: by the letters before it, or by its unit. */

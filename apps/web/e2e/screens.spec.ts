@@ -4766,6 +4766,9 @@ test('books: details, with a rating, a shelf, and removing with Undo', async ({ 
   await expect(dialog).toContainText('Description from Open Library');
   await expect(page).toHaveScreenshot('book-details-dark.png');
   expect(await axeFailures(page)).toEqual([]);
+  await dialog.getByRole('button', { name: 'Refresh details' }).click();
+  await expect(dialog).toContainText('The Slow Hours, 2');
+  await expect(page.getByText('Details refreshed')).toBeAttached();
   await dialog.getByRole('button', { name: '4 of 5' }).click();
   await expect(dialog.getByRole('button', { name: '4 of 5' })).toHaveAttribute(
     'aria-pressed',

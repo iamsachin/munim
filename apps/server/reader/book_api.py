@@ -53,6 +53,9 @@ class BookOut(Schema):
     at: int
     # The chapter the owner is in.
     chapter: str
+    # The series it is in, and its number there. Often empty.
+    series: str
+    series_number: str
     added_at: datetime
     read_at: datetime | None
     finished_at: datetime | None
@@ -85,8 +88,13 @@ class BookmarkOut(Schema):
 
 
 class BookDetail(BookOut):
-    # From Open Library. Often empty.
+    # From Open Library, or else from the file. Often empty.
     about: str
+    about_in_file: bool
+    publisher: str
+    translator: str
+    genres: list[str]
+    isbn: str
     # Whether it was found at Open Library.
     found: bool
     # The covers there are to choose from, each with where it is; "" is the one the app draws.
@@ -157,6 +165,8 @@ class BookMatch(Schema):
 class DetailsIn(Schema):
     # The one the owner chose of what was found. Without it Munim looks for the book itself.
     key: str = Field(default="", pattern=r"^(/works/OL\d{1,15}W)?$")
+    # Whether what the file says of itself is read again first.
+    again: bool = False
 
 
 def _cover(book: Book, which: str) -> str | None:
@@ -183,6 +193,8 @@ def _book(book: Book) -> dict[str, Any]:
         "letters": book.letters,
         "at": book.at,
         "chapter": _chapter(book),
+        "series": book.series,
+        "series_number": book.series_number,
         "added_at": book.added_at,
         "read_at": book.read_at,
         "finished_at": book.finished_at,
@@ -198,6 +210,11 @@ def _detail(book: Book) -> dict[str, Any]:
     return {
         **_book(book),
         "about": book.about,
+        "about_in_file": book.about_in_file,
+        "publisher": book.publisher,
+        "translator": book.translator,
+        "genres": book.genres,
+        "isbn": book.isbn,
         "found": bool(book.work),
         "covers": [
             *({"cover": which, "src": src} for which, src in there if src),
@@ -279,8 +296,13 @@ def find_details(
     request: HttpRequest, book_id: int, body: DetailsIn
 ) -> dict[str, Any] | Status[Error]:
     """Asks Open Library for the book's year, description and cover. `found` says whether it
-    has the book."""
+    has the book. The title and author change only for a match the owner chose."""
     book = get_object_or_404(Book, pk=book_id)
+    if body.again:
+        try:
+            books.read_again(book)
+        except books.BookProblem as problem:
+            return Status(502, Error(detail=str(problem)))
     try:
         openlibrary.fill(book, body.key)
     except feeds.FeedProblem as problem:

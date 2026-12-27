@@ -6,7 +6,7 @@ import { Button, buttonClass } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { Input } from '../ui/Input';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
-import { percent, readingTime } from './book';
+import { percent, readingTime, seriesOf } from './book';
 import { AddBook, BookDetails, bookPlace, Progress, SHELVES } from './BookForms';
 import { useBooks } from './bookQueries';
 import { EMPTY } from './copy';
@@ -50,6 +50,7 @@ function Tile({ book, onDetails }: { book: Book; onDetails: () => void }) {
           {book.title}
         </span>
         <span className="truncate">{book.author}</span>
+        {book.series && <span className="truncate">{seriesOf(book)}</span>}
         <span className="truncate">{stands(book)}</span>
       </button>
     </li>
@@ -71,7 +72,8 @@ export function Books() {
   const q = words.trim().toLowerCase();
   const rows = all.filter(
     (book) =>
-      (!shelf || book.shelf === shelf) && `${book.title} ${book.author}`.toLowerCase().includes(q),
+      (!shelf || book.shelf === shelf) &&
+      `${book.title} ${book.author} ${book.series}`.toLowerCase().includes(q),
   );
   const whole = !shelf && !q;
   // The list has what was read last first.
@@ -124,7 +126,7 @@ export function Books() {
             <Input
               type="search"
               aria-label="Find a book"
-              placeholder="Title or author"
+              placeholder="Title, author or series"
               className="w-200"
               value={words}
               onChange={(e) => {
@@ -196,6 +198,7 @@ export function Books() {
                   <div className="flex flex-col gap-8">
                     <h2 className="text-headline leading-headline font-semibold">{now.title}</h2>
                     <p className="text-mute">{now.author}</p>
+                    {now.series && <p className="text-mute">{seriesOf(now)}</p>}
                     {now.chapter && <p>{now.chapter}</p>}
                     <Progress book={now} />
                     <div className="flex gap-8 pt-8">

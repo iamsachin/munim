@@ -90,6 +90,13 @@ export function fakeBooks(now: number) {
     format: 'EPUB',
     size: 1_100_000,
     language: 'en',
+    series: '',
+    series_number: '',
+    about_in_file: false,
+    publisher: '',
+    translator: '',
+    genres: [],
+    isbn: '',
     unit: 0,
     char: 0,
     parts,
@@ -155,6 +162,7 @@ export function fakeBooks(now: number) {
           data: { detail: "The book catalogue's server could not be reached." },
         };
       }
+      if (body.again) return change({ series: 'The Slow Hours', series_number: '2' });
       if (answer === 'none' && !body.key) return { status: 200, data: one };
       const src = `/api/books/${String(one.id)}/cover/found?v=1`;
       return change({
@@ -260,6 +268,7 @@ export function fakeBooks(now: number) {
             })),
           },
           about: 'A clock that is always eleven minutes behind, and why.',
+          ...{ genres: ['Mystery', 'Clocks'], publisher: 'Blue Jar Press', isbn: '9780306406157' },
         }),
         book(2, 'The Moonstone', 'Wilkie Collins', {
           ...{

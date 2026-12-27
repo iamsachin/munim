@@ -1583,7 +1583,7 @@ export interface paths {
     /**
      * Find Details
      * @description Asks Open Library for the book's year, description and cover. `found` says whether it
-     *     has the book.
+     *     has the book. The title and author change only for a match the owner chose.
      */
     post: operations['reader_book_api_find_details'];
     delete?: never;
@@ -3651,6 +3651,10 @@ export interface components {
       at: number;
       /** Chapter */
       chapter: string;
+      /** Series */
+      series: string;
+      /** Series Number */
+      series_number: string;
       /**
        * Added At
        * Format: date-time
@@ -3686,6 +3690,10 @@ export interface components {
       at: number;
       /** Chapter */
       chapter: string;
+      /** Series */
+      series: string;
+      /** Series Number */
+      series_number: string;
       /**
        * Added At
        * Format: date-time
@@ -3697,6 +3705,16 @@ export interface components {
       finished_at: string | null;
       /** About */
       about: string;
+      /** About In File */
+      about_in_file: boolean;
+      /** Publisher */
+      publisher: string;
+      /** Translator */
+      translator: string;
+      /** Genres */
+      genres: string[];
+      /** Isbn */
+      isbn: string;
       /** Found */
       found: boolean;
       /** Covers */
@@ -3800,6 +3818,11 @@ export interface components {
        * @default
        */
       key: string;
+      /**
+       * Again
+       * @default false
+       */
+      again: boolean;
     };
     /**
      * Break

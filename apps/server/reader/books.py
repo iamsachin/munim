@@ -19,7 +19,7 @@ import unicodedata
 import zipfile
 import zlib
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import IO, Any
 from urllib.parse import quote, unquote, urldefrag, urljoin, urlsplit
@@ -304,6 +304,19 @@ class Read:
     images: list[str] = field(default_factory=list)
     letters: int = 0
     cover: bytes = b""
+    told: "Told" = field(default_factory=lambda: Told())
+
+
+@dataclass
+class Told:
+    """What a file says of itself beside its title and author. Any of it may be missing."""
+
+    about: str = ""
+    series: str = ""
+    series_number: str = ""
+    publisher: str = ""
+    translator: str = ""
+    genres: list[str] = field(default_factory=list)
 
 
 def units_of(found: list[dict[str, Any]]) -> Iterator[str]:
@@ -324,6 +337,71 @@ def _isbn(tree: Any) -> str:
             if sum((10 - n) * (10 if d == "X" else int(d)) for n, d in enumerate(found)) % 11 == 0:
                 return found
     return ""
+
+
+MOST_GENRES = 5
+# Said of so many books that it tells nothing.
+VAGUE = frozenset(["fiction", "general", "literature", "books", "classic", "classics", "ebook"])
+
+
+def genres_of(subjects: list[str]) -> list[str]:
+    """A few kinds of book out of what a library files it under: "Time travel -- Fiction" is
+    "Time travel", and "FICTION / Science Fiction / General" is "Science fiction"."""
+    found: dict[str, str] = {}
+    for subject in subjects:
+        pieces = [one.strip() for one in re.split(r"\s*(?:--|/|;)\s*", subject)]
+        shop = "/" in subject
+        said = [one for one in pieces if one and not (shop and one.lower() == "general")]
+        # A shop goes from the wide to the narrow, and a library from the narrow to the wide.
+        word = (said[-1] if shop else said[0]) if said else ""
+        if not 2 < len(word) <= 40 or re.search(r"[\d:=()]", word) or word.lower() in VAGUE:
+            continue
+        found.setdefault(word.lower(), word[0].upper() + word[1:].lower())
+    return list(found.values())[:MOST_GENRES]
+
+
+def _role(opf: Any, one: Any) -> str:
+    """What someone did for the book ("aut", "trl"), as either version of the format says it."""
+    for name, value in one.attrib.items():
+        if etree.QName(name).localname == "role":
+            return str(value).lower()
+    return _refined(opf, one, "role").lower()
+
+
+def _refined(opf: Any, one: Any, what: str) -> str:
+    """What the description adds about one of its own lines, by that line's id."""
+    mine = f"#{one.get('id')}"
+    lines = _all(opf, "meta") if one.get("id") else []
+    return next(
+        (_words(m) for m in lines if m.get("refines") == mine and m.get("property") == what), ""
+    )
+
+
+def _told(opf: Any) -> Told:
+    def first(name: str) -> str:
+        return next((words for one in _all(opf, name) if (words := _words(one))), "")
+
+    named = {m.get("name"): (m.get("content") or "").strip() for m in _all(opf, "meta")}
+    series, number = named.get("calibre:series", ""), named.get("calibre:series_index", "")
+    for one in _all(opf, "meta") if not series else ():
+        if one.get("property") != "belongs-to-collection":
+            continue
+        # A set is a box of books; one that does not say which it is, is most often a series.
+        if _refined(opf, one, "collection-type") != "set":
+            series, number = _words(one), _refined(opf, one, "group-position")
+            break
+    people = [*_all(opf, "contributor"), *_all(opf, "creator")]
+    # It is often HTML, written as text.
+    about = blocks.text_of(blocks.from_html(first("description")))
+    told = Told(
+        about=about.strip()[:5000],
+        series=" ".join(series.split())[:300],
+        series_number=re.sub(r"\.0+$", "", number)[:10] if series else "",
+        publisher=first("publisher")[:300],
+        translator=", ".join(_words(one) for one in people if _role(opf, one) == "trl")[:300],
+        genres=genres_of([_words(one) for one in _all(opf, "subject")]),
+    )
+    return told
 
 
 def _nav(data: bytes, base: str) -> list[Line]:
@@ -433,13 +511,17 @@ def read(path: Path) -> Read:
         files = {
             one.get("id"): (urljoin(base, one.get("href") or ""), one) for one in _all(opf, "item")
         }
-        titles, authors = _all(opf, "title"), _all(opf, "creator")
+        titles = _all(opf, "title")
+        # Whoever drew or translated it is not its author, if the file tells them apart.
+        everyone = _all(opf, "creator")
+        authors = [one for one in everyone if _role(opf, one) in ("", "aut")] or everyone
         spoken = _all(opf, "language")
         got = Read(
             title=(_words(titles[0]) if titles else "")[:500],
             author=", ".join(filter(None, (_words(one) for one in authors[:3])))[:300],
             isbn=_isbn(opf),
             language=(_words(spoken[0]) if spoken else "")[:20],
+            told=_told(opf),
         )
 
         nav = next(
@@ -667,6 +749,8 @@ def add(file: IO[bytes], name: str) -> tuple[Book, bool]:
                     "author": got.author,
                     "isbn": got.isbn,
                     "language": got.language,
+                    "about_in_file": bool(got.told.about),
+                    **asdict(got.told),
                     "name": name,
                     "format": kind,
                     "size": size,
@@ -702,6 +786,26 @@ def add(file: IO[bytes], name: str) -> tuple[Book, bool]:
             if got.cover:
                 (place / "cover-file").write_bytes(got.cover)
         return book, True
+
+
+def read_again(book: Book) -> None:
+    """Takes from the kept file what it says of itself: for a book added before Munim read as
+    much, or one whose details were changed. Its title and author are left as they are, since
+    the owner may have put them right."""
+    place = folder(book)
+    made = place / "book.epub"
+    with _open(made if made.exists() else place / "original") as archive:
+        roots = _all(_xml(_get(archive, "META-INF/container.xml")), "rootfile")
+        told = _told(_xml(_get(archive, roots[0].get("full-path") if roots else "")))
+    # What the file does not say stays as it is, and so does a description from Open Library:
+    # asked again it may be out of reach, and a refresh must not leave a book with less.
+    given = {name: value for name, value in asdict(told).items() if value}
+    if book.about and not book.about_in_file:
+        given.pop("about", None)
+    for name, value in given.items():
+        setattr(book, name, value)
+    book.about_in_file = book.about_in_file or "about" in given
+    book.save(update_fields=[*given, "about_in_file"])
 
 
 def remove(book: Book) -> None:
