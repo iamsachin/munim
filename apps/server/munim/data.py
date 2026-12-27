@@ -14,9 +14,11 @@ from django.utils.text import slugify
 
 from account.models import Preferences
 from ai.models import FeatureModel, ModelPrice, ProviderKey, Usage
+from reader import books
 from reader.models import (
     Activity,
     Ask,
+    Book,
     Channel,
     Connection,
     Digest,
@@ -60,6 +62,8 @@ notifications.json  what your iPhone is told of, and how
 activity.json     what Munim fetched in the last thirty days, a line for each run
 settings.json     the settings kept on the server
 ai-usage.json     each call made to an AI model: when, by which feature, its tokens and cost
+books.json        the books on your shelf: where you are in each, your rating and bookmarks
+books/            each book, as the file you added
 saved/            the text of each item you saved, as a plain file
 
 Not here: the API keys and source sign-ins you gave Munim, your passphrase, and the pictures in
@@ -295,6 +299,34 @@ def export() -> IO[bytes]:
                 for line in Activity.objects.order_by("at").iterator(chunk_size=ROWS)
             ),
         )
+        shelf = Book.objects.prefetch_related("bookmarks")
+        _rows(
+            archive,
+            "books.json",
+            (
+                {
+                    "id": b.pk,
+                    "title": b.title,
+                    "author": b.author,
+                    "year": b.year,
+                    "about": b.about,
+                    "isbn": b.isbn,
+                    "file": f"books/{b.pk}-{b.name}",
+                    "shelf": b.get_shelf_display(),
+                    "rating": b.rating,
+                    "read": round(b.at / max(b.letters, 1), 3),
+                    "bookmarks": [mark.words for mark in b.bookmarks.all()],
+                    "added_at": b.added_at,
+                    "read_at": b.read_at,
+                    "finished_at": b.finished_at,
+                }
+                for b in shelf
+            ),
+        )
+        for b in shelf:
+            # A book is packed already.
+            if (file := books.folder(b) / "original").exists():
+                archive.write(file, f"books/{b.pk}-{b.name}", zipfile.ZIP_STORED)
         for item in items.filter(saved_at__isnull=False).iterator(chunk_size=ROWS):
             name = f"saved/{item.pk}-{slugify(item.title)[:60] or 'untitled'}.txt"
             archive.writestr(name, f"{item.title}\n{item.url}\n\n{item.body}\n")
@@ -303,7 +335,7 @@ def export() -> IO[bytes]:
 
 
 def delete_all() -> None:
-    """Removes what the owner put in: feeds, items with their highlights, what was asked and
+    """Removes what the owner put in: feeds, items with their highlights, books, what was asked and
     answered, the digests, the watches, the mutes, what notifications are sent and for
     what, the newsletter senders, the activity log,
     which sources are on, the API keys, the model chosen for each AI feature, the prices and the
@@ -325,6 +357,7 @@ def delete_all() -> None:
         # Not the owner's own, but it says what they read: the titles of pages they met.
         Link.objects.all().delete()
         Item.objects.all().delete()
+        Book.objects.all().delete()
         Tag.objects.all().delete()
         Feed.objects.all().delete()
         Connection.objects.all().delete()
@@ -333,4 +366,5 @@ def delete_all() -> None:
         FeatureModel.objects.all().delete()
         ModelPrice.objects.all().delete()
         Usage.objects.all().delete()
-    shutil.rmtree(Path(settings.DATA_DIR) / "images", ignore_errors=True)
+    for held in ("images", "books"):
+        shutil.rmtree(Path(settings.DATA_DIR) / held, ignore_errors=True)

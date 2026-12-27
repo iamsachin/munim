@@ -1484,6 +1484,188 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/books': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Books
+     * @description The shelf: what was read last comes first, then what was added last.
+     */
+    get: operations['reader_book_api_list_books'];
+    put?: never;
+    /**
+     * Add Book
+     * @description Puts a file on the shelf: 201 if it is new there, 200 if that very file was there.
+     */
+    post: operations['reader_book_api_add_book'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/books/matches': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Search Catalogue
+     * @description What Open Library has for the words typed. One request to it for each search.
+     */
+    get: operations['reader_book_api_search_catalogue'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/books/{book_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Book */
+    get: operations['reader_book_api_get_book'];
+    put?: never;
+    post?: never;
+    /**
+     * Remove Book
+     * @description Takes a book off the shelf, with its file, the owner's place and their bookmarks.
+     */
+    delete: operations['reader_book_api_remove_book'];
+    options?: never;
+    head?: never;
+    /** Change Book */
+    patch: operations['reader_book_api_change_book'];
+    trace?: never;
+  };
+  '/api/books/{book_id}/details': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Find Details
+     * @description Asks Open Library for the book's year, description and cover. `found` says whether it
+     *     has the book.
+     */
+    post: operations['reader_book_api_find_details'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/books/{book_id}/parts/{n}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Part
+     * @description The text of one part, by its number in the book's list of parts.
+     */
+    get: operations['reader_book_api_get_part'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/books/{book_id}/place': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Set Place
+     * @description Notes where the owner is. A book that is read is among those being read, unless it was
+     *     finished: looking something up in one does not begin it again.
+     */
+    put: operations['reader_book_api_set_place'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/books/{book_id}/search': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Search Book
+     * @description Where the words are in the book: the first two hundred places.
+     */
+    get: operations['reader_book_api_search_book'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/books/{book_id}/bookmarks': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Add Bookmark */
+    post: operations['reader_book_api_add_bookmark'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/books/{book_id}/bookmarks/{bookmark_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Remove Bookmark */
+    delete: operations['reader_book_api_remove_bookmark'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/ai/keys': {
     parameters: {
       query?: never;
@@ -3310,6 +3492,11 @@ export interface components {
       };
       /** Problems */
       problems: number;
+      /**
+       * Books
+       * @default 0
+       */
+      books: number;
     };
     /**
      * ActivityOut
@@ -3339,6 +3526,255 @@ export interface components {
       tokens_out?: number | null;
       /** Cost */
       cost?: number | null;
+    };
+    /** BookOut */
+    BookOut: {
+      /** Id */
+      id: number;
+      /** Title */
+      title: string;
+      /** Author */
+      author: string;
+      /** Year */
+      year: number | null;
+      /**
+       * Shelf
+       * @enum {string}
+       */
+      shelf: 'reading' | 'want' | 'done';
+      /** Rating */
+      rating: number;
+      /** Cover */
+      cover: string | null;
+      /** Letters */
+      letters: number;
+      /** At */
+      at: number;
+      /** Chapter */
+      chapter: string;
+      /**
+       * Added At
+       * Format: date-time
+       */
+      added_at: string;
+      /** Read At */
+      read_at: string | null;
+      /** Finished At */
+      finished_at: string | null;
+    };
+    /** BookDetail */
+    BookDetail: {
+      /** Id */
+      id: number;
+      /** Title */
+      title: string;
+      /** Author */
+      author: string;
+      /** Year */
+      year: number | null;
+      /**
+       * Shelf
+       * @enum {string}
+       */
+      shelf: 'reading' | 'want' | 'done';
+      /** Rating */
+      rating: number;
+      /** Cover */
+      cover: string | null;
+      /** Letters */
+      letters: number;
+      /** At */
+      at: number;
+      /** Chapter */
+      chapter: string;
+      /**
+       * Added At
+       * Format: date-time
+       */
+      added_at: string;
+      /** Read At */
+      read_at: string | null;
+      /** Finished At */
+      finished_at: string | null;
+      /** About */
+      about: string;
+      /** Found */
+      found: boolean;
+      /** Covers */
+      covers: components['schemas']['CoverOut'][];
+      /** Format */
+      format: string;
+      /** Size */
+      size: number;
+      /** Unit */
+      unit: number;
+      /** Char */
+      char: number;
+      /** Parts */
+      parts: components['schemas']['PartOut'][];
+      /** Contents */
+      contents: components['schemas']['BookLine'][];
+      /** Bookmarks */
+      bookmarks: components['schemas']['BookmarkOut'][];
+    };
+    /** BookLine */
+    BookLine: {
+      /** Text */
+      text: string;
+      /** Depth */
+      depth: number;
+      /** Unit */
+      unit: number;
+      /** At */
+      at: number;
+    };
+    /** BookmarkOut */
+    BookmarkOut: {
+      /** Id */
+      id: number;
+      /** Unit */
+      unit: number;
+      /** Char */
+      char: number;
+      /** At */
+      at: number;
+      /** Words */
+      words: string;
+    };
+    /** CoverOut */
+    CoverOut: {
+      /**
+       * Cover
+       * @enum {string}
+       */
+      cover: '' | 'file' | 'found';
+      /** Src */
+      src: string | null;
+    };
+    /**
+     * PartOut
+     * @description A part of the book that begins on a page of its own.
+     */
+    PartOut: {
+      /** Title */
+      title: string;
+      /** Begins */
+      begins: boolean;
+      /** First */
+      first: number;
+      /** Start */
+      start: number;
+    };
+    /**
+     * BookMatch
+     * @description A book Open Library knows.
+     */
+    BookMatch: {
+      /** Key */
+      key: string;
+      /** Title */
+      title: string;
+      /** Author */
+      author: string;
+      /** Year */
+      year: number | null;
+    };
+    /** BookPatch */
+    BookPatch: {
+      /** Title */
+      title?: string | null;
+      /** Author */
+      author?: string | null;
+      /** Shelf */
+      shelf?: ('reading' | 'want' | 'done') | null;
+      /** Rating */
+      rating?: number | null;
+      /** Cover */
+      cover?: ('' | 'file' | 'found') | null;
+    };
+    /** DetailsIn */
+    DetailsIn: {
+      /**
+       * Key
+       * @default
+       */
+      key: string;
+    };
+    /**
+     * Break
+     * @description A gap between two scenes, which a printed book leaves or marks with stars.
+     */
+    Break: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: 'break';
+    };
+    /** PartText */
+    PartText: {
+      /** Blocks */
+      blocks: (
+        | components['schemas']['Paragraph']
+        | components['schemas']['Heading']
+        | components['schemas']['Quote']
+        | components['schemas']['ListBlock']
+        | components['schemas']['Table']
+        | components['schemas']['Code']
+        | components['schemas']['Picture']
+        | components['schemas']['Break']
+      )[];
+    };
+    /** Picture */
+    Picture: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: 'image';
+      /** Src */
+      src: string;
+      /** Alt */
+      alt: string;
+    };
+    /** BookPlaced */
+    BookPlaced: {
+      /** At */
+      at: number;
+      /**
+       * Shelf
+       * @enum {string}
+       */
+      shelf: 'reading' | 'want' | 'done';
+    };
+    /** BookPlace */
+    BookPlace: {
+      /** Unit */
+      unit: number;
+      /** Char */
+      char: number;
+    };
+    /**
+     * BookFound
+     * @description A place in a book that has the words searched for.
+     */
+    BookFound: {
+      /** Unit */
+      unit: number;
+      /** Start */
+      start: number;
+      /** End */
+      end: number;
+      /** At */
+      at: number;
+      /** Chapter */
+      chapter: string;
+      /** Before */
+      before: string;
+      /** Words */
+      words: string;
+      /** After */
+      after: string;
     };
     /**
      * KeyOut
@@ -5831,6 +6267,330 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ActivityOut'][];
+        };
+      };
+    };
+  };
+  reader_book_api_list_books: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BookOut'][];
+        };
+      };
+    };
+  };
+  reader_book_api_add_book: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'multipart/form-data': {
+          /**
+           * File
+           * Format: binary
+           */
+          file: string;
+        };
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BookDetail'];
+        };
+      };
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BookDetail'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  reader_book_api_search_catalogue: {
+    parameters: {
+      query: {
+        q: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BookMatch'][];
+        };
+      };
+      /** @description Bad Gateway */
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  reader_book_api_get_book: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        book_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BookDetail'];
+        };
+      };
+    };
+  };
+  reader_book_api_remove_book: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        book_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  reader_book_api_change_book: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        book_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BookPatch'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BookDetail'];
+        };
+      };
+    };
+  };
+  reader_book_api_find_details: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        book_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DetailsIn'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BookDetail'];
+        };
+      };
+      /** @description Bad Gateway */
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  reader_book_api_get_part: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        book_id: number;
+        n: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PartText'];
+        };
+      };
+    };
+  };
+  reader_book_api_set_place: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        book_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BookPlace'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BookPlaced'];
+        };
+      };
+    };
+  };
+  reader_book_api_search_book: {
+    parameters: {
+      query: {
+        q: string;
+      };
+      header?: never;
+      path: {
+        book_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BookFound'][];
+        };
+      };
+    };
+  };
+  reader_book_api_add_bookmark: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        book_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BookPlace'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BookmarkOut'][];
+        };
+      };
+    };
+  };
+  reader_book_api_remove_bookmark: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        book_id: number;
+        bookmark_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BookmarkOut'][];
         };
       };
     };
