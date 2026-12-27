@@ -40,7 +40,7 @@ The approved design is a working mock outside the repository: ask the owner for 
 
 - How far a sitting goes in a book is reckoned on the server (`stops`), for every app. The part is fixed when the sitting is made; the notice on the page it ends on never stops the reading.
 - Books in the day's three highlights go only to an app that asks (`books=true`); another gets others in their place, without changing the day's three.
-- Mail with books has its own address and its own list of senders, set where Munim is installed. Mail from anyone else is never retrieved, and nothing is said of it. One in a listed name is taken only if Resend found it signed by that domain (DKIM or DMARC; SPF alone is not enough).
+- Mail with books has its own address and its own list of senders, set by the owner in Settings; only the Resend key is set where Munim is installed. Mail from anyone else is never retrieved, and nothing is said of it. One in a listed name is taken only if Resend found it signed by that domain (DKIM or DMARC; SPF alone is not enough).
 - Resend documents no limit on the size of what it receives: promise none.
 
 ## Ask, highlights and words

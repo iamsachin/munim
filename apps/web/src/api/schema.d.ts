@@ -1580,7 +1580,11 @@ export interface paths {
     };
     /** Book Mail */
     get: operations['reader_book_api_book_mail'];
-    put?: never;
+    /**
+     * Set Book Mail
+     * @description Sets where books are mailed to and who may send them.
+     */
+    put: operations['reader_book_api_set_book_mail'];
     post?: never;
     delete?: never;
     options?: never;
@@ -3951,8 +3955,19 @@ export interface components {
       address: string;
       /** Senders */
       senders: string[];
+      /** Can */
+      can: boolean;
+      /** Domain */
+      domain: string;
       /** Problem */
       problem: string;
+    };
+    /** BookMailIn */
+    BookMailIn: {
+      /** Address */
+      address: string;
+      /** Senders */
+      senders: string[];
     };
     /**
      * BookMatch
@@ -6814,6 +6829,39 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['BookMailOut'];
+        };
+      };
+    };
+  };
+  reader_book_api_set_book_mail: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BookMailIn'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BookMailOut'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
         };
       };
     };

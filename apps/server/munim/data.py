@@ -379,7 +379,7 @@ def delete_all() -> None:
         Item.objects.all().delete()
         Book.objects.all().delete()
         # Where the mail was read to stays, or books removed here would arrive again.
-        BookMail.objects.update(problem="")
+        BookMail.objects.update(problem="", address="", senders=[])
         Tag.objects.all().delete()
         Feed.objects.all().delete()
         Connection.objects.all().delete()

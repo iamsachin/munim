@@ -116,7 +116,7 @@ export function fakeBooks(now: number) {
   let asks: BookAsk[] = [];
   let reading: Reading = { books: [], current: null, sessions: [] };
   let sitting: BookSitting | null = null;
-  let mail = { address: '', senders: [] as string[], problem: '' };
+  let mail = { can: false, domain: '', address: '', senders: [] as string[], problem: '' };
   const pagesRead: Record<string, unknown>[] = [];
   // The number the next file added gets.
   let next = 9;
@@ -125,7 +125,10 @@ export function fakeBooks(now: number) {
   const handle: Call = (call, path, body, query) => {
     if (call === 'GET books') return { status: 200, data: books };
     if (call === 'GET books/sitting') return { status: 200, data: sitting };
-    if (call === 'GET books/mail') return { status: 200, data: mail };
+    if (call === 'PUT books/mail') {
+      mail = { ...mail, ...(body as Pick<typeof mail, 'address' | 'senders'>), problem: '' };
+    }
+    if (path === 'books/mail') return { status: 200, data: mail };
     if (call === 'GET books/reading') return { status: 200, data: reading };
     if (call === 'GET books/matches') {
       const matches: BookMatch[] = [
@@ -272,9 +275,16 @@ export function fakeBooks(now: number) {
     answers(as: typeof answer) {
       answer = as;
     },
+    /** Mail can be read, but no address for books is set. */
+    canMail() {
+      mail = { ...mail, can: true, domain: 'news.example.com' };
+    },
     /** Books can be mailed; one came today, and with it what is wrong with the last, if anything. */
     byMail(problem = '') {
-      mail = { address: 'book@news.example.com', senders: ['me@example.com'], problem };
+      mail = {
+        ...{ can: true, domain: 'news.example.com', problem },
+        ...{ address: 'book@news.example.com', senders: ['me@example.com'] },
+      };
       const came = book(8, 'Gitanjali', 'Rabindranath Tagore', { mailed: true, added_at: at(3) });
       books = [came, ...books];
     },

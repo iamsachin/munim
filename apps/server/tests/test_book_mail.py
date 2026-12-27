@@ -16,11 +16,11 @@ ME = "me@home.example"
 
 
 @pytest.fixture
-def post_box(web: Any, settings: Any, tmp_path: Any) -> dict[str, Any]:
+def post_box(db: None, web: Any, settings: Any, tmp_path: Any) -> dict[str, Any]:
     """Stands in for Resend. `inbox` is what has arrived, oldest first; `files` what is attached,
     by its id; `asked` the paths asked for."""
-    settings.RESEND_KEY, settings.BOOK_ADDRESS = "re_test_key", ADDRESS
-    settings.BOOK_SENDERS, settings.DATA_DIR = [ME], str(tmp_path)
+    settings.RESEND_KEY, settings.DATA_DIR = "re_test_key", str(tmp_path)
+    BookMail.objects.create(pk=1, address=ADDRESS, senders=[ME])
     state: dict[str, Any] = {"inbox": [], "files": {}, "asked": [], "status": 200}
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -154,8 +154,36 @@ def test_books_by_mail_need_no_newsletters_and_the_reverse(
     newsletters.collect()
     assert post_box["asked"] == []
     assert owner_client.get("/api/sources/newsletters").json()["set_up"] is False
-    got = owner_client.get("/api/books/mail").json()
-    assert got == {"address": ADDRESS, "senders": [ME], "problem": ""}
-    settings.BOOK_ADDRESS, settings.BOOK_SENDERS = "", []
+    settings.RESEND_KEY = ""
     book_mail.collect()
     assert post_box["asked"] == []
+
+
+@pytest.mark.django_db
+def test_the_owner_sets_the_addresses(owner_client: Client, settings: Any) -> None:
+    settings.RESEND_KEY, settings.NEWSLETTER_ADDRESS = "re_test_key", "read@news.example"
+
+    def put(address: str, *senders: str) -> tuple[int, dict[str, Any]]:
+        body = {"address": address, "senders": senders}
+        got = owner_client.put("/api/books/mail", body, content_type="application/json")
+        return got.status_code, got.json()
+
+    unset = {"can": True, "domain": "news.example", "address": "", "senders": [], "problem": ""}
+    assert owner_client.get("/api/books/mail").json() == unset
+    status, got = put(" Book@News.Example ", ME, ME.upper(), "", "work@home.example")
+    # As Resend writes them, and each once.
+    assert (status, got["address"], got["senders"]) == (200, ADDRESS, [ME, "work@home.example"])
+    assert "the address you send from" in put(ADDRESS)[1]["detail"]
+    assert "the address for books" in put("", ME)[1]["detail"]
+    assert put("book", ME) == (422, {"detail": "book is not an email address."})
+    assert put(ADDRESS, "me")[0] == 422
+    assert "Newsletters arrive" in put("read@news.example", ME)[1]["detail"]
+    # None of that changed anything. Both empty, it is off.
+    assert BookMail.objects.get().senders == [ME, "work@home.example"]
+    assert put("") == (200, unset)
+
+
+@pytest.mark.django_db
+def test_only_the_owner_sees_or_sets_the_addresses(client: Client) -> None:
+    assert client.get("/api/books/mail").status_code == 401
+    assert client.put("/api/books/mail", {}, content_type="application/json").status_code == 401

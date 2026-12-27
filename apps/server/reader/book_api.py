@@ -5,6 +5,8 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db.models import Count, F, Sum
 from django.db.models.functions import Coalesce
 from django.http import FileResponse, HttpRequest, HttpResponse
@@ -356,22 +358,56 @@ def sitting(request: HttpRequest) -> dict[str, Any] | None:
     }
 
 
-class BookMailOut(Schema):
-    # Where books can be mailed to, and from which addresses. Empty where it is not set up.
-    address: str
-    senders: list[str]
+class BookMailIn(Schema):
+    # Where books are mailed to, and from which addresses. Both empty switches it off.
+    address: str = Field(max_length=320)
+    senders: list[str] = Field(max_length=20)
+
+
+class BookMailOut(BookMailIn):
+    # Whether this install can read mail at all: it has a key for Resend.
+    can: bool
+    # The domain newsletters arrive at, where the address for books can be too. Often empty.
+    domain: str
     # Why the last one mailed is not on the shelf. Empty if it is.
     problem: str
 
 
+def _book_mail() -> dict[str, Any]:
+    state = BookMail.objects.first() or BookMail()
+    return {
+        "can": bool(settings.RESEND_KEY),
+        "domain": settings.NEWSLETTER_ADDRESS.partition("@")[2],
+        "address": state.address,
+        "senders": state.senders,
+        "problem": state.problem if state.address else "",
+    }
+
+
 @router.get("/books/mail", response=BookMailOut)
 def book_mail(request: HttpRequest) -> dict[str, Any]:
-    state = BookMail.objects.first()
-    return {
-        "address": settings.BOOK_ADDRESS,
-        "senders": settings.BOOK_SENDERS,
-        "problem": state.problem if state and settings.BOOK_ADDRESS else "",
-    }
+    return _book_mail()
+
+
+@router.put("/books/mail", response={200: BookMailOut, 422: Error})
+def set_book_mail(request: HttpRequest, body: BookMailIn) -> Status[dict[str, Any]] | Status[Error]:
+    """Sets where books are mailed to and who may send them."""
+    address = body.address.strip().lower()
+    senders = list(dict.fromkeys(one.strip().lower() for one in body.senders if one.strip()))
+    if bool(address) != bool(senders):
+        missing = "the address you send from" if address else "the address for books"
+        return Status(422, Error(detail=f"Type {missing} as well, or leave both empty."))
+    for one in [address, *senders] if address else []:
+        try:
+            validate_email(one)
+        except ValidationError:
+            return Status(422, Error(detail=f"{one[:100]} is not an email address."))
+    if address and address == settings.NEWSLETTER_ADDRESS.lower():
+        return Status(422, Error(detail="Newsletters arrive at that address. Choose another."))
+    BookMail.objects.update_or_create(
+        pk=1, defaults={"address": address, "senders": senders, "problem": ""}
+    )
+    return Status(200, _book_mail())
 
 
 @router.get("/books/matches", response={200: list[BookMatch], 502: Error})
