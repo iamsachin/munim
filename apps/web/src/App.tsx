@@ -9,6 +9,8 @@ import { Setup } from './account/Setup';
 import { SignIn } from './account/SignIn';
 import { Gallery } from './gallery/Gallery';
 import { Ask } from './reader/Ask';
+import { BookReader } from './reader/BookReader';
+import { Books } from './reader/Books';
 import { DigestScreen } from './reader/DigestScreen';
 import { Highlights } from './reader/Highlights';
 import { Later } from './reader/Later';
@@ -60,6 +62,8 @@ export function App() {
         <Route path="stream/:source?" element={<Stream />} />
         <Route path="later" element={<Later />} />
         <Route path="saved" element={<Saved />} />
+        <Route path="books" element={<Books />} />
+        <Route path="books/:id" element={<BookReader />} />
         <Route path="highlights" element={<Highlights />} />
         <Route path="rss" element={<Rss />} />
         <Route path="digest" element={<DigestScreen />} />

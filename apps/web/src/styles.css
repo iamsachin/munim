@@ -105,6 +105,40 @@
   --color-scrim: oklch(0.99 0.008 255 / 0.86);
 }
 
+/* The page of an open book, for whoever does not want it to follow the app (owner's choice,
+   2026-12-27): warm paper, or black. Books alone have them. A colour mixed from others is mixed
+   again here, or it would keep the app's. */
+[data-ground='paper'] {
+  color-scheme: light;
+  --color-bg: oklch(0.95 0.022 85);
+  --color-panel: oklch(0.93 0.024 85);
+  --color-card: oklch(0.9 0.026 85);
+  --color-line: oklch(0.84 0.028 85);
+  --color-ink: oklch(0.26 0.02 60);
+  --color-mute: oklch(0.43 0.02 60);
+  --color-dim: oklch(0.58 0.02 60);
+  --color-accent: oklch(from var(--accent) 0.45 c h);
+  --color-a2: oklch(0.45 0.09 240);
+  --color-a3: oklch(0.45 0.1 20);
+}
+[data-ground='black'] {
+  color-scheme: dark;
+  --color-bg: oklch(0 0 0);
+  --color-panel: oklch(0.14 0 0);
+  --color-card: oklch(0.19 0 0);
+  --color-line: oklch(0.27 0 0);
+  --color-ink: oklch(0.83 0 0);
+  --color-mute: oklch(0.68 0 0);
+  --color-dim: oklch(0.54 0 0);
+  --color-accent: var(--accent);
+  --color-a2: oklch(0.78 0.09 240);
+  --color-a3: oklch(0.76 0.1 20);
+}
+[data-ground] {
+  --color-rule: color-mix(in oklch, var(--color-line) 55%, transparent);
+  --color-found: color-mix(in oklch, var(--color-a2) 28%, transparent);
+}
+
 @layer base {
   :root {
     /* Set at runtime by applyTheme(). */
@@ -150,6 +184,21 @@
 /* Density-scaled vertical padding: py-dn-5 is calc(5px * var(--dn)). */
 @utility py-dn-* {
   padding-block: calc(--value(integer) * 1px * var(--dn));
+}
+
+/* A page of a book is a column as tall as the window, and turning moves it aside
+   (reader/BookReader.tsx, which sets the widths). */
+@utility book-pages {
+  height: 100%;
+  column-fill: auto;
+  hyphens: auto;
+  hyphenate-limit-chars: 9 4 4;
+  &[data-moving] {
+    transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none !important;
+  }
 }
 
 /* Selected-row marker. */

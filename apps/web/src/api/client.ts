@@ -28,6 +28,14 @@ export type Highlight = Schemas['HighlightOut'];
 /** Where the icon of a source that is one site is, at the server (which fetches and keeps it). */
 export const sourceIcon = (source: 'HN' | 'YT') => `/api/sources/${source}/icon`;
 
+/** A book on the shelf, and one opened: its parts, contents and bookmarks. */
+export type Book = Schemas['BookOut'];
+export type BookDetail = Schemas['BookDetail'];
+export type BookBlock = Schemas['PartText']['blocks'][number];
+export type BookPatch = Schemas['BookPatch'];
+export type BookFound = Schemas['BookFound'];
+export type BookMatch = Schemas['BookMatch'];
+
 export type Ask = Schemas['AskOut'];
 export type Digest = Schemas['DigestOut'];
 export type Digests = Schemas['DigestsOut'];
@@ -88,14 +96,22 @@ export const reason = (error: unknown) => (error instanceof Refused ? error.deta
 
 const csrfToken = () => /(?:^|; )csrftoken=([^;]+)/.exec(document.cookie)?.[1] ?? '';
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function call<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  keepalive = false,
+): Promise<T> {
+  // A form carries a file, and the browser writes its own type for it.
+  const form = body instanceof FormData;
   const response = await fetch(`/api/${path}`, {
     method,
     headers: {
       'X-CSRFToken': csrfToken(),
-      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...(body === undefined || form ? {} : { 'Content-Type': 'application/json' }),
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : form ? body : JSON.stringify(body),
+    keepalive,
   });
   if (response.status === 204) return undefined as T;
   const data = (await response.json().catch(() => null)) as Record<string, unknown> | null;
@@ -140,6 +156,34 @@ export const api = {
   setAiTools: (shown: boolean) =>
     call<Schemas['AiTools']>('PUT', 'ai-tools', { shown } satisfies Schemas['AiTools']),
   security: () => call<Schemas['SecurityOut']>('GET', 'security'),
+  books: () => call<Book[]>('GET', 'books'),
+  book: (id: number) => call<BookDetail>('GET', `books/${String(id)}`),
+  /** Puts a file on the shelf. The very same file is only ever there once. */
+  addBook: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return call<BookDetail>('POST', 'books', form);
+  },
+  changeBook: (id: number, patch: BookPatch) =>
+    call<BookDetail>('PATCH', `books/${String(id)}`, patch),
+  removeBook: (id: number) => call<undefined>('DELETE', `books/${String(id)}`),
+  /** Asks Open Library for its details: for the book itself, or for the one chosen (`key`). */
+  bookDetails: (id: number, key = '') =>
+    call<BookDetail>('POST', `books/${String(id)}/details`, {
+      key,
+    } satisfies Schemas['DetailsIn']),
+  bookMatches: (q: string) => call<BookMatch[]>('GET', `books/matches?q=${encodeURIComponent(q)}`),
+  bookPart: (id: number, n: number) =>
+    call<Schemas['PartText']>('GET', `books/${String(id)}/parts/${String(n)}`),
+  searchBook: (id: number, q: string) =>
+    call<BookFound[]>('GET', `books/${String(id)}/search?q=${encodeURIComponent(q)}`),
+  /** Outlives the page: the last place is sent as the book is left. */
+  setBookPlace: (id: number, place: Schemas['BookPlace']) =>
+    call<Schemas['BookPlaced']>('PUT', `books/${String(id)}/place`, place, true),
+  addBookmark: (id: number, place: Schemas['BookPlace']) =>
+    call<BookDetail['bookmarks']>('POST', `books/${String(id)}/bookmarks`, place),
+  removeBookmark: (id: number, bookmark: number) =>
+    call<BookDetail['bookmarks']>('DELETE', `books/${String(id)}/bookmarks/${String(bookmark)}`),
   feeds: () => call<Feed[]>('GET', 'feeds'),
   addFeed: (url: string) => call<Feed>('POST', 'feeds', { url } satisfies Schemas['FeedIn']),
   /** Sites the owner saved pages from and does not follow. Nothing is fetched for it. */

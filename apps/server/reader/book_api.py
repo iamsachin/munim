@@ -93,6 +93,8 @@ class BookDetail(BookOut):
     covers: list["CoverOut"]
     format: str
     size: int
+    # As the book says it: "en", "en-GB". For hyphens, and for reading aloud. Often empty.
+    language: str
     # Where the owner is: a unit of the book and a character in it.
     unit: int
     char: int
@@ -203,6 +205,7 @@ def _detail(book: Book) -> dict[str, Any]:
         ],
         "format": book.format,
         "size": book.size,
+        "language": book.language,
         "unit": book.unit,
         "char": book.char,
         "parts": list(book.parts.values("title", "begins", "first", "start")),

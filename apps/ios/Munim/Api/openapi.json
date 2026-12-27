@@ -7759,6 +7759,10 @@
             "title": "Size",
             "type": "integer"
           },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
           "unit": {
             "title": "Unit",
             "type": "integer"
@@ -7804,6 +7808,7 @@
           "covers",
           "format",
           "size",
+          "language",
           "unit",
           "char",
           "parts",

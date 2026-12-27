@@ -15,6 +15,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import unicodedata
 import zipfile
 import zlib
 from collections.abc import Iterator
@@ -380,11 +381,9 @@ def _settle(
                 continue
             block = blocks._with_runs(block, clean)
             unit += len(runs)
-        elif block["type"] == "break" and (not kept or kept[-1]["type"] == "break"):
+        elif block["type"] == "break" and kept and kept[-1]["type"] == "break":
             continue
         kept.append(block)
-    while kept and kept[-1]["type"] == "break":
-        kept.pop()
     return kept
 
 
@@ -406,7 +405,13 @@ def _split(docs: list[list[dict[str, Any]]], starts: set[int]) -> list[Part]:
                 letters += length(text)
         if part.blocks:
             parts.append(part)
-    return parts
+    for part in parts:
+        # A gap is between two scenes: a page neither begins nor ends with one.
+        while part.blocks and part.blocks[-1]["type"] == "break":
+            part.blocks.pop()
+        while part.blocks and part.blocks[0]["type"] == "break":
+            part.blocks.pop(0)
+    return [part for part in parts if part.blocks]
 
 
 def read(path: Path) -> Read:
@@ -742,10 +747,18 @@ def place_of(book: Book, unit: int, char: int) -> tuple[int, int, int, str]:
 MOST_FOUND = 200
 
 
+def _bare(text: str) -> str:
+    """The text without its accents, letter for letter, so that places in it are the same."""
+    if text.isascii():
+        return text
+    return "".join(unicodedata.normalize("NFD", letter)[0] for letter in text)
+
+
 def search(book: Book, words: str) -> list[dict[str, Any]]:
     """Where the words are in the book, in order, each with a little of the text round it."""
-    # An apostrophe is typed straight and printed curled, as quotation marks are.
-    pattern = re.escape(" ".join(words.split()))
+    # An apostrophe is typed straight and printed curled, as quotation marks are, and few type
+    # the accent of "Natásha".
+    pattern = re.escape(_bare(" ".join(words.split())))
     for straight, curled in (("'", "['‘’]"), ('"', '["“”]')):
         pattern = pattern.replace(straight, curled)
     look = re.compile(pattern.replace(r"\ ", r"\s+"), re.IGNORECASE)
@@ -753,18 +766,18 @@ def search(book: Book, words: str) -> list[dict[str, Any]]:
     for part in book.parts.iterator(chunk_size=10):
         at = part.start
         for n, text in enumerate(units_of(part.blocks)):
-            for hit in look.finditer(text):
+            for hit in look.finditer(_bare(text)):
                 start = length(text[: hit.start()])
                 before = text[max(0, hit.start() - 50) : hit.start()]
                 found.append(
                     {
                         "unit": part.first + n,
                         "start": start,
-                        "end": start + length(hit[0]),
+                        "end": start + length(text[hit.start() : hit.end()]),
                         "at": at + start,
                         "chapter": part.title,
                         "before": ("…" if hit.start() > 50 else "") + before,
-                        "words": hit[0],
+                        "words": text[hit.start() : hit.end()],
                         "after": text[hit.end() : hit.end() + 90],
                     }
                 )

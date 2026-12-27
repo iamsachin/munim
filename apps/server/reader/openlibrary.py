@@ -5,6 +5,7 @@ Munim's own accord, and it is sent the book's ISBN or its title and author, and 
 
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 from urllib.parse import urlencode
 
@@ -112,21 +113,25 @@ def _fill(book: Book, key: str) -> bool:
     if key:
         book.title, book.author = match.title[:500], match.author[:300]
     book.work, book.year = match.key, match.first_publish_year
-    about = _ask(f"{match.key}.json")
+    # Both at once: the owner is waiting, and either can take some seconds.
+    with ThreadPoolExecutor(max_workers=1) as beside:
+        covered = beside.submit(_cover, book, match.cover_i or 0)
+        about = _ask(f"{match.key}.json")
     said = about.get("description", "") if isinstance(about, dict) else ""
     said = said.get("value", "") if isinstance(said, dict) else said
     # What follows a rule of dashes is their editors' own notes and links.
     said = re.split(r"\n\s*-{4,}|\(\[source\]", str(said))[0]
     book.about = said.replace("\x00", "").strip()[:5000]
-    if match.cover_i and match.cover_i > 0 and _cover(book, match.cover_i):
-        if key or not book.cover:
-            book.cover = Book.Cover.FOUND
+    if covered.result() and (key or not book.cover):
+        book.cover = Book.Cover.FOUND
     book.save(update_fields=["title", "author", "work", "year", "about", "cover"])
     return True
 
 
 def _cover(book: Book, number: int) -> bool:
     """Fetches a cover once, to be kept beside the book. A book without one is still found."""
+    if number <= 0:
+        return False
     try:
         got = feeds.download(f"{COVERS}/b/id/{number}-L.jpg", limit=MAX_COVER, what="cover")
     except feeds.FeedProblem:

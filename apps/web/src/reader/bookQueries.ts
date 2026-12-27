@@ -1,0 +1,62 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, type BookDetail, type BookPatch } from '../api/client';
+import { removeLater, useHidden } from '../shell/Undo';
+
+/** The shelf, what was read last first. One just removed is already off it. */
+export const useBooks = () => {
+  const hidden = useHidden();
+  return useQuery({
+    queryKey: ['books'],
+    queryFn: api.books,
+    select: (books) => books.filter((book) => !hidden.has(`book:${String(book.id)}`)),
+  });
+};
+
+export const useBook = (id: number) =>
+  useQuery({
+    queryKey: ['book', id],
+    queryFn: () => api.book(id),
+    // Asked for afresh each time it is opened: the place may have moved on another device.
+    gcTime: 0,
+    // Not while it is open: what the server says of the place would be older than the page.
+    staleTime: Infinity,
+  });
+
+/** What everything that changes a book does with the server's answer. */
+function useKeep() {
+  const queries = useQueryClient();
+  return (book: BookDetail) => {
+    queries.setQueryData(['book', book.id], book);
+    void queries.invalidateQueries({ queryKey: ['books'] });
+    void queries.invalidateQueries({ queryKey: ['counts'] });
+  };
+}
+
+export const useAddBook = () => useMutation({ mutationFn: api.addBook, onSuccess: useKeep() });
+
+export const useChangeBook = () =>
+  useMutation({
+    mutationFn: ({ id, ...patch }: BookPatch & { id: number }) => api.changeBook(id, patch),
+    onSuccess: useKeep(),
+  });
+
+/** Asks Open Library for a book's details, or takes those of the match chosen. */
+export const useBookDetails = () =>
+  useMutation({
+    mutationFn: ({ id, key }: { id: number; key?: string }) => api.bookDetails(id, key),
+    onSuccess: useKeep(),
+  });
+
+/** Takes a book off the shelf at once, and for real once the Undo has passed. */
+export function useRemoveBook() {
+  const queries = useQueryClient();
+  return (book: { id: number; title: string }, says = `${book.title} removed`) => {
+    removeLater(says, [`book:${String(book.id)}`], async () => {
+      await api.removeBook(book.id);
+      await Promise.all([
+        queries.invalidateQueries({ queryKey: ['books'] }),
+        queries.invalidateQueries({ queryKey: ['counts'] }),
+      ]);
+    });
+  };
+}

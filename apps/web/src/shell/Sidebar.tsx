@@ -106,6 +106,7 @@ export function Sidebar({ onCommands }: { onCommands: () => void }) {
           {(counts?.sources.NL ?? 0) > 0 && (
             <NavRow name="Newsletters" count={counts?.sources.NL} to="/stream/nl" />
           )}
+          <NavRow name="Books" count={counts?.books} to="/books" />
           <NavRow name="Highlights" count={counts?.highlights} to="/highlights" />
         </Group>
         <Group label="Made for you">

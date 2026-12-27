@@ -4892,6 +4892,7 @@
           },
           "format": { "title": "Format", "type": "string" },
           "size": { "title": "Size", "type": "integer" },
+          "language": { "title": "Language", "type": "string" },
           "unit": { "title": "Unit", "type": "integer" },
           "char": { "title": "Char", "type": "integer" },
           "parts": {
@@ -4929,6 +4930,7 @@
           "covers",
           "format",
           "size",
+          "language",
           "unit",
           "char",
           "parts",
