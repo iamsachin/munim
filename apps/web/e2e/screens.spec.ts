@@ -5079,7 +5079,7 @@ test('your reading: on the shelf and on Today, of one book and of all', async ({
   await expect(box.locator('dl')).toHaveText(
     /Time read7 minLength6 of 7 pagesPages a minute0\.6Sessions3Average session2 minLeft at your pace3 min/,
   );
-  await expect(box).toContainText('Each piece is one session. The paler part was not timed.');
+  await expect(box).toContainText('Each piece was read in one session. The paler part was not timed.');
   const pieces = box.getByRole('toolbar').getByRole('button');
   await pieces.nth(2).focus();
   await page.keyboard.press('ArrowLeft');
