@@ -1,0 +1,1 @@
+English pronunciation data of [espeak-ng](https://github.com/espeak-ng/espeak-ng) (GPL-3.0-or-later), made from its sources with the version of the package in `project.yml`. Make it again if that version changes: `espeak_ng_CompileIntonationPath`, `espeak_ng_CompilePhonemeDataPath`, then `espeak_ng_CompileDictionary` for `en`.

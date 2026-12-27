@@ -63,14 +63,17 @@ private struct OpenBook: View {
     /// Where the slider is while it is held.
     @State private var held: Double?
     @AppStorage("munim.book.foot") private var foot = 0
+    @State private var listening: Listening
+    @State private var voices = VoiceFiles()
 
     init(reading: BookReading, close: @escaping () -> Void) {
         self.reading = reading
         self.close = close
+        _listening = State(initialValue: Listening(reading))
         _quiet = State(initialValue: reading.book.at > 0)
     }
 
-    enum Panel: String, Identifiable { case contents, highlights, search, ask, text; var id: Self { self } }
+    enum Panel: String, Identifiable { case contents, highlights, search, ask, text, voices, player; var id: Self { self } }
 
     var body: some View {
         GeometryReader { room in
@@ -81,7 +84,7 @@ private struct OpenBook: View {
                 if quiet {
                     VStack {
                         Spacer()
-                        if reading.ended, !reading.goesOn { sitting } else if let back = reading.back { wayBack(back) }
+                        if listening.on { ListenFoot(listening: listening) { panel = .player }.padding(.horizontal, 8) } else if reading.ended, !reading.goesOn { sitting } else if let back = reading.back { wayBack(back) }
                     }
                 }
                 if reading.waiting { ProgressView() }
@@ -103,12 +106,14 @@ private struct OpenBook: View {
                 case .ask: BookAsk(reading: reading) { away() }
                 case .search: BookSearch(reading: reading) { away() }
                 case .text: BookTextSettings()
+                case .voices: VoiceOffer(files: voices) { listen() }
+                case .player: ListenPanel(listening: listening, title: reading.book.title)
                 }
             }
             .environment(\.theme, theme)
             .tint(theme.accent)
             .environment(\.colorScheme, theme.light ? .light : .dark)
-            .presentationDetents(panel == .text ? [.height(470), .large] : [.medium, .large])
+            .presentationDetents(panel == .text || panel == .player ? [.height(470), .large] : panel == .voices ? [.height(340), .large] : [.medium, .large])
             .presentationBackground(theme.panel)
         }
         .sheet(item: Binding(get: { reading.noting.map(Noting.init) }, set: { reading.noting = $0?.id })) { NoteSheet(id: $0.id) }
@@ -118,14 +123,23 @@ private struct OpenBook: View {
             reading.leaving = nil
             openURL(url)
         }
+        .onChange(of: reading.aloud) {
+            guard let from = reading.aloud else { return }
+            reading.aloud = nil
+            if listening.on { quiet = true; listening.start(at: from) } else { listen(at: from) }
+        }
         .onChange(of: reading.asking) { if reading.asking != nil { panel = .ask } }
         .onChange(of: reading.ended, initial: true) {
             guard reading.ended else { return }
             reader.bookEnded = reading.book.id
             Sitting.bookDone(reading.book.id)
         }
-        .onChange(of: phase) { reading.inView(phase == .active) }
-        .onDisappear { Task { await reading.close() } }
+        .onChange(of: phase) {
+            reading.inView(phase == .active)
+            if phase == .active { listening.back() }
+        }
+        .onChange(of: listening.problem) { if let problem = listening.problem { reader.say("Not read aloud. \(problem)") } }
+        .onDisappear { listening.stop(); Task { await reading.close() } }
     }
 
     // MARK: Pages
@@ -193,6 +207,21 @@ private struct OpenBook: View {
         .frame(maxWidth: 520)
     }
 
+    // MARK: Reading aloud
+
+    private func listen(at letters: Int? = nil) {
+        if listening.on {
+            panel = .player
+        } else if !Listening.can(reading.book.language) {
+            reader.say("The voices read English only.")
+        } else if voices.state == .ready || Voice.hums {
+            withAnimation(.easeOut(duration: 0.16)) { quiet = true }
+            listening.start(at: letters)
+        } else {
+            panel = .voices
+        }
+    }
+
     // MARK: Bars
 
     private var measures: [String] {
@@ -210,7 +239,7 @@ private struct OpenBook: View {
             Text(reading.chapter.title).lineLimit(1).padding(.top, 18)
             Spacer()
             // What stands in the margin instead would let its ends be seen.
-            if reading.back == nil, !reading.ended || reading.goesOn { Text(place).padding(.bottom, 12) }
+            if !listening.on, reading.back == nil, !reading.ended || reading.goesOn { Text(place).padding(.bottom, 12) }
         }
         .font(.meta(12.5))
         .foregroundStyle(theme.mute)
@@ -230,6 +259,10 @@ private struct OpenBook: View {
                     if !reading.chapter.title.isEmpty { Text(reading.chapter.title).font(.meta(12.5)).foregroundStyle(theme.mute).lineLimit(1) }
                 }
                 .frame(maxWidth: .infinity)
+                Button { listen() } label: {
+                    Label(listening.on ? "Player" : "Read aloud", systemImage: "headphones")
+                        .labelStyle(.iconOnly).font(.system(size: 19, weight: .medium)).foregroundStyle(listening.on ? theme.accent : theme.ink).frame(width: 44, height: 44).contentShape(.rect)
+                }
                 Button { Task { await reading.toggleBookmark() } } label: {
                     Label(reading.bookmark == nil ? "Bookmark" : "Bookmarked", systemImage: reading.bookmark == nil ? "bookmark" : "bookmark.fill")
                         .labelStyle(.iconOnly).font(.system(size: 19, weight: .medium)).frame(width: 44, height: 44).contentShape(.rect)
@@ -315,12 +348,13 @@ struct BookPanelHead: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     let title: String
+    var done = "Done"
 
     var body: some View {
         HStack {
             Text(title).font(.sans(20, .semibold, relativeTo: .title3)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
             Spacer()
-            Button("Done") { dismiss() }.font(.sans(16, .semibold)).frame(minHeight: 44)
+            Button(done) { dismiss() }.font(.sans(16, .semibold)).frame(minHeight: 44)
         }
         .padding(.horizontal, 20)
         .padding(.top, 14)

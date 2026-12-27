@@ -71,6 +71,7 @@ struct BookPager: UIViewControllerRepresentable {
 
         func pageViewController(_ pager: UIPageViewController, didFinishAnimating _: Bool, previousViewControllers _: [UIViewController], transitionCompleted done: Bool) {
             guard done, let page = pager.viewControllers?.first as? LeafController, page.leaf != parent.reading.leaf else { return }
+            parent.reading.looked?()
             parent.reading.settle(page.leaf, keep: true)
             parent.turned()
         }
@@ -145,6 +146,7 @@ struct BookPager: UIViewControllerRepresentable {
             UIAction(title: "Highlight") { [reading] _ in done(); reading.highlight(passage) },
             UIAction(title: "Note") { [reading] _ in done(); reading.highlight(passage, note: true) },
             UIAction(title: "Ask") { [reading] _ in done(); reading.asking = passage },
+            UIAction(title: "Read from here") { [reading] _ in done(); reading.aloud = reading.letters(at: range.location, in: part) },
         ] + suggestedActions)
     }
 }
@@ -298,6 +300,7 @@ struct BookScroll: UIViewRepresentable {
             }
             let (top, foot) = (text.contentOffset.y, text.contentOffset.y + text.bounds.height)
             let end = foot >= text.contentSize.height - text.textContainerInset.bottom
+            if keep { parent.reading.looked?() }
             parent.reading.scrolled(from: character(top + 14), to: end ? text.textStorage.length : character(foot), in: number, keep: keep)
             // Not while SwiftUI is drawing.
             Task { if self.parent.atEnd != end { self.parent.atEnd = end } }

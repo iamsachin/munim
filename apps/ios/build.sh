@@ -15,8 +15,9 @@ cd "$(dirname "$0")"
 xcodegen generate --quiet
 action="${1:-build}"; [ $# -gt 0 ] && shift
 
-# Once the packages are here they are not looked up again: that is ten seconds of every run.
-[ -d build/SourcePackages/checkouts ] && resolved="-skipPackageUpdates -disableAutomaticPackageResolution" || resolved=""
+# Once the packages are here they are not looked up again until project.yml changes: that is ten
+# seconds of every run.
+[ build/SourcePackages/workspace-state.json -nt project.yml ] && resolved="-skipPackageUpdates -disableAutomaticPackageResolution" || resolved=""
 
 run() {
   # shellcheck disable=SC2086
