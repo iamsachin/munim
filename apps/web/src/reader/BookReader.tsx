@@ -786,14 +786,10 @@ function OpenBook({ book }: { book: BookDetail }) {
           </>
         )}
 
+        {/* In the margin under the page, where it covers no words. It stays there when the bars come
+            back under the pointer, and lies on the page's number. */}
         {ended && !on && (
-          <div
-            className={cx(
-              'absolute left-1/2 z-5 flex -translate-x-1/2 items-center overflow-hidden rounded-pill border border-dim bg-card text-sm font-semibold',
-              // With the bars away it lies in the margin under the page, and covers no words.
-              quiet ? 'bottom-10' : 'bottom-76',
-            )}
-          >
+          <div className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center overflow-hidden rounded-pill border border-dim bg-card text-sm font-semibold">
             <span role="status" className="px-16 whitespace-nowrap">
               That was your sitting
             </span>

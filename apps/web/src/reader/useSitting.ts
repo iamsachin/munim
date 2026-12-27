@@ -120,6 +120,10 @@ export function useSitting(from: readonly Item[] | null, offer: BookSitting | nu
     shuffle: () => {
       keep(shuffled(free, sitting, bookIn(offer, sitting.minutes)));
     },
+    /** Kept as it is, so that what is read of the book is known when the owner comes back. */
+    openBook: () => {
+      keep(sitting);
+    },
     open(id: number) {
       if (!sitting.opened.includes(id)) keep({ ...sitting, opened: [...sitting.opened, id] });
     },

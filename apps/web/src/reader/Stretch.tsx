@@ -220,7 +220,11 @@ export function Stretch({ sat, books }: { sat: Sat; books: readonly Book[] }) {
                   className="aspect-auto! size-full rounded-20! shadow-none!"
                 />
               }
-              link={{ to: bookPlace(book.id), state: { until: part.to } }}
+              link={{
+                to: bookPlace(book.id),
+                state: { until: part.to },
+                onClick: sat.openBook,
+              }}
               onSwap={() => {
                 setStuck(false);
                 sat.swapBook();
@@ -301,6 +305,7 @@ export function Stretch({ sat, books }: { sat: Sat; books: readonly Book[] }) {
             state={next ? undefined : { until: part?.to }}
             onClick={() => {
               if (next) sat.open(next.id);
+              else sat.openBook();
             }}
             className={cx(buttonClass({ variant: 'primary' }), 'rounded-pill!')}
           >

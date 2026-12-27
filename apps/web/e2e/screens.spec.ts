@@ -5165,6 +5165,28 @@ test('today: a part of the book is in the sitting, and says where it ends', asyn
   await expect(slab).toContainText('Read');
 });
 
+test('today: a sitting left as it was made is still there after its book', async ({ page }) => {
+  await openShelf(page, 'Dark', '/');
+  const sitting = page.getByRole('region', { name: 'A sitting' });
+  const says = sitting.getByRole('status');
+  await expect(says).toHaveText('5 items, 40 of 40 minutes');
+  await sitting.getByRole('link', { name: /The Slow Clock/ }).click();
+  const back = page.getByRole('link', { name: 'Back to Today' });
+  await expect(async () => {
+    await page.keyboard.press('ArrowRight');
+    await expect(back).toBeVisible({ timeout: 300 });
+  }).toPass();
+  // The pointer brings the bars back, and what it goes to stays where it was.
+  const was = await back.boundingBox();
+  await page.mouse.move(640, 30);
+  await page.mouse.move(640, 60);
+  await expect(page.getByRole('link', { name: 'Books', exact: true })).toBeVisible();
+  expect(await back.boundingBox()).toEqual(was);
+  await back.click();
+  await expect(sitting.getByRole('link', { name: /The Slow Clock/ })).toContainText('Read');
+  await expect(says).toHaveText('5 items, 40 of 40 minutes');
+});
+
 test('books by mail: the address, what went wrong, and what came today', async ({ page }) => {
   const server = await openShelf(page);
   // Not set up: nothing is said of it.
