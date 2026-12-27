@@ -1413,6 +1413,8 @@ import XCTest
         app.buttons["George"].tap()
         app.buttons["On a sentence"].tap()
         XCTAssert(app.buttons["George"].isSelected)
+        app.buttons["15 min"].tap()
+        XCTAssert(app.staticTexts["15 min left"].waitForExistence(timeout: 5))
         shot("aloud-02-player")
         app.buttons["Done"].tap()
         XCTAssert(app.buttons["Speed, 2×"].waitForExistence(timeout: 5))
@@ -1434,6 +1436,18 @@ import XCTest
         XCTAssert(second.isHittable, "the page turns with the voice")
         shot("aloud-04-turned")
 
+        // Asked to, it stops at the end of the chapter, and goes on with the next when told.
+        left.tap()
+        app.buttons["End of chapter"].tap()
+        let on = app.buttons["On a sentence"]
+        for _ in 0..<150 where !app.buttons["Play"].exists { on.tap() }
+        XCTAssert(app.buttons["Play"].waitForExistence(timeout: 30), "it stops by itself")
+        XCTAssert(app.buttons["Off"].isSelected)
+        shot("aloud-04b-asleep")
+        app.buttons["Done"].tap()
+        app.buttons["Play"].tap()
+        XCTAssert(page("Chapter 2, paragraph 1.").waitForExistence(timeout: 20))
+        XCTAssert(pause.waitForExistence(timeout: 5))
         pause.tap()
         XCTAssert(app.buttons["Play"].waitForExistence(timeout: 5))
         app.buttons["Play"].tap()
@@ -1505,6 +1519,83 @@ import XCTest
         shot("pad-aloud-05-upright")
         XCUIDevice.shared.orientation = .landscapeLeft
         app.launchArguments.removeAll { $0 == "-munim.hum" }
+    }
+
+    /// An article read aloud, and what goes on being read while the owner is elsewhere: the small
+    /// player over the tabs, back to where the voice is, and what was heard in Your reading.
+    func test6ListenOn() {
+        app.launchArguments.append("-munim.hum")
+        app.launch()
+        open()
+        app.tabBars.buttons["Stream"].tap()
+        app.buttons["All"].tap()
+        XCTAssert(row("How to do great work").waitForExistence(timeout: 10))
+        row("How to do great work").tap()
+        let read = app.buttons["Read aloud"]
+        XCTAssert(read.waitForExistence(timeout: 10))
+        shot("on-01-article")
+        read.tap()
+        let left = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "left in article")).firstMatch
+        XCTAssert(left.waitForExistence(timeout: 10))
+        sleep(5)
+        // It was left half way down, and is read from there, not from its title.
+        XCTAssert(words("Part 25. ").isHittable && !words("The first step is to decide").isHittable)
+        shot("on-02-reading")
+        left.tap()
+        XCTAssert(app.buttons["End of article"].waitForExistence(timeout: 5))
+        app.buttons["Done"].firstMatch.tap()
+
+        // Elsewhere, the small player is over the tabs, and leads back.
+        app.navigationBars.buttons.firstMatch.tap()
+        let small = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Read aloud: How to do great work")).firstMatch
+        XCTAssert(small.waitForExistence(timeout: 5))
+        shot("on-03-small")
+        app.tabBars.buttons["Library"].tap()
+        XCTAssert(small.waitForExistence(timeout: 5))
+        app.buttons["Pause"].firstMatch.tap()
+        XCTAssert(app.buttons["Play"].firstMatch.waitForExistence(timeout: 5))
+        small.tap()
+        XCTAssert(left.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "No connection")).firstMatch.exists)
+        shot("on-04-back")
+        app.navigationBars.buttons.firstMatch.tap()
+
+        // Another thing read aloud takes its place.
+        app.tabBars.buttons["Books"].tap()
+        let go = app.buttons["Continue reading The Slow Clock"]
+        XCTAssert(go.waitForExistence(timeout: 10))
+        go.tap()
+        XCTAssert(app.textViews.firstMatch.waitForExistence(timeout: 10))
+        bars()
+        app.buttons["Read aloud"].tap()
+        let chapter = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "left in chapter")).firstMatch
+        XCTAssert(chapter.waitForExistence(timeout: 10))
+        chapter.tap()
+        app.buttons["1.5×"].tap()
+        app.buttons["Done"].firstMatch.tap()
+        sleep(20)
+        bars()
+        app.buttons["Close the book"].tap()
+        let book = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Read aloud: The Slow Clock")).firstMatch
+        XCTAssert(book.waitForExistence(timeout: 5))
+        XCTAssertFalse(small.exists)
+        shot("on-05-book-closed")
+        sleep(6)
+        book.tap()
+        XCTAssert(chapter.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Back to the voice"].exists)
+        shot("on-06-book-again")
+        bars()
+        app.buttons["Close the book"].tap()
+        XCTAssert(book.waitForExistence(timeout: 5))
+        app.buttons["Stop reading aloud"].tap()
+        XCTAssert(book.waitForNonExistence(timeout: 5))
+        sleep(1)
+        app.tabBars.buttons["Today"].tap()
+        app.tabBars.buttons["Books"].tap()
+        for _ in 0..<3 where !app.staticTexts["Time listened"].isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Time listened")).firstMatch.waitForExistence(timeout: 10))
+        shot("on-07-figures")
     }
 
     /// A book on an iPad: the shelf from the sidebar, two pages side by side, and one upright.

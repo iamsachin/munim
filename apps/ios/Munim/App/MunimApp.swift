@@ -7,6 +7,7 @@ struct MunimApp: App {
     @State private var session: Session
     @State private var reader: Reader
     @State private var look = Look()
+    @State private var player = AloudPlayer()
 
     init() {
         // The interface tests ask for nothing to move: a test waits out every transition, and
@@ -34,6 +35,7 @@ struct MunimApp: App {
                 .environment(session)
                 .environment(reader)
                 .environment(look)
+                .environment(player)
                 .environment(\.theme, look.theme)
                 .font(.sans(16))
                 .tint(look.theme.accent)
@@ -45,6 +47,7 @@ struct MunimApp: App {
 /// Whichever screen the session calls for: naming a server, signing in, or the reader.
 struct RootView: View {
     @Environment(Session.self) private var session
+    @Environment(AloudPlayer.self) private var player
     @Environment(Reader.self) private var reader
     @Environment(\.theme) private var theme
     @Environment(\.scenePhase) private var phase
@@ -74,6 +77,8 @@ struct RootView: View {
         .onChange(of: session.place) {
             // What was read belongs to an open session: none of it outlives one.
             if session.place != .open { reader.forget() }
+            // Locked, what is read aloud goes on; signed out, nothing of the owner's does.
+            if [.signedOut, .setup, .noServer].contains(session.place) { player.stop() }
         }
     }
 }
@@ -81,6 +86,9 @@ struct RootView: View {
 /// The reader: five tabs, which is as many as an iPhone shows, with Search in the Stream's
 /// header; on an iPad, the sidebar and what it leads to.
 struct MainView: View {
+    @Environment(AloudPlayer.self) private var player
+    /// A book opened from the small player.
+    @State private var heard: BookAt?
     @Environment(\.horizontalSizeClass) private var room
     @Environment(Session.self) private var session
     @Environment(Reader.self) private var reader
@@ -152,9 +160,27 @@ struct MainView: View {
                     Tab("Books", systemImage: "book", value: .books) { BooksView() }
                     Tab("Ask", systemImage: "sparkles", value: .ask) { AskView() }
                 }
+                .tabViewBottomAccessory(isEnabled: player.away != nil) { small }
             }
         }
-        .modifier(Everywhere(above: pad ? 16 : 70))
+        .overlay(alignment: .bottom) {
+            if pad, player.away != nil {
+                small.frame(maxWidth: 420, minHeight: 56).background(theme.panel.opacity(0.9), in: .capsule).glassEffect(.regular, in: .capsule).padding(.bottom, 16)
+            }
+        }
+        .modifier(Everywhere(above: (pad ? 16 : 70) + (player.away == nil ? 0 : 68)))
+        .fullScreenCover(item: $heard) { BookScreen(id: $0.id, title: $0.title) }
+    }
+
+    @ViewBuilder private var small: some View {
+        if let away = player.away {
+            MiniPlayer(listening: away) {
+                switch away.reading.home {
+                case .book(let id): heard = BookAt(id: id, title: away.reading.title)
+                case .item(let id): Push.shared.leads = .item(id)
+                }
+            }
+        }
     }
 }
 

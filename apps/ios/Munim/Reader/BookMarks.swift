@@ -289,17 +289,17 @@ struct YourReading: View {
     /// The book from its first page to its last, with a piece for what each session read of it.
     private func strip(_ book: Api.BookRead, _ sessions: [Api.ReadSession]) -> some View {
         let pieces = sessions.flatMap { session in
-            session.pieces.compactMap { pair -> (from: Int, to: Int, says: String)? in
+            session.pieces.compactMap { pair -> (from: Int, to: Int, says: String, aloud: Bool)? in
                 // From and to: the generator knows a pair only as a list of anything.
                 let ends = pair.value.compactMap { $0 as? Int }
                 guard ends.count == 2 else { return nil }
                 let (from, to) = (ends[0], ends[1])
                 let day = session.beganAt.formatted(Date.FormatStyle(locale: Locale(identifier: "en_GB")).weekday(.abbreviated).day().month(.abbreviated))
-                return (from, to, "\(day): \(BookMeasure.inPages(session.letters)) in \(BookMeasure.time(minutes: Double(session.seconds) / 60)), from page \(BookMeasure.page(at: from))")
+                return (from, to, "\(day): \(session.aloud ? "listened to " : "")\(BookMeasure.inPages(session.letters)) in \(BookMeasure.time(minutes: Double(session.seconds) / 60)), from page \(BookMeasure.page(at: from))", session.aloud)
             }
         }
         let untold = book.at - BookMeasure.covered(pieces.map { $0.from..<max($0.from, min($0.to, book.at)) }) > BookMeasure.page
-        let says = "Each piece was read in one session." + (untold ? " The paler part was not timed." : "")
+        let says = "Each piece was read in one session." + (pieces.contains(where: \.aloud) ? " What you listened to is blue." : "") + (untold ? " The paler part was not timed." : "")
         return VStack(alignment: .leading, spacing: 6) {
             GeometryReader { room in
                 let share = { (letters: Int) -> CGFloat in room.size.width * BookMeasure.share(letters, of: book.letters) }
@@ -308,7 +308,7 @@ struct YourReading: View {
                     theme.accent.opacity(0.25).frame(width: share(book.at))
                     ForEach(pieces.indices, id: \.self) { n in
                         let long: CGFloat = share(pieces[n].to - pieces[n].from) - 2
-                        theme.accent.frame(width: max(2, long)).offset(x: share(pieces[n].from))
+                        (pieces[n].aloud ? theme.a2 : theme.accent).frame(width: max(2, long)).offset(x: share(pieces[n].from))
                     }
                 }
                 .contentShape(.rect)
@@ -334,7 +334,7 @@ struct YourReading: View {
                     HStack(alignment: .firstTextBaseline) {
                         Text(book.title).font(.sans(15)).lineLimit(1)
                         Spacer(minLength: 8)
-                        Text("\(BookMeasure.time(minutes: Double(book.seconds) / 60)), \(book.sessions) \(book.sessions == 1 ? "session" : "sessions")").font(.meta(12.5)).foregroundStyle(theme.mute)
+                        Text("\(BookMeasure.time(minutes: Double(book.seconds + book.listened) / 60)), \(book.sessions) \(book.sessions == 1 ? "session" : "sessions")").font(.meta(12.5)).foregroundStyle(theme.mute)
                     }
                     BookProgress(at: book.shelf == .done ? book.letters : book.at, letters: book.letters, bare: true)
                 }
@@ -345,14 +345,18 @@ struct YourReading: View {
 
     private func figures(_ book: Api.BookRead?, _ timed: [Api.BookRead]) -> some View {
         let (seconds, read, sessions) = book.map { ($0.seconds, $0.read, $0.sessions) } ?? timed.reduce((0, 0, 0)) { ($0.0 + $1.seconds, $0.1 + $1.read, $0.2 + $1.sessions) }
+        let (listened, heard, plain) = book.map { ($0.listened, $0.heard, $0.plain) } ?? timed.reduce((0, 0, 0)) { ($0.0 + $1.listened, $0.1 + $1.heard, $0.2 + $1.plain) }
         // Told once there is a page to tell it from.
         let pace = read >= BookMeasure.page && seconds > 0 ? Double(read) / Double(BookMeasure.page) / (Double(seconds) / 60) : nil
         let length = book.map { "\(min(BookMeasure.page(at: $0.at), BookMeasure.pages(in: $0.letters))) of \(BookMeasure.pages(in: $0.letters)) pages" }
-            ?? "\(BookMeasure.inPages(read)) in \(timed.count) \(timed.count == 1 ? "book" : "books")"
+            ?? "\(BookMeasure.inPages(read + heard)) in \(timed.count) \(timed.count == 1 ? "book" : "books")"
         let all: [(String, String?)] = [
-            ("Time read", sessions == 0 ? "None yet" : BookMeasure.time(minutes: Double(seconds) / 60)), ("Length", length),
+            ("Time read", seconds == 0 ? "None yet" : BookMeasure.time(minutes: Double(seconds) / 60)), ("Length", length),
+            ("Time listened", listened == 0 ? nil : BookMeasure.time(minutes: Double(listened) / 60)),
+            ("Usual speed", listened == 0 ? nil : ((Double(plain) / Double(listened) * 20).rounded() / 20).times),
+            ("Saved by speed", plain - listened < 60 ? nil : BookMeasure.time(minutes: Double(plain - listened) / 60)),
             ("Pages a minute", pace.map { String(format: "%.1f", $0) }), ("Sessions", "\(sessions)"),
-            ("Average session", sessions == 0 ? nil : BookMeasure.time(minutes: Double(seconds) / 60 / Double(sessions))),
+            ("Average session", sessions == 0 ? nil : BookMeasure.time(minutes: Double(seconds + listened) / 60 / Double(sessions))),
             ("Left at your pace", book.flatMap { book in pace.map { BookMeasure.time(minutes: Double(book.letters - book.at) / Double(BookMeasure.page) / $0) } }),
         ]
         return LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), alignment: .leading)], alignment: .leading, spacing: 10) {

@@ -782,6 +782,9 @@ class BookSession(models.Model):
     # how many letters that is.
     pieces = models.JSONField(default=list)
     letters = models.PositiveIntegerField(default=0)
+    # If it was read aloud to the owner: the seconds it would have taken at normal speed. Nothing
+    # if they read it themselves.
+    plain = models.PositiveIntegerField(null=True, default=None)
 
     class Meta:
         ordering = ["began_at", "id"]

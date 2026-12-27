@@ -890,15 +890,49 @@ def count_page(book: Book, seconds: int, start: int, end: int, now: datetime) ->
         Book.objects.select_for_update().get(pk=book.pk)
         began = now - timedelta(seconds=seconds)
         session = book.sessions.last()
-        if session is None or gone or began - session.ended_at > timedelta(seconds=IDLE):
+        if (
+            session is None
+            or session.plain is not None
+            or gone
+            or began - session.ended_at > timedelta(seconds=IDLE)
+        ):
             if not letters and seconds < GLANCE:
                 return
             session = BookSession(book=book, began_at=began)
         session.ended_at = now
         session.seconds += seconds
         if letters:
-            session.pieces = _joined([*session.pieces, [start, end]])
-            session.letters = sum(b - a for a, b in session.pieces)
+            _add(session, start, end)
+        session.save()
+
+
+def _add(session: BookSession, start: int, end: int) -> None:
+    session.pieces = _joined([*session.pieces, [start, end]])
+    session.letters = sum(b - a for a, b in session.pieces)
+
+
+def count_listened(
+    book: Book, seconds: int, start: int, end: int, speed: float, now: datetime
+) -> None:
+    """Counts what was read aloud to the owner: how long it played, and the letters that were
+    said. It is a session of its own: a voice has its own pace, and says nothing of theirs."""
+    end = min(end, book.letters)
+    if not seconds or end <= start:
+        return
+    with transaction.atomic():
+        Book.objects.select_for_update().get(pk=book.pk)
+        began = now - timedelta(seconds=seconds)
+        session = book.sessions.last()
+        if (
+            session is None
+            or session.plain is None
+            or began - session.ended_at > timedelta(seconds=IDLE)
+        ):
+            session = BookSession(book=book, began_at=began, plain=0)
+        session.ended_at = now
+        session.seconds += seconds
+        session.plain = (session.plain or 0) + round(seconds * speed)
+        _add(session, start, end)
         session.save()
 
 

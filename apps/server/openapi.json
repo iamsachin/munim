@@ -2767,6 +2767,30 @@
         "security": [{ "Open": [] }]
       }
     },
+    "/api/books/{book_id}/listened": {
+      "post": {
+        "operationId": "reader_book_api_listened",
+        "summary": "Listened",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "schema": { "title": "Book Id", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "description": "Counts what was read aloud towards the owner's reading, as sessions of its own.",
+        "tags": ["books"],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/Listened" } }
+          },
+          "required": true
+        },
+        "security": [{ "Open": [] }]
+      }
+    },
     "/api/books/{book_id}/search": {
       "get": {
         "operationId": "reader_book_api_search_book",
@@ -5322,9 +5346,24 @@
           "shelf": { "enum": ["reading", "want", "done"], "title": "Shelf", "type": "string" },
           "sessions": { "title": "Sessions", "type": "integer" },
           "seconds": { "title": "Seconds", "type": "integer" },
-          "read": { "title": "Read", "type": "integer" }
+          "read": { "title": "Read", "type": "integer" },
+          "listened": { "title": "Listened", "type": "integer" },
+          "heard": { "title": "Heard", "type": "integer" },
+          "plain": { "title": "Plain", "type": "integer" }
         },
-        "required": ["id", "title", "letters", "at", "shelf", "sessions", "seconds", "read"],
+        "required": [
+          "id",
+          "title",
+          "letters",
+          "at",
+          "shelf",
+          "sessions",
+          "seconds",
+          "read",
+          "listened",
+          "heard",
+          "plain"
+        ],
         "title": "BookRead",
         "type": "object"
       },
@@ -5342,9 +5381,10 @@
             },
             "title": "Pieces",
             "type": "array"
-          }
+          },
+          "aloud": { "title": "Aloud", "type": "boolean" }
         },
-        "required": ["began_at", "seconds", "letters", "pieces"],
+        "required": ["began_at", "seconds", "letters", "pieces", "aloud"],
         "title": "ReadSession",
         "type": "object"
       },
@@ -5571,6 +5611,18 @@
         },
         "required": ["seconds"],
         "title": "PageRead",
+        "type": "object"
+      },
+      "Listened": {
+        "description": "What was just read aloud: the seconds it played, the letters of the book that were said,\nand the speed.",
+        "properties": {
+          "seconds": { "maximum": 14400, "minimum": 0, "title": "Seconds", "type": "integer" },
+          "start": { "maximum": 2147483647, "minimum": 0, "title": "Start", "type": "integer" },
+          "end": { "maximum": 2147483647, "minimum": 0, "title": "End", "type": "integer" },
+          "speed": { "maximum": 3, "minimum": 0.5, "title": "Speed", "type": "number" }
+        },
+        "required": ["seconds", "start", "end", "speed"],
+        "title": "Listened",
         "type": "object"
       },
       "BookFound": {

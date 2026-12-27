@@ -63,6 +63,7 @@ import Observation
             took(session)
             offline = false
         } catch {
+            if cancelled(error) { return }
             // A session that was open stays on screen: what is already loaded can still be read.
             // One that was open when the app was last used is taken to be still, with no server
             // to ask, so that what this iPhone keeps can be read.

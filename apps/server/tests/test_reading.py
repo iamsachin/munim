@@ -109,3 +109,38 @@ def test_a_page_that_cannot_be_is_refused(
     page: dict[str, int],
 ) -> None:
     assert post(owner_client, f"books/{book['id']}/read", page).status_code == 422
+
+
+def test_what_is_read_aloud_is_counted_apart(
+    owner_client: Client,
+    book: dict[str, Any],  # noqa: F811
+) -> None:
+    def tell(way: str, **page: Any) -> int:
+        return int(post(owner_client, f"books/{book['id']}/{way}", page).status_code)
+
+    def figures() -> dict[str, Any]:
+        return dict(owner_client.get("/api/books/reading").json()["books"][0])
+
+    tell("read", seconds=60, start=0, end=1200)
+    # Going on by ear is another session, whose minutes add up at whatever speed they had.
+    assert tell("listened", seconds=60, start=1200, end=2600, speed=1.5) == 204
+    tell("listened", seconds=30, start=2600, end=3100, speed=1)
+    # And going on by eye is another again.
+    tell("read", seconds=60, start=3100, end=4300)
+    assert [(s.seconds, s.plain) for s in BookSession.objects.all()] == [
+        (60, None),
+        (90, 120),
+        (60, None),
+    ]
+    told = figures()
+    assert (told["sessions"], told["seconds"], told["read"]) == (3, 120, 2400)
+    assert (told["listened"], told["heard"], told["plain"]) == (90, 1900, 120)
+
+    # Nothing was said, or nothing was played: nothing is counted.
+    tell("listened", seconds=20, start=500, end=500, speed=1)
+    tell("listened", seconds=0, start=0, end=900, speed=1)
+    assert BookSession.objects.count() == 3
+    assert tell("listened", seconds=9, start=0, end=9, speed=40) == 422
+    # No more was said than the book has.
+    tell("listened", seconds=9, start=book["letters"] - 100, end=2**31 - 1, speed=1)
+    assert BookSession.objects.last().letters == 100  # type: ignore[union-attr]

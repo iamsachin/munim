@@ -1717,6 +1717,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/books/{book_id}/listened': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Listened
+     * @description Counts what was read aloud towards the owner's reading, as sessions of its own.
+     */
+    post: operations['reader_book_api_listened'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/books/{book_id}/search': {
     parameters: {
       query?: never;
@@ -3893,6 +3913,12 @@ export interface components {
       seconds: number;
       /** Read */
       read: number;
+      /** Listened */
+      listened: number;
+      /** Heard */
+      heard: number;
+      /** Plain */
+      plain: number;
     };
     /** ReadSession */
     ReadSession: {
@@ -3907,6 +3933,8 @@ export interface components {
       letters: number;
       /** Pieces */
       pieces: [number, number][];
+      /** Aloud */
+      aloud: boolean;
     };
     /** ReadingOut */
     ReadingOut: {
@@ -4081,6 +4109,21 @@ export interface components {
        * @default 0
        */
       end: number;
+    };
+    /**
+     * Listened
+     * @description What was just read aloud: the seconds it played, the letters of the book that were said,
+     *     and the speed.
+     */
+    Listened: {
+      /** Seconds */
+      seconds: number;
+      /** Start */
+      start: number;
+      /** End */
+      end: number;
+      /** Speed */
+      speed: number;
     };
     /**
      * BookFound
@@ -7061,6 +7104,30 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['PageRead'];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  reader_book_api_listened: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        book_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['Listened'];
       };
     };
     responses: {

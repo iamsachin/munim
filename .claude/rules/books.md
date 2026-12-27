@@ -34,6 +34,7 @@ The approved design is a working mock outside the repository: ask the owner for 
 ## Your reading
 
 - An app tells of a page once, as it is left (`POST /books/{id}/read`): the seconds it was in view, and its letters only if the next page goes on from it. What counts is decided on the server (`count_page`), the same for every app: not what was leafed through, nor a page left open for more than five minutes.
+- What was read aloud is a session of its own, with the time it would take at normal speed (`plain`). It never counts towards pages a minute: that is the owner's own pace.
 - The figures come from sessions alone. Nothing is guessed for what was read before they were counted: the strip shows it paler and says so.
 
 ## Today and mail

@@ -1124,6 +1124,62 @@ import UIKit
         #expect(sounds.said("", .british).ids.isEmpty)
     }
 
+    @Test func theSleepTimerCountsOnlyWhatIsPlayedAndFadesAtTheEnd() {
+        var timer = SleepTimer(.minutes(15))
+        #expect(timer.volume == 1)
+        let early = timer.played(15 * 60 - 5)
+        #expect(!early)
+        #expect(timer.volume == 0.5)
+        let up = timer.played(5)
+        #expect(up)
+        #expect(timer.volume == 0)
+        // At the end of a chapter there is a pause already: nothing to count or to fade.
+        var chapter = SleepTimer(.chapter, chapterEnd: 900)
+        #expect(chapter.end == 900 && chapter.volume == 1)
+        let counted = chapter.played(9999)
+        #expect(!counted)
+        var off = SleepTimer()
+        let never = off.played(9999)
+        #expect(!never && off.volume == 1 && off.end == nil)
+    }
+
+    @Test func anItemIsReadWithoutItsCodeAndAddresses() {
+        let made = ItemReading.lines(title: "A year of feeds", [
+            .paragraph([.init(text: "See "), .init(text: "https://example.com/a", href: "https://example.com/a"), .init(text: " for more."), .init(text: "[1]", to: 9), .init(text: " It is long.")]),
+            .code("let x = 1"),
+            .heading(level: 2, [.init(text: "What broke")]),
+            .table(head: true, rows: [[[.init(text: "Name")], [.init(text: "Size")]]]),
+            .list(ordered: false, [[.init(text: "One thing.")], [.init(text: "Another.")]]),
+        ])
+        #expect(made.lines.map(\.line.text) == ["A year of feeds", "See for more.", "It is long.", "What broke", "One thing.", "Another."])
+        // The title is no unit; the table's two cells are passed over but counted.
+        #expect(made.lines.map(\.unit) == [-1, 0, 0, 1, 4, 5])
+        #expect(made.lines.map(\.line.pause) == [1.7, 0.32, 0.72, 1, 0.72, 0.72])
+        #expect(made.lines[3].letters == 15 + 50)
+        #expect(made.letters == 15 + 50 + 10 + 8 + 10 + 8)
+    }
+
+    @Test func aCallGivenUpIsNotALostConnection() {
+        #expect(unreached(URLError(.notConnectedToInternet)))
+        #expect(!unreached(URLError(.cancelled)) && !unreached(CancellationError()))
+        #expect(!unreached(Refused(status: 404, detail: "")))
+    }
+
+    @Test func whatIsHeardIsOneStretchUntilTheVoiceGoesElsewhere() {
+        var heard = Heard()
+        var on = heard.said(100..<160)
+        #expect(on && heard.letters == 100..<160)
+        on = heard.said(161..<220)
+        #expect(on && heard.letters == 100..<220)
+        // The same again, slower: nothing is counted twice.
+        on = heard.said(161..<220)
+        #expect(on && heard.letters == 100..<220)
+        on = heard.said(9000..<9100)
+        #expect(!on && heard.letters == 100..<220)
+        on = heard.said(10..<50)
+        #expect(!on)
+    }
+
     /// Only where the voices were downloaded: they are too big to be here for every run.
     @Test(.enabled(if: FileManager.default.fileExists(atPath: VoiceFiles.folder.appending(path: "voices/bf_emma.json").path)))
     func theVoiceJoinsShortSentencesAndPartsLongOnes() async throws {

@@ -57,6 +57,13 @@ import Foundation
 
     func cancel() { work?.cancel() }
 
+    func remove() {
+        work?.cancel()
+        try? FileManager.default.removeItem(at: Self.folder)
+        rest = nil
+        state = .missing
+    }
+
     private struct Wrong: Error {}
 
     private func fetchAll() async throws {

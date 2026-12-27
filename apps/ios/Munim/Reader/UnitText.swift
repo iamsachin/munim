@@ -304,6 +304,7 @@ struct UnitText: View {
     @Environment(\.paper) private var paper
     @Environment(\.markedOn) private var on
     @Environment(\.chosen) private var among
+    @Environment(\.readAloud) private var aloud
     /// The lines of text that each passage a model judged is on, then each that was checked.
     @State private var lines: [[CGRect]] = []
     /// How far this is set in from the edge of the text.
@@ -316,7 +317,7 @@ struct UnitText: View {
         let _ = typeSize
         let composed = compose(spans, size: size, theme: theme, quiet: quiet, heading: heading, links: links, icons: icons, marks: marks, look: look, cited: cited, signs: paper == nil)
         let spot = paper == nil ? nil : on.flatMap { on in place.map { Spot(on: on, reply: $0.reply, unit: $0.unit) } }
-        Drawn(composed: composed, own: spans.map(\.text).joined() as NSString, marks: marks, place: place, actions: actions, accent: UIColor(theme.accent), tidying: paper == nil ? .strong : chosen.pencil.marks, paper: paper, spot: spot, among: among) { lines = $0 }
+        Drawn(composed: composed, own: spans.map(\.text).joined() as NSString, marks: marks, place: place, actions: actions, accent: UIColor(theme.accent), tidying: paper == nil ? .strong : chosen.pencil.marks, paper: paper, spot: spot, among: among, aloud: place?.reply == nil ? aloud : nil) { lines = $0 }
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .topLeading) {
                 if !marks.judged.isEmpty || !marks.checked.isEmpty {
@@ -401,6 +402,9 @@ final class MarkedText: UITextView {
     /// Whether words are chosen in the whole text this is one unit of, not in this alone.
     var isAmong = false
     weak var paper: Paper?
+    /// What the voice says of it: the sentence, and the word in it.
+    var said: (sentence: Range<Int>, word: Range<Int>?)? { didSet { drawSaid() } }
+    private let voice = SaidMarks()
     private let thin = CAShapeLayer()
     private let heavy = CAShapeLayer()
 
@@ -418,6 +422,11 @@ final class MarkedText: UITextView {
             }
         }
         return boxes
+    }
+
+    private func drawSaid() {
+        guard let said else { return voice.clear() }
+        voice.show(boxes(of: said.sentence), word: said.word.map(boxes) ?? [], in: accent, on: self)
     }
 
     /// Every word, by the spaces between them, and where it is drawn.
@@ -445,6 +454,7 @@ final class MarkedText: UITextView {
     override func layoutSubviews() {
         super.layoutSubviews()
         paper?.settleSoon()
+        if said != nil { drawSaid() }
         let now = told.map { Shapes.lines(boxes(of: $0)) }
         if now != last {
             last = now
@@ -503,6 +513,8 @@ private struct Drawn: UIViewRepresentable {
     let spot: Spot?
     /// The text it is one unit of, where words are chosen over several.
     let among: Chosen?
+    /// What tells it which of its words are said, if the item is read aloud.
+    let aloud: ItemReading?
     let tell: ([[CGRect]]) -> Void
 
     func makeUIView(context: Context) -> MarkedText {
@@ -538,6 +550,7 @@ private struct Drawn: UIViewRepresentable {
             view.chosen = paper.chosen
         }
         if !view.attributedText.isEqual(to: composed.text) { view.attributedText = composed.text }
+        if let aloud, let unit = place?.unit { aloud.placed(unit, view) } else if view.said != nil { view.said = nil }
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: MarkedText, context: Context) -> CGSize? {
