@@ -10,9 +10,9 @@ from ninja import Field, File, Router, Schema, Status
 from ninja.files import UploadedFile
 
 from account.auth import Open
-from reader import books, feeds, openlibrary
+from reader import ask, books, feeds, openlibrary, tasks, wiktionary
 from reader.api import Code, Error, Heading, ListBlock, Paragraph, Quote, Table
-from reader.models import Book, Bookmark
+from reader.models import Ask, Book, Bookmark
 
 router = Router(tags=["books"], auth=Open())
 
@@ -393,3 +393,125 @@ def get_file(request: HttpRequest, book_id: int) -> FileResponse:
     )
     response["X-Content-Type-Options"] = "nosniff"
     return response
+
+
+# --- asking about it
+
+
+class BookAskIn(Schema):
+    question: str = Field(min_length=1, max_length=2000)
+    # How many letters of the book may be used: as far as the owner has read. Null for all.
+    upto: int | None = Field(default=None, ge=0, le=2**31 - 1)
+    # The unit they are at, or whose words they ask about.
+    unit: int | None = Field(default=None, ge=0, le=2**31 - 1)
+
+
+class BookCite(Schema):
+    """A place in the book that an answer rests on."""
+
+    # Its words, or nothing if the model quoted none that are there.
+    quote: str
+    unit: int
+    char: int
+    at: int
+    chapter: str
+
+
+class BookAskOut(Schema):
+    """A question about a book and its answer, which cites places by number: [1] is the first."""
+
+    id: int
+    question: str
+    # How far the book might be used. Null for all of it.
+    upto: int | None
+    status: Literal["pending", "answered", "failed"]
+    answer: str
+    problem: str
+    cites: list[BookCite]
+    asked_at: datetime
+
+
+MOST_ASKS = 50
+
+
+def _asks(book: Book) -> list[dict[str, Any]]:
+    latest = list(book.asks.order_by("-asked_at", "-id")[:MOST_ASKS])
+    return [
+        {
+            "id": one.pk,
+            "question": one.question,
+            "upto": one.upto,
+            "status": "pending"
+            if one.answered_at is None
+            else "failed"
+            if one.problem
+            else "answered",
+            "answer": one.answer,
+            "problem": one.problem,
+            "cites": one.cites,
+            "asked_at": one.asked_at,
+        }
+        for one in latest[::-1]
+    ]
+
+
+@router.get("/books/{book_id}/asks", response=list[BookAskOut])
+def list_book_asks(request: HttpRequest, book_id: int) -> list[dict[str, Any]]:
+    """What was asked about the book, oldest first."""
+    return _asks(get_object_or_404(Book, pk=book_id))
+
+
+@router.post("/books/{book_id}/asks", response={201: list[BookAskOut]})
+def ask_book(request: HttpRequest, book_id: int, body: BookAskIn) -> Status[list[dict[str, Any]]]:
+    """Takes a question about the book. The worker answers it, as it does any other."""
+    book = get_object_or_404(Book, pk=book_id)
+    asked = Ask(
+        question=body.question.strip(),
+        scope=Ask.Scope.BOOK,
+        book=book,
+        upto=body.upto,
+        unit=body.unit,
+        # The questions about one book are one conversation.
+        follows=book.asks.order_by("-asked_at", "-id").first(),
+    )
+    asked.problem = ask.refusal(asked)
+    if asked.problem:
+        asked.answered_at = timezone.now()
+    asked.save()
+    if not asked.problem:
+        tasks.answer_ask.defer(ask_id=asked.pk)
+    return Status(201, _asks(book))
+
+
+@router.delete("/books/{book_id}/asks", response={204: None})
+def forget_book_asks(request: HttpRequest, book_id: int) -> Status[None]:
+    """Removes what was asked about the book. What it cost stays on the record of AI use."""
+    get_object_or_404(Book, pk=book_id).asks.all().delete()
+    return Status(204, None)
+
+
+# --- looking a word up
+
+
+class Meaning(Schema):
+    # Its part of speech: "noun".
+    kind: str
+    meanings: list[str]
+
+
+class WordOut(Schema):
+    word: str
+    entries: list[Meaning]
+
+
+@router.get("/words", response={200: list[WordOut], 502: Error})
+def look_up_word(request: HttpRequest, word: str) -> list[dict[str, Any]] | Status[Error]:
+    """What a word means, from Wiktionary; then the word it is a form of. Empty if Wiktionary
+    does not have it."""
+    if not 0 < len(word.strip()) <= 60:
+        return []
+    try:
+        found = wiktionary.look_up(word)
+    except feeds.FeedProblem as problem:
+        return Status(502, Error(detail=str(problem)))
+    return [{"word": one, "entries": list(entries)} for one, entries in found]

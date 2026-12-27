@@ -220,7 +220,13 @@ class Item(models.Model):
 
 class Highlight(models.Model):
     """A passage the owner marked, with an optional note: in an item, in the answer to a
-    question (`ask`) or in a digest. It is always in exactly one of the three."""
+    question (`ask`), in a digest or in a book. It is always in exactly one of the four."""
+
+    class Colour(models.TextChoices):
+        AMBER = "amber", "Amber"
+        BLUE = "blue", "Blue"
+        RED = "red", "Red"
+        VIOLET = "violet", "Violet"
 
     class Kind(models.TextChoices):
         HIGHLIGHT = "highlight", "Highlighted"
@@ -247,6 +253,12 @@ class Highlight(models.Model):
     digest = models.ForeignKey(
         "Digest", null=True, blank=True, on_delete=models.CASCADE, related_name="highlights"
     )
+    book = models.ForeignKey(
+        "Book", null=True, blank=True, on_delete=models.CASCADE, related_name="highlights"
+    )
+    # In a book, the letters before it: its page is told from them. Null anywhere else.
+    at = models.PositiveIntegerField(null=True, blank=True)
+    colour = models.CharField(max_length=6, choices=Colour.choices, default=Colour.AMBER)
     kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.HIGHLIGHT)
     # The lines as the owner drew them with a Pencil (`Stroke` in reader/api.py), each placed
     # within its own words or its picture, so that it can be drawn again round them.
@@ -280,9 +292,18 @@ class Highlight(models.Model):
         ordering = ["-created_at", "-id"]
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(item__isnull=False, ask__isnull=True, digest__isnull=True)
-                | models.Q(item__isnull=True, ask__isnull=False, digest__isnull=True)
-                | models.Q(item__isnull=True, ask__isnull=True, digest__isnull=False),
+                condition=models.Q(
+                    item__isnull=False, ask__isnull=True, digest__isnull=True, book__isnull=True
+                )
+                | models.Q(
+                    item__isnull=True, ask__isnull=False, digest__isnull=True, book__isnull=True
+                )
+                | models.Q(
+                    item__isnull=True, ask__isnull=True, digest__isnull=False, book__isnull=True
+                )
+                | models.Q(
+                    item__isnull=True, ask__isnull=True, digest__isnull=True, book__isnull=False
+                ),
                 name="highlight_in_one_place",
             )
         ]
@@ -302,6 +323,8 @@ class Ask(models.Model):
         ITEM = "item", "Open item"
         TAG = "tag", "Tag"
         FEED = "feed", "Feed"
+        # Asked in an open book, and shown only there (`reader/book_ask.py`).
+        BOOK = "book", "Book"
 
     question = models.TextField()
     scope = models.CharField(max_length=10, choices=Scope.choices)
@@ -312,6 +335,13 @@ class Ask(models.Model):
     # The tag or feed asked about, when the scope is one: by its name, which outlives it.
     named = models.CharField(max_length=300, blank=True)
     feed = models.ForeignKey(Feed, null=True, blank=True, on_delete=models.SET_NULL)
+    # The book asked about, when the scope is one. `upto` is how many of its letters may be
+    # used, so that nothing is given away: null for all of them. `unit` is where the owner was.
+    book = models.ForeignKey(
+        "Book", null=True, blank=True, on_delete=models.CASCADE, related_name="asks"
+    )
+    upto = models.PositiveIntegerField(null=True, blank=True)
+    unit = models.PositiveIntegerField(null=True, blank=True)
     # The question this one follows up, if it is a follow-up: it is answered from the same
     # items, with what was said before.
     follows = models.ForeignKey(
@@ -321,7 +351,8 @@ class Ask(models.Model):
     given = models.JSONField(default=list, blank=True)
     answer = models.TextField(blank=True)
     # The items the answer cites, in the order of their numbers in it: each as it was then
-    # (item, source, title, origin, icon), so a citation survives its item.
+    # (item, source, title, origin, icon), so a citation survives its item. About a book each is
+    # a place in it: quote, unit, char, at, chapter.
     cites = models.JSONField(default=list, blank=True)
     # Why there is no answer, in words for the owner. Empty if there is one.
     problem = models.CharField(max_length=300, blank=True)

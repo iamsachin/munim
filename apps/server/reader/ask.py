@@ -6,6 +6,7 @@ owner asked. The answer may only rest on the items it was given, and says which.
 
 import re
 import time
+from collections.abc import Callable
 from datetime import timedelta
 
 from django.contrib.postgres.search import SearchQuery, SearchRank
@@ -13,10 +14,10 @@ from django.db.models import F, Q, QuerySet
 from django.utils import timezone
 
 from ai import providers, spend
-from ai.models import Feature, Provider, usable
+from ai.models import Feature, FeatureModel, Provider, usable
 from munim import vault
-from reader import blocks, icons, links, mutes
-from reader.models import KEPT_FROM_AI, SEARCH_LANGUAGE, Ask, Item
+from reader import blocks, book_ask, icons, links, mutes
+from reader.models import KEPT_FROM_AI, SEARCH_LANGUAGE, Ask, Book, Item
 
 # How much is sent: a few items, each cut short, or one open item nearly whole.
 MOST_ITEMS = 8
@@ -150,15 +151,19 @@ def _earlier(ask: Ask) -> list[Ask]:
     return chain[::-1]
 
 
+def _said(ask: Ask) -> str:
+    """What was asked and answered before in the same conversation."""
+    # An earlier answer's citations were numbered for that answer alone, so they are left out.
+    return "".join(
+        f"Earlier question: {one.question}\nEarlier answer: {_CITED.sub('', one.answer)}\n\n"
+        for one in _earlier(ask)
+    )
+
+
 def prompt(ask: Ask, items: list[Item]) -> str:
     """What the model is given: for a follow-up what was said before, then the question and
     the numbered items."""
     limit = OPEN_ITEM_CHARACTERS if ask.scope == Ask.Scope.ITEM else ITEM_CHARACTERS
-    # An earlier answer's citations were numbered for that answer alone, so they are left out.
-    said = "".join(
-        f"Earlier question: {one.question}\nEarlier answer: {_CITED.sub('', one.answer)}\n\n"
-        for one in _earlier(ask)
-    )
     parts = []
     for number, item in enumerate(items, start=1):
         replies = "\n".join(
@@ -177,7 +182,7 @@ def prompt(ask: Ask, items: list[Item]) -> str:
             f"From {_origin(item)}, {item.published_at:%Y-%m-%d}\n"
             f"{text[:limit]}"
         )
-    return f"{said}Question: {ask.question}\n\nItems:\n\n" + "\n\n".join(parts)
+    return f"{_said(ask)}Question: {ask.question}\n\nItems:\n\n" + "\n\n".join(parts)
 
 
 def _squeezed(text: str) -> str:
@@ -240,12 +245,51 @@ def _answer(ask: Ask) -> tuple[str, list[dict[str, object]]]:
     if ready is None:
         raise Unanswered(NO_MODEL)
     model, key = ready
+    if ask.book is not None:
+        return _of_book(ask, ask.book, model, vault.unseal(key.sealed))
     items = chosen(ask)
     if not items:
         raise Unanswered(NOTHING)
     # Kept, so that a follow-up is answered from the same items.
     ask.given = [item.pk for item in items]
 
+    return _put(
+        ask,
+        model,
+        vault.unseal(key.sealed),
+        INSTRUCTIONS,
+        prompt(ask, items),
+        lambda text: cited(text, items),
+    )
+
+
+def _of_book(
+    ask: Ask, book: Book, model: FeatureModel, key: str
+) -> tuple[str, list[dict[str, object]]]:
+    """Answers from passages of a book, which are chosen and cited in a way of their own."""
+    given = book_ask.chosen(ask, book)
+    if not given:
+        raise Unanswered(NOTHING)
+    return _put(
+        ask,
+        model,
+        key,
+        book_ask.instructions(ask),
+        _said(ask) + book_ask.prompt(ask, book, given),
+        lambda text: book_ask.cited(_UNFINISHED.sub("", text), given, _CITED),
+    )
+
+
+def _put(
+    ask: Ask,
+    model: FeatureModel,
+    key: str,
+    instructions: str,
+    asked: str,
+    read: Callable[[str], tuple[str, list[dict[str, object]]]],
+) -> tuple[str, list[dict[str, object]]]:
+    """Puts a question to the model and records what it cost. `read` makes an answer, whole or
+    still being written, into what is shown of it and what it cites."""
     written = ""
     shown_at = 0.0
 
@@ -256,19 +300,12 @@ def _answer(ask: Ask) -> tuple[str, list[dict[str, object]]]:
         written += piece
         if time.monotonic() - shown_at >= SHOW_EVERY_SECONDS:
             shown_at = time.monotonic()
-            text, cites = cited(written, items)
+            text, cites = read(written)
             Ask.objects.filter(pk=ask.pk).update(answer=text, cites=cites)
 
-    got = providers.answer(
-        Provider(model.provider),
-        vault.unseal(key.sealed),
-        model.model,
-        INSTRUCTIONS,
-        prompt(ask, items),
-        heard,
-    )
+    got = providers.answer(Provider(model.provider), key, model.model, instructions, asked, heard)
     spend.record(Feature.ASK, model.provider, model.model, got.tokens_in, got.tokens_out)
-    return cited(got.text, items)
+    return read(got.text)
 
 
 def answer(ask_id: int) -> None:

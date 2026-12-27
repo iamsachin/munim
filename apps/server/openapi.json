@@ -944,7 +944,14 @@
       "get": {
         "operationId": "reader_api_list_highlights",
         "summary": "List Highlights",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "books",
+            "schema": { "default": false, "title": "Books", "type": "boolean" },
+            "required": false
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -959,7 +966,7 @@
             }
           }
         },
-        "description": "Every highlight, newest first.",
+        "description": "Every highlight, newest first. Those of books are given only to an app that asks for\nthem: to one that does not know books they look like words a model wrote.",
         "tags": ["reader"],
         "security": [{ "Open": [] }]
       }
@@ -1205,6 +1212,43 @@
           }
         },
         "description": "Marks a passage of a digest. `unit` 0 is its lead; then each section is two, its heading\nand its text.",
+        "tags": ["reader"],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/HighlightIn" } }
+          },
+          "required": true
+        },
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/books/{book_id}/highlights": {
+      "post": {
+        "operationId": "reader_api_add_book_highlight",
+        "summary": "Add Book Highlight",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "schema": { "title": "Book Id", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/HighlightOut" } }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Marks a passage of a book. `unit` is counted through the whole book.",
         "tags": ["reader"],
         "requestBody": {
           "content": {
@@ -2716,6 +2760,125 @@
         "security": [{ "Open": [] }]
       }
     },
+    "/api/books/{book_id}/asks": {
+      "get": {
+        "operationId": "reader_book_api_list_book_asks",
+        "summary": "List Book Asks",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "schema": { "title": "Book Id", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": { "$ref": "#/components/schemas/BookAskOut" },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "What was asked about the book, oldest first.",
+        "tags": ["books"],
+        "security": [{ "Open": [] }]
+      },
+      "post": {
+        "operationId": "reader_book_api_ask_book",
+        "summary": "Ask Book",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "schema": { "title": "Book Id", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": { "$ref": "#/components/schemas/BookAskOut" },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Takes a question about the book. The worker answers it, as it does any other.",
+        "tags": ["books"],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/BookAskIn" } }
+          },
+          "required": true
+        },
+        "security": [{ "Open": [] }]
+      },
+      "delete": {
+        "operationId": "reader_book_api_forget_book_asks",
+        "summary": "Forget Book Asks",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "schema": { "title": "Book Id", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "description": "Removes what was asked about the book. What it cost stays on the record of AI use.",
+        "tags": ["books"],
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/words": {
+      "get": {
+        "operationId": "reader_book_api_look_up_word",
+        "summary": "Look Up Word",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "word",
+            "schema": { "title": "Word", "type": "string" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": { "$ref": "#/components/schemas/WordOut" },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "What a word means, from Wiktionary; then the word it is a form of. Empty if Wiktionary\ndoes not have it.",
+        "tags": ["books"],
+        "security": [{ "Open": [] }]
+      }
+    },
     "/api/ai/keys": {
       "get": {
         "operationId": "ai_api_list_keys",
@@ -3592,7 +3755,13 @@
             "title": "How",
             "type": "string"
           },
-          "ink": { "anyOf": [{ "$ref": "#/components/schemas/Ink" }, { "type": "null" }] }
+          "ink": { "anyOf": [{ "$ref": "#/components/schemas/Ink" }, { "type": "null" }] },
+          "colour": {
+            "default": "amber",
+            "enum": ["amber", "blue", "red", "violet"],
+            "title": "Colour",
+            "type": "string"
+          }
         },
         "required": ["id", "reply", "unit", "start", "end", "quote"],
         "title": "HighlightPlace",
@@ -3863,6 +4032,12 @@
             "type": "string"
           },
           "ink": { "anyOf": [{ "$ref": "#/components/schemas/Ink" }, { "type": "null" }] },
+          "colour": {
+            "default": "amber",
+            "enum": ["amber", "blue", "red", "violet"],
+            "title": "Colour",
+            "type": "string"
+          },
           "created_at": { "format": "date-time", "title": "Created At", "type": "string" },
           "tags": { "items": { "type": "string" }, "title": "Tags", "type": "array" },
           "item_id": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Item Id" },
@@ -3879,6 +4054,8 @@
             "anyOf": [{ "format": "date", "type": "string" }, { "type": "null" }],
             "title": "Digest Day"
           },
+          "book_id": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Book Id" },
+          "at": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "At" },
           "picture": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Picture" },
           "source": {
             "anyOf": [
@@ -3985,7 +4162,13 @@
             "title": "How",
             "type": "string"
           },
-          "ink": { "anyOf": [{ "$ref": "#/components/schemas/Ink" }, { "type": "null" }] }
+          "ink": { "anyOf": [{ "$ref": "#/components/schemas/Ink" }, { "type": "null" }] },
+          "colour": {
+            "default": "amber",
+            "enum": ["amber", "blue", "red", "violet"],
+            "title": "Colour",
+            "type": "string"
+          }
         },
         "required": ["unit", "start", "end", "quote"],
         "title": "HighlightIn",
@@ -4028,6 +4211,13 @@
           "quote": {
             "anyOf": [{ "maxLength": 5000, "type": "string" }, { "type": "null" }],
             "title": "Quote"
+          },
+          "colour": {
+            "anyOf": [
+              { "enum": ["amber", "blue", "red", "violet"], "type": "string" },
+              { "type": "null" }
+            ],
+            "title": "Colour"
           }
         },
         "title": "HighlightChange",
@@ -4781,7 +4971,8 @@
             "type": "object"
           },
           "problems": { "title": "Problems", "type": "integer" },
-          "books": { "default": 0, "title": "Books", "type": "integer" }
+          "books": { "default": 0, "title": "Books", "type": "integer" },
+          "book_highlights": { "default": 0, "title": "Book Highlights", "type": "integer" }
         },
         "required": [
           "stream",
@@ -5122,6 +5313,87 @@
         },
         "required": ["unit", "start", "end", "at", "chapter", "before", "words", "after"],
         "title": "BookFound",
+        "type": "object"
+      },
+      "BookAskOut": {
+        "description": "A question about a book and its answer, which cites places by number: [1] is the first.",
+        "properties": {
+          "id": { "title": "Id", "type": "integer" },
+          "question": { "title": "Question", "type": "string" },
+          "upto": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Upto" },
+          "status": {
+            "enum": ["pending", "answered", "failed"],
+            "title": "Status",
+            "type": "string"
+          },
+          "answer": { "title": "Answer", "type": "string" },
+          "problem": { "title": "Problem", "type": "string" },
+          "cites": {
+            "items": { "$ref": "#/components/schemas/BookCite" },
+            "title": "Cites",
+            "type": "array"
+          },
+          "asked_at": { "format": "date-time", "title": "Asked At", "type": "string" }
+        },
+        "required": ["id", "question", "upto", "status", "answer", "problem", "cites", "asked_at"],
+        "title": "BookAskOut",
+        "type": "object"
+      },
+      "BookCite": {
+        "description": "A place in the book that an answer rests on.",
+        "properties": {
+          "quote": { "title": "Quote", "type": "string" },
+          "unit": { "title": "Unit", "type": "integer" },
+          "char": { "title": "Char", "type": "integer" },
+          "at": { "title": "At", "type": "integer" },
+          "chapter": { "title": "Chapter", "type": "string" }
+        },
+        "required": ["quote", "unit", "char", "at", "chapter"],
+        "title": "BookCite",
+        "type": "object"
+      },
+      "BookAskIn": {
+        "properties": {
+          "question": { "maxLength": 2000, "minLength": 1, "title": "Question", "type": "string" },
+          "upto": {
+            "anyOf": [
+              { "maximum": 2147483647, "minimum": 0, "type": "integer" },
+              { "type": "null" }
+            ],
+            "title": "Upto"
+          },
+          "unit": {
+            "anyOf": [
+              { "maximum": 2147483647, "minimum": 0, "type": "integer" },
+              { "type": "null" }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": ["question"],
+        "title": "BookAskIn",
+        "type": "object"
+      },
+      "Meaning": {
+        "properties": {
+          "kind": { "title": "Kind", "type": "string" },
+          "meanings": { "items": { "type": "string" }, "title": "Meanings", "type": "array" }
+        },
+        "required": ["kind", "meanings"],
+        "title": "Meaning",
+        "type": "object"
+      },
+      "WordOut": {
+        "properties": {
+          "word": { "title": "Word", "type": "string" },
+          "entries": {
+            "items": { "$ref": "#/components/schemas/Meaning" },
+            "title": "Entries",
+            "type": "array"
+          }
+        },
+        "required": ["word", "entries"],
+        "title": "WordOut",
         "type": "object"
       },
       "KeyOut": {

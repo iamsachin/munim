@@ -745,28 +745,39 @@ def place_of(book: Book, unit: int, char: int) -> tuple[int, int, int, str]:
 
 
 MOST_FOUND = 200
+# Letters to a page. The web app counts pages the same way (`book.ts`).
+PAGE = 1500
 
 
-def _bare(text: str) -> str:
+def page(at: int) -> int:
+    return at // PAGE + 1
+
+
+def bare(text: str) -> str:
     """The text without its accents, letter for letter, so that places in it are the same."""
     if text.isascii():
         return text
     return "".join(unicodedata.normalize("NFD", letter)[0] for letter in text)
 
 
-def search(book: Book, words: str) -> list[dict[str, Any]]:
-    """Where the words are in the book, in order, each with a little of the text round it."""
+def pattern_of(words: str) -> re.Pattern[str]:
+    """What finds the words in a text made `_bare`, however they were typed."""
     # An apostrophe is typed straight and printed curled, as quotation marks are, and few type
     # the accent of "Natásha".
-    pattern = re.escape(_bare(" ".join(words.split())))
+    pattern = re.escape(bare(" ".join(words.split())))
     for straight, curled in (("'", "['‘’]"), ('"', '["“”]')):
         pattern = pattern.replace(straight, curled)
-    look = re.compile(pattern.replace(r"\ ", r"\s+"), re.IGNORECASE)
+    return re.compile(pattern.replace(r"\ ", r"\s+"), re.IGNORECASE)
+
+
+def search(book: Book, words: str) -> list[dict[str, Any]]:
+    """Where the words are in the book, in order, each with a little of the text round it."""
+    look = pattern_of(words)
     found: list[dict[str, Any]] = []
     for part in book.parts.iterator(chunk_size=10):
         at = part.start
         for n, text in enumerate(units_of(part.blocks)):
-            for hit in look.finditer(_bare(text)):
+            for hit in look.finditer(bare(text)):
                 start = length(text[: hit.start()])
                 before = text[max(0, hit.start() - 50) : hit.start()]
                 found.append(
