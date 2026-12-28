@@ -65,7 +65,7 @@ export type ActivityShow = 'all' | 'problems' | 'x' | 'ai';
 
 /** Which items to list. Everything left out means "do not narrow by this". */
 export interface ItemQuery {
-  show?: 'all' | 'unread' | 'saved' | 'later' | 'started';
+  show?: 'all' | 'unread' | 'saved' | 'later' | 'started' | 'begun';
   source?: Item['source'];
   feed?: number;
   /** Only what has this tag. */
@@ -229,6 +229,9 @@ export const api = {
   facts: (item: number) => call<Fact[]>('GET', `items/${String(item)}/facts`),
   checkFact: (item: number, place: FactPlace) =>
     call<Fact>('POST', `items/${String(item)}/facts`, place),
+  fact: (id: number) => call<Fact>('GET', `facts/${String(id)}`),
+  explainInBook: (book: number, place: FactPlace) =>
+    call<Fact>('POST', `books/${String(book)}/explain`, place),
   stopFact: (id: number) => call<undefined>('DELETE', `facts/${String(id)}`),
   foldReply: (id: number, reply: number, folded: boolean) =>
     call<undefined>('PATCH', `items/${String(id)}/replies/${String(reply)}`, {

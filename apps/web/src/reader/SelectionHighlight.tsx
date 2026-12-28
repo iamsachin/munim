@@ -4,9 +4,9 @@ import { useTheme } from '../settings';
 import { useKeys } from '../shell/keys';
 import { Button, buttonClass } from '../ui/Button';
 import { cx } from '../ui/cx';
-import { reason, sessionOver, type ItemDetail } from '../api/client';
+import { reason, sessionOver, type Fact, type ItemDetail } from '../api/client';
 import { colourNow } from './colour';
-import { useCheckFact } from './Facts';
+import { FactCard, useCheckFact, useFact } from './Facts';
 import { openHighlight } from './HighlightCard';
 import { CopyQuote } from './Highlights';
 import { LookUp } from './LookUp';
@@ -103,6 +103,8 @@ export function SelectionHighlight({
 
   // The word whose meaning is shown.
   const [looked, setLooked] = useState<string | null>(null);
+  // The explanation of a book's words, and which words those are.
+  const [explained, setExplained] = useState<Fact | null>(null);
 
   const read = useEffectEvent(() => {
     const selection = document.getSelection();
@@ -122,10 +124,12 @@ export function SelectionHighlight({
     if (!place || (inHighlight && !item && !onAsk)) {
       setFound(null);
       setLooked(null);
+      setExplained(null);
       return;
     }
     if (check.isError) check.reset();
     if (looked !== null && looked !== place.quote) setLooked(null);
+    if (explained && explained.quote !== place.quote) setExplained(null);
     const box = range.getBoundingClientRect();
     setFound({
       // One that began above what is in view keeps its buttons in view.
@@ -163,6 +167,7 @@ export function SelectionHighlight({
     document.getSelection()?.removeAllRanges();
     setFound(null);
     setLooked(null);
+    setExplained(null);
   };
   const save = () => {
     if (!found) return;
@@ -203,7 +208,39 @@ export function SelectionHighlight({
     onAsk?.(entry.quote, entry.unit);
     done();
   };
-  if (looked !== null) {
+  /** Has the words checked or explained. In an item the answer opens under them; in a book it
+   * is shown here. */
+  const askOf = (kind: 'fact' | 'explain') => {
+    const { reply, unit, start, end, end_unit, quote } = entry;
+    const book = /^books\/(\d+)$/.exec(entry.of)?.[1];
+    if (item === null && !book) return;
+    check.mutate(
+      {
+        on: item === null ? { book: Number(book) } : { item },
+        place: { kind, level: 0, reply, unit, start, end, end_unit, quote },
+      },
+      {
+        onSuccess: (fact) => {
+          if (item === null) setExplained(fact);
+          else document.getSelection()?.removeAllRanges();
+        },
+      },
+    );
+  };
+  const explain = (
+    <Button
+      variant="ai"
+      title="Sends these words, their paragraph and the title to the model chosen for Explain"
+      disabled={check.isPending}
+      onMouseDown={stay}
+      onClick={() => {
+        askOf('explain');
+      }}
+    >
+      Explain
+    </Button>
+  );
+  if (looked !== null || explained) {
     // Under the word, or over it where there is no room below.
     const over = found.bottom + 330 > window.innerHeight;
     return (
@@ -216,7 +253,19 @@ export function SelectionHighlight({
         onMouseDown={stay}
         className={cx('fixed z-10', over && '-translate-y-full')}
       >
-        <LookUp word={looked} onAsk={ask} />
+        {explained ? (
+          <div className="w-360">
+            <BookExplained
+              key={explained.id}
+              fact={explained}
+              book={Number(entry.of.split('/')[1])}
+              onOpen={setExplained}
+              onAsk={ask}
+            />
+          </div>
+        ) : (
+          looked !== null && <LookUp word={looked} onAsk={ask} />
+        )}
       </div>
     );
   }
@@ -262,11 +311,13 @@ export function SelectionHighlight({
             ) : (
               <CopyQuote quote={entry.quote} />
             )}
+            {explain}
             <Button variant="ai" aria-label="Ask about these words" onClick={ask}>
               Ask
             </Button>
           </div>
         )}
+        {item !== null && explain}
         {item !== null && (
           <button
             type="button"
@@ -276,15 +327,7 @@ export function SelectionHighlight({
               e.preventDefault();
             }}
             onClick={() => {
-              const { reply, unit, start, end, end_unit, quote } = entry;
-              check.mutate(
-                { item, place: { reply, unit, start, end, end_unit, quote } },
-                {
-                  onSuccess: () => {
-                    document.getSelection()?.removeAllRanges();
-                  },
-                },
-              );
+              askOf('fact');
             }}
             className={buttonClass({ variant: 'ai' })}
           >
@@ -294,4 +337,19 @@ export function SelectionHighlight({
       </div>
     </div>
   );
+}
+
+/** The explanation of words in a book, asked for again until it is here. */
+function BookExplained({
+  fact,
+  book,
+  onOpen,
+  onAsk,
+}: {
+  fact: Fact;
+  book: number;
+  onOpen: (fact: Fact | null) => void;
+  onAsk: () => void;
+}) {
+  return <FactCard fact={useFact(fact)} on={{ book }} onOpen={onOpen} onAsk={onAsk} />;
 }

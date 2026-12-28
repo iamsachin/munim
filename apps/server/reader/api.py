@@ -13,6 +13,7 @@ import httpx
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Count, Max, Q, QuerySet
+from django.db.models.functions import Coalesce
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -192,6 +193,8 @@ class ItemOut(Schema):
     minutes: int
     # How far the owner has read, from 0 to 1 of the way down.
     progress: float
+    # When the owner last got further in it, as near as is known.
+    reached_at: datetime | None = None
     # The first words of its own text, for the line under its title in a list: of what is
     # read (an email, a feed's article, a saved page). Empty for every other source.
     opening: str
@@ -611,6 +614,8 @@ class Counts(Schema):
     # How many sources' latest look went wrong.
     problems: int
     books: int = 0
+    # Begun and not finished, books among them.
+    begun: int = 0
     # The highlights in books, which `highlights` leaves out: see `list_highlights`.
     book_highlights: int = 0
 
@@ -674,6 +679,7 @@ def _row(item: Item) -> dict[str, Any]:
         "words": words,
         "minutes": feeds.minutes_of(words),
         "progress": item.progress,
+        "reached_at": item.reached_at or item.read_at,
         "unread": item.read_at is None,
         "saved_at": item.saved_at,
         "later_at": item.later_at,
@@ -948,7 +954,7 @@ MOST_ITEMS = 2000
 @router.get("/items", response=list[ItemOut])
 def list_items(
     request: HttpRequest,
-    show: Literal["all", "unread", "saved", "later", "started"] = "all",
+    show: Literal["all", "unread", "saved", "later", "started", "begun"] = "all",
     source: SourceCode | None = None,
     feed: int | None = None,
     tag: str | None = None,
@@ -956,7 +962,8 @@ def list_items(
     limit: int = MAX_ITEMS,
 ) -> list[ItemOut]:
     """Items, newest first. Saved and queued lists are ordered by when that was done, and the
-    started (begun and not finished) with the nearest to its end first. At most `limit` come
+    started (begun and not finished) with the nearest to its end first; `begun` is the same
+    ones with the last read first. At most `limit` come
     back: a list that is exactly that long may have more, which a larger `limit` asks for."""
     # A row shows none of an item's replies; left in, they are most of what is read from
     # the database (a discussion's is hundreds of kilobytes).
@@ -975,6 +982,10 @@ def list_items(
         items = items.filter(later_at__isnull=False).order_by("-later_at", "-id")
     elif show == "started":
         items = items.filter(progress__gt=STARTED, progress__lt=FINISHED).order_by("-progress")
+    elif show == "begun":
+        items = items.filter(progress__gt=STARTED, progress__lt=FINISHED).order_by(
+            Coalesce("reached_at", "read_at").desc(nulls_last=True), "-id"
+        )
     if source is not None:
         items = items.filter(source=source)
     if feed is not None:
@@ -1301,6 +1312,10 @@ def change_item(request: HttpRequest, item_id: int, body: ItemPatch) -> ItemOut:
                 # that were never shown.
                 tasks.keep_pictures.defer(item_id=item.pk)
     if body.progress is not None:
+        # Taken for read by further reading alone: not by marking it finished, or undoing that.
+        if item.progress < body.progress < FINISHED:
+            item.reached_at = now
+            changed.append("reached_at")
         item.progress = body.progress
         changed.append("progress")
     if body.unmuted is not None:
@@ -1947,11 +1962,22 @@ class FactSource(Schema):
     says: str
 
 
+class FactTerm(Schema):
+    """A hard word of an explanation, and what it means there."""
+
+    term: str
+    means: str
+
+
 class FactOut(Schema):
     """Words the owner asked to have checked, placed as a highlight is, and what was found."""
 
     # 0 for one that could not be asked, which is not kept.
     id: int
+    # `explain`: what the words mean, simply; `why` is then the explanation.
+    kind: Literal["fact", "explain"] = "fact"
+    level: int = 0
+    terms: list[FactTerm] = []
     reply: int | None
     unit: int
     start: int
@@ -1972,6 +1998,9 @@ class FactOut(Schema):
 
 
 class FactIn(Schema):
+    kind: Literal["fact", "explain"] = "fact"
+    # Of an explanation: 1 asks for a simpler one than the first.
+    level: int = Field(0, ge=0, le=1)
     reply: int | None = Field(None, ge=0)
     unit: int = Field(ge=0)
     start: int = Field(ge=0)
@@ -1988,31 +2017,35 @@ def list_facts(request: HttpRequest, item_id: int) -> list[dict[str, Any]]:
 
 @router.post("/items/{item_id}/facts", response={200: FactOut, 422: Error})
 def check_fact(request: HttpRequest, item_id: int, body: FactIn) -> dict[str, Any] | Status[Error]:
-    """Has a model check some words of an item against the web; the worker does the asking. The
-    same words are answered from what was kept and never paid for twice, unless that failed.
-    What stops it being asked at all is its answer at once, and is not kept."""
-    quote = body.quote.strip()
-    if not quote or _nothing(body):
-        return Status(422, Error(detail="Select some words to check."))
-    if len(quote) > facts.LONGEST:
-        return Status(422, Error(detail="That is too much to check at once. Select less."))
+    """Has a model check some words of an item against the web, or say them simply; the worker
+    does the asking. The same words are answered from what was kept and never paid for twice,
+    unless that failed. What stops it being asked at all is its answer at once, and is not
+    kept."""
     with transaction.atomic():
         # Held, so that pressed twice at once it is one question.
         item = get_object_or_404(Item.objects.select_for_update(), pk=item_id)
         if not facts.can(item):
-            return Status(422, Error(detail="Posts from X are not sent to be checked."))
-        place = {**body.model_dump(), "quote": quote}
-        was = FactCheck.objects.filter(item=item, **place)
-        kept = was.filter(problem="").first()
-        if kept:
-            return facts.shown(kept)
-        problem, needs = facts.refusal()
-        if problem:
-            return {**facts.shown(FactCheck(item=item, problem=problem, **place)), "needs": needs}
-        was.delete()
-        row = FactCheck.objects.create(item=item, **place)
+            return Status(422, Error(detail="Posts from X are not sent to a model."))
+        return ask_about(FactCheck(item=item, **body.model_dump()), body)
+
+
+def ask_about(row: FactCheck, place: FactIn) -> dict[str, Any] | Status[Error]:
+    """Asks about the words of a row that is not kept yet."""
+    row.quote = row.quote.strip()
+    if not row.quote or _nothing(place):
+        return Status(422, Error(detail="Select some words first."))
+    if len(row.quote) > facts.LONGEST:
+        return Status(422, Error(detail="That is too much at once. Select less."))
+    said, new = facts.put(row)
+    if new:
         tasks.check_fact.defer(check_id=row.pk)
-    return facts.shown(row)
+    return said
+
+
+@router.get("/facts/{check_id}", response=FactOut)
+def get_fact(request: HttpRequest, check_id: int) -> dict[str, Any]:
+    """One of them, for whoever waits for its answer. Nothing is sent to a model by this."""
+    return facts.shown(get_object_or_404(FactCheck, pk=check_id))
 
 
 @router.delete("/facts/{check_id}", response={204: None})
@@ -2895,6 +2928,8 @@ def counts(request: HttpRequest) -> Counts:
         fresh={code: fresh.get(code, 0) for code in Source.values},
         problems=sum(bool(look.problem) for look in looks.distinct("source")),
         books=Book.objects.count(),
+        begun=shown.filter(progress__gt=STARTED, progress__lt=FINISHED).count()
+        + Book.objects.filter(shelf=Book.Shelf.READING).count(),
     )
 
 

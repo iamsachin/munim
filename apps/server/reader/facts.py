@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field, ValidationError
 from ai import providers, spend
 from ai.models import Feature, Provider, usable
 from munim import vault
-from reader import ask
+from reader import ask, explain
 from reader.models import KEPT_FROM_AI, FactCheck, Item
 
 # More than a few paragraphs is not one thing to check.
@@ -46,7 +46,7 @@ INSTRUCTIONS = (
     "text inside the strings, with no markdown."
 )
 
-NO_MODEL = "Choose one for Fact check under AI."
+FEATURES = {FactCheck.Kind.FACT.value: Feature.FACT, FactCheck.Kind.EXPLAIN.value: Feature.EXPLAIN}
 UNREADABLE = "The model's answer could not be read."
 
 Verdict = Literal["supported", "contradicted", "partly", "opinion", "unfound"]
@@ -83,13 +83,13 @@ def can(item: Item) -> bool:
     return item.source not in KEPT_FROM_AI
 
 
-def refusal() -> tuple[str, str]:
+def refusal(kind: str = FactCheck.Kind.FACT) -> tuple[str, str]:
     """Why nothing can be checked now, and what would put it right ("model" or "limit"), or
     neither. Known without calling anyone."""
     if spend.paused():
         return ask.PAUSED, "limit"
-    if usable(Feature.FACT) is None:
-        return NO_MODEL, "model"
+    if usable(FEATURES[kind]) is None:
+        return f"Choose one for {FEATURES[kind].label} under AI.", "model"
     return "", ""
 
 
@@ -135,17 +135,16 @@ def read(answer: str, pages: Mapping[str, str]) -> dict[str, Any]:
     return {"verdict": verdict, "why": found.why.strip(), "sources": list(sources.values())}
 
 
-def _check(check: FactCheck) -> dict[str, Any]:
+def _said(row: FactCheck, instructions: str, asked: str, pages: dict[str, str] | None) -> str:
+    """Puts it to the model and records what it cost. With `pages` it searches the web, and
+    those it finds are put there."""
+    feature = FEATURES[row.kind]
     # Asked again here: the limit may have been reached since the button was pressed.
-    problem, _ = refusal()
-    ready = usable(Feature.FACT)
+    problem, _ = refusal(row.kind)
+    ready = usable(feature)
     if problem or ready is None:
-        raise ask.Unanswered(problem or NO_MODEL)
+        raise ask.Unanswered(problem or refusal(row.kind)[0])
     model, key = ready
-    asked = (
-        f"Today is {timezone.now():%d %B %Y}.\n"
-        f"From: {check.item.title}\nSelected words:\n{check.quote}"
-    )
     written = 0
     looked_at = time.monotonic()
 
@@ -154,17 +153,17 @@ def _check(check: FactCheck) -> dict[str, Any]:
         written += len(piece)
         if time.monotonic() - looked_at >= LOOK_EVERY_SECONDS:
             looked_at = time.monotonic()
-            if not FactCheck.objects.filter(pk=check.pk).exists():
+            if not FactCheck.objects.filter(pk=row.pk).exists():
                 raise Stopped
-
-    pages: dict[str, str] = {}
 
     def found(more: dict[str, str]) -> None:
         """Shows the pages as they are found, before any is known to be of use."""
+        if pages is None:
+            return
         for url, title in more.items():
             pages[url] = title or pages.get(url, "")
         so_far = [_source(url, title) for url, title in _linked(pages).items()][:MOST_FOUND]
-        if not FactCheck.objects.filter(pk=check.pk).update(sources=so_far):
+        if not FactCheck.objects.filter(pk=row.pk).update(sources=so_far):
             raise Stopped
 
     try:
@@ -172,24 +171,35 @@ def _check(check: FactCheck) -> dict[str, Any]:
             Provider(model.provider),
             vault.unseal(key.sealed),
             model.model,
-            INSTRUCTIONS,
+            instructions,
             asked,
             heard,
-            found,
+            None if pages is None else found,
         )
     except Stopped:
         # A call cut short is still charged for, and says no counts: about four letters each.
         # What the search had brought in by then is not known.
-        spent = len(INSTRUCTIONS + asked) // 4, written // 4
-        spend.record(Feature.FACT, model.provider, model.model, *spent)
+        spent = len(instructions + asked) // 4, written // 4
+        spend.record(feature, model.provider, model.model, *spent)
         raise
-    spend.record(Feature.FACT, model.provider, model.model, got.tokens_in, got.tokens_out)
-    return read(got.text, pages)
+    spend.record(feature, model.provider, model.model, got.tokens_in, got.tokens_out)
+    return got.text
+
+
+def _check(row: FactCheck) -> dict[str, Any]:
+    if row.kind == FactCheck.Kind.EXPLAIN:
+        return explain.read(_said(row, *explain.asked(row), None))
+    asked = (
+        f"Today is {timezone.now():%d %B %Y}.\n"
+        f"From: {row.item.title if row.item else ''}\nSelected words:\n{row.quote}"
+    )
+    pages: dict[str, str] = {}
+    return read(_said(row, INSTRUCTIONS, asked, pages), pages)
 
 
 def check(check_id: int) -> None:
-    """Checks one passage. Safe to run again: one already checked is left alone."""
-    row = FactCheck.objects.select_related("item").filter(pk=check_id, done_at=None).first()
+    """Asks about one passage. Safe to run again: one already answered is left alone."""
+    row = FactCheck.objects.select_related("item", "book").filter(pk=check_id, done_at=None).first()
     if row is None:
         return
     try:
@@ -202,6 +212,23 @@ def check(check_id: int) -> None:
     FactCheck.objects.filter(pk=row.pk).update(**found, done_at=timezone.now())
 
 
+def put(row: FactCheck) -> tuple[dict[str, Any], bool]:
+    """Where the owner's asking about some words stands, and whether it is a new one to be sent.
+    The same words are answered from what was kept and never paid for twice, unless that failed.
+    What stops it being asked at all is its answer at once, and is not kept."""
+    names = ("kind", "level", "reply", "unit", "start", "end", "end_unit", "quote", "item", "book")
+    was = FactCheck.objects.filter(**{name: getattr(row, name) for name in names})
+    kept = was.filter(problem="").first()
+    if kept:
+        return shown(kept), False
+    row.problem, needs = refusal(row.kind)
+    if row.problem:
+        return {**shown(row), "needs": needs}, False
+    was.delete()
+    row.save()
+    return shown(row), True
+
+
 def shown(row: FactCheck) -> dict[str, Any]:
     """Where it stands, as the apps are told."""
     place = {
@@ -210,11 +237,14 @@ def shown(row: FactCheck) -> dict[str, Any]:
     return {
         **place,
         "id": row.pk or 0,
+        "kind": row.kind,
+        "level": row.level,
+        "terms": row.terms,
         "status": "failed" if row.problem else "done" if row.done_at else "asked",
         "verdict": row.verdict,
         "says": VERDICTS.get(row.verdict, ""),
         "why": row.why,
         "sources": row.sources,
         "problem": row.problem,
-        "needs": refusal()[1] if row.problem else "",
+        "needs": refusal(row.kind)[1] if row.problem else "",
     }

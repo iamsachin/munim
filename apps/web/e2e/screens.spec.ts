@@ -5283,3 +5283,114 @@ test('settings: the addresses books are mailed to and from', async ({ page }) =>
   await card.getByRole('button', { name: 'Save addresses' }).click();
   await expect(page.getByText('Books by mail is off')).toBeAttached();
 });
+
+test('explain: chosen words are said simply once when asked, then simpler, and are kept', async ({
+  page,
+}) => {
+  const id = FAKE_ITEMS[0]?.id ?? 0;
+  const sent: unknown[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && /\/(facts|asks)$/.test(request.url()))
+      sent.push(request.postDataJSON());
+  });
+  const server = await open(page, '/stream');
+  server.hasChapters(id);
+  server.isStillReading(true);
+  await page.goto(`/stream?item=${String(id)}`);
+  await showRead(page);
+  const thread = page.getByRole('complementary', { name: 'Thread' });
+  const unit = thread.locator('[data-unit="0"]').first();
+  await unit.selectText();
+  await page.getByRole('button', { name: 'Explain', exact: true }).click();
+  const card = thread.getByRole('region', { name: 'Explanation' });
+  await expect(card.getByText('Putting it simply…')).toBeVisible();
+  await expect(page).toHaveScreenshot('explain-waiting-dark.png');
+  server.isStillReading(false);
+  await expect(card.getByText('In simple words')).toBeVisible();
+  await expect(card.getByText('Archive', { exact: true })).toBeVisible();
+  await expect(page).toHaveScreenshot('explain-done-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  await card.getByRole('button', { name: 'Simpler' }).click();
+  await expect(card.getByText(/^Put everything in one place/)).toBeVisible();
+  expect(sent).toMatchObject([
+    { kind: 'explain', level: 0 },
+    { kind: 'explain', level: 1 },
+  ]);
+  // Asking more is a question the owner reads before it is sent.
+  await card.getByRole('button', { name: 'Ask more' }).click();
+  await expect(card.getByLabel('Ask about these words')).toHaveValue(
+    /^What does “.*” mean here\?$/,
+  );
+  expect(sent).toHaveLength(2);
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+
+  // One sign for the words, which opens what was kept. In light too.
+  await page.addInitScript(() => {
+    localStorage.setItem('munim.theme', JSON.stringify({ theme: 'Light' }));
+  });
+  await page.reload();
+  const sign = thread.getByRole('button', { name: /^Explanation:/ });
+  await expect(sign).toHaveCount(1);
+  await sign.click();
+  await expect(card.getByText('In simple words')).toBeVisible();
+  await expect(page).toHaveScreenshot('explain-done-light.png');
+  expect(await axeFailures(page)).toEqual([]);
+  expect(sent).toHaveLength(2);
+});
+
+test('explain: with no model it says so; in a book it opens at the words and leaves no sign', async ({
+  page,
+}) => {
+  const id = FAKE_ITEMS[0]?.id ?? 0;
+  const server = await open(page, '/stream');
+  server.hasNoModel('explain');
+  await page.goto(`/stream?item=${String(id)}`);
+  await showRead(page);
+  const thread = page.getByRole('complementary', { name: 'Thread' });
+  await thread.locator('[data-unit="0"]').first().selectText();
+  await page.getByRole('button', { name: 'Explain', exact: true }).click();
+  await expect(thread.getByText('Choose one for Explain under AI.')).toBeVisible();
+
+  await openBook(page);
+  await selectIn(page, 'folded paper');
+  await page.getByRole('button', { name: 'Explain', exact: true }).click();
+  const card = page.getByRole('region', { name: 'Explanation' });
+  await expect(card.getByText('The clock was a little behind the real time.')).toBeVisible();
+  await expect(page).toHaveScreenshot('book-explain-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+  await card.getByRole('button', { name: 'Simpler' }).click();
+  await expect(card.getByText('It ran a bit late.')).toBeVisible();
+  await card.getByRole('button', { name: 'Ask more' }).click();
+  const panel = page.getByRole('complementary', { name: 'Ask about this book' });
+  await expect(panel.getByRole('textbox', { name: 'Ask about this book' })).toHaveValue(
+    'What does “folded paper” mean here?',
+  );
+  await expect(card).toHaveCount(0);
+});
+
+test('continue reading: what is begun is listed and on Today, and can be finished or put back', async ({
+  page,
+}) => {
+  const long = FAKE_ITEMS.find((item) => item.title.startsWith('SQLite'));
+  const server = await open(page, '/today');
+  server.hasChapters(long?.id ?? 0);
+  server.readSoFar(long?.id ?? 0, 0.4);
+  await page.reload();
+  const today = page.getByRole('region', { name: 'Continue reading' });
+  await expect(today.getByRole('link', { name: /^SQLite/ })).toBeVisible();
+  await expect(page).toHaveScreenshot('today-continue-dark.png');
+  await today.getByRole('link', { name: 'See all' }).click();
+  await expect(page).toHaveURL(/\/continue$/);
+  const row = page.getByRole('row', { name: /SQLite/ });
+  await expect(row).toContainText('min left');
+  await expect(page).toHaveScreenshot('continue-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+  await row.getByRole('button', { name: /^Finished/ }).click();
+  await expect(row).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(row).toBeVisible();
+  await row.getByRole('link').click();
+  await expect(page).toHaveURL(new RegExp(`item=${String(long?.id ?? 0)}`));
+});

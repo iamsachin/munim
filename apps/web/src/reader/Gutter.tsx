@@ -172,19 +172,25 @@ export function Gutter({
       {checked.map(({ fact }, n) => {
         const top = signs[n];
         return (
-          typeof top === 'number' && (
+          // The simpler one is reached from the first, which has the sign.
+          typeof top === 'number' &&
+          fact.level === 0 && (
             <button
               key={fact.id}
               type="button"
               aria-expanded={state.fact === fact.id}
-              aria-label={`Fact check: ${fact.says || 'searching'}`}
+              aria-label={
+                fact.kind === 'explain'
+                  ? `Explanation: ${fact.quote}`
+                  : `Fact check: ${fact.says || 'searching'}`
+              }
               style={{ top, left: at?.roomy ? -38 : -14 }}
               className="pointer-events-auto absolute cursor-pointer rounded-pill before:absolute before:-top-14 before:right-0 before:bottom-0 before:-left-7"
               onClick={() => {
                 update({ fact: state.fact === fact.id ? undefined : fact.id });
               }}
             >
-              <FactSign verdict={fact.verdict} small={!at?.roomy} />
+              <FactSign fact={fact} small={!at?.roomy} />
             </button>
           )
         );
@@ -214,7 +220,7 @@ export function Gutter({
               style={{ ...under(place, FACT), width: FACT }}
               className="pointer-events-auto absolute z-1 max-w-full"
             >
-              <FactCard fact={fact} item={item} />
+              <FactCard key={fact.id} fact={fact} on={{ item }} />
             </div>
           )
         );

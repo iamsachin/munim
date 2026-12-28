@@ -151,6 +151,8 @@ class Item(models.Model):
     # How far the owner has read, from 0 to 1 of the way down: where it is opened again, on
     # whichever device. It is kept for anything long enough to be worth coming back to.
     progress = models.FloatField(default=0)
+    # When the owner last got further in it. Null for what was begun before this was noted.
+    reached_at = models.DateTimeField(null=True, blank=True)
     # A video's transcript (see `reader/transcripts.py`): empty until it has been looked for,
     # "wait" if a new video had none yet, then "kept" (it is in `blocks`) or "none". "ask" while
     # one the owner asked for is being fetched, and "fail" if that could not be done.
@@ -400,10 +402,24 @@ class Worth(models.Model):
 
 
 class FactCheck(models.Model):
-    """Words of an item the owner asked to have checked, and what a model found on the web (see
-    `reader/facts.py`). Until it has answered `done_at` is empty."""
+    """Words the owner asked a model about, and what it said: whether they are right, by the web
+    (`reader/facts.py`), or what they mean, in simple words (`reader/explain.py`). Until it has
+    answered `done_at` is empty."""
 
-    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="checks")
+    class Kind(models.TextChoices):
+        FACT = "fact", "Fact check"
+        EXPLAIN = "explain", "Explain"
+
+    kind = models.CharField(max_length=7, choices=Kind.choices, default=Kind.FACT)
+    # One of the two. Only an explanation can be of a book.
+    item = models.ForeignKey(
+        Item, null=True, blank=True, on_delete=models.CASCADE, related_name="checks"
+    )
+    book = models.ForeignKey(
+        "Book", null=True, blank=True, on_delete=models.CASCADE, related_name="checks"
+    )
+    # Of an explanation: 1 for the simpler one asked for after the first.
+    level = models.PositiveSmallIntegerField(default=0)
     # Where the words are, and the words, as a highlight's are.
     reply = models.PositiveIntegerField(null=True, blank=True)
     unit = models.PositiveIntegerField()
@@ -413,7 +429,10 @@ class FactCheck(models.Model):
     end_unit = models.PositiveIntegerField(null=True, blank=True)
     quote = models.TextField()
     verdict = models.CharField(max_length=12, blank=True)
+    # What the sources show, or the explanation.
     why = models.TextField(blank=True)
+    # The hard words of an explanation, as {term, means}.
+    terms = models.JSONField(default=list, blank=True)
     # The pages it rests on, as {url, title, says}; until it has answered, those found so far.
     sources = models.JSONField(default=list, blank=True)
     # Why there is no verdict, in words for the owner. Empty if there is one.

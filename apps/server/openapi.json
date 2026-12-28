@@ -847,7 +847,7 @@
             "name": "show",
             "schema": {
               "default": "all",
-              "enum": ["all", "unread", "saved", "later", "started"],
+              "enum": ["all", "unread", "saved", "later", "started", "begun"],
               "title": "Show",
               "type": "string"
             },
@@ -904,7 +904,7 @@
             }
           }
         },
-        "description": "Items, newest first. Saved and queued lists are ordered by when that was done, and the\nstarted (begun and not finished) with the nearest to its end first. At most `limit` come\nback: a list that is exactly that long may have more, which a larger `limit` asks for.",
+        "description": "Items, newest first. Saved and queued lists are ordered by when that was done, and the\nstarted (begun and not finished) with the nearest to its end first; `begun` is the same\nones with the last read first. At most `limit` come\nback: a list that is exactly that long may have more, which a larger `limit` asks for.",
         "tags": ["reader"],
         "security": [{ "Open": [] }]
       }
@@ -1632,7 +1632,7 @@
             }
           }
         },
-        "description": "Has a model check some words of an item against the web; the worker does the asking. The\nsame words are answered from what was kept and never paid for twice, unless that failed.\nWhat stops it being asked at all is its answer at once, and is not kept.",
+        "description": "Has a model check some words of an item against the web, or say them simply; the worker\ndoes the asking. The same words are answered from what was kept and never paid for twice,\nunless that failed. What stops it being asked at all is its answer at once, and is not\nkept.",
         "tags": ["reader"],
         "requestBody": {
           "content": {
@@ -1644,6 +1644,29 @@
       }
     },
     "/api/facts/{check_id}": {
+      "get": {
+        "operationId": "reader_api_get_fact",
+        "summary": "Get Fact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "schema": { "title": "Check Id", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FactOut" } }
+            }
+          }
+        },
+        "description": "One of them, for whoever waits for its answer. Nothing is sent to a model by this.",
+        "tags": ["reader"],
+        "security": [{ "Open": [] }]
+      },
       "delete": {
         "operationId": "reader_api_stop_fact",
         "summary": "Stop Fact",
@@ -2982,6 +3005,43 @@
         "security": [{ "Open": [] }]
       }
     },
+    "/api/books/{book_id}/explain": {
+      "post": {
+        "operationId": "reader_book_api_explain_words",
+        "summary": "Explain Words",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "schema": { "title": "Book Id", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FactOut" } }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Has a model say some words of the book simply. A book has no Fact check.",
+        "tags": ["books"],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/FactIn" } }
+          },
+          "required": true
+        },
+        "security": [{ "Open": [] }]
+      }
+    },
     "/api/words": {
       "get": {
         "operationId": "reader_book_api_look_up_word",
@@ -3130,7 +3190,7 @@
             "in": "path",
             "name": "feature",
             "schema": {
-              "enum": ["digest", "ask", "watch", "worth", "fact"],
+              "enum": ["digest", "ask", "watch", "worth", "fact", "explain"],
               "title": "Feature",
               "type": "string"
             },
@@ -3520,6 +3580,10 @@
           "words": { "title": "Words", "type": "integer" },
           "minutes": { "title": "Minutes", "type": "integer" },
           "progress": { "title": "Progress", "type": "number" },
+          "reached_at": {
+            "anyOf": [{ "format": "date-time", "type": "string" }, { "type": "null" }],
+            "title": "Reached At"
+          },
           "opening": { "title": "Opening", "type": "string" },
           "match": { "anyOf": [{ "$ref": "#/components/schemas/Found" }, { "type": "null" }] },
           "unread": { "title": "Unread", "type": "boolean" },
@@ -3957,6 +4021,10 @@
           "words": { "title": "Words", "type": "integer" },
           "minutes": { "title": "Minutes", "type": "integer" },
           "progress": { "title": "Progress", "type": "number" },
+          "reached_at": {
+            "anyOf": [{ "format": "date-time", "type": "string" }, { "type": "null" }],
+            "title": "Reached At"
+          },
           "opening": { "title": "Opening", "type": "string" },
           "match": { "anyOf": [{ "$ref": "#/components/schemas/Found" }, { "type": "null" }] },
           "unread": { "title": "Unread", "type": "boolean" },
@@ -4597,6 +4665,19 @@
         "description": "Words the owner asked to have checked, placed as a highlight is, and what was found.",
         "properties": {
           "id": { "title": "Id", "type": "integer" },
+          "kind": {
+            "default": "fact",
+            "enum": ["fact", "explain"],
+            "title": "Kind",
+            "type": "string"
+          },
+          "level": { "default": 0, "title": "Level", "type": "integer" },
+          "terms": {
+            "default": [],
+            "items": { "$ref": "#/components/schemas/FactTerm" },
+            "title": "Terms",
+            "type": "array"
+          },
           "reply": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Reply" },
           "unit": { "title": "Unit", "type": "integer" },
           "start": { "title": "Start", "type": "integer" },
@@ -4641,8 +4722,31 @@
         "title": "FactSource",
         "type": "object"
       },
+      "FactTerm": {
+        "description": "A hard word of an explanation, and what it means there.",
+        "properties": {
+          "term": { "title": "Term", "type": "string" },
+          "means": { "title": "Means", "type": "string" }
+        },
+        "required": ["term", "means"],
+        "title": "FactTerm",
+        "type": "object"
+      },
       "FactIn": {
         "properties": {
+          "kind": {
+            "default": "fact",
+            "enum": ["fact", "explain"],
+            "title": "Kind",
+            "type": "string"
+          },
+          "level": {
+            "default": 0,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Level",
+            "type": "integer"
+          },
           "reply": {
             "anyOf": [{ "minimum": 0, "type": "integer" }, { "type": "null" }],
             "title": "Reply"
@@ -5112,6 +5216,7 @@
           },
           "problems": { "title": "Problems", "type": "integer" },
           "books": { "default": 0, "title": "Books", "type": "integer" },
+          "begun": { "default": 0, "title": "Begun", "type": "integer" },
           "book_highlights": { "default": 0, "title": "Book Highlights", "type": "integer" }
         },
         "required": [
@@ -5744,7 +5849,7 @@
         "description": "The model a feature runs on. Both null: none chosen, so the feature is off.",
         "properties": {
           "feature": {
-            "enum": ["digest", "ask", "watch", "worth", "fact"],
+            "enum": ["digest", "ask", "watch", "worth", "fact", "explain"],
             "title": "Feature",
             "type": "string"
           },
@@ -5819,7 +5924,7 @@
       "UsageRow": {
         "properties": {
           "feature": {
-            "enum": ["digest", "ask", "watch", "worth", "fact"],
+            "enum": ["digest", "ask", "watch", "worth", "fact", "explain"],
             "title": "Feature",
             "type": "string"
           },

@@ -11,6 +11,7 @@ import { BookDetails } from './BookForms';
 import { useBooks, useBookSitting } from './bookQueries';
 import { EMPTY, lastChecked } from './copy';
 import { Cover } from './Cover';
+import { Left as LeftOf, useBegun } from './Going';
 import { highlightPlace, itemPlace } from './links';
 import { Quoted } from './Pencil';
 import { Picture } from './Picture';
@@ -294,6 +295,7 @@ export function Today() {
     [items.data, now],
   );
   const shelf = useBooks();
+  const going = useBegun(4);
   const offer = useBookSitting();
   const lists = [items, later, begun];
   // The books are waited for, but the sitting does without them if they cannot be had.
@@ -381,6 +383,27 @@ export function Today() {
             </div>
           )}
         </div>
+
+        {going.list.length > 0 && (
+          <div className="border-t border-line pt-24">
+            <Part label="Continue reading" to="/continue" all="See all">
+              <div className="grid grid-cols-4 gap-16">
+                {going.list.map((one) => (
+                  <Link
+                    key={one.key}
+                    to={one.to}
+                    className="group flex min-w-0 flex-col justify-between gap-16 rounded-6 border border-line bg-panel p-16 text-ink"
+                  >
+                    <span className="line-clamp-2 font-semibold text-pretty group-hover:underline">
+                      {one.title}
+                    </span>
+                    <LeftOf of={one} />
+                  </Link>
+                ))}
+              </div>
+            </Part>
+          </div>
+        )}
 
         <div className="grid grid-cols-[minmax(0,7fr)_minmax(0,5fr)] items-start gap-24 border-t border-line pt-24">
           <Part label="New since yesterday" to="/stream" all="Open Stream">
