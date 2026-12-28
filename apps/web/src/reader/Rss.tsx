@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router';
 import { useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { api, reason, sessionOver, type Feed } from '../api/client';
@@ -25,7 +26,6 @@ import { Ending } from './Ending';
 import { EMPTY, removalOf } from './copy';
 import { MarkControls, useMarking } from './Marking';
 import { MuteButton, MuteCard } from './Muting';
-import { SiteList, SitePane, TopicSearch, useSites } from './Suggested';
 import { Left, LeftNow, lengthOf, ProgressLine, started, useProgress } from './progress';
 import {
   age,
@@ -103,9 +103,6 @@ export function Rss() {
   // Expanded, the article has a margin for the notes made in it.
   const beside = pane.filled && hasNotes([marks ?? []], drawings);
 
-  // Sites that could be followed. One chosen takes the room of the articles and the article.
-  const sites = useSites();
-  const site = sites.chosen;
   // Removing a feed deletes articles, so it is asked about first.
   const [removing, setRemoving] = useState(false);
   const remove = useMutation({
@@ -198,9 +195,8 @@ export function Rss() {
             <button
               key={f.id}
               type="button"
-              aria-current={(!site && f.id === feed?.id) || undefined}
+              aria-current={f.id === feed?.id || undefined}
               onClick={() => {
-                sites.choose(undefined);
                 setChosenFeed(f.id);
                 setChosen(undefined);
                 // A complaint about the last address typed has nothing to do with this feed.
@@ -208,18 +204,20 @@ export function Rss() {
               }}
               className={cx(
                 'flex cursor-pointer justify-between gap-8 rounded-5 px-8 py-dn-3 text-left hover:bg-card',
-                !site && f.id === feed?.id ? 'bg-card text-ink' : 'text-mute',
+                f.id === feed?.id ? 'bg-card text-ink' : 'text-mute',
               )}
             >
               <span className="truncate">{f.title}</span>
               <span className="text-meta text-mute">{f.articles || ''}</span>
             </button>
           ))}
-          <SiteList sites={sites} />
         </div>
-        <div className="mt-auto">
-          <TopicSearch sites={sites} />
-        </div>
+        <Link
+          to="/discover/sites"
+          className="mt-auto flex min-h-28 items-center px-2 text-accent hover:underline"
+        >
+          Find feeds in Discover
+        </Link>
         <form
           className="flex flex-col gap-8 px-2 pt-8"
           onSubmit={(e) => {
@@ -256,25 +254,7 @@ export function Rss() {
         </form>
       </div>
 
-      {site && (
-        <SitePane
-          // A new site starts afresh: what the last one's Follow said is not this one's.
-          key={site.key}
-          site={site}
-          sites={sites}
-          className={pane.filled ? undefined : 'col-span-2'}
-          onFollowed={(followed) => {
-            setChosenFeed(followed.id);
-            setChosen(undefined);
-          }}
-        />
-      )}
-      <div
-        className={cx(
-          'min-h-0 overflow-y-auto border-r border-line',
-          (pane.filled || site) && 'hidden',
-        )}
-      >
+      <div className={cx('min-h-0 overflow-y-auto border-r border-line', pane.filled && 'hidden')}>
         {feed && (
           <div className="flex items-center gap-8 border-b border-rule px-16 py-dn-4">
             <span className="text-meta text-mute">
@@ -364,7 +344,7 @@ export function Rss() {
       </div>
 
       {/* The line that says how far it has been read stays at the top while the text moves. */}
-      <div className={cx('relative flex min-h-0 min-w-0 flex-col', site && 'hidden')}>
+      <div className="relative flex min-h-0 min-w-0 flex-col">
         {read !== null && <ProgressLine place={read} className="absolute inset-x-0 top-0 z-1" />}
         <article
           ref={reading}

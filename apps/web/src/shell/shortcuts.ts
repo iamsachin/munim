@@ -11,6 +11,7 @@ export const GO: Record<string, { name: string; to: string }> = {
   b: { name: 'Books', to: '/books' },
   h: { name: 'Highlights', to: '/highlights' },
   r: { name: 'RSS', to: '/rss' },
+  f: { name: 'Discover', to: '/discover' },
   d: { name: 'Digest', to: '/digest' },
   w: { name: 'Watches', to: '/watches' },
   a: { name: 'Ask', to: '/ask' },
