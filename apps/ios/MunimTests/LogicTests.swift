@@ -1165,6 +1165,16 @@ import UIKit
         #expect(made.letters == 15 + 50 + 10 + 8 + 10 + 8)
     }
 
+    /// The web's rule (`parts` in `Discover.tsx`).
+    @Test func whatWasFoundIsAPathWithLaterLooksFirst() {
+        func piece(_ title: String, _ group: Api.Piece.GroupPayload, _ asked: String = "") -> Api.Piece {
+            .init(url: title, title: title, site: "", minutes: 5, date: "", feed: "", group: group, asked: asked, why: "")
+        }
+        let parts = path(of: [piece("e", .week), piece("d", .more, "Newer"), piece("a", .start), piece("c", .other), piece("b", .start)])
+        #expect(parts.map(\.name) == ["New this week", "Newer", "Start here", "Another view"])
+        #expect(parts[2].pieces.map(\.title) == ["a", "b"])
+    }
+
     @Test func aLongQuestionAboutWordsIsCutShort() {
         #expect(meaning(of: "sanguine") == "What does “sanguine” mean here?")
         #expect(meaning(of: String(repeating: "a", count: 200)).count == 120 + "What does “…” mean here?".count)

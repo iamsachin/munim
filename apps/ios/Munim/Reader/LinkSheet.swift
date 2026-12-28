@@ -38,6 +38,8 @@ struct LinkSheet: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     let url: URL
+    /// Shows the page at once, for one that was found and is to be read.
+    var looking = false
     @State private var working = false
     @State private var came: (says: String, bad: Bool)?
     /// What Preview shows: nothing yet, the page, or why there is none.
@@ -56,10 +58,10 @@ struct LinkSheet: View {
 
     var body: some View {
         Group {
-            if let shown { preview(shown) } else { choices }
+            if let shown { preview(shown) } else if looking { Color.clear.onAppear(perform: look) } else { choices }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .presentationDetents(shown == nil ? [.height(152)] : [.large])
+        .presentationDetents(shown == nil && !looking ? [.height(152)] : [.large])
         .presentationBackground(theme.panel)
     }
 

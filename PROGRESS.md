@@ -2,7 +2,7 @@
 
 Status of the build order in `.claude/CLAUDE.md`. Updated in the same commit as the work it describes. "Approved" means the owner has seen it running and said yes.
 
-Last updated: 2026-12-27
+Last updated: 2026-12-28
 
 ## Now
 
@@ -12,7 +12,7 @@ Everything on screen comes from the server: RSS, Hacker News and YouTube; the St
 
 Not possible today: replies to any source. X is read for watches only. Reddit and Instagram are dropped: Reddit stopped accepting requests for API access (its answer, 2026-11-20), and Instagram has no official way to read a personal feed.
 
-Milestone 5 has begun: a web page can be saved by its address and removed again. Newsletters by email are built, and wait for the owner's Resend key and subdomain to be tried for real. Next, in the order the owner chose on 2026-12-06: reading settings (font, size, line spacing, width; both apps), tags and filtered views, then books, built for the web, the iPhone and the iPad, and reading books and articles aloud, on the iPhone and iPad. Reading aloud on the web may follow. PDF comes later, with its own design.
+Milestone 5 has begun: a web page can be saved by its address and removed again. Newsletters by email are built, and wait for the owner's Resend key and subdomain to be tried for real. Next, in the order the owner chose on 2026-12-06: reading settings (font, size, line spacing, width; both apps), tags and filtered views, then books, built for the web, the iPhone and the iPad, and reading books and articles aloud, on the iPhone and iPad. Reading aloud on the web may follow. PDF comes later, with its own design. Since 2026-12-28 words can be explained, what is begun has a list, and Discover finds things to read on the internet.
 
 Milestone 6 has begun: a native iPhone app (`apps/ios`) signs in, reads the Stream and an item with its discussion, and keeps things for later. It runs on the owner's iPhone against their live server.
 

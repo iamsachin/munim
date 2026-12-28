@@ -674,27 +674,10 @@ import XCTest
         let broken = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "The Slow Server")).firstMatch
         XCTAssert(broken.label.contains("Could not refresh this feed. The address answers 404."))
         shot("08g-feeds")
-        // A site a page was saved from is suggested for following. Passed over, it goes, and
-        // Undo brings it back.
-        XCTAssert(app.staticTexts["Suggested"].waitForExistence(timeout: 10))
-        let follow = app.buttons["Follow essays.example"]
-        XCTAssert(follow.waitForExistence(timeout: 10))
-        XCTAssert(app.textFields["Find feeds by topic"].exists)
-        XCTAssert(app.buttons["Find feeds"].exists)
-        // Its name says why it is listed, and what led to it.
-        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "essays.example")).firstMatch.tap()
-        XCTAssert(app.staticTexts["What led here"].waitForExistence(timeout: 5))
-        XCTAssert(app.staticTexts["How to do great work"].exists)
-        XCTAssert(app.buttons["Follow feed"].exists)
-        shot("08g1-site")
-        app.swipeDown(velocity: .fast)
-        XCTAssert(app.staticTexts["What led here"].waitForNonExistence(timeout: 5))
-        app.buttons["Not interested in essays.example"].tap()
-        XCTAssert(app.staticTexts["essays.example will not be suggested again."].waitForExistence(timeout: 10))
-        XCTAssert(follow.waitForNonExistence(timeout: 10))
-        app.buttons["Undo"].tap()
-        XCTAssert(follow.waitForExistence(timeout: 10))
-        shot("08g2-suggested")
+        // Finding feeds is in Discover, which is a touch away.
+        app.buttons["Find feeds in Discover"].tap()
+        XCTAssert(app.textFields["Find feeds by topic"].waitForExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
         feed.tap()
         // It begins with the unread too: all of it is shown, whether that one was read or not.
         app.buttons["Unread"].firstMatch.tap()
@@ -1023,6 +1006,65 @@ import XCTest
         streamed.swipeRight()
         app.buttons["Read"].tap()
         XCTAssert(streamed.waitForNonExistence(timeout: 10))
+    }
+
+    /// Discover: what was found, in both ways of laying it out, and the sites to follow. The test
+    /// stack has no model, so nothing is looked for.
+    func test7Discover() {
+        open()
+        app.tabBars.buttons["Ask"].tap()
+        app.buttons["To read"].tap()
+        XCTAssert(app.buttons["Discover"].waitForExistence(timeout: 10))
+        app.buttons["Discover"].tap()
+        XCTAssert(app.staticTexts["Say what you want to read about"].waitForExistence(timeout: 5))
+        shot("discover-01-start")
+        let field = app.textFields["What do you want to read about?"].exists ? app.textFields["What do you want to read about?"] : app.textViews["What do you want to read about?"]
+        field.tap()
+        app.typeText("Sundials\n")
+        XCTAssert(app.staticTexts["Choose one for Discover under AI."].waitForExistence(timeout: 10))
+
+        let earlier = row("How did people keep time")
+        for _ in 0..<4 where !earlier.exists || !earlier.isHittable { app.swipeUp() }
+        earlier.tap()
+        XCTAssert(app.staticTexts["Start here"].waitForExistence(timeout: 10))
+        XCTAssert(app.staticTexts["What was found"].exists)
+        shot("discover-02-found")
+        // Not for the owner: gone, with a way back.
+        app.buttons["Not for me: The hour that changed length"].tap()
+        XCTAssert(row("The hour that changed length").waitForNonExistence(timeout: 10))
+        app.buttons["Undo"].tap()
+        XCTAssert(row("The hour that changed length").waitForExistence(timeout: 10))
+        app.buttons["List"].tap()
+        XCTAssert(app.staticTexts["Start here"].waitForNonExistence(timeout: 5))
+        shot("discover-03-list")
+        app.buttons["Reading path"].tap()
+        for _ in 0..<5 where !app.switches["Keep looking"].firstMatch.exists { app.swipeUp() }
+        app.swipeUp()
+        shot("discover-04-more")
+        app.navigationBars.buttons.firstMatch.tap()
+
+        app.buttons["Sites"].firstMatch.tap()
+        // A site a page was saved from is suggested for following. Passed over, it goes, and
+        // Undo brings it back.
+        XCTAssert(app.staticTexts["Suggested"].waitForExistence(timeout: 10))
+        let follow = app.buttons["Follow essays.example"]
+        XCTAssert(follow.waitForExistence(timeout: 10))
+        XCTAssert(app.textFields["Find feeds by topic"].exists)
+        XCTAssert(app.buttons["Find feeds"].exists)
+        // Its name says why it is listed, and what led to it.
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "essays.example")).firstMatch.tap()
+        XCTAssert(app.staticTexts["What led here"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["How to do great work"].exists)
+        XCTAssert(app.buttons["Follow feed"].exists)
+        shot("08g1-site")
+        app.swipeDown(velocity: .fast)
+        XCTAssert(app.staticTexts["What led here"].waitForNonExistence(timeout: 5))
+        app.buttons["Not interested in essays.example"].tap()
+        XCTAssert(app.staticTexts["essays.example will not be suggested again."].waitForExistence(timeout: 10))
+        XCTAssert(follow.waitForNonExistence(timeout: 10))
+        app.buttons["Undo"].tap()
+        XCTAssert(follow.waitForExistence(timeout: 10))
+        shot("08g2-suggested")
     }
 
     /// Ask: conversations, an answer's citations, a follow-up, and a conversation removed.
@@ -1816,6 +1858,14 @@ import XCTest
         XCTAssert(app.staticTexts["Munim app on iPad"].waitForExistence(timeout: 10))
         app.buttons["Appearance"].tap()
         shot("pad-18b-appearance")
+        side("Discover").tap()
+        XCTAssert(row("How did people keep time").waitForExistence(timeout: 10))
+        shot("pad-18c-discover")
+        row("How did people keep time").tap()
+        XCTAssert(app.staticTexts["Start here"].waitForExistence(timeout: 10))
+        shot("pad-18d-found")
+        side("Settings").tap()
+        app.buttons["Appearance"].tap()
         app.buttons["Light"].tap()
         // It stays as it was left, by a run before this one too.
         if !side("RSS feeds").exists { side("Sources").tap() }

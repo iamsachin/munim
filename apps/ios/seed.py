@@ -18,7 +18,7 @@ from account.auth import OWNER
 from account.models import Device
 from reader import ask, blocks, books, links
 from ai.models import Usage
-from reader.models import Activity, Ask, Book, BookPart, BookSession, Digest, FactCheck, Feed, Highlight, Item, Link, Match, Mute, NotifyRule, Source, Tag, Watch, Worth
+from reader.models import Activity, Ask, Book, BookPart, BookSession, Digest, Discovery, FactCheck, Feed, Highlight, Item, Link, Match, Mute, NotifyRule, Source, Tag, Watch, Worth
 
 PASSPHRASE = "four unrelated words"
 
@@ -32,6 +32,7 @@ Feed.objects.all().delete()
 Watch.objects.all().delete()
 Digest.objects.all().delete()
 Ask.objects.all().delete()
+Discovery.objects.all().delete()
 Activity.objects.all().delete()
 Usage.objects.all().delete()
 Session.objects.all().delete()
@@ -305,6 +306,24 @@ FactCheck.objects.create(
     quote=first,
     why="They have used it for years and it has not let them down.",
     terms=[{"term": "Planner", "means": "the part that decides how to look something up"}],
+    done_at=timezone.now(),
+)
+
+# What a model found for something the owner wanted to read about.
+Discovery.objects.create(
+    question="How did people keep time before clocks?",
+    lead="Writers agree on the tools, and differ on how exact people wanted to be.",
+    looked=14,
+    pieces=[
+        {"url": f"https://almanac.example/{n}", "title": title, "site": "Almanac Review", "minutes": minutes, "date": "2023-05-04", "picture": "", "feed": "", "group": group, "asked": "", "why": why}
+        for n, title, minutes, group, why in (
+            (1, "The hour that changed length", 9, "start", "The clearest short account, and it says where it is unsure."),
+            (2, "A clock made of water", 12, "start", "Shows the working parts, so that the later pieces make sense."),
+            (3, "Bells, not dials: the day in a monastery", 31, "deeper", "Built on the houses' own rule books."),
+            (4, "We overrate how vague the past was", 7, "other", "Disagrees with the first, and names its sources."),
+        )
+    ],
+    left=[{"url": "https://shop.example/", "title": "Sundials for sale", "why": "A shop."}],
     done_at=timezone.now(),
 )
 

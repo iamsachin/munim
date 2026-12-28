@@ -61,6 +61,7 @@ paths:
 
 ## Suggestions
 
+- Finding feeds is under Discover (Sites to follow), not on the RSS screen, which only adds by address.
 - Suggested sites are counted from saved pages alone and ask nobody anything. Topic search asks Feedly's directory once per press, keeps nothing, and fetches nothing from a site until Follow. Hacker News search was tried and gave poor sites; Substack has no official search.
 - `EVERYONES` (places everything is posted to) are never suggested.
 
