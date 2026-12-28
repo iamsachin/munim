@@ -3079,6 +3079,183 @@
         "security": [{ "Open": [] }]
       }
     },
+    "/api/discoveries": {
+      "get": {
+        "operationId": "reader_discover_api_list_discoveries",
+        "summary": "List Discoveries",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/DiscoveriesOut" } }
+            }
+          }
+        },
+        "description": "What was looked for, the latest first, and ideas. Nothing is sent by asking this.",
+        "tags": ["discover"],
+        "security": [{ "Open": [] }]
+      },
+      "post": {
+        "operationId": "reader_discover_api_start_discovery",
+        "summary": "Start Discovery",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/DiscoveryOut" } }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Looks for pieces to read; the worker does it. What stops it being asked at all is its\nanswer at once, and is not kept.",
+        "tags": ["discover"],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/DiscoverIn" } }
+          },
+          "required": true
+        },
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/discoveries/{discovery_id}": {
+      "get": {
+        "operationId": "reader_discover_api_get_discovery",
+        "summary": "Get Discovery",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "discovery_id",
+            "schema": { "title": "Discovery Id", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/DiscoveryOut" } }
+            }
+          }
+        },
+        "tags": ["discover"],
+        "security": [{ "Open": [] }]
+      },
+      "patch": {
+        "operationId": "reader_discover_api_change_discovery",
+        "summary": "Change Discovery",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "discovery_id",
+            "schema": { "title": "Discovery Id", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/DiscoveryOut" } }
+            }
+          }
+        },
+        "tags": ["discover"],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/DiscoverPatch" } }
+          },
+          "required": true
+        },
+        "security": [{ "Open": [] }]
+      },
+      "delete": {
+        "operationId": "reader_discover_api_remove_discovery",
+        "summary": "Remove Discovery",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "discovery_id",
+            "schema": { "title": "Discovery Id", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": { "204": { "description": "No Content" } },
+        "description": "Removes it and what it found. What was saved from it stays.",
+        "tags": ["discover"],
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/discoveries/{discovery_id}/again": {
+      "post": {
+        "operationId": "reader_discover_api_look_again",
+        "summary": "Look Again",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "discovery_id",
+            "schema": { "title": "Discovery Id", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/DiscoveryOut" } }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Looks for more of the same question, as the owner now says. What was found stays.",
+        "tags": ["discover"],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/AgainIn" } }
+          },
+          "required": true
+        },
+        "security": [{ "Open": [] }]
+      }
+    },
+    "/api/discoveries/{discovery_id}/stop": {
+      "post": {
+        "operationId": "reader_discover_api_stop_discovery",
+        "summary": "Stop Discovery",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "discovery_id",
+            "schema": { "title": "Discovery Id", "type": "integer" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/DiscoveryOut" } }
+            }
+          },
+          "204": { "description": "No Content" }
+        },
+        "description": "Stops looking: the worker sees it and hangs up. What an earlier look found stays; with\nnothing found, nothing is kept.",
+        "tags": ["discover"],
+        "security": [{ "Open": [] }]
+      }
+    },
     "/api/ai/keys": {
       "get": {
         "operationId": "ai_api_list_keys",
@@ -3190,7 +3367,7 @@
             "in": "path",
             "name": "feature",
             "schema": {
-              "enum": ["digest", "ask", "watch", "worth", "fact", "explain"],
+              "enum": ["digest", "ask", "watch", "worth", "fact", "explain", "discover"],
               "title": "Feature",
               "type": "string"
             },
@@ -5827,6 +6004,207 @@
         "title": "WordOut",
         "type": "object"
       },
+      "DiscoveriesOut": {
+        "properties": {
+          "earlier": {
+            "items": { "$ref": "#/components/schemas/DiscoveryRow" },
+            "title": "Earlier",
+            "type": "array"
+          },
+          "ideas": {
+            "items": { "$ref": "#/components/schemas/Idea" },
+            "title": "Ideas",
+            "type": "array"
+          }
+        },
+        "required": ["earlier", "ideas"],
+        "title": "DiscoveriesOut",
+        "type": "object"
+      },
+      "DiscoveryRow": {
+        "properties": {
+          "id": { "title": "Id", "type": "integer" },
+          "question": { "title": "Question", "type": "string" },
+          "pieces": { "title": "Pieces", "type": "integer" },
+          "looking": { "title": "Looking", "type": "boolean" },
+          "keep": { "title": "Keep", "type": "boolean" },
+          "asked_at": { "format": "date-time", "title": "Asked At", "type": "string" }
+        },
+        "required": ["id", "question", "pieces", "looking", "keep", "asked_at"],
+        "title": "DiscoveryRow",
+        "type": "object"
+      },
+      "Idea": {
+        "properties": {
+          "why": { "title": "Why", "type": "string" },
+          "question": { "title": "Question", "type": "string" }
+        },
+        "required": ["why", "question"],
+        "title": "Idea",
+        "type": "object"
+      },
+      "DiscoveryOut": {
+        "properties": {
+          "id": { "title": "Id", "type": "integer" },
+          "question": { "title": "Question", "type": "string" },
+          "kinds": {
+            "items": {
+              "enum": ["Articles", "Long reads", "Papers", "Discussions"],
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "since": { "enum": ["any", "year", "month"], "title": "Since", "type": "string" },
+          "level": { "enum": ["new", "familiar", "deep"], "title": "Level", "type": "string" },
+          "size": { "enum": ["few", "shelf"], "title": "Size", "type": "string" },
+          "status": { "enum": ["asked", "done", "failed"], "title": "Status", "type": "string" },
+          "steps": {
+            "items": { "$ref": "#/components/schemas/Step" },
+            "title": "Steps",
+            "type": "array"
+          },
+          "lead": { "title": "Lead", "type": "string" },
+          "pieces": {
+            "items": { "$ref": "#/components/schemas/Piece" },
+            "title": "Pieces",
+            "type": "array"
+          },
+          "left": {
+            "items": { "$ref": "#/components/schemas/LeftOut" },
+            "title": "Left",
+            "type": "array"
+          },
+          "looked": { "title": "Looked", "type": "integer" },
+          "keep": { "title": "Keep", "type": "boolean" },
+          "asked_at": { "format": "date-time", "title": "Asked At", "type": "string" },
+          "problem": { "title": "Problem", "type": "string" },
+          "needs": { "enum": ["", "model", "limit"], "title": "Needs", "type": "string" }
+        },
+        "required": [
+          "id",
+          "question",
+          "kinds",
+          "since",
+          "level",
+          "size",
+          "status",
+          "steps",
+          "lead",
+          "pieces",
+          "left",
+          "looked",
+          "keep",
+          "asked_at",
+          "problem",
+          "needs"
+        ],
+        "title": "DiscoveryOut",
+        "type": "object"
+      },
+      "LeftOut": {
+        "properties": {
+          "url": { "title": "Url", "type": "string" },
+          "title": { "title": "Title", "type": "string" },
+          "why": { "title": "Why", "type": "string" }
+        },
+        "required": ["url", "title", "why"],
+        "title": "LeftOut",
+        "type": "object"
+      },
+      "Piece": {
+        "description": "Something to read. All but `why` and `group` is what the page says of itself.",
+        "properties": {
+          "url": { "title": "Url", "type": "string" },
+          "title": { "title": "Title", "type": "string" },
+          "site": { "title": "Site", "type": "string" },
+          "minutes": { "title": "Minutes", "type": "integer" },
+          "date": { "title": "Date", "type": "string" },
+          "picture": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Picture" },
+          "feed": { "title": "Feed", "type": "string" },
+          "group": {
+            "enum": ["start", "deeper", "other", "more", "week"],
+            "title": "Group",
+            "type": "string"
+          },
+          "asked": { "default": "", "title": "Asked", "type": "string" },
+          "why": { "title": "Why", "type": "string" },
+          "item_id": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Item Id" }
+        },
+        "required": [
+          "url",
+          "title",
+          "site",
+          "minutes",
+          "date",
+          "picture",
+          "feed",
+          "group",
+          "why",
+          "item_id"
+        ],
+        "title": "Piece",
+        "type": "object"
+      },
+      "Step": {
+        "properties": {
+          "did": {
+            "enum": ["searched", "opened", "left", "choosing"],
+            "title": "Did",
+            "type": "string"
+          },
+          "what": { "title": "What", "type": "string" }
+        },
+        "required": ["did", "what"],
+        "title": "Step",
+        "type": "object"
+      },
+      "DiscoverIn": {
+        "properties": {
+          "question": { "maxLength": 500, "title": "Question", "type": "string" },
+          "kinds": {
+            "default": [],
+            "items": {
+              "enum": ["Articles", "Long reads", "Papers", "Discussions"],
+              "type": "string"
+            },
+            "maxItems": 4,
+            "title": "Kinds",
+            "type": "array"
+          },
+          "since": {
+            "default": "any",
+            "enum": ["any", "year", "month"],
+            "title": "Since",
+            "type": "string"
+          },
+          "level": {
+            "default": "new",
+            "enum": ["new", "familiar", "deep"],
+            "title": "Level",
+            "type": "string"
+          },
+          "size": { "default": "few", "enum": ["few", "shelf"], "title": "Size", "type": "string" }
+        },
+        "required": ["question"],
+        "title": "DiscoverIn",
+        "type": "object"
+      },
+      "DiscoverPatch": {
+        "properties": {
+          "keep": { "anyOf": [{ "type": "boolean" }, { "type": "null" }], "title": "Keep" },
+          "gone": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Gone" },
+          "back": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Back" }
+        },
+        "title": "DiscoverPatch",
+        "type": "object"
+      },
+      "AgainIn": {
+        "properties": { "wants": { "maxLength": 300, "title": "Wants", "type": "string" } },
+        "required": ["wants"],
+        "title": "AgainIn",
+        "type": "object"
+      },
       "KeyOut": {
         "description": "What the browser may know about a stored key. Never the key.",
         "properties": {
@@ -5849,7 +6227,7 @@
         "description": "The model a feature runs on. Both null: none chosen, so the feature is off.",
         "properties": {
           "feature": {
-            "enum": ["digest", "ask", "watch", "worth", "fact", "explain"],
+            "enum": ["digest", "ask", "watch", "worth", "fact", "explain", "discover"],
             "title": "Feature",
             "type": "string"
           },
@@ -5924,7 +6302,7 @@
       "UsageRow": {
         "properties": {
           "feature": {
-            "enum": ["digest", "ask", "watch", "worth", "fact", "explain"],
+            "enum": ["digest", "ask", "watch", "worth", "fact", "explain", "discover"],
             "title": "Feature",
             "type": "string"
           },

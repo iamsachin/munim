@@ -23,6 +23,7 @@ from reader.models import (
     Channel,
     Connection,
     Digest,
+    Discovery,
     FactCheck,
     Feed,
     Highlight,
@@ -54,7 +55,8 @@ highlights.json   your highlights, notes and tags, each with the id of its item 
                   wrote by hand
 asks.json         what you asked, what was answered, and the items each answer cited
 worth.json        what a model said when you asked whether something is worth reading
-fact-checks.json  the words you had checked, and what was found, with its sources
+fact-checks.json  the words you had checked or explained, and what was found or said
+discoveries.json  what you asked to read about, and the pieces found for it
 digests.json      the digests written for you, and the items each names
 watches.json      your watches, and the items that matched each
 senders.json      who your newsletters come from, and which of them you blocked
@@ -205,14 +207,31 @@ def export() -> IO[bytes]:
             "fact-checks.json",
             (
                 {
+                    "kind": f.kind,
                     "item": f.item_id,
+                    "book": f.book_id,
                     "words": f.quote,
                     "verdict": f.verdict or f.problem,
                     "why": f.why,
                     "sources": f.sources,
+                    "terms": f.terms,
                     "asked_at": f.asked_at,
                 }
                 for f in FactCheck.objects.iterator()
+            ),
+        )
+        _rows(
+            archive,
+            "discoveries.json",
+            (
+                {
+                    "question": d.question,
+                    "asked_at": d.asked_at,
+                    "lead": d.lead or d.problem,
+                    "pieces": d.pieces,
+                    "keep_looking": d.keep,
+                }
+                for d in Discovery.objects.iterator()
             ),
         )
         _rows(
@@ -356,14 +375,15 @@ def export() -> IO[bytes]:
 
 def delete_all() -> None:
     """Removes what the owner put in: feeds, items with their highlights, books, what was asked and
-    answered, the digests, the watches, the mutes, what notifications are sent and for
-    what, the newsletter senders, the activity log,
+    answered, what was looked for, the digests, the watches, the mutes, what notifications are
+    sent and for what, the newsletter senders, the activity log,
     which sources are on, the API keys, the model chosen for each AI feature, the prices and the
     record of AI use. The account itself (passphrase, devices, lock setting, AI limit) stays."""
     with transaction.atomic():
         Ask.objects.all().delete()
         Worth.objects.all().delete()
         FactCheck.objects.all().delete()
+        Discovery.objects.all().delete()
         Digest.objects.all().delete()
         Watch.objects.all().delete()
         Sender.objects.all().delete()

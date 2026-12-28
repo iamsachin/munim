@@ -457,6 +457,48 @@ class FactCheck(models.Model):
         return self.verdict or self.problem or "Being checked"
 
 
+class Discovery(models.Model):
+    """What the owner wanted to read about, and the pieces found for it on the internet
+    (`reader/discover.py`). Until it has been looked for `done_at` is empty."""
+
+    class Again(models.TextChoices):
+        FIRST = "", "The first look"
+        MORE = "more", "More, as the owner asked"
+        WEEK = "week", "What is new, once a week"
+
+    question = models.CharField(max_length=500)
+    # What was chosen beside it: kinds of piece by name, how new, how well the owner knows the
+    # subject, and how many.
+    kinds = models.JSONField(default=list, blank=True)
+    since = models.CharField(max_length=5, default="any")
+    level = models.CharField(max_length=8, default="new")
+    size = models.CharField(max_length=5, default="few")
+    # Which look this is, and what was asked for instead of what the last one brought.
+    again = models.CharField(max_length=4, choices=Again.choices, blank=True, default="")
+    wants = models.CharField(max_length=300, blank=True, default="")
+    # What it is doing now, as {did, what}.
+    steps = models.JSONField(default=list, blank=True)
+    lead = models.TextField(blank=True)
+    # As {url, title, site, minutes, date, picture, feed, group, asked, why}, and `gone` once the
+    # owner said it is not for them.
+    pieces = models.JSONField(default=list, blank=True)
+    # What was looked at and not brought, as {url, title, why}.
+    left = models.JSONField(default=list, blank=True)
+    looked = models.PositiveIntegerField(default=0)
+    # Whether it is looked for again each week.
+    keep = models.BooleanField(default=False)
+    problem = models.CharField(max_length=300, blank=True)
+    asked_at = models.DateTimeField(default=timezone.now)
+    done_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-asked_at", "-id"]
+        verbose_name_plural = "discoveries"
+
+    def __str__(self) -> str:
+        return self.question
+
+
 class Digest(models.Model):
     """What came in, written up by a model for the owner: one a day, and one a week."""
 

@@ -1866,6 +1866,94 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/discoveries': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Discoveries
+     * @description What was looked for, the latest first, and ideas. Nothing is sent by asking this.
+     */
+    get: operations['reader_discover_api_list_discoveries'];
+    put?: never;
+    /**
+     * Start Discovery
+     * @description Looks for pieces to read; the worker does it. What stops it being asked at all is its
+     *     answer at once, and is not kept.
+     */
+    post: operations['reader_discover_api_start_discovery'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/discoveries/{discovery_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Discovery */
+    get: operations['reader_discover_api_get_discovery'];
+    put?: never;
+    post?: never;
+    /**
+     * Remove Discovery
+     * @description Removes it and what it found. What was saved from it stays.
+     */
+    delete: operations['reader_discover_api_remove_discovery'];
+    options?: never;
+    head?: never;
+    /** Change Discovery */
+    patch: operations['reader_discover_api_change_discovery'];
+    trace?: never;
+  };
+  '/api/discoveries/{discovery_id}/again': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Look Again
+     * @description Looks for more of the same question, as the owner now says. What was found stays.
+     */
+    post: operations['reader_discover_api_look_again'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/discoveries/{discovery_id}/stop': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Stop Discovery
+     * @description Stops looking: the worker sees it and hangs up. What an earlier look found stays; with
+     *     nothing found, nothing is kept.
+     */
+    post: operations['reader_discover_api_stop_discovery'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/ai/keys': {
     parameters: {
       query?: never;
@@ -4286,6 +4374,186 @@ export interface components {
       /** Entries */
       entries: components['schemas']['Meaning'][];
     };
+    /** DiscoveriesOut */
+    DiscoveriesOut: {
+      /** Earlier */
+      earlier: components['schemas']['DiscoveryRow'][];
+      /** Ideas */
+      ideas: components['schemas']['Idea'][];
+    };
+    /** DiscoveryRow */
+    DiscoveryRow: {
+      /** Id */
+      id: number;
+      /** Question */
+      question: string;
+      /** Pieces */
+      pieces: number;
+      /** Looking */
+      looking: boolean;
+      /** Keep */
+      keep: boolean;
+      /**
+       * Asked At
+       * Format: date-time
+       */
+      asked_at: string;
+    };
+    /** Idea */
+    Idea: {
+      /** Why */
+      why: string;
+      /** Question */
+      question: string;
+    };
+    /** DiscoveryOut */
+    DiscoveryOut: {
+      /** Id */
+      id: number;
+      /** Question */
+      question: string;
+      /** Kinds */
+      kinds: ('Articles' | 'Long reads' | 'Papers' | 'Discussions')[];
+      /**
+       * Since
+       * @enum {string}
+       */
+      since: 'any' | 'year' | 'month';
+      /**
+       * Level
+       * @enum {string}
+       */
+      level: 'new' | 'familiar' | 'deep';
+      /**
+       * Size
+       * @enum {string}
+       */
+      size: 'few' | 'shelf';
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'asked' | 'done' | 'failed';
+      /** Steps */
+      steps: components['schemas']['Step'][];
+      /** Lead */
+      lead: string;
+      /** Pieces */
+      pieces: components['schemas']['Piece'][];
+      /** Left */
+      left: components['schemas']['LeftOut'][];
+      /** Looked */
+      looked: number;
+      /** Keep */
+      keep: boolean;
+      /**
+       * Asked At
+       * Format: date-time
+       */
+      asked_at: string;
+      /** Problem */
+      problem: string;
+      /**
+       * Needs
+       * @enum {string}
+       */
+      needs: '' | 'model' | 'limit';
+    };
+    /** LeftOut */
+    LeftOut: {
+      /** Url */
+      url: string;
+      /** Title */
+      title: string;
+      /** Why */
+      why: string;
+    };
+    /**
+     * Piece
+     * @description Something to read. All but `why` and `group` is what the page says of itself.
+     */
+    Piece: {
+      /** Url */
+      url: string;
+      /** Title */
+      title: string;
+      /** Site */
+      site: string;
+      /** Minutes */
+      minutes: number;
+      /** Date */
+      date: string;
+      /** Picture */
+      picture: string | null;
+      /** Feed */
+      feed: string;
+      /**
+       * Group
+       * @enum {string}
+       */
+      group: 'start' | 'deeper' | 'other' | 'more' | 'week';
+      /**
+       * Asked
+       * @default
+       */
+      asked: string;
+      /** Why */
+      why: string;
+      /** Item Id */
+      item_id: number | null;
+    };
+    /** Step */
+    Step: {
+      /**
+       * Did
+       * @enum {string}
+       */
+      did: 'searched' | 'opened' | 'left' | 'choosing';
+      /** What */
+      what: string;
+    };
+    /** DiscoverIn */
+    DiscoverIn: {
+      /** Question */
+      question: string;
+      /**
+       * Kinds
+       * @default []
+       */
+      kinds: ('Articles' | 'Long reads' | 'Papers' | 'Discussions')[];
+      /**
+       * Since
+       * @default any
+       * @enum {string}
+       */
+      since: 'any' | 'year' | 'month';
+      /**
+       * Level
+       * @default new
+       * @enum {string}
+       */
+      level: 'new' | 'familiar' | 'deep';
+      /**
+       * Size
+       * @default few
+       * @enum {string}
+       */
+      size: 'few' | 'shelf';
+    };
+    /** DiscoverPatch */
+    DiscoverPatch: {
+      /** Keep */
+      keep?: boolean | null;
+      /** Gone */
+      gone?: string | null;
+      /** Back */
+      back?: string | null;
+    };
+    /** AgainIn */
+    AgainIn: {
+      /** Wants */
+      wants: string;
+    };
     /**
      * KeyOut
      * @description What the browser may know about a stored key. Never the key.
@@ -4317,7 +4585,7 @@ export interface components {
        * Feature
        * @enum {string}
        */
-      feature: 'digest' | 'ask' | 'watch' | 'worth' | 'fact' | 'explain';
+      feature: 'digest' | 'ask' | 'watch' | 'worth' | 'fact' | 'explain' | 'discover';
       /** Provider */
       provider: ('openai' | 'anthropic') | null;
       /** Model */
@@ -4377,7 +4645,7 @@ export interface components {
        * Feature
        * @enum {string}
        */
-      feature: 'digest' | 'ask' | 'watch' | 'worth' | 'fact' | 'explain';
+      feature: 'digest' | 'ask' | 'watch' | 'worth' | 'fact' | 'explain' | 'discover';
       /** Model */
       model: string;
       /** Requests */
@@ -7441,6 +7709,191 @@ export interface operations {
       };
     };
   };
+  reader_discover_api_list_discoveries: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DiscoveriesOut'];
+        };
+      };
+    };
+  };
+  reader_discover_api_start_discovery: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DiscoverIn'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DiscoveryOut'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  reader_discover_api_get_discovery: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        discovery_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DiscoveryOut'];
+        };
+      };
+    };
+  };
+  reader_discover_api_remove_discovery: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        discovery_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  reader_discover_api_change_discovery: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        discovery_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DiscoverPatch'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DiscoveryOut'];
+        };
+      };
+    };
+  };
+  reader_discover_api_look_again: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        discovery_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AgainIn'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DiscoveryOut'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  reader_discover_api_stop_discovery: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        discovery_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DiscoveryOut'];
+        };
+      };
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   ai_api_list_keys: {
     parameters: {
       query?: never;
@@ -7550,7 +8003,7 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
-        feature: 'digest' | 'ask' | 'watch' | 'worth' | 'fact' | 'explain';
+        feature: 'digest' | 'ask' | 'watch' | 'worth' | 'fact' | 'explain' | 'discover';
       };
       cookie?: never;
     };
