@@ -145,7 +145,7 @@ test('a fresh install, from set-up to the admin, against the real server', async
     await enter(page, PASSPHRASE, 'Unlock');
     await expect(heading(page, 'Security and settings')).toBeVisible();
     // What was asked for behind the lock is asked for again.
-    await expect(page.getByRole('region', { name: 'Books by mail' })).toContainText('Resend key');
+    await expect(page.getByText('This device ·')).toBeVisible();
   });
 
   await test.step('the idle lock setting is kept by the server', async () => {
