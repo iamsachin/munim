@@ -95,7 +95,7 @@ struct SleepTimer: Equatable {
         let kept = UserDefaults.standard
         let own = kept.double(forKey: "munim.aloud.speed.\(reading.speedKey)"), usual = kept.double(forKey: "munim.aloud.speed")
         speed = Self.speeds.contains(own) ? own : Self.speeds.contains(usual) ? usual : 1
-        name = Voice.Name(rawValue: kept.string(forKey: "munim.aloud.voice") ?? "") ?? .emma
+        name = Voice.Name(rawValue: kept.string(forKey: "munim.aloud.voice") ?? "") ?? .isabella
     }
 
     private func keepSpeed() {

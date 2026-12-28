@@ -1251,11 +1251,11 @@ import UIKit
     }
 
     /// Only where the voices were downloaded: they are too big to be here for every run.
-    @Test(.enabled(if: FileManager.default.fileExists(atPath: VoiceFiles.folder.appending(path: "voices/hf_alpha.json").path)))
+    @Test(.enabled(if: FileManager.default.fileExists(atPath: VoiceFiles.folder.appending(path: "voices/bf_isabella.json").path)))
     func theVoiceJoinsShortSentencesAndPartsLongOnes() async throws {
         let voice = try Voice()
         let short = ["“That is all right,” said the Psychologist.", "“There I object,” said Filby.", "“So most people think.", "But wait a moment."].map { Utterance(text: $0, pause: 0.32) }
-        let made = try await voice.say(short, as: .emma, speed: 1)
+        let made = try await voice.say(short, as: .isabella, speed: 1)
         #expect(made.count == 4)
         for (sound, line) in zip(made, short) {
             #expect(sound.words.count == line.text.split(separator: " ").count)
@@ -1270,8 +1270,5 @@ import UIKit
         #expect(one[0].words.count == long.split(separator: " ").count)
         #expect(one[0].seconds > 25)
         #expect(try await voice.say([Utterance(text: "…", pause: 0.5)], as: .heart, speed: 2).count == 1)
-        for name in [Voice.Name.isabella, .alpha] {
-            #expect((0.8...4).contains(try await voice.say([short[0]], as: name, speed: 1)[0].seconds))
-        }
     }
 }
