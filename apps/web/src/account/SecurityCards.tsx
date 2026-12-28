@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type ReactNode } from 'react';
-import { api, reason, Refused, type Device, type LockMinutes } from '../api/client';
+import { useState, type ReactNode } from 'react';
+import { api, reason, Refused, sessionOver, type LockMinutes } from '../api/client';
 import { SectionLabel, StatusDot } from '../ui/atoms';
 import { Button, buttonClass } from '../ui/Button';
 import { Card } from '../ui/Card';
@@ -230,30 +230,18 @@ export function SignInCard() {
 
 export function DevicesCard() {
   const session = useSession();
-  const [devices, setDevices] = useState<Device[] | 'loading' | 'failed'>('loading');
-  // Read once per load, so "2 hours ago" does not change while the list is on screen.
-  const [now, setNow] = useState(0);
-
-  const fetchDevices = () => {
-    api.devices().then(
-      (list) => {
-        setNow(Date.now());
-        setDevices(list);
-      },
-      (error: unknown) => {
-        if (!session.refused(error)) setDevices('failed');
-      },
-    );
-  };
-  // The list starts as 'loading', so the first fetch needs no state change of its own.
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the card appears
-  useEffect(fetchDevices, []);
-
+  // A query, so that one refused by the lock is asked again once Munim is unlocked.
+  const devices = useQuery({ queryKey: ['devices'], queryFn: api.devices });
+  const [failed, setFailed] = useState(false);
   const load = () => {
-    setDevices('loading');
-    fetchDevices();
+    setFailed(false);
+    void devices.refetch();
   };
-  const others = Array.isArray(devices) ? devices.filter((d) => !d.current) : [];
+  const refused = (error: unknown) => {
+    if (!session.refused(error)) setFailed(true);
+  };
+  const shown = failed ? [] : (devices.data ?? []);
+  const others = shown.filter((d) => !d.current);
   const [asking, setAsking] = useState(false);
 
   return (
@@ -261,44 +249,43 @@ export function DevicesCard() {
       <SectionLabel as="h2" className="pb-4">
         Devices
       </SectionLabel>
-      {devices === 'loading' && <LoadingRows what="devices" rows={2} />}
-      {devices === 'failed' && <ErrorState what="the devices" onRetry={load} />}
-      {Array.isArray(devices) &&
-        devices.map((d) => (
-          <div key={d.id} className="flex items-center gap-16 border-b border-rule py-8">
-            <div className="min-w-0 flex-1">
-              <div className="font-semibold">{d.name}</div>
-              <div className="text-meta text-mute">
-                {d.current ? 'This device · ' : ''}
-                {lastSeen(d.last_seen, now)}
-              </div>
+      {devices.isPending && <LoadingRows what="devices" rows={2} />}
+      {(failed || (devices.isError && !sessionOver(devices.error))) && (
+        <ErrorState what="the devices" onRetry={load} />
+      )}
+      {shown.map((d) => (
+        <div key={d.id} className="flex items-center gap-16 border-b border-rule py-8">
+          <div className="min-w-0 flex-1">
+            <div className="font-semibold">{d.name}</div>
+            <div className="text-meta text-mute">
+              {d.current ? 'This device · ' : ''}
+              {lastSeen(d.last_seen, devices.dataUpdatedAt)}
             </div>
-            {d.current ? (
-              <Button
-                size="md"
-                onClick={() => {
-                  void api.signOut().catch(() => undefined);
-                  session.set('signed_out');
-                }}
-              >
-                Sign out
-              </Button>
-            ) : (
-              <Button
-                danger
-                size="md"
-                aria-label={`Sign out ${d.name}`}
-                onClick={() => {
-                  api.revokeDevice(d.id).then(load, (error: unknown) => {
-                    if (!session.refused(error)) setDevices('failed');
-                  });
-                }}
-              >
-                Sign out
-              </Button>
-            )}
           </div>
-        ))}
+          {d.current ? (
+            <Button
+              size="md"
+              onClick={() => {
+                void api.signOut().catch(() => undefined);
+                session.set('signed_out');
+              }}
+            >
+              Sign out
+            </Button>
+          ) : (
+            <Button
+              danger
+              size="md"
+              aria-label={`Sign out ${d.name}`}
+              onClick={() => {
+                api.revokeDevice(d.id).then(load, refused);
+              }}
+            >
+              Sign out
+            </Button>
+          )}
+        </div>
+      ))}
       {others.length > 0 && (
         <div className="-ml-8 pt-8">
           <Button
@@ -323,9 +310,7 @@ export function DevicesCard() {
           action="Sign out all other devices"
           onConfirm={() => {
             setAsking(false);
-            Promise.all(others.map((d) => api.revokeDevice(d.id))).then(load, (error: unknown) => {
-              if (!session.refused(error)) setDevices('failed');
-            });
+            Promise.all(others.map((d) => api.revokeDevice(d.id))).then(load, refused);
           }}
           onClose={() => {
             setAsking(false);
