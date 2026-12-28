@@ -1224,6 +1224,11 @@ import XCTest
         app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Newsletters")).firstMatch.tap()
         XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "MUNIM_NEWSLETTER_ADDRESS")).firstMatch.waitForExistence(timeout: 10))
         app.navigationBars.buttons.firstMatch.tap()
+        shot("10c-books-row")
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Books by mail")).firstMatch.tap()
+        XCTAssert(app.navigationBars["Books by mail"].waitForExistence(timeout: 10))
+        shot("10c-books")
+        app.navigationBars.buttons.firstMatch.tap()
         app.navigationBars.buttons.firstMatch.tap()
 
         // The AI screen: no key yet, and a monthly limit changed.

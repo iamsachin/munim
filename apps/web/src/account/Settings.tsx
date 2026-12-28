@@ -10,7 +10,6 @@ import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { Swatch } from '../ui/Swatch';
 import { Toggle } from '../ui/Toggle';
-import { BookMailCard } from './BookMailCard';
 import { DataCard, DevicesCard, EncryptionCard, Row, SignInCard } from './SecurityCards';
 
 const keys = <T extends object>(o: T) => Object.keys(o) as (keyof T)[];
@@ -88,7 +87,6 @@ export function Settings() {
           </div>
         </Card>
         <DataCard />
-        <BookMailCard />
         <Card className="gap-4">
           <SectionLabel as="h2" className="pb-4">
             Keyboard

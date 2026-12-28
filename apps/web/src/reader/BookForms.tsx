@@ -75,7 +75,7 @@ export function MailHere() {
     return (
       <p className="text-meta text-mute">
         Books can be mailed to Munim too: choose an address in{' '}
-        <Link to="/settings">Security and settings</Link>.
+        <Link to="/connections">Connections</Link>.
       </p>
     );
   }

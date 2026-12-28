@@ -21,7 +21,7 @@ struct SettingsView: View {
 
     /// The pages of Settings, which an iPad lists beside the one that is open.
     private enum Page: String, CaseIterable {
-        case connections = "Connections", books = "Books by mail", ai = "AI", activity = "Activity", muted = "Muted", notifications = "Notifications"
+        case connections = "Connections", ai = "AI", activity = "Activity", muted = "Muted", notifications = "Notifications"
         case security = "Security and data", pencil = "Pencil and notes", offline = "Offline reading", appearance = "Appearance", devices = "Signed in on"
     }
 
@@ -83,7 +83,6 @@ struct SettingsView: View {
     @ViewBuilder private var opened: some View {
         switch page {
         case .connections: ConnectionsView()
-        case .books: BookMailView()
         case .ai: AiView()
         case .activity: ActivityView()
         case .muted: MutedView()
@@ -115,7 +114,6 @@ struct SettingsView: View {
     private var links: some View {
         Section {
             NavigationLink("Connections") { ConnectionsView() }
-            NavigationLink("Books by mail") { BookMailView() }
             NavigationLink("AI") { AiView() }
             NavigationLink("Activity") { ActivityView() }
             NavigationLink("Muted") { MutedView() }

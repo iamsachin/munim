@@ -8,6 +8,7 @@ struct ConnectionsView: View {
     @State private var youtube: Api.YouTubeOut?
     @State private var x: Api.XOut?
     @State private var newsletters: Api.NewslettersOut?
+    @State private var bookMail: Api.BookMailOut?
     @State private var feeds: Int?
     @State private var token = ""
     @State private var refused: String?
@@ -34,6 +35,16 @@ struct ConnectionsView: View {
                         facts: newsletters.map { $0.setUp ? $0.address : "Not set up" } ?? "",
                         status: newsletters.map { !$0.setUp ? nil : $0.problem.isEmpty ? "Connected" : "Not syncing" } ?? nil,
                         bad: newsletters?.problem.isEmpty == false
+                    )
+                }
+                NavigationLink {
+                    BookMailView()
+                } label: {
+                    row(
+                        "Books by mail", code: "BOOK",
+                        facts: bookMail.map { $0.address.isEmpty ? "Not set up" : $0.address } ?? "",
+                        status: bookMail.map { $0.address.isEmpty ? nil : $0.problem.isEmpty ? "Connected" : "Last book failed" } ?? nil,
+                        bad: bookMail?.problem.isEmpty == false
                     )
                 }
                 xRow
@@ -88,8 +99,9 @@ struct ConnectionsView: View {
             async let yt = api.readerApiYoutubeState().ok.body.json
             async let x = api.readerApiXState().ok.body.json
             async let nl = api.readerApiNewslettersState().ok.body.json
+            async let books = api.readerBookApiBookMail().ok.body.json
             async let feeds = api.readerApiListFeeds().ok.body.json
-            (hackerNews, youtube, self.x, newsletters, self.feeds) = try await (hn, yt, x, nl, feeds.count)
+            (hackerNews, youtube, self.x, newsletters, bookMail, self.feeds) = try await (hn, yt, x, nl, books, feeds.count)
         }
     }
 
@@ -106,7 +118,14 @@ struct ConnectionsView: View {
 
     private func row(_ name: String, code: String, facts: String, status: String?, bad: Bool = false) -> some View {
         HStack(spacing: 12) {
-            SourceTag(source: code, icon: ["HN", "YT"].contains(code) ? "/api/sources/\(code)/icon" : nil, size: 20).frame(width: 24)
+            Group {
+                if code == "BOOK" {
+                    Image(systemName: "book").font(.system(size: 17)).foregroundStyle(theme.a2).accessibilityHidden(true)
+                } else {
+                    SourceTag(source: code, icon: ["HN", "YT"].contains(code) ? "/api/sources/\(code)/icon" : nil, size: 20)
+                }
+            }
+            .frame(width: 24)
             VStack(alignment: .leading, spacing: 3) {
                 Text(name).font(.sans(16, .semibold)).foregroundStyle(theme.ink)
                 if !facts.isEmpty { Text(facts).font(.meta(12)).foregroundStyle(theme.mute).lineLimit(1) }
