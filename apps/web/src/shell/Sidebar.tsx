@@ -99,6 +99,7 @@ export function Sidebar({ onCommands }: { onCommands: () => void }) {
         <Group label="Read">
           <NavRow name="Today" to="/today" />
           <NavRow name="Stream" count={counts?.stream} to="/stream" />
+          <NavRow name="Continue reading" count={counts?.begun} to="/continue" />
           <NavRow name="Read later" count={counts?.later} to="/later" />
           <NavRow name="Saved" count={counts?.saved} to="/saved" />
           {/* In plain sight once an email has arrived: under Sources, which is shut until

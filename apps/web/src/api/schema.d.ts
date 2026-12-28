@@ -588,7 +588,8 @@ export interface paths {
     /**
      * List Items
      * @description Items, newest first. Saved and queued lists are ordered by when that was done, and the
-     *     started (begun and not finished) with the nearest to its end first. At most `limit` come
+     *     started (begun and not finished) with the nearest to its end first; `begun` is the same
+     *     ones with the last read first. At most `limit` come
      *     back: a list that is exactly that long may have more, which a larger `limit` asks for.
      */
     get: operations['reader_api_list_items'];
@@ -1007,9 +1008,10 @@ export interface paths {
     put?: never;
     /**
      * Check Fact
-     * @description Has a model check some words of an item against the web; the worker does the asking. The
-     *     same words are answered from what was kept and never paid for twice, unless that failed.
-     *     What stops it being asked at all is its answer at once, and is not kept.
+     * @description Has a model check some words of an item against the web, or say them simply; the worker
+     *     does the asking. The same words are answered from what was kept and never paid for twice,
+     *     unless that failed. What stops it being asked at all is its answer at once, and is not
+     *     kept.
      */
     post: operations['reader_api_check_fact'];
     delete?: never;
@@ -1025,7 +1027,11 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    /**
+     * Get Fact
+     * @description One of them, for whoever waits for its answer. Nothing is sent to a model by this.
+     */
+    get: operations['reader_api_get_fact'];
     put?: never;
     post?: never;
     /**
@@ -1819,6 +1825,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/books/{book_id}/explain': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Explain Words
+     * @description Has a model say some words of the book simply. A book has no Fact check.
+     */
+    post: operations['reader_book_api_explain_words'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/words': {
     parameters: {
       query?: never;
@@ -2233,6 +2259,8 @@ export interface components {
       minutes: number;
       /** Progress */
       progress: number;
+      /** Reached At */
+      reached_at?: string | null;
       /** Opening */
       opening: string;
       match?: components['schemas']['Found'] | null;
@@ -2627,6 +2655,8 @@ export interface components {
       minutes: number;
       /** Progress */
       progress: number;
+      /** Reached At */
+      reached_at?: string | null;
       /** Opening */
       opening: string;
       match?: components['schemas']['Found'] | null;
@@ -3163,6 +3193,22 @@ export interface components {
     FactOut: {
       /** Id */
       id: number;
+      /**
+       * Kind
+       * @default fact
+       * @enum {string}
+       */
+      kind: 'fact' | 'explain';
+      /**
+       * Level
+       * @default 0
+       */
+      level: number;
+      /**
+       * Terms
+       * @default []
+       */
+      terms: components['schemas']['FactTerm'][];
       /** Reply */
       reply: number | null;
       /** Unit */
@@ -3225,8 +3271,29 @@ export interface components {
       /** Says */
       says: string;
     };
+    /**
+     * FactTerm
+     * @description A hard word of an explanation, and what it means there.
+     */
+    FactTerm: {
+      /** Term */
+      term: string;
+      /** Means */
+      means: string;
+    };
     /** FactIn */
     FactIn: {
+      /**
+       * Kind
+       * @default fact
+       * @enum {string}
+       */
+      kind: 'fact' | 'explain';
+      /**
+       * Level
+       * @default 0
+       */
+      level: number;
       /** Reply */
       reply?: number | null;
       /** Unit */
@@ -3695,6 +3762,11 @@ export interface components {
        * @default 0
        */
       books: number;
+      /**
+       * Begun
+       * @default 0
+       */
+      begun: number;
       /**
        * Book Highlights
        * @default 0
@@ -4245,7 +4317,7 @@ export interface components {
        * Feature
        * @enum {string}
        */
-      feature: 'digest' | 'ask' | 'watch' | 'worth' | 'fact';
+      feature: 'digest' | 'ask' | 'watch' | 'worth' | 'fact' | 'explain';
       /** Provider */
       provider: ('openai' | 'anthropic') | null;
       /** Model */
@@ -4305,7 +4377,7 @@ export interface components {
        * Feature
        * @enum {string}
        */
-      feature: 'digest' | 'ask' | 'watch' | 'worth' | 'fact';
+      feature: 'digest' | 'ask' | 'watch' | 'worth' | 'fact' | 'explain';
       /** Model */
       model: string;
       /** Requests */
@@ -5290,7 +5362,7 @@ export interface operations {
   reader_api_list_items: {
     parameters: {
       query?: {
-        show?: 'all' | 'unread' | 'saved' | 'later' | 'started';
+        show?: 'all' | 'unread' | 'saved' | 'later' | 'started' | 'begun';
         source?: ('X' | 'HN' | 'YT' | 'RSS' | 'WEB' | 'NL') | null;
         feed?: number | null;
         tag?: string | null;
@@ -5987,6 +6059,28 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  reader_api_get_fact: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        check_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FactOut'];
         };
       };
     };
@@ -7281,6 +7375,41 @@ export interface operations {
       };
     };
   };
+  reader_book_api_explain_words: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        book_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FactIn'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FactOut'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
   reader_book_api_look_up_word: {
     parameters: {
       query: {
@@ -7421,7 +7550,7 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
-        feature: 'digest' | 'ask' | 'watch' | 'worth' | 'fact';
+        feature: 'digest' | 'ask' | 'watch' | 'worth' | 'fact' | 'explain';
       };
       cookie?: never;
     };

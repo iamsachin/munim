@@ -7,6 +7,7 @@ from typing import Annotated, Any, Literal
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
+from django.db import transaction
 from django.db.models import Count, F, Q, Sum
 from django.db.models.functions import Coalesce
 from django.http import FileResponse, HttpRequest, HttpResponse
@@ -17,8 +18,19 @@ from ninja.files import UploadedFile
 
 from account.auth import Open
 from reader import ask, books, feeds, openlibrary, tasks, wiktionary
-from reader.api import Code, Error, Heading, ListBlock, Paragraph, Quote, Table
-from reader.models import Ask, Book, BookMail, Bookmark, BookSession
+from reader.api import (
+    Code,
+    Error,
+    FactIn,
+    FactOut,
+    Heading,
+    ListBlock,
+    Paragraph,
+    Quote,
+    Table,
+    ask_about,
+)
+from reader.models import Ask, Book, BookMail, Bookmark, BookSession, FactCheck
 
 router = Router(tags=["books"], auth=Open())
 
@@ -724,6 +736,16 @@ def forget_book_asks(request: HttpRequest, book_id: int) -> Status[None]:
 
 
 # --- looking a word up
+
+
+@router.post("/books/{book_id}/explain", response={200: FactOut, 422: Error})
+def explain_words(
+    request: HttpRequest, book_id: int, body: FactIn
+) -> dict[str, Any] | Status[Error]:
+    """Has a model say some words of the book simply. A book has no Fact check."""
+    with transaction.atomic():
+        book = get_object_or_404(Book.objects.select_for_update(), pk=book_id)
+        return ask_about(FactCheck(book=book, **{**body.model_dump(), "kind": "explain"}), body)
 
 
 class Meaning(Schema):

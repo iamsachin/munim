@@ -44,6 +44,7 @@ import { BookPanel, PANELS, type PanelName } from './BookPanel';
 import type { Begun, Passage } from './BookAsk';
 import { useBook } from './bookQueries';
 import { useHighlights } from './queries';
+import { cut } from './Facts';
 import { SelectionHighlight } from './SelectionHighlight';
 import { bookMarks } from './units';
 import { bookDone } from './useSitting';
@@ -872,9 +873,8 @@ function OpenBook({ book }: { book: BookDetail }) {
       </div>
       <SelectionHighlight
         onAsk={(words, unit) => {
-          const cut = words.length > 120 ? `${words.slice(0, 120)}…` : words;
           setBegun((was) => ({
-            question: `What does “${cut}” mean here?`,
+            question: `What does “${cut(words)}” mean here?`,
             unit,
             times: (was?.times ?? 0) + 1,
           }));

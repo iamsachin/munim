@@ -156,7 +156,18 @@ test('highlights are searched by their words, note, tags and what they are from'
 
 test('what was checked is found by its words when they have moved', () => {
   const fact = {
-    ...{ id: 7, reply: 0, unit: 4, start: 0, end: 6, quote: 'Agreed', status: 'done' as const },
+    ...{
+      id: 7,
+      reply: 0,
+      unit: 4,
+      start: 0,
+      end: 6,
+      quote: 'Agreed',
+      kind: 'fact' as const,
+      level: 0,
+      terms: [],
+      status: 'done' as const,
+    },
     ...{ verdict: 'partly' as const, says: 'Partly right', why: '', sources: [] },
     ...{ problem: '', needs: '' as const },
   };

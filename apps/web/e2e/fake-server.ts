@@ -150,6 +150,15 @@ const JUDGED = {
   ].map(([unit, start, end, kind, why]) => ({ reply: null, unit, start, end, kind, why })),
 };
 
+/** What some words are in simpler ones, and simpler still. */
+const plainly = (asked: Record<string, unknown>) => ({
+  status: 'done',
+  why: asked.level
+    ? 'Put everything in one place, and you stop opening the others.'
+    : 'Once all that they read was kept in one place, there was no reason left to open each app.',
+  terms: asked.level ? [] : [{ term: 'Archive', means: 'a place where things are kept for good' }],
+});
+
 /** What a check of some words found. */
 const FOUND = {
   status: 'done',
@@ -287,6 +296,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
     { feature: 'watch', provider: 'openai', model: 'gpt-5.4-mini' },
     { feature: 'worth', provider: 'openai', model: 'gpt-5.4-mini' },
     { feature: 'fact', provider: 'openai', model: 'gpt-5.4-mini' },
+    { feature: 'explain', provider: 'openai', model: 'gpt-5.4-mini' },
   ] as ({ feature: string } & typeof none)[];
   const HN_THREAD = {
     item_id: 1,
@@ -1653,15 +1663,24 @@ export async function fakeServer(page: Page, start: State = 'open') {
       const held = facts.get(id) ?? [];
       if (request.method() === 'GET') {
         for (const fact of held)
-          if (fact.status === 'asked' && !reading) Object.assign(fact, FOUND);
+          if (fact.status === 'asked' && !reading)
+            Object.assign(fact, fact.kind === 'explain' ? plainly(fact) : FOUND);
         return reply(200, held);
       }
-      const place = { id: 0, says: '', why: '', verdict: '', sources: [], needs: '', ...body };
-      if (!aiFeatures.find((choice) => choice.feature === 'fact')?.model) {
-        const problem = 'Choose one for Fact check under AI.';
+      const none = { says: '', why: '', verdict: '', sources: [], terms: [], needs: '' };
+      const place = { id: 0, ...none, ...body };
+      const explains = body.kind === 'explain';
+      const was = held.find(
+        (one) => one.kind === body.kind && one.level === body.level && one.quote === body.quote,
+      );
+      if (was) return reply(200, was);
+      if (!aiFeatures.find((choice) => choice.feature === body.kind)?.model) {
+        const problem = `Choose one for ${explains ? 'Explain' : 'Fact check'} under AI.`;
         return reply(200, { ...place, status: 'failed', needs: 'model', problem });
       }
-      const sources = FOUND.sources.slice(0, 1).map((source) => ({ ...source, says: '' }));
+      const sources = explains
+        ? []
+        : FOUND.sources.slice(0, 1).map((source) => ({ ...source, says: '' }));
       const fact = { ...place, id: held.length + 1, status: 'asked', problem: '', sources };
       facts.set(id, [...held, fact]);
       return reply(200, fact);
@@ -1759,7 +1778,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
             (show !== 'unread' || item.unread) &&
             (show !== 'saved' || item.savedAt) &&
             (show !== 'later' || item.laterAt) &&
-            (show !== 'started' || began(item)) &&
+            (!['started', 'begun'].includes(show) || began(item)) &&
             (!query.get('source') || item.source === query.get('source')) &&
             (!query.get('feed') || item.feed === Number(query.get('feed'))) &&
             (!query.get('tag') || itemTags.get(item.id)?.includes(query.get('tag') ?? '')) &&
@@ -1883,6 +1902,10 @@ export async function fakeServer(page: Page, start: State = 'open') {
         ),
         problems,
         books: books.count(),
+        begun: items.filter((item) => {
+          const at = progress.get(item.id) ?? 0;
+          return at > 0.02 && at < 0.98;
+        }).length,
       });
     }
     const [, iconLink] = /^GET items\/\d+\/links\/(\d+)\/icon$/.exec(call) ?? [];

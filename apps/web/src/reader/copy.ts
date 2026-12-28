@@ -9,6 +9,8 @@ export const EMPTY = {
   search: 'Nothing matches that search.',
   replies: 'No replies yet.',
   youtubeComments: 'YouTube comments are not fetched.',
+  begun:
+    'Nothing is half read. What takes five minutes or more and is left part way shows up here.',
   later: 'The queue is empty.',
   saved: 'Nothing saved yet.',
   highlights: 'No highlights yet.',

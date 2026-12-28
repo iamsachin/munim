@@ -160,13 +160,14 @@ export function LeftNow({ place, item }: { place: Place; item: Read }) {
 export function Left({ item }: { item: Read }) {
   return (
     <span className="inline-flex shrink-0 items-center gap-8 text-meta font-normal whitespace-nowrap text-mute">
-      <span aria-hidden="true" className="block h-3 w-40 overflow-hidden rounded-2 bg-line">
-        <span
-          className="block h-full bg-accent"
-          style={{ width: `${String(item.progress * 100)}%` }}
-        />
-      </span>
+      <Bar progress={item.progress} />
       {minutesLeft(item)} min left
     </span>
   );
 }
+
+export const Bar = ({ progress }: { progress: number }) => (
+  <span aria-hidden="true" className="block h-3 w-40 overflow-hidden rounded-2 bg-line">
+    <span className="block h-full bg-accent" style={{ width: `${String(progress * 100)}%` }} />
+  </span>
+);

@@ -129,6 +129,24 @@ export function fakeBooks(now: number) {
       mail = { ...mail, ...(body as Pick<typeof mail, 'address' | 'senders'>), problem: '' };
     }
     if (path === 'books/mail') return { status: 200, data: mail };
+    // Words of a book said simply. Nothing is searched for, and the answer is there at once.
+    if (/^POST books\/\d+\/explain$/.test(call)) {
+      const { level } = body as { level: number };
+      const said = {
+        id: 900 + level,
+        kind: 'explain',
+        ...(body as object),
+        status: 'done',
+        verdict: '',
+        says: '',
+        why: level ? 'It ran a bit late.' : 'The clock was a little behind the real time.',
+        terms: level ? [] : [{ term: 'Slow', means: 'of a clock, showing an earlier time' }],
+        sources: [],
+        problem: '',
+        needs: '',
+      };
+      return { status: 200, data: said };
+    }
     if (call === 'GET books/reading') return { status: 200, data: reading };
     if (call === 'GET books/matches') {
       const matches: BookMatch[] = [

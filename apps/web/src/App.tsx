@@ -13,6 +13,7 @@ import { BookReader } from './reader/BookReader';
 import { Books } from './reader/Books';
 import { DigestScreen } from './reader/DigestScreen';
 import { Highlights } from './reader/Highlights';
+import { Going } from './reader/Going';
 import { Later } from './reader/Later';
 import { Notifications } from './account/Notifications';
 import { Muted } from './reader/Muted';
@@ -60,6 +61,7 @@ export function App() {
       <Route element={<Shell />}>
         <Route path="today" element={<Today />} />
         <Route path="stream/:source?" element={<Stream />} />
+        <Route path="continue" element={<Going />} />
         <Route path="later" element={<Later />} />
         <Route path="saved" element={<Saved />} />
         <Route path="books" element={<Books />} />
