@@ -69,6 +69,7 @@ def test_the_stream_lists_items_newest_first(stream: Client) -> None:
         "words": first["words"],
         "minutes": 1,
         "progress": 0.0,
+        "reached_at": None,
         "match": None,
         "unread": True,
         "saved_at": None,
@@ -374,6 +375,7 @@ def test_counts_cover_every_source_and_follow_changes(stream: Client) -> None:
         "fresh": {**empty, "RSS": 0},
         "problems": 0,
         "books": 0,
+        "begun": 0,
         "book_highlights": 0,
     }
     change(stream, the(stream, "Sync"), saved=True, later=True)
