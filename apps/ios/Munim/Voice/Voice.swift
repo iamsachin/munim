@@ -20,10 +20,10 @@ struct Sound: Sendable {
 /// thing at a time.
 actor Voice {
     enum Name: String, CaseIterable, Identifiable, Sendable {
-        case emma = "bf_emma", isabella = "bf_isabella", george = "bm_george", heart = "af_heart", alpha = "hf_alpha"
+        case isabella = "bf_isabella", george = "bm_george", heart = "af_heart"
         var id: Self { self }
         var name: String { rawValue.dropFirst(3).capitalized }
-        var says: String { self == .heart ? "American" : self == .alpha ? "Indian" : "British" }
+        var says: String { self == .heart ? "American" : "British" }
         var accent: Sounds.Accent { self == .heart ? .american : .british }
     }
 

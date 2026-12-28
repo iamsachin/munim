@@ -15,7 +15,7 @@ struct VoiceOffer: View {
             // Scrolled, so that with large type or in a low panel all of it can be reached.
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("\(left < VoiceFiles.whole ? "Some of the voices are on this \(thisDevice) already. The rest" : "Five voices read books to you on this \(thisDevice). They") are downloaded once, \(Self.size(left)), from Hugging Face, a public site where their makers share them. It sees your internet address, and nothing you read.")
+                    Text("\(left < VoiceFiles.whole ? "Some of the voices are on this \(thisDevice) already. The rest" : "Three voices read books to you on this \(thisDevice). They") are downloaded once, \(Self.size(left)), from Hugging Face, a public site where their makers share them. It sees your internet address, and nothing you read.")
                         .font(.sans(16)).foregroundStyle(theme.ink).fixedSize(horizontal: false, vertical: true)
                     switch files.state {
                     case .missing, .ready:

@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-/// The voices themselves: about 250 MB that are too big to come with the app. They are fetched
+/// The voices themselves: about 245 MB that are too big to come with the app. They are fetched
 /// once, when the owner says so, from where their makers share them, and are then on this device.
 @MainActor @Observable final class VoiceFiles {
     enum State: Equatable { case missing, fetching(Int), ready, failed(String) }
@@ -19,11 +19,9 @@ import Foundation
         File(path: "\(model)/model.mil", size: 778_693, sum: "1f57def4d5594be96bb36af7dfeb5329842dc9bb806ad2bfca98e66a3a8bda9a"),
         File(path: "\(model)/coremldata.bin", size: 477, sum: "19d5f85dd6b30e4f47507b9edeaf0d4782f35be10c7a96c322260428df5e3ce4"),
         File(path: "\(model)/analytics/coremldata.bin", size: 243, sum: "43864a778684677a32f10f8b607fabb5e08a8e253b7d67b063e416c0d6f57d80"),
-        File(path: "voices/bf_emma.json", size: 2_810_993, sum: "3b9573a2148594c9b2cfc41fe90135d9de99cfa811315ea7caffbbcd695e942f"),
         File(path: "voices/bf_isabella.json", size: 2_806_731, sum: "c49e70d5c3f24bb656cb56c45b6f79313f7eb0517e08369ea71621f702becb53"),
         File(path: "voices/bm_george.json", size: 2_800_634, sum: "f5aaafabcc63edd3d7ce16c59a494da187198246bb2c4de16ce1898d50a4f8c2"),
         File(path: "voices/af_heart.json", size: 2_813_032, sum: "73e35f2a88e454474a76bddd16c680470818c378b14312f0a2720105b95d4833"),
-        File(path: "voices/hf_alpha.json", size: 2_806_630, sum: "0bbb43d7502b58bfd2ab2e85c6addf63d9492151653016ec13be2fbfd3b3131e"),
         File(path: "\(model)/weights/weight.bin", size: 235_551_916, sum: "9ed9a999a3c135bc909b041629cd30e97d4d0de8b87d14b7eb73f3d4c32cf6a9"),
     ]
     nonisolated static let whole = files.reduce(0) { $0 + $1.size }
