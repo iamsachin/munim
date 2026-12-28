@@ -7,34 +7,13 @@ import SwiftUI
 /// nothing in them can be highlighted.
 struct LinkedPages: View {
     @Environment(\.theme) private var theme
-    @Environment(\.openURL) private var openURL
     let pages: [Api.PageOut]
     /// How many more are being fetched: each has a place that says so until it comes.
     var pending = 0
 
     var body: some View {
         ForEach(pages, id: \.href) { page in
-            let name = page.title.isEmpty ? page.site : page.title
-            VStack(alignment: .leading, spacing: 8) {
-                // Pressed, it asks what to do with the page, as any link that leaves Munim does.
-                Button {
-                    if let url = URL(string: page.href) { openURL(url) }
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(name).font(.sans(16, .semibold)).foregroundStyle(theme.accent).multilineTextAlignment(.leading)
-                        Text(page.site).font(.meta(12)).foregroundStyle(theme.mute)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Linked page: \(name), \(page.site)")
-                Described {
-                    Blocks(blocks: page.blocks.map(\.block))
-                }
-            }
-            .padding(14)
-            .background(theme.card, in: .rect(cornerRadius: 8))
+            LinkedPage(page: page)
         }
         // A page still on its way: the shape of its card, with lines where its words will be
         // (owner's request, 2026-12-07), so that it is plain something is coming.
@@ -51,5 +30,43 @@ struct LinkedPages: View {
             .accessibilityElement()
             .accessibilityLabel("Fetching the linked page")
         }
+    }
+}
+
+/// One of them, and whether it is worth reading, asked of the page alone (owner's request,
+/// 2026-12-28).
+private struct LinkedPage: View {
+    @Environment(Reader.self) private var reader
+    @Environment(\.theme) private var theme
+    @Environment(\.openURL) private var openURL
+    let page: Api.PageOut
+    @State private var marked = true
+    @State private var why: Int?
+
+    var body: some View {
+        let name = page.title.isEmpty ? page.site : page.title
+        let of = WorthOf.page(page.href)
+        let text = page.blocks.map(\.block)
+        VStack(alignment: .leading, spacing: 8) {
+            // Pressed, it asks what to do with the page, as any link that leaves Munim does.
+            Button {
+                if let url = URL(string: page.href) { openURL(url) }
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name).font(.sans(16, .semibold)).foregroundStyle(theme.accent).multilineTextAlignment(.leading)
+                    Text(page.site).font(.meta(12)).foregroundStyle(theme.mute)
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Linked page: \(name), \(page.site)")
+            WorthView(of: of, marked: $marked, go: nil)
+            Described {
+                Blocks(blocks: text, marks: marksFor(parts: [text], highlights: [], found: []).with(marked ? reader.worths[of] : nil, chosen: why)[0], actions: TextActions(why: { why = $0 }))
+            }
+        }
+        .padding(14)
+        .background(theme.card, in: .rect(cornerRadius: 8))
     }
 }

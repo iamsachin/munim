@@ -641,7 +641,23 @@ def _stands_for(item: Item) -> str | None:
     return _picture(item) or (f"/api/items/{item.pk}/preview" if item.preview else None)
 
 
+# How many words items have, by their number and the length of their texts. A list has two hundred
+# of them, and counting the words of each anew was most of the time it took (2026-12-28).
+_LENGTHS: dict[tuple[int, int, int], int] = {}
+
+
+def _words(item: Item) -> int:
+    """The words of an item and its discussion, which is read too: it counts towards the time."""
+    key = (item.pk, len(item.body), len(item.said))
+    if (words := _LENGTHS.get(key)) is None:
+        if len(_LENGTHS) >= 5000:
+            _LENGTHS.clear()
+        words = _LENGTHS[key] = len(item.body.split()) + len(item.said.split())
+    return words
+
+
 def _row(item: Item) -> dict[str, Any]:
+    words = _words(item)
     return {
         "icon": icons.address_of(item),
         "by": mutes.by_of(item),
@@ -655,9 +671,8 @@ def _row(item: Item) -> dict[str, Any]:
         "opening": _opening(item) if item.source in _READ else "",
         "replies": item.replies,
         "published_at": item.published_at,
-        # A discussion is read too: its replies count towards the length and the time.
-        "words": len(f"{item.body} {item.said}".split()),
-        "minutes": feeds.minutes(f"{item.body} {item.said}"),
+        "words": words,
+        "minutes": feeds.minutes_of(words),
         "progress": item.progress,
         "unread": item.read_at is None,
         "saved_at": item.saved_at,
@@ -682,7 +697,7 @@ def _also(ids: Iterable[int]) -> dict[int, dict[str, Any]]:
             "origin": item.feed.title if item.feed else item.origin,
             "icon": icons.address_of(item),
             "published_at": item.published_at,
-            "minutes": feeds.minutes(f"{item.body} {item.said}"),
+            "minutes": feeds.minutes_of(_words(item)),
         }
         for item in items.defer("comments", "search", "folded", "blocks")
     }

@@ -752,6 +752,12 @@ import XCTest
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5)).tap()
         sleep(1)
         XCTAssert(third.isHittable, "a tap in the margin turns the page")
+        // Words can be chosen on any page, not only on the first of a chapter.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.35)).press(forDuration: 1.2)
+        XCTAssert(app.menuItems["Highlight"].waitForExistence(timeout: 5))
+        shot("books-03b-chosen")
+        // A tap in the text lets go of what was chosen.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).tap()
         shot("books-03-turned")
 
         // Its bookmark, from the bars that a tap in the middle brings.
@@ -1430,6 +1436,26 @@ import XCTest
         XCTAssert(back.waitForNonExistence(timeout: 5))
         XCTAssert(page("Chapter 1, paragraph").waitForExistence(timeout: 5))
 
+        // Or the voice is brought to the page looked at, wherever that is.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.4)).tap()
+        sleep(1)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.4)).tap()
+        XCTAssert(app.buttons["Read from here"].waitForExistence(timeout: 5))
+        shot("aloud-03b-from-here")
+        app.buttons["Read from here"].tap()
+        XCTAssert(back.waitForNonExistence(timeout: 5))
+        XCTAssert(left.waitForExistence(timeout: 10))
+        sleep(2)
+        let there = page("Chapter 1, paragraph 1.")
+        XCTAssertFalse(there.exists && there.isHittable, "it goes on from there, and does not turn back")
+        // Back to the beginning, to be left alone.
+        bars()
+        app.buttons["Contents"].tap()
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "The hall")).firstMatch.tap()
+        sleep(2)
+        app.buttons["Read from here"].tap()
+        XCTAssert(left.waitForExistence(timeout: 10))
+
         // Left alone, the page turns by itself.
         let second = app.textViews.containing(NSPredicate(format: "value CONTAINS %@", "Chapter 1, paragraph 8.")).firstMatch
         for _ in 0..<60 where !(second.exists && second.isHittable) { sleep(1) }
@@ -1619,6 +1645,12 @@ import XCTest
         XCTAssert(app.textViews.containing(NSPredicate(format: "value CONTAINS %@ AND NOT value CONTAINS %@", "Chapter 1, paragraph 1", "Chapter 1, paragraph 1.")).firstMatch.isHittable, "turned")
         XCTAssertGreaterThan(pages.firstMatch.frame.height, app.frame.height * 0.75, "the page has the whole height")
         shot("pad-books-04-turned")
+        for across in [0.2, 0.75] {
+            app.coordinate(withNormalizedOffset: CGVector(dx: across, dy: 0.35)).press(forDuration: 1.2)
+            XCTAssert(app.menuItems["Highlight"].waitForExistence(timeout: 5), "words can be chosen on both pages")
+            app.coordinate(withNormalizedOffset: CGVector(dx: across, dy: 0.7)).tap()
+            sleep(1)
+        }
         XCUIDevice.shared.orientation = .portrait
         sleep(2)
         XCTAssertEqual(pages.allElementsBoundByIndex.filter { $0.isHittable }.count, 1)

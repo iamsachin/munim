@@ -144,7 +144,9 @@ struct SleepTimer: Equatable {
                 let part = reading.part(at: from)
                 let lines = try await reading.spoken(part)
                 try Task.checkCancellation()
-                now = (part, lines.lastIndex { $0.letters <= from } ?? 0)
+                // From a page, its first whole sentence: one begun on the page before would turn
+                // back to it. From chosen words, the sentence they are in.
+                now = (part, (letters == nil ? lines.firstIndex { $0.letters >= from } : nil) ?? lines.lastIndex { $0.letters <= from } ?? 0)
                 await make()
             } catch { fail(error) }
         }

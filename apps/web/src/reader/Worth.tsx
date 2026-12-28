@@ -163,14 +163,38 @@ export function showWorth(from: HTMLElement) {
 /** Brings the first passage worth reading into view, in the pane the card is in. */
 function goToGood(from: HTMLElement) {
   const mark = from
-    .closest('[role=dialog], aside, article, main')
+    .closest('[role=dialog], [data-page], aside, article, main')
     ?.querySelector<HTMLElement>('[data-judged=good]');
   mark?.scrollIntoView({ block: 'center' });
   mark?.focus({ preventScroll: true });
 }
 
+/** The button that asks, where the answer comes in its place: a linked page, a discussion. */
+export function WorthButton({
+  worth,
+  of,
+  children,
+}: {
+  worth: AskedWorth;
+  of: string;
+  children: string;
+}) {
+  if (worth.data?.status !== 'ready' && worth.data?.status !== 'failed') return null;
+  return (
+    <Button variant="ai" className="self-start" title={sends(worth.data, of)} onClick={worth.ask}>
+      {children}
+    </Button>
+  );
+}
+
 /** The answer, above the text it is about: or why there is none, or that it is on its way. */
-export function WorthCard({ worth }: { worth: AskedWorth }) {
+export function WorthCard({
+  worth,
+  label = 'Is it worth reading',
+}: {
+  worth: AskedWorth;
+  label?: string;
+}) {
   const { data, on, setOn, ask, stop, wrong } = worth;
   if (!data || data.status === 'none' || data.status === 'ready') {
     return wrong ? <Wrong>{wrong}</Wrong> : null;
@@ -178,7 +202,7 @@ export function WorthCard({ worth }: { worth: AskedWorth }) {
   const good = data.marks.find((mark) => mark.kind === 'good');
   const lead = data.lead && <span className="text-note">{data.lead}</span>;
   return (
-    <section aria-label="Is it worth reading" data-worth className="flex flex-col gap-8">
+    <section aria-label={label} data-worth className="flex flex-col gap-8">
       {data.status === 'asked' && (
         <Card>
           <div className="flex items-center gap-8">

@@ -141,3 +141,33 @@ def test_highlights_made_before_the_pencil_stay_as_they_were() -> None:
     # Leave the database as every other test expects it: fully migrated.
     MigrationExecutor(connection).migrate(MigrationExecutor(connection).loader.graph.leaf_nodes())
     new.get_model("reader", "Item").objects.all().delete()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_quotations_in_the_comments_already_kept_become_quotations() -> None:
+    executor = MigrationExecutor(connection)
+    executor.migrate([("reader", "0045_listened_sessions")])
+    old = executor.loader.project_state([("reader", "0045_listened_sessions")]).apps
+
+    def said(text: str, kind: str = "paragraph") -> dict[str, object]:
+        return {"type": kind, "spans": [{"text": text}]}
+
+    reply = {"who": "pfk", "at": "2026-12-01T00:00:00+00:00", "depth": 0}
+    kept = [{**reply, "blocks": [said("> Said before"), said("I agree. 3 > 2.")]}]
+    new = {"source": "HN", "published_at": datetime(2026, 12, 1, tzinfo=UTC), "comments": kept}
+    items = old.get_model("reader", "Item").objects
+    items.create(guid="1", title="Free", **new)
+    marked = items.create(guid="2", title="Marked", **new)
+    old.get_model("reader", "Highlight").objects.create(
+        item=marked, reply=0, unit=0, start=2, end=6, quote="Said"
+    )
+
+    executor = MigrationExecutor(connection)
+    executor.migrate([("reader", "0046_quotes_in_comments")])
+    now = executor.loader.project_state([("reader", "0046_quotes_in_comments")]).apps
+    found = {i.title: i.comments for i in now.get_model("reader", "Item").objects.all()}
+    assert found["Free"] == [
+        {**reply, "blocks": [said("Said before", "quote"), said("I agree. 3 > 2.")]}
+    ]
+    # A highlight is placed by its characters: what it is in stays as it was.
+    assert found["Marked"] == kept

@@ -117,8 +117,10 @@ struct TodayView: View {
         async let counts: Void = reader.loadCounts()
         async let checked: Void = reader.loadChecked()
         async let books: Void = loadBooks()
-        _ = await (items, queue, digests, watches, highlights, counts, checked, begun, books)
+        // The sitting is drawn once what it is made of is here, and waits for nothing else.
+        _ = await (items, queue, begun, books)
         sit()
+        _ = await (digests, watches, highlights, counts, checked)
     }
 
     // MARK: The sitting

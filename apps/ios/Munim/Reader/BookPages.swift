@@ -316,7 +316,48 @@ extension BookText {
 
     func drawn(on page: PageText) {
         shown.add(page)
+        paint(page)
         mark(page)
+    }
+
+    /// A page's words as a text of its own, laid out as they are here. iOS lets words be chosen
+    /// only in the first of several views of one text (found 2026-12-28: no other page could be
+    /// highlighted). It runs on to the end of its last paragraph, out of sight, so that its last
+    /// lines break and are hyphenated as they are here.
+    func alone(_ n: Int) -> (storage: NSTextStorage, column: NSTextContainer) {
+        let whole = storage.string as NSString, range = ranges[n]
+        let end = range.length == 0 ? range.location : NSMaxRange(whole.paragraphRange(for: NSRange(location: NSMaxRange(range) - 1, length: 0)))
+        let own = NSTextStorage(attributedString: storage.attributedSubstring(from: NSRange(location: range.location, length: end - range.location)))
+        if own.length > 0, range.location > 0, whole.character(at: range.location - 1) != 10 {
+            // It goes on from the page before: no indent, and no room above.
+            let rest = (own.string as NSString).paragraphRange(for: NSRange(location: 0, length: 0))
+            if let style = (own.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle {
+                style.firstLineHeadIndent = style.headIndent
+                style.paragraphSpacingBefore = 0
+                own.addAttribute(.paragraphStyle, value: style, range: rest)
+            }
+        }
+        let manager = NSLayoutManager()
+        manager.usesFontLeading = false
+        own.addLayoutManager(manager)
+        let column = NSTextContainer(size: columns[n].size)
+        column.lineFragmentPadding = 0
+        manager.addTextContainer(column)
+        return (own, column)
+    }
+
+    /// Each line of a page: where it is, and the characters of the part it holds.
+    func lines(of n: Int) -> [(rect: CGRect, range: NSRange)] {
+        Self.lines(manager, columns[n], base: 0)
+    }
+
+    static func lines(_ manager: NSLayoutManager, _ column: NSTextContainer, base: Int) -> [(rect: CGRect, range: NSRange)] {
+        var lines: [(rect: CGRect, range: NSRange)] = []
+        manager.enumerateLineFragments(forGlyphRange: manager.glyphRange(for: column)) { _, used, _, glyphs, _ in
+            let own = manager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+            lines.append((used, NSRange(location: own.location + base, length: own.length)))
+        }
+        return lines
     }
 
     private func mark(_ page: PageText) {
@@ -326,9 +367,11 @@ extension BookText {
 
     /// Where some characters are on a page, line by line: as tall as the letters, not the line.
     private func boxes(of range: NSRange, on page: PageText) -> [CGRect] {
-        let glyphs = NSIntersectionRange(manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil), manager.glyphRange(for: page.textContainer))
+        let (manager, storage, inset) = (page.layoutManager, page.textStorage, page.textContainerInset)
+        let here = page.here(range)
+        guard here.length > 0 else { return [] }
+        let glyphs = NSIntersectionRange(manager.glyphRange(forCharacterRange: here, actualCharacterRange: nil), manager.glyphRange(for: page.textContainer))
         guard glyphs.length > 0 else { return [] }
-        let (manager, storage, inset) = (manager, storage, page.textContainerInset)
         var boxes: [CGRect] = []
         manager.enumerateLineFragments(forGlyphRange: glyphs) { line, _, column, own, _ in
             let part = NSIntersectionRange(own, glyphs)
@@ -342,10 +385,20 @@ extension BookText {
 
     /// Colours some characters, or takes the colour off all of them.
     func paint(_ marks: [(NSRange, UIColor)]) {
-        let all = NSRange(location: 0, length: storage.length)
-        storage.beginEditing()
-        storage.removeAttribute(.backgroundColor, range: all)
-        for (range, color) in marks { storage.addAttribute(.backgroundColor, value: color, range: NSIntersectionRange(range, all)) }
-        storage.endEditing()
+        painted = marks
+        for page in shown.allObjects { paint(page) }
+    }
+
+    private var painted: [(NSRange, UIColor)] = []
+
+    private func paint(_ page: PageText) {
+        let own = page.textStorage
+        own.beginEditing()
+        own.removeAttribute(.backgroundColor, range: NSRange(location: 0, length: own.length))
+        for (range, color) in painted {
+            let here = page.here(range)
+            if here.length > 0 { own.addAttribute(.backgroundColor, value: color, range: here) }
+        }
+        own.endEditing()
     }
 }

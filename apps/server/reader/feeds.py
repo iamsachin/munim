@@ -251,7 +251,11 @@ def parse(content: bytes) -> Parsed:
 
 def minutes(body: str) -> int:
     """Reading time, rounded up, and never less than a minute."""
-    return max(1, -(-len(body.split()) // WORDS_PER_MINUTE))
+    return minutes_of(len(body.split()))
+
+
+def minutes_of(words: int) -> int:
+    return max(1, -(-words // WORDS_PER_MINUTE))
 
 
 # --- storing

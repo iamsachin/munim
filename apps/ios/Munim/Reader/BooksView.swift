@@ -79,6 +79,19 @@ struct BooksView: View {
         if let refused { StatusLine(text: refused, bad: true) }
     }
 
+    /// Books can come by mail as well; where to is set there.
+    private var byMail: some View {
+        NavigationLink { BookMailView() } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "envelope")
+                Text("Add books by mail")
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.mute)
+            }
+            .font(.sans(15, .semibold)).foregroundStyle(theme.accent).frame(minHeight: 44).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
     private var empty: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -87,6 +100,7 @@ struct BooksView: View {
                 Text("Add an EPUB, MOBI or AZW3 file and read it here. Your place and bookmarks are kept on your server.")
                     .foregroundStyle(theme.mute)
                 Button("Add a book") { choosing = true }.buttonStyle(MunimButton()).disabled(adding != nil)
+                byMail
             }
             .padding(16)
             .frame(maxWidth: 560, alignment: .leading)
@@ -126,6 +140,7 @@ struct BooksView: View {
                             }
                         }
                     }
+                    byMail
                 }
             }
             .padding(16)

@@ -24,6 +24,7 @@ final class StrokeRecognizer: UIGestureRecognizer {
         guard touch == nil, let first = touches.first, touches.count == 1 else { return state = state == .possible ? .failed : .cancelled }
         touch = first
         began = first.timestamp
+        pencilIsHere(first)
         points = [place()]
         switch starts(points[0]) {
         case .ignore: state = .failed
@@ -36,6 +37,7 @@ final class StrokeRecognizer: UIGestureRecognizer {
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
         guard let touch, touches.contains(touch) else { return }
+        pencilIsHere(touch)
         for each in event.coalescedTouches(for: touch) ?? [touch] {
             read = each
             let point = place()
@@ -64,6 +66,15 @@ final class StrokeRecognizer: UIGestureRecognizer {
         state = state == .possible ? .failed : .cancelled
     }
 
+    /// A hand that lay down first may be scrolling already: that ends as the Pencil comes.
+    private func pencilIsHere(_ touch: UITouch) {
+        guard touch.type == .pencil else { return }
+        PalmGuard.pencil = touch.timestamp
+        guard touch.phase == .began, let pan = view?.closest(UIScrollView.self)?.panGestureRecognizer, pan.state == .began || pan.state == .changed else { return }
+        pan.isEnabled = false
+        pan.isEnabled = true
+    }
+
     override func reset() {
         super.reset()
         (touch, read, points) = (nil, nil, [])
@@ -73,6 +84,50 @@ final class StrokeRecognizer: UIGestureRecognizer {
     /// it scrolls as it always did.
     override func shouldBeRequiredToFail(by other: UIGestureRecognizer) -> Bool { other is UIPanGestureRecognizer }
     override func canBePrevented(by _: UIGestureRecognizer) -> Bool { false }
+}
+
+/// Keeps a hand that rests on the page from doing anything while the Pencil is at work (owner's
+/// request, 2026-12-28): what touches the page with the Pencil down, or just after, or is far too
+/// wide for a finger, is taken here, and so presses and scrolls nothing.
+final class PalmGuard: UIGestureRecognizer {
+    /// When the Pencil last touched the page. A hand stays down between two words.
+    static var pencil: TimeInterval = 0
+    static let rests = 0.9
+    /// Points: a fingertip is about 10 to 25 across from its middle, the side of a hand far more.
+    static let wide: CGFloat = 50
+
+    static func isPalm(radius: CGFloat, since pencil: TimeInterval) -> Bool { pencil < rests || radius > wide }
+
+    private func look(_ touches: Set<UITouch>) {
+        guard state == .possible, touches.contains(where: { Self.isPalm(radius: $0.majorRadius, since: $0.timestamp - Self.pencil) }) else { return }
+        state = .began
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with _: UIEvent) { look(touches) }
+    override func touchesMoved(_ touches: Set<UITouch>, with _: UIEvent) { look(touches) }
+    override func touchesEnded(_: Set<UITouch>, with event: UIEvent) { finish(event) }
+    override func touchesCancelled(_: Set<UITouch>, with event: UIEvent) { finish(event) }
+
+    private func finish(_ event: UIEvent) {
+        // A hand is several touches: it is over when the last has gone.
+        guard (event.touches(for: self) ?? []).allSatisfy({ $0.phase == .ended || $0.phase == .cancelled }) else { return }
+        state = state == .possible ? .failed : .ended
+    }
+
+    override func canBePrevented(by _: UIGestureRecognizer) -> Bool { false }
+    override func canPrevent(_ other: UIGestureRecognizer) -> Bool { !(other is StrokeRecognizer) }
+}
+
+struct PalmsIgnored: UIGestureRecognizerRepresentable {
+    /// Off where a finger draws: a hand and a finger cannot be told apart there.
+    let on: Bool
+    func makeUIGestureRecognizer(context _: Context) -> PalmGuard {
+        let guarding = PalmGuard()
+        guarding.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+        guarding.isEnabled = on
+        return guarding
+    }
+    func updateUIGestureRecognizer(_ guarding: PalmGuard, context _: Context) { guarding.isEnabled = on }
 }
 
 struct PencilStroke: UIGestureRecognizerRepresentable {
@@ -232,6 +287,7 @@ struct PencilPage<Content: View>: View {
         .overlay(alignment: .topLeading) { LiveLine(paper: paper) }
         .coordinateSpace(.named(Paper.space))
         .gesture(PencilStroke(finger: look.pencil.finger, starts: paper.starts, moved: paper.moved, ended: paper.ended))
+        .gesture(PalmsIgnored(on: !look.pencil.finger))
         .simultaneousGesture(SpatialTapGesture(coordinateSpace: .named(Paper.space)).onEnded { paper.tapped(at: $0.location) })
         .environment(\.paper, paper)
     }

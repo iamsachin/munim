@@ -91,7 +91,13 @@ struct ListenFoot: View {
                     Button(action: more) { Text(listening.left).frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect) }
                         .accessibilityHint("Shows the player")
                 } else {
-                    Button { listening.follow() } label: { Text("Back to the voice").font(.sans(14, .semibold)).foregroundStyle(theme.accent).frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect) }
+                    // Another page is looked at: to where the voice is, or the voice to here.
+                    HStack(spacing: 0) {
+                        Button { listening.follow() } label: { Text("Back to the voice").frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect) }
+                        Rectangle().fill(theme.line).frame(width: 1, height: 20)
+                        Button { listening.start() } label: { Text("Read from here").frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect) }
+                    }
+                    .font(.sans(13.5, .semibold)).foregroundStyle(theme.accent).minimumScaleFactor(0.85)
                 }
             }
             .lineLimit(1)

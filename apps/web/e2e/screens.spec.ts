@@ -3039,6 +3039,36 @@ for (const [theme, square] of [
   });
 }
 
+test('worth reading: a linked page and the comments are each asked about where they are', async ({
+  page,
+}) => {
+  const sent: unknown[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/worth')) {
+      sent.push(request.postDataJSON());
+    }
+  });
+  const server = await open(page, '/stream');
+  const post = FAKE_ITEMS.find((item) => item.source === 'HN');
+  const id = post?.id ?? 0;
+  server.hasLinkedPage(id);
+  await page.goto(`/stream?item=${String(id)}`);
+  await showRead(page);
+  const pane = page.getByRole('complementary', { name: 'Thread' });
+  const linked = pane.getByRole('region', { name: /^Linked page/ });
+  await linked.getByRole('button', { name: 'Is it worth reading?' }).click();
+  await expect(linked.getByRole('region', { name: 'Is it worth reading' })).toBeVisible();
+  // The comments are asked about above them, and no longer among the AI tools.
+  const comments = pane.getByRole('button', { name: 'Are the comments worth reading?' });
+  await expect(comments).toBeVisible();
+  await pane.getByRole('button', { name: 'AI tools' }).click();
+  await expect(pane.getByRole('button', { name: 'Is it worth reading?' })).toHaveCount(0);
+  await comments.click();
+  await expect(pane.getByRole('region', { name: 'Are the comments worth reading' })).toBeVisible();
+  expect(sent).toEqual([{ url: 'https://lowtech.example/a-year' }, { item_id: id }]);
+  expect(await axeFailures(page)).toEqual([]);
+});
+
 test('worth reading: nothing is sent until it is asked, and the answer marks the text', async ({
   page,
 }) => {
@@ -3053,14 +3083,16 @@ test('worth reading: nothing is sent until it is asked, and the answer marks the
   await page.goto(`/stream?item=${String(id)}`);
   await showRead(page);
   const thread = page.getByRole('complementary', { name: 'Thread' });
-  const card = thread.getByRole('region', { name: 'Is it worth reading' });
-  await thread.getByRole('button', { name: 'AI tools' }).click();
-  await expect(thread.getByText('Sends 1,640 words, about 2,200 tokens')).toBeVisible();
+  const card = thread.getByRole('region', { name: 'Are the comments worth reading' });
   await expect(card).toHaveCount(0);
   expect(sent).toEqual([]);
 
   // Asked, it can be stopped, and is then as if it had never been asked.
-  const ask = thread.getByRole('button', { name: 'Is it worth reading?' });
+  const ask = thread.getByRole('button', { name: 'Are the comments worth reading?' });
+  await expect(ask).toHaveAttribute(
+    'title',
+    /1,640 words, about 2,200 tokens, and only when pressed/,
+  );
   await ask.click();
   await expect(card.getByText('Reading 1,640 words…')).toBeVisible();
   await expect(page).toHaveScreenshot('worth-reading-dark.png');
@@ -3069,7 +3101,6 @@ test('worth reading: nothing is sent until it is asked, and the answer marks the
   await ask.click();
   server.isStillReading(false);
   await expect(card.getByText('Skim it', { exact: true })).toBeVisible();
-  await thread.getByRole('button', { name: 'AI tools' }).click();
   expect(sent).toHaveLength(2);
 
   const marks = thread.locator('[data-judged]');

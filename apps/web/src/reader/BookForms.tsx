@@ -70,7 +70,15 @@ const languageOf = (code: string) => {
 /** Where a book can be mailed to, on an install set up for it, and what became of the last. */
 export function MailHere() {
   const { data: mail } = useBookMail();
-  if (!mail?.can || !mail.address) return null;
+  if (!mail?.can) return null;
+  if (!mail.address) {
+    return (
+      <p className="text-meta text-mute">
+        Books can be mailed to Munim too: choose an address in{' '}
+        <Link to="/settings">Security and settings</Link>.
+      </p>
+    );
+  }
   return (
     <div className="flex max-w-[60ch] flex-col items-start gap-8">
       <SectionLabel>Or mail it to</SectionLabel>
