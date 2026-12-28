@@ -3,7 +3,8 @@ from typing import Any
 from django.contrib.postgres.indexes import GinIndex
 from django.contrib.postgres.search import SearchVector, SearchVectorField
 from django.db import models
-from django.db.models.functions import Left, Lower
+from django.db.models.functions import Left, Length, Lower
+from django.db.models.lookups import GreaterThanOrEqual
 from django.utils import timezone
 
 from reader import blocks
@@ -111,8 +112,20 @@ class Tag(models.Model):
         return self.name
 
 
-# What counts as begun and as finished, of the way down an item (`Item.progress`).
-STARTED, FINISHED = 0.02, 0.98
+# What counts as begun and as finished, of the way down an item (`Item.progress`). The last of
+# most pages is notes and links, so 95% is done, except in a long one (30 minutes or more), where
+# that is still minutes of reading (owner's request, 2026-12-28).
+STARTED, NEARLY, FINISHED = 0.02, 0.95, 0.98
+# Thirty minutes of text, in letters. The apps go by the minutes themselves (`started`).
+LONG_LETTERS = 41_000
+
+
+def begun() -> models.Q:
+    """The items begun and not finished."""
+    long = GreaterThanOrEqual(Length("body") + Length("said"), LONG_LETTERS)
+    return models.Q(progress__gt=STARTED, progress__lt=FINISHED) & (
+        models.Q(progress__lt=NEARLY) | models.Q(long)
+    )
 
 
 class Item(models.Model):

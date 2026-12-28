@@ -301,7 +301,10 @@ export function Today() {
   // The books are waited for, but the sitting does without them if they cannot be had.
   const ready = lists.every((list) => list.isSuccess) && !shelf.isPending && !offer.isPending;
   const from = useMemo(
-    () => (ready ? choices({ begun: begun.data ?? [], fresh, later: later.data ?? [] }) : null),
+    () =>
+      ready
+        ? choices({ begun: (begun.data ?? []).filter(started), fresh, later: later.data ?? [] })
+        : null,
     [ready, begun.data, fresh, later.data],
   );
   const sat = useSitting(from, offer.data ?? null, today);

@@ -51,6 +51,7 @@ paths:
 
 ## Reading
 
+- Read to 95% is finished; in something of thirty minutes or more, to 98% (`started`, and `begun()` on the server).
 - Progress is kept for anything of five minutes or more that is read, and told once scrolling pauses. **Never put a value that changes with scrolling into the state of a screen that draws an item** (`Place`, `ReadingPlace`): it froze the iPhone.
 - A folded reply is remembered on the server by who wrote it and when. One a search, citation or highlight points at is shown whatever was folded.
 - An item's text settings (font, size, spacing, width) reach only its own text, headings and replies.

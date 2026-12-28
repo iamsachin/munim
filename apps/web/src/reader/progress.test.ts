@@ -17,6 +17,12 @@ test('a long item keeps its place and says what is left', () => {
   expect(started(item(8, 0.01))).toBe(false);
   expect(started(item(8, 0.99))).toBe(false);
   expect(started(item(3, 0.5))).toBe(false);
+  // The end of a short one is its notes and links; of a long one, minutes of reading.
+  expect(started(item(8, 0.94))).toBe(true);
+  expect(started(item(8, 0.95))).toBe(false);
+  expect(started(item(29, 0.96))).toBe(false);
+  expect(started(item(30, 0.96))).toBe(true);
+  expect(started(item(30, 0.98))).toBe(false);
   expect(minutesLeft(item(8, 0.64))).toBe(3);
   expect(minutesLeft(item(7, 0))).toBe(7);
   expect(minutesLeft(item(5, 0.97))).toBe(1);

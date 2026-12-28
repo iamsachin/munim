@@ -15,9 +15,13 @@ const EDGE = 0.02;
  */
 export const tracked = (item: Read) => item.minutes >= LONG_MINUTES && item.media !== 'Video';
 
-/** Begun and not finished: it has a place to go on from. */
+/**
+ * Begun and not finished: it has a place to go on from. The last of most pages is notes and links,
+ * so 95% is done, except where that leaves minutes of reading: in one of thirty or more (owner's
+ * request, 2026-12-28).
+ */
 export const started = (item: Read) =>
-  tracked(item) && item.progress > EDGE && item.progress < 1 - EDGE;
+  tracked(item) && item.progress > EDGE && item.progress < (item.minutes >= 30 ? 1 - EDGE : 0.95);
 
 /** The minutes still to read, at the pace the whole was reckoned at. Never less than one. */
 export const minutesLeft = (item: Read) =>

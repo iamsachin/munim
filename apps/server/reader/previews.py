@@ -16,7 +16,7 @@ from django.db.models import Q, QuerySet
 from django.utils import timezone
 
 from reader import feeds, links, mutes
-from reader.models import FINISHED, STARTED, Digest, Item, Source
+from reader.models import Digest, Item, Source, begun
 
 logger = logging.getLogger(__name__)
 
@@ -105,8 +105,7 @@ def fill_today() -> None:
     for source in (Source.HACKER_NEWS, Source.RSS):
         new = day.filter(source=source).order_by("-replies", "-published_at")
         chosen.update(new.values_list("pk", flat=True)[:MOST_NEW])
-    begun = Q(progress__gt=STARTED, progress__lt=FINISHED)
-    kept = items.filter(Q(later_at__isnull=False) | begun, preview__isnull=True)
+    kept = items.filter(Q(later_at__isnull=False) | begun(), preview__isnull=True)
     chosen.update(kept.order_by("-pk").values_list("pk", flat=True)[:MOST_KEPT])
     _look_at(Item.objects.filter(pk__in=chosen, preview__isnull=True))
 

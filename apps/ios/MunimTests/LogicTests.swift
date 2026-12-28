@@ -369,6 +369,12 @@ import UIKit
         #expect(!started(minutes: 8, video: false, progress: 0.01))
         #expect(!started(minutes: 8, video: false, progress: 0.99))
         #expect(!started(minutes: 3, video: false, progress: 0.5))
+        // The end of a short one is its notes and links; of a long one, minutes of reading.
+        #expect(started(minutes: 8, video: false, progress: 0.94))
+        #expect(!started(minutes: 8, video: false, progress: 0.95))
+        #expect(!started(minutes: 29, video: false, progress: 0.96))
+        #expect(started(minutes: 30, video: false, progress: 0.96))
+        #expect(!started(minutes: 30, video: false, progress: 0.98))
         #expect(minutesLeft(minutes: 8, progress: 0.64) == 3)
         #expect(minutesLeft(minutes: 7, progress: 0) == 7)
         #expect(minutesLeft(minutes: 5, progress: 0.97) == 1)

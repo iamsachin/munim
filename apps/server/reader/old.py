@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 
 from django.utils import timezone
 
-from reader.models import FINISHED, STARTED, Ask, Digest, Item, Source, Worth
+from reader.models import Ask, Digest, Item, Source, Worth, begun
 
 KEEP = timedelta(days=365)
 # The sources Munim follows of its own accord, which is all that is ever removed.
@@ -54,7 +54,7 @@ def remove() -> int:
             worth=None,
             unmuted=False,
         )
-        .exclude(progress__gt=STARTED, progress__lt=FINISHED)
+        .exclude(begun())
         .exclude(pk__in=_named())
     )
     # What a model said of a page that was never kept goes after as long.
