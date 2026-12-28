@@ -39,12 +39,12 @@ Keeping these short: write a rule only if breaking it would cause harm and the c
 - **Search**: Postgres full-text. Room for pgvector later; no embeddings now.
 - **Scope**: Code organised by module; the reader is the first. No plugin framework until a second module exists. Undesigned modules get one line of words on Connections, no row or button.
 - **Sources**: RSS, Hacker News, YouTube (own OAuth client), newsletters through Resend, pages saved by address, X for watches only, and books as files (EPUB, MOBI, AZW3; PDF later with its own design). Reddit and Instagram are dropped.
-- **Official APIs only**: No scraping, bridges or crawling. The only exceptions: a page the owner saves or previews, a video's transcript, the pages a Hacker News post links to once the owner opens it, the preview picture of an item a digest names or Today can offer (its page asked once), and the web search the AI provider makes when the owner presses Fact check.
+- **Official APIs only**: No scraping, bridges or crawling. The only exceptions: a page the owner saves or previews, a video's transcript, the pages a Hacker News post links to once the owner opens it, the preview picture of an item a digest names or Today can offer (its page asked once), the web search the AI provider makes when the owner presses Fact check or Discover, and the pages a Discover search returns, each opened once to judge it (up to 25 a search).
 - **Books**: Details and covers from Open Library, words from Wiktionary, both asked by the server. No Goodreads: it gives out no API keys. No Fact check in books.
 - **Reading aloud**: On the iPhone and iPad, by Kokoro's voices Emma, George and Heart on the device itself. No speech service, and no text leaves the device for it. The voices are fetched once from Hugging Face, only when the owner says so.
 - **Writing back**: None: no source allows it today. No reply control is shown.
 - **Saving**: Full text, whole comment thread, pictures. Never download video.
-- **AI**: OpenAI and Anthropic by their official SDKs, owner's keys. Digest, Ask, Watch matching, Worth reading, Fact check and Explain, each with its own model. Nothing is summarised automatically. No LiteLLM, no agent framework.
+- **AI**: OpenAI and Anthropic by their official SDKs, owner's keys. Digest, Ask, Watch matching, Worth reading, Fact check, Explain and Discover, each with its own model. Nothing is summarised automatically. A Discover search repeats weekly only where the owner switched "Keep looking" on. No LiteLLM, no agent framework.
 - **X and AI**: X's posts never go to a model, except the one post the owner asks about. Never widen this.
 - **Sign-in**: One passphrase, or a mailed eight-digit code when mail is set up. One way in at a time. No switch that removes sign-in.
 - **Encryption**: Keys and tokens are sealed with a master key; content is plain in Postgres.

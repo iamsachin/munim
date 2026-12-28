@@ -57,6 +57,8 @@ struct AskView: View {
     @Environment(\.theme) private var theme
     @State private var path = NavigationPath()
     @State private var scope = Reader.Scope.everything
+    @State private var finds = Finds.own
+    @Environment(\.pad) private var pad
     @State private var busy = false
     @State private var refused: String?
 
@@ -66,82 +68,105 @@ struct AskView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            List {
-                VStack(alignment: .leading, spacing: 12) {
-                    AskBar(prompt: "Ask across your feeds, saved items and threads", busy: busy, send: ask)
-                    HStack(spacing: 8) {
-                        Text("Ask about").font(.sans(13.5, relativeTo: .footnote)).foregroundStyle(theme.mute)
-                        ForEach(Self.scopes, id: \.0) { each, name in
-                            Chip(title: name, on: scope == each) { scope = each }
-                        }
-                    }
-                    if let refused { StatusLine(text: refused, bad: true) }
-                }
-                .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 12, trailing: 16))
-                .listRowBackground(theme.bg)
-
-                if let asks = reader.asks {
-                    let groups = conversations(asks)
-                    if groups.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            SectionLabel("Try")
-                            ForEach(Self.suggestions, id: \.self) { suggestion in
-                                Button(suggestion) { ask(suggestion) }
-                                    .font(.sans(15))
-                                    .foregroundStyle(theme.mute)
-                                    .padding(.horizontal, 14)
-                                    .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
-                                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.line))
-                                    .buttonStyle(.plain)
-                            }
-                            Text("Nothing is sent to a model until you ask.").font(.sans(13.5, relativeTo: .footnote)).foregroundStyle(theme.mute)
-                        }
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(theme.bg)
-                    }
-                    ForEach(groups, id: \.first?.id) { group in
-                        if let first = group.first, let last = group.last {
-                            Button {
-                                path.append(Place.conversation(first: first.id))
-                            } label: {
-                                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                                    Group {
-                                        if let about = first.about {
-                                            SourceTag(source: about.source.rawValue, icon: about.icon)
-                                        } else {
-                                            AIBadge()
-                                        }
-                                    }
-                                    .frame(width: 26, alignment: .leading)
-                                    .alignmentGuide(.firstTextBaseline) { $0[.top] + 15 }
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(first.about?.title ?? first.question).font(.sans(16)).foregroundStyle(theme.ink).lineLimit(2).multilineTextAlignment(.leading)
-                                        Text("\(group.count) \(group.count == 1 ? "question" : "questions") · \(age(of: last.askedAt))")
-                                            .font(.meta(12))
-                                            .foregroundStyle(theme.mute)
-                                    }
-                                    Spacer(minLength: 0)
-                                }
-                                .contentShape(.rect)
-                            }
-                            .listRowBackground(theme.bg)
-                            .listRowSeparatorTint(Theme.rule)
-                        }
-                    }
-                } else {
-                    ProgressView().frame(maxWidth: .infinity, minHeight: 80).listRowSeparator(.hidden).listRowBackground(theme.bg)
+            Group {
+                switch pad == nil ? finds : .own {
+                case .own: own
+                case .read: DiscoverView(switches: false) { path.append($0) }
+                case .sites: SitesView()
                 }
             }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .background(theme.bg)
-            .readable()
-            .screenHeader("Ask")
-            .refreshable { await reader.loadAsks() }
-            .task { await reader.loadAsks() }
+            // An iPhone has no room for a tab of Discover's: it is asked for beside one's own things.
+            .screenHeader("Ask") {
+                EmptyView()
+            } below: {
+                if pad == nil {
+                    HStack(spacing: 8) {
+                        ForEach(Finds.allCases, id: \.self) { each in Chip(title: each.rawValue, on: finds == each) { finds = each } }
+                    }
+                    .padding(.horizontal, 16)
+                }
+            }
             .readerPlaces($path)
         }
+    }
+
+    /// What is asked of: what the owner has, or the internet.
+    private enum Finds: String, CaseIterable { case own = "Your things", read = "To read", sites = "Sites" }
+
+    private var own: some View {
+        List {
+            VStack(alignment: .leading, spacing: 12) {
+                AskBar(prompt: "Ask across your feeds, saved items and threads", busy: busy, send: ask)
+                HStack(spacing: 8) {
+                    Text("Ask about").font(.sans(13.5, relativeTo: .footnote)).foregroundStyle(theme.mute)
+                    ForEach(Self.scopes, id: \.0) { each, name in
+                        Chip(title: name, on: scope == each) { scope = each }
+                    }
+                }
+                if let refused { StatusLine(text: refused, bad: true) }
+            }
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 12, trailing: 16))
+            .listRowBackground(theme.bg)
+
+            if let asks = reader.asks {
+                let groups = conversations(asks)
+                if groups.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        SectionLabel("Try")
+                        ForEach(Self.suggestions, id: \.self) { suggestion in
+                            Button(suggestion) { ask(suggestion) }
+                                .font(.sans(15))
+                                .foregroundStyle(theme.mute)
+                                .padding(.horizontal, 14)
+                                .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
+                                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.line))
+                                .buttonStyle(.plain)
+                        }
+                        Text("Nothing is sent to a model until you ask.").font(.sans(13.5, relativeTo: .footnote)).foregroundStyle(theme.mute)
+                    }
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(theme.bg)
+                }
+                ForEach(groups, id: \.first?.id) { group in
+                    if let first = group.first, let last = group.last {
+                        Button {
+                            path.append(Place.conversation(first: first.id))
+                        } label: {
+                            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                Group {
+                                    if let about = first.about {
+                                        SourceTag(source: about.source.rawValue, icon: about.icon)
+                                    } else {
+                                        AIBadge()
+                                    }
+                                }
+                                .frame(width: 26, alignment: .leading)
+                                .alignmentGuide(.firstTextBaseline) { $0[.top] + 15 }
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(first.about?.title ?? first.question).font(.sans(16)).foregroundStyle(theme.ink).lineLimit(2).multilineTextAlignment(.leading)
+                                    Text("\(group.count) \(group.count == 1 ? "question" : "questions") · \(age(of: last.askedAt))")
+                                        .font(.meta(12))
+                                        .foregroundStyle(theme.mute)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .contentShape(.rect)
+                        }
+                        .listRowBackground(theme.bg)
+                        .listRowSeparatorTint(Theme.rule)
+                    }
+                }
+            } else {
+                ProgressView().frame(maxWidth: .infinity, minHeight: 80).listRowSeparator(.hidden).listRowBackground(theme.bg)
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(theme.bg)
+        .readable()
+        .refreshable { await reader.loadAsks() }
+        .task { await reader.loadAsks() }
     }
 
     private func ask(_ question: String) {

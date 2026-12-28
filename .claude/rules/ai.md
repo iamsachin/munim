@@ -57,3 +57,9 @@ The AI badge marks a model's words or a match it judged, never a feature, a scre
 
 - **Only by the owner's press**, on words they selected in an item or a book. The words, the paragraphs they are in and the title are sent; "Simpler" sends the first explanation too. No search. Kept by its words and level, and never paid for twice. Not for X.
 - It is a `FactCheck` of `kind` explain and is shown as one. In a book it has no sign in the margin: the same words chosen again show what was kept.
+
+## Discover
+
+- **Only by the owner's press**, or weekly where they switched "Keep looking" on. The question, the choices beside it and what was marked "Not for me" are sent, and the beginnings of pages from the web: never anything the owner keeps in Munim. The ideas on its first screen are put together without a model.
+- A piece is shown only if the provider's search returned its address and Munim could open it; the model chooses by number, and titles, sites, lengths and dates are the page's own. What was left out is listed with the reason. Bringing none is a good answer.
+- Pages of X are never opened for it. A video is not a kind of piece: its page has no text to judge.
