@@ -132,8 +132,7 @@ struct BookAsk: View {
         }
         .onAppear {
             guard let passage = reading.asking else { return }
-            let words = passage.quote.count > 120 ? "\(passage.quote.prefix(120))…" : passage.quote
-            (begun, unit) = ("What does “\(words)” mean here?", passage.unit)
+            (begun, unit) = (meaning(of: passage.quote), passage.unit)
             reading.asking = nil
         }
     }

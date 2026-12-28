@@ -292,6 +292,22 @@ FactCheck.objects.create(
     done_at=timezone.now(),
 )
 
+# And what a model said of other words of it, simply.
+judged = Item.objects.get(guid="hn-judged")
+first = judged.comments[0]["blocks"][0]["spans"][0]["text"]
+FactCheck.objects.create(
+    kind="explain",
+    item=judged,
+    reply=0,
+    unit=0,
+    start=0,
+    end=len(first),
+    quote=first,
+    why="They have used it for years and it has not let them down.",
+    terms=[{"term": "Planner", "means": "the part that decides how to look something up"}],
+    done_at=timezone.now(),
+)
+
 # The page the first post links to, as the worker would have kept it once the post was opened
 # (the test stack runs no worker): its article, to be read folded under the post.
 Link.objects.create(

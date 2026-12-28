@@ -20,7 +20,7 @@ struct AiView: View {
     @State private var removing: Provider?
 
     private static let providers: [(Provider, String)] = [(.openai, "OpenAI"), (.anthropic, "Anthropic")]
-    private static let features = ["ask": "Ask", "digest": "Digest", "watch": "Watch matching", "worth": "Worth reading", "fact": "Fact check"]
+    private static let features = ["ask": "Ask", "digest": "Digest", "watch": "Watch matching", "worth": "Worth reading", "fact": "Fact check", "explain": "Explain"]
 
     var body: some View {
         List {
@@ -143,7 +143,7 @@ struct AiView: View {
     /// Which models can be chosen are the ones each provider listed for the owner's key.
     private func models(_ keys: [Api.KeyOut]) -> some View {
         Section {
-            ForEach(["ask", "digest", "watch", "worth", "fact"], id: \.self) { feature in
+            ForEach(["ask", "digest", "watch", "worth", "fact", "explain"], id: \.self) { feature in
                 let chosen = choices.first { $0.feature.rawValue == feature }
                 let now = chosen.flatMap { choice in choice.provider.flatMap { provider in choice.model.map { "\(provider.rawValue) \($0)" } } } ?? ""
                 Picker(Self.features[feature] ?? feature, selection: Binding { now } set: { picked in
@@ -169,7 +169,7 @@ struct AiView: View {
         } header: {
             SectionLabel("Model for each feature")
         } footer: {
-            Text("A feature without a model is off. Nothing is summarised automatically: Ask runs only when you send a question, and Worth reading and Fact check only when you press their buttons.")
+            Text("A feature without a model is off. Nothing is summarised automatically: Ask runs only when you send a question, and Worth reading, Fact check and Explain only when you press their buttons.")
         }
         .listRowBackground(theme.panel)
         .listRowSeparatorTint(Theme.rule)

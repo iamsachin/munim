@@ -1285,7 +1285,7 @@ test('ai: a new key makes that provider selectable; removing a key switches its 
   await expect(asked).toContainText('is switched off until you choose another');
   await asked.getByRole('button', { name: 'Remove key' }).click();
   await expect(page.getByLabel('Model for Digest')).toHaveValue('');
-  await expect(page.getByText('No model chosen, so this is off.')).toHaveCount(4);
+  await expect(page.getByText('No model chosen, so this is off.')).toHaveCount(5);
   await expect(askModel).toHaveValue('anthropic/claude-sonnet-5-5');
   // The choice is the server's: it is still there when the page is loaded again.
   await page.reload();

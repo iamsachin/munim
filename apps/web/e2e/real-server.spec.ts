@@ -400,8 +400,8 @@ test('a fresh install, from set-up to the admin, against the real server', async
     await kept;
     await expect(page.getByRole('heading', { level: 2, name: 'Chapter Two' })).toBeVisible();
     await page.goto('/books');
-    await expect(page.getByRole('link', { name: 'Continue reading' })).toBeVisible();
-    await page.getByRole('link', { name: 'Continue reading' }).click();
+    // The sidebar has a row of that name too.
+    await page.getByRole('main').getByRole('link', { name: 'Continue reading' }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Chapter Two' })).toBeVisible();
   });
 

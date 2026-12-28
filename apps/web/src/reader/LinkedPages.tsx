@@ -23,7 +23,14 @@ function LinkedPage({ page }: { page: ItemDetail['pages'][number] }) {
       </WorthButton>
       <WorthCard worth={worth} />
       <Described>
-        <Blocks blocks={page.blocks} marks={withWorth(marksFor([page.blocks], [], []), worth)[0]} />
+        <Blocks
+          blocks={page.blocks}
+          marks={
+            worth.data?.status === 'done'
+              ? withWorth(marksFor([page.blocks], [], []), worth)[0]
+              : undefined
+          }
+        />
       </Described>
     </section>
   );

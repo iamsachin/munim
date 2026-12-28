@@ -33,7 +33,7 @@ enum PadScreen: Hashable {
     /// A list with the open item beside it; the others have the room to themselves.
     var isList: Bool {
         switch self {
-        case .stream, .search, .at(.later), .at(.saved), .at(.source), .at(.feed), .at(.tagged), .at(.feeds): true
+        case .stream, .search, .at(.begun), .at(.later), .at(.saved), .at(.source), .at(.feed), .at(.tagged), .at(.feeds): true
         default: false
         }
     }
@@ -269,6 +269,7 @@ private struct PadSidebar: View {
                 group("Read") {
                     row("Today", .today)
                     row("Stream", .stream, counts?.stream)
+                    row("Continue reading", .at(.begun), counts?.begun)
                     row("Read later", .at(.later), counts?.later)
                     row("Saved", .at(.saved), counts?.saved)
                     // Once an email has arrived, as on the web.

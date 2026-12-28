@@ -60,6 +60,10 @@ import UIKit
     @ObservationIgnored var bookEnded: Int?
     /// Those taken off it and not yet off the server.
     @ObservationIgnored var hiddenBooks: Set<Int> = []
+    /// Those marked finished under Continue reading, while that can be undone (`Going.swift`).
+    var finishing: Set<String> = []
+    /// A question to begin a conversation about an item with, written and not sent.
+    @ObservationIgnored var question: (item: Int, words: String)?
     /// Whether X is set up, which a watch needs before it can be looked for there.
     var x: Api.XOut?
 
@@ -266,7 +270,7 @@ import UIKit
         await call { self.facts[item] = try await $0.readerApiListFacts(path: .init(itemId: item)).ok.body.json }
     }
 
-    /// Has a model check some words against the web, because the owner asked. Says which check
+    /// Has a model check or explain some words, because the owner asked. Says which check
     /// it is; one that could not be asked is shown with its reason, and not kept.
     func checkFact(in item: Int, _ place: Api.FactIn) async throws -> Int? {
         guard let now = try await attempt({ try await $0.readerApiCheckFact(path: .init(itemId: item), body: .json(place)).ok.body.json }) else { return nil }

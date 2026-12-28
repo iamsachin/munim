@@ -445,6 +445,26 @@ import XCTest
         XCTAssert(app.staticTexts["No model is chosen for this"].waitForExistence(timeout: 10))
         shot("06d-no-model")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        // The same words said simply, which has a model of its own to choose.
+        text.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).press(forDuration: 1.2)
+        let explain = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Explain'")).firstMatch
+        XCTAssert(explain.waitForExistence(timeout: 5))
+        explain.tap()
+        XCTAssert(app.staticTexts["Choose one for Explain under AI."].waitForExistence(timeout: 10))
+        shot("06e-no-model")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        // What was explained is kept, and more can be asked of it.
+        let sign = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Explanation: ")).firstMatch
+        for _ in 0..<3 where !sign.exists || !sign.isHittable { app.swipeDown(velocity: .slow) }
+        sign.tap()
+        XCTAssert(app.staticTexts["In simple words"].waitForExistence(timeout: 5))
+        XCTAssert(app.buttons["Simpler"].exists)
+        shot("06e-explained")
+        app.buttons["Ask more"].tap()
+        XCTAssert(app.buttons["send-question"].waitForExistence(timeout: 10))
+        XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "value BEGINSWITH %@", "What does “")).firstMatch.waitForExistence(timeout: 5))
+        shot("06e-ask-more")
+        app.navigationBars.buttons.firstMatch.tap()
         // The lines can be put away.
         for _ in 0..<3 where !app.switches["Marks"].exists || !app.switches["Marks"].isHittable { app.swipeDown() }
         app.switches["Marks"].switches.firstMatch.tap()
@@ -598,6 +618,16 @@ import XCTest
         shelf("Read later").tap()
         XCTAssert(row("How to do great work").waitForExistence(timeout: 10))
         shot("07-library")
+        // What is begun, articles and books, each to go on with or be done with.
+        shelf("Continue").tap()
+        let begun = app.buttons["Finished: A year of running my own feed reader"]
+        XCTAssert(begun.waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Finished: The Slow Clock"].exists)
+        shot("07-continue")
+        begun.tap()
+        XCTAssert(begun.waitForNonExistence(timeout: 5))
+        app.buttons["Undo"].tap()
+        XCTAssert(begun.waitForExistence(timeout: 5))
         shelf("Saved").tap()
         XCTAssert(row("Show HN").waitForExistence(timeout: 10))
         // Newsletters are a list of their own, since an email has arrived.
@@ -859,11 +889,20 @@ import XCTest
         // The same page was there under the panel, which is still going away.
         sleep(2)
 
-        // A word is chosen, noted, and given a colour.
+        // Words are said simply beside them, once a model is chosen for it.
         let text = page("Chapter 1, paragraph 1.")
         text.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2)).press(forDuration: 1.2)
+        XCTAssert(app.menuItems["Explain"].waitForExistence(timeout: 5))
+        app.menuItems["Explain"].tap()
+        XCTAssert(app.staticTexts["Choose one for Explain under AI."].waitForExistence(timeout: 10))
+        shot("marks-02-explain")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
+        XCTAssert(app.staticTexts["Choose one for Explain under AI."].waitForNonExistence(timeout: 5))
+
+        // A word is chosen, noted, and given a colour.
+        text.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2)).press(forDuration: 1.2)
         XCTAssert(app.menuItems["Highlight"].waitForExistence(timeout: 5))
-        XCTAssert(app.menuItems["Note"].exists && app.menuItems["Ask"].exists)
+        XCTAssert(app.menuItems["Note"].exists && app.menuItems["Explain"].exists)
         XCTAssertFalse(app.menuItems["Fact check"].exists, "not in a book")
         shot("marks-02-menu")
         app.menuItems["Note"].tap()

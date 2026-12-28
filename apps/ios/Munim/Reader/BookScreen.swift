@@ -78,6 +78,11 @@ private struct OpenBook: View {
         _quiet = State(initialValue: reading.book.at > 0)
     }
 
+    @State private var room = CGRect.zero
+
+    /// The words being explained, as this screen measures.
+    private var besideWords: CGRect { (reading.explaining?.at ?? .zero).offsetBy(dx: -room.minX, dy: -room.minY) }
+
     enum Panel: String, Identifiable { case contents, highlights, search, ask, text, player; var id: Self { self } }
 
     var body: some View {
@@ -95,6 +100,20 @@ private struct OpenBook: View {
                 if reading.waiting { ProgressView() }
                 if let problem = reading.problem { Problem(reason: problem) { reading.retry() }.background(theme.bg) }
             }
+        }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { room = $0 }
+        .popover(item: Bindable(reading).explaining, attachmentAnchor: .rect(.rect(besideWords)), arrowEdge: besideWords.midY > room.height / 2 ? .bottom : .top) { words in
+            BookExplained(book: reading.book.id, words: words) { reading.explaining = nil } more: {
+                reading.explaining = nil
+                // The popup is gone first: a sheet is not opened over it.
+                Task {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    reading.asking = words.passage
+                }
+            }
+            .environment(\.theme, theme)
+            .environment(\.colorScheme, theme.light ? .light : .dark)
+            .presentationCompactAdaptation(.popover)
         }
         .foregroundStyle(theme.ink)
         // On an iPad the page would grow with the clock gone, and its words move.

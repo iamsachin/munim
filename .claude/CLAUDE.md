@@ -44,7 +44,7 @@ Keeping these short: write a rule only if breaking it would cause harm and the c
 - **Reading aloud**: On the iPhone and iPad, by Kokoro's voices Emma, George and Heart on the device itself. No speech service, and no text leaves the device for it. The voices are fetched once from Hugging Face, only when the owner says so.
 - **Writing back**: None: no source allows it today. No reply control is shown.
 - **Saving**: Full text, whole comment thread, pictures. Never download video.
-- **AI**: OpenAI and Anthropic by their official SDKs, owner's keys. Digest, Ask, Watch matching, Worth reading and Fact check, each with its own model. Nothing is summarised automatically. No LiteLLM, no agent framework.
+- **AI**: OpenAI and Anthropic by their official SDKs, owner's keys. Digest, Ask, Watch matching, Worth reading, Fact check and Explain, each with its own model. Nothing is summarised automatically. No LiteLLM, no agent framework.
 - **X and AI**: X's posts never go to a model, except the one post the owner asks about. Never widen this.
 - **Sign-in**: One passphrase, or a mailed eight-digit code when mail is set up. One way in at a time. No switch that removes sign-in.
 - **Encryption**: Keys and tokens are sealed with a master key; content is plain in Postgres.

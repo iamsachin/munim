@@ -248,6 +248,8 @@ struct ItemView: View {
     @State private var why: Int?
     /// The fact check whose answer is open under its words.
     @State private var fact: Int?
+    /// Where a question about explained words is gone on with.
+    @State private var asking: Place?
     @State private var refused: String?
     /// What the Pencil draws on, on an iPad.
     @State private var paper = Paper()
@@ -285,6 +287,9 @@ struct ItemView: View {
         }
         .sheet(item: $editing) { NoteSheet(id: $0.id) }
         .task(id: id) { await reader.loadFacts(id) }
+        .navigationDestination(item: $asking) { place in
+            PlaceScreen(place: place, open: { _ in asking = nil }, go: { _ in })
+        }
         .onAppear {
             player.shown(.item(id))
             // Read on while its screen was away.
@@ -442,11 +447,12 @@ struct ItemView: View {
         }
     }
 
-    /// Has some words checked, because the owner asked, and shows the answer under them.
-    private func check(_ passage: Passage) {
+    /// Has some words checked or explained, because the owner asked, and shows the answer under
+    /// them.
+    private func check(_ passage: Passage, explain: Bool = false, level: Int = 0) {
         Task {
             do {
-                fact = try await reader.checkFact(in: id, .init(reply: passage.reply, unit: passage.unit, start: passage.start, end: passage.end, endUnit: passage.endUnit, quote: passage.quote))
+                fact = try await reader.checkFact(in: id, .init(passage, explain: explain, level: level))
                 await reader.loadFacts(id, whileAsked: true)
             } catch { refused = reason(error) }
         }
@@ -499,6 +505,17 @@ struct ItemView: View {
             },
             open: { [pad, paper] in if pad == nil { editing = Editing(id: $0) } else { paper.open($0) } },
             check: checking,
+            explain: item.source == .x ? nil : { check($0, explain: true) },
+            again: { check($0, explain: true, level: $1) },
+            more: { passage in
+                reader.question = (id, meaning(of: passage.quote))
+                fact = nil
+                // The popup is gone first: a screen is not opened over it.
+                Task {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    asking = .asking(item: id)
+                }
+            },
             why: { why = $0 },
             fact: { fact = $0 },
             jump: { [jumper] unit in jumper.to?(UnitPlace(reply: nil, unit: unit)) },

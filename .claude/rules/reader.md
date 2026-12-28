@@ -25,6 +25,10 @@ paths:
 
 - Anything new that lists items goes through `mutes.visible()`. A mute hides nothing the owner saved, queued, tagged, highlighted or asked to see: a new way to keep an item goes in `_hides`. Words are looked for in titles only. A mute beats a watch. Nothing is written on items, so unmuting brings all back.
 
+## Continue reading
+
+- What is begun and not finished, the last read first: items (`show=begun`) and the books on the Reading shelf. `reached_at` moves only when the owner gets further, so Finished and its Undo leave the order alone. Videos have no place, so they are never in it.
+
 ## Highlights
 
 - Marks (circle, underline, bar, drawing, note) are highlights of another `kind`. Made only on an iPad; the web and the iPhone show them neatly drawn round the words and let the note's words be edited, never the ink. A note's sign beside the words has no text in it.

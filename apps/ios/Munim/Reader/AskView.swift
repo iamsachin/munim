@@ -178,6 +178,7 @@ struct ConversationView: View {
     let talk: Talk
     let open: (Opened) -> Void
     @State private var busy = false
+    @State private var begun = ""
     @State private var refused: String?
     @Environment(\.pad) private var pad
     /// What the Pencil draws on, on an iPad: every answer of the conversation is on it.
@@ -261,7 +262,7 @@ struct ConversationView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            let bar = AskBar(prompt: group.isEmpty ? "Ask about this" : "Ask a follow-up", busy: busy, send: ask)
+            let bar = AskBar(prompt: group.isEmpty ? "Ask about this" : "Ask a follow-up", busy: busy, begun: begun, send: ask)
             Group {
                 if pad == nil {
                     bar.padding(.horizontal, 16).padding(.vertical, 10)
@@ -271,6 +272,11 @@ struct ConversationView: View {
                 }
             }
             .background(theme.panel)
+        }
+        .onAppear {
+            guard case .about(let item) = talk, let written = reader.question, written.item == item else { return }
+            begun = written.words
+            reader.question = nil
         }
         .task {
             async let asks: Void = reader.loadAsks()

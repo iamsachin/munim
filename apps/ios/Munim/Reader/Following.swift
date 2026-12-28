@@ -126,6 +126,7 @@ enum TranscriptWords {
 enum Empty {
     static let newItems = "Nothing new since yesterday."
     static let later = "The queue is empty."
+    static let begun = "Nothing is half read. What takes five minutes or more and is left part way shows up here."
     static let newsletters = "No newsletters yet. Connections says how they arrive."
     static let highlights = "No highlights yet."
     static let feeds = "No feeds yet. Add one above."
