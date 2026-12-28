@@ -359,6 +359,7 @@ def test_the_poll_is_scheduled_every_fifteen_minutes() -> None:
         "reader.tasks.poll_youtube": "7 * * * *",
         "reader.tasks.read_transcripts": "37 * * * *",
         "reader.tasks.match_watches": "12 * * * *",
+        "reader.tasks.keep_looking": "20 5 * * 1",
         "reader.tasks.recover_jobs": "*/5 * * * *",
         "reader.tasks.send_notifications": "2-59/5 * * * *",
         "reader.tasks.remove_old": "53 3 * * *",
