@@ -34,6 +34,7 @@ class Feature(models.TextChoices):
     WORTH = "worth", "Worth reading"
     FACT = "fact", "Fact check"
     EXPLAIN = "explain", "Explain"
+    DISCOVER = "discover", "Discover"
 
 
 class FeatureModel(models.Model):

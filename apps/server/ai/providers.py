@@ -59,13 +59,17 @@ def answer(
     prompt: str,
     heard: Callable[[str], None],
     found: Callable[[dict[str, str]], None] | None = None,
+    *,
+    searches: int = MOST_SEARCHES,
+    searched: Callable[[str], None] | None = None,
 ) -> Answer:
     """What the model says to the prompt, and the tokens that took. The answer is streamed:
     `heard` is given each piece as it arrives, so it can be shown while it is written, and
     nothing ("") while the model is at something else. One call, no retries: a call that may
     have been paid for is not made twice. With `found`, the provider
     searches the web for it, and `found` is given the pages as they are found: their titles,
-    where told, by their addresses."""
+    where told, by their addresses. It searches at most `searches` times, and `searched` is
+    given the words of each search."""
     name = provider.label
     text = ""
     used = (0, 0)
@@ -86,7 +90,7 @@ def answer(
                     store=False,
                     stream=True,
                     tools=[{"type": "web_search"}] if found else openai.omit,
-                    max_tool_calls=MOST_SEARCHES if found else openai.omit,
+                    max_tool_calls=searches if found else openai.omit,
                     include=["web_search_call.action.sources"] if found else openai.omit,
                 )
                 for event in events:
@@ -104,6 +108,12 @@ def answer(
                         raise Failed(f"{name} stopped before finishing its answer.")
                     elif found and event.type == "response.output_item.done":
                         found(_pages([event.item]))
+                        item = event.item
+                        if searched and item.type == "web_search_call":
+                            if item.action.type == "search":
+                                for words in item.action.queries or [item.action.query or ""]:
+                                    if words:
+                                        searched(words)
                     else:
                         heard("")
         else:
@@ -124,7 +134,7 @@ def answer(
                         {
                             "type": "web_search_20250305",
                             "name": "web_search",
-                            "max_uses": MOST_SEARCHES,
+                            "max_uses": searches,
                         }
                     ]
                     if found
@@ -135,6 +145,9 @@ def answer(
                     heard(piece.text if piece.type == "text" else "")
                     if found and piece.type == "content_block_stop":
                         block = piece.content_block
+                        if searched and block.type == "server_tool_use":
+                            if words := str(block.input.get("query") or ""):
+                                searched(words)
                         # A search that failed has an error where its results would be.
                         if block.type == "web_search_tool_result" and isinstance(
                             block.content, list
@@ -151,7 +164,7 @@ def answer(
         if found and problem.status_code == 400:
             raise Failed(
                 f"{name} refused the question. The model you chose may not be able to search "
-                "the web: choose another for Fact check under AI."
+                "the web: choose another under AI."
             ) from None
         raise Failed(f"{name} answered {problem.status_code}, so there is no answer.") from None
     except (openai.APIConnectionError, anthropic.APIConnectionError):

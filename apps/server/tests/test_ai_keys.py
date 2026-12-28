@@ -176,6 +176,7 @@ def test_each_feature_runs_on_a_model_its_provider_lists(
         {"feature": "worth", **off},
         {"feature": "fact", **off},
         {"feature": "explain", **off},
+        {"feature": "discover", **off},
     ]
     # Without an accepted key there is nothing to choose from.
     assert choose(owner_client, "ask", "openai", "gpt-example").status_code == 422

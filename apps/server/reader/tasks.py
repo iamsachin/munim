@@ -15,6 +15,7 @@ from reader import (
     ask,
     book_mail,
     digest,
+    discover,
     facts,
     feeds,
     hackernews,
@@ -168,6 +169,22 @@ def check_fact(check_id: int) -> None:
     """When the owner asks for some words to be checked. Run again after a crash, it leaves
     one already checked alone."""
     facts.check(check_id)
+
+
+@app.task
+def look_for(discovery_id: int) -> None:
+    """When the owner asks for things to read. Run again after a crash, it begins afresh, and
+    leaves one that is done alone."""
+    discover.look(discovery_id)
+
+
+@app.periodic(cron="20 5 * * 1")
+@app.task(queueing_lock="keep_looking", lock="keep_looking")
+def keep_looking(timestamp: int) -> None:
+    """Every Monday: what the owner asked to be kept looking for is looked for again. Run
+    again, it finds none that is due."""
+    for discovery_id in discover.due():
+        look_for.defer(discovery_id=discovery_id)
 
 
 @app.periodic(cron="0 * * * *")
