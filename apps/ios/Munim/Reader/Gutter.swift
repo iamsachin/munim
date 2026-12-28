@@ -45,7 +45,7 @@ struct FactSign: View {
         case .contradicted: ("xmark", theme.a3)
         case .partly: ("plusminus", theme.accent)
         case .opinion, .unfound: ("questionmark", theme.mute)
-        default: ("ellipsis", theme.ai)
+        default: (fact.explains && fact.status == .done ? "info" : "ellipsis", theme.ai)
         }
         Image(systemName: sign)
             .font(.system(size: size * 0.52, weight: .bold))
@@ -94,7 +94,7 @@ struct Gutter: View {
                             .frame(width: side + 8, height: 44, alignment: .bottom)
                             .contentShape(.rect)
                     }
-                    .accessibilityLabel("Fact check: \(one.fact.says?.isEmpty == false ? one.fact.says ?? "" : "searching")")
+                    .accessibilityLabel(one.fact.explains ? "Explanation: \(one.fact.quote)" : "Fact check: \(one.fact.says?.isEmpty == false ? one.fact.says ?? "" : "searching")")
                     // Upwards alone, so that a line beside the same words can still be pressed.
                     .offset(x: -23 - inset, y: top + side - 44)
                 }
@@ -108,7 +108,7 @@ struct Gutter: View {
         var used: [CGFloat] = []
         return marks.checked.indices.map { n in
             let at = marks.judged.count + n
-            guard lines.indices.contains(at), let line = lines[at].first, marks.checked[n].first, marks.checked[n].fact.status != .failed else { return nil }
+            guard lines.indices.contains(at), let line = lines[at].first, marks.checked[n].first, marks.checked[n].fact.status != .failed, (marks.checked[n].fact.level ?? 0) == 0 else { return nil }
             // It stands above a line that begins with it, or it would lie over it.
             let over = lines.prefix(marks.judged.count).contains { $0.first.map { abs($0.minY - line.minY) < 4 } ?? false }
             var top = over ? line.minY - side + 2 : line.midY - side / 2
@@ -149,17 +149,26 @@ struct FactCard: View {
     @Environment(\.markedOn) private var on
     let fact: Api.FactOut
     let actions: TextActions?
+    /// What its buttons do in a book, which has no such actions.
+    struct Doing { let stop: () -> Void, again: (_ level: Int) -> Void, more: () -> Void }
+    var doing: Doing?
     /// How tall it would be, up to which it does not scroll.
     @State private var tall: CGFloat = 120
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 8) { head }
-                    .padding(20)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(fact.status == .done ? theme.aiFill : .clear)
-                if fact.status != .failed { foot }
+                if fact.explains, fact.status == .done {
+                    Explained(fact: fact, again: again) {
+                        if let doing { doing.more() } else { actions?.more(fact.passage) }
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 8) { head }
+                        .padding(20)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(fact.status == .done ? theme.aiFill : .clear)
+                    if fact.status != .failed { foot }
+                }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 }
         }
@@ -171,7 +180,11 @@ struct FactCard: View {
         .frame(idealHeight: min(tall, 420), maxHeight: min(tall, 420))
         .presentationBackground(theme.bg)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Fact check")
+        .accessibilityLabel(fact.explains ? "Explanation" : "Fact check")
+    }
+
+    private func again(_ level: Int) {
+        if let doing { doing.again(level) } else { actions?.again(fact.passage, level) }
     }
 
     @ViewBuilder private var head: some View {
@@ -179,9 +192,10 @@ struct FactCard: View {
         case .asked:
             HStack(spacing: 10) {
                 ProgressView().tint(theme.ai)
-                Text("Searching the web…").font(.sans(16, .semibold))
+                Text(fact.explains ? "Putting it simply…" : "Searching the web…").font(.sans(16, .semibold))
                 Spacer(minLength: 8)
                 Button("Stop") {
+                    if let doing { return doing.stop() }
                     actions?.fact(nil)
                     if case .item(let item) = on { Task { await reader.stopFact(fact.id, in: item) } }
                 }
@@ -189,10 +203,10 @@ struct FactCard: View {
                 .frame(width: 80)
             }
         case .failed:
-            Text(fact.needs == .model ? "No model is chosen for this" : fact.needs == .limit ? "AI is paused" : "Nothing was checked").font(.sans(17, .semibold)).accessibilityAddTraits(.isHeader)
+            Text(fact.needs == .model ? "No model is chosen for this" : fact.needs == .limit ? "AI is paused" : fact.explains ? "Nothing was explained" : "Nothing was checked").font(.sans(17, .semibold)).accessibilityAddTraits(.isHeader)
             Text(fact.problem ?? "").foregroundStyle(theme.mute).fixedSize(horizontal: false, vertical: true)
             if fact.needs != .model, fact.needs != .limit {
-                Button("Try again") { actions?.check?(Passage(reply: fact.reply, unit: fact.unit, start: fact.start, end: fact.end, endUnit: fact.endUnit, quote: fact.quote)) }.buttonStyle(MunimButton(quiet: true))
+                Button("Try again") { if fact.explains { again(fact.level ?? 0) } else { actions?.check?(fact.passage) } }.buttonStyle(MunimButton(quiet: true))
             }
         case .done:
             HStack(spacing: 8) {

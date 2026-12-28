@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A screen that is reached from more than one tab.
 enum Place: Hashable {
-    case later, saved, highlights, feeds, watches, digest, search, activity, tags
+    case begun, later, saved, highlights, feeds, watches, digest, search, activity, tags
     /// Everything under one tag.
     case tagged(String)
     /// One feed's articles.
@@ -20,6 +20,7 @@ extension Place {
     /// What its screen is called.
     @MainActor var title: String {
         switch self {
+        case .begun: "Continue reading"
         case .later: "Read later"
         case .saved: "Saved"
         case .highlights: "Highlights"
@@ -45,6 +46,7 @@ struct PlaceScreen: View {
 
     var body: some View {
         switch place {
+        case .begun: GoingView(open: open).navigationTitle(place.title).navigationBarTitleDisplayMode(.inline)
         case .later: ShelfView(later: true, open: open)
         case .saved: ShelfView(later: false, open: open)
         case .search: SearchView(open: open)

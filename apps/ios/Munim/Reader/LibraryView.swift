@@ -5,7 +5,7 @@ struct LibraryView: View {
     /// The Library's lists. Each is one touch from the tab, and one from any other (owner's
     /// request, 2026-12-06: as a menu of rows, everything was two or three touches away).
     enum Shelf: String, CaseIterable {
-        case later = "Read later", saved = "Saved", newsletters = "Newsletters", highlights = "Highlights", tags = "Tags", watches = "Watches", feeds = "Feeds", digest = "Digest"
+        case begun = "Continue", later = "Read later", saved = "Saved", newsletters = "Newsletters", highlights = "Highlights", tags = "Tags", watches = "Watches", feeds = "Feeds", digest = "Digest"
     }
 
     @Environment(Reader.self) private var reader
@@ -19,6 +19,7 @@ struct LibraryView: View {
         NavigationStack(path: $path) {
             Group {
                 switch shown {
+                case .begun: GoingView(open: open)
                 case .later: ShelfView(later: true, open: open)
                 case .saved: ShelfView(later: false, open: open)
                 case .newsletters: ItemList(query: Reader.Query(source: "NL"), empty: Empty.newsletters, open: open, marking: true, unreadChip: true) { EmptyView() }
@@ -64,6 +65,7 @@ struct LibraryView: View {
     /// How many a list holds, said on its chip. The digest is one thing, and has no count.
     private func count(_ shelf: Shelf) -> Int? {
         switch shelf {
+        case .begun: reader.counts?.begun
         case .later: reader.counts?.later
         case .saved: reader.counts?.saved
         case .newsletters: reader.counts?.sources.additionalProperties["NL"]

@@ -23,6 +23,7 @@ struct TodayView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     checked
                     stretch
+                    going
                     if pad != nil {
                         HStack(alignment: .top, spacing: 16) {
                             fresh.frame(maxWidth: .infinity)
@@ -120,7 +121,8 @@ struct TodayView: View {
         // The sitting is drawn once what it is made of is here, and waits for nothing else.
         _ = await (items, queue, begun, books)
         sit()
-        _ = await (digests, watches, highlights, counts, checked)
+        async let going: Void = reader.load(Reader.begun)
+        _ = await (going, digests, watches, highlights, counts, checked)
     }
 
     // MARK: The sitting
@@ -427,6 +429,42 @@ struct TodayView: View {
                 }
             } else {
                 ProgressView().padding(.vertical, 10)
+            }
+        }
+    }
+
+    /// The last four begun, beside the way to all of them. Nothing where nothing is.
+    @ViewBuilder private var going: some View {
+        if let begun = reader.begun, !begun.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                SectionHead(title: "Continue reading", more: "See all", place: .begun)
+                ScrollView(.horizontal) {
+                    HStack(spacing: 10) {
+                        ForEach(begun.prefix(4)) { one in
+                            Button {
+                                switch one.what {
+                                case .item(let item): path.append(Opened(id: item.id))
+                                case .book(let book): opened = BookAt(id: book.id, title: book.title)
+                                }
+                            } label: {
+                                VStack(alignment: .leading, spacing: 10) {
+                                    Text(one.title).font(.sans(16, .semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                                    Spacer(minLength: 0)
+                                    BegunLeft(one: one)
+                                }
+                                .padding(14)
+                                .frame(width: 220, height: 104, alignment: .topLeading)
+                                .background(theme.panel, in: .rect(cornerRadius: 14))
+                                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(theme.line))
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+                .scrollClipDisabled()
             }
         }
     }

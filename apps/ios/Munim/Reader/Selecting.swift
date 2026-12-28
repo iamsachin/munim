@@ -309,6 +309,6 @@ final class ChoosingView: UIView, @preconcurrency UITextInput {
             }
         }
     }
-    let own = [action("Highlight", "highlighter", marked ? nil : actions.highlight), action("Fact check", "checkmark.seal", actions.check)]
+    let own = [action("Highlight", "highlighter", marked ? nil : actions.highlight), action("Explain", "lightbulb", actions.explain), action("Fact check", "checkmark.seal", actions.check)]
     return UIMenu(children: own.compactMap(\.self) + others)
 }

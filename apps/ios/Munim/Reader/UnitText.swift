@@ -249,6 +249,11 @@ struct TextActions {
     var open: (_ highlight: Int) -> Void = { _ in }
     /// Has the words checked against the web. Nil where that cannot be.
     var check: ((Passage) -> Void)?
+    /// Has the words said simply, and more simply still (`level` 1). Nil where that cannot be.
+    var explain: ((Passage) -> Void)?
+    var again: (Passage, _ level: Int) -> Void = { _, _ in }
+    /// Asks a question about words that were explained.
+    var more: (Passage) -> Void = { _ in }
     /// Shows why a passage was marked, by which of the model's marks it is, or puts that away.
     var why: (_ mark: Int?) -> Void = { _ in }
     /// Shows what was found about words that were checked, or puts that away.
@@ -565,7 +570,7 @@ private struct Drawn: UIViewRepresentable {
 
         init(_ parent: Drawn) { self.parent = parent }
 
-        /// Adds Highlight and Fact check to what can be done with selected words. No Highlight
+        /// Adds Highlight, Explain and Fact check to what can be done with selected words. No Highlight
         /// inside words that already are: that would keep a second, redundant one.
         func textView(_ view: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
             guard range.length > 0, let place = parent.place, let actions = parent.actions else { return nil }

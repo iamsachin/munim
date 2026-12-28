@@ -26,6 +26,8 @@ import SwiftUI
     /// A highlight whose note is to be shown, and words to ask about.
     var noting: Int?
     var asking: Passage?
+    /// Words to be said simply, beside which that is shown.
+    var explaining: BookWords?
     /// Where in the book the owner asked to have it read from.
     var aloud: Int?
     /// A link that leads out of the book, to be asked about.

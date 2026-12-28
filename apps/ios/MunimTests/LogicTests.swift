@@ -1159,6 +1159,11 @@ import UIKit
         #expect(made.letters == 15 + 50 + 10 + 8 + 10 + 8)
     }
 
+    @Test func aLongQuestionAboutWordsIsCutShort() {
+        #expect(meaning(of: "sanguine") == "What does “sanguine” mean here?")
+        #expect(meaning(of: String(repeating: "a", count: 200)).count == 120 + "What does “…” mean here?".count)
+    }
+
     /// What lies on the page while the Pencil writes is a hand; a finger later is a finger.
     @Test func aHandIsToldFromAFinger() {
         #expect(PalmGuard.isPalm(radius: 12, since: 0.2))

@@ -52,3 +52,8 @@ The AI badge marks a model's words or a match it judged, never a feature, a scre
 - **Only by the owner's press**, on words they selected in an item: never ahead of time. The words and the item's title are sent, nothing else. The answer is kept and never paid for twice.
 - The provider searches the web, not Munim. A page is named only if that search returned it, and a verdict on the facts with no such page becomes "No good source found".
 - Not for X. Providers charge for each search beside the tokens, which Munim does not count: the AI screen says so.
+
+## Explain
+
+- **Only by the owner's press**, on words they selected in an item or a book. The words, the paragraphs they are in and the title are sent; "Simpler" sends the first explanation too. No search. Kept by its words and level, and never paid for twice. Not for X.
+- It is a `FactCheck` of `kind` explain and is shown as one. In a book it has no sign in the margin: the same words chosen again show what was kept.

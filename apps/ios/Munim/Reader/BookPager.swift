@@ -145,6 +145,12 @@ struct BookPager: UIViewControllerRepresentable {
         return UIMenu(children: [
             UIAction(title: "Highlight") { [reading] _ in done(); reading.highlight(passage) },
             UIAction(title: "Note") { [reading] _ in done(); reading.highlight(passage, note: true) },
+            UIAction(title: "Explain") { [reading] _ in
+                let words = view.selectedTextRange.map { view.selectionRects(for: $0).map(\.rect).filter { !$0.isEmpty } } ?? []
+                let at = words.dropFirst().reduce(words.first ?? view.bounds) { $0.union($1) }
+                done()
+                reading.explaining = BookWords(passage: passage, at: view.convert(at, to: nil))
+            },
             UIAction(title: "Ask") { [reading] _ in done(); reading.asking = passage },
             UIAction(title: "Read from here") { [reading] _ in done(); reading.aloud = reading.letters(at: page.base + range.location, in: part) },
         ] + suggestedActions)
