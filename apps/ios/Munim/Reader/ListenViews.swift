@@ -5,6 +5,7 @@ struct VoiceOffer: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     let files: VoiceFiles
+    @State private var left = VoiceFiles.left
     /// They are here now.
     let ready: () -> Void
 
@@ -14,7 +15,7 @@ struct VoiceOffer: View {
             // Scrolled, so that with large type or in a low panel all of it can be reached.
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Three voices read books to you on this \(thisDevice). They are downloaded once, \(Self.size(VoiceFiles.whole)), from Hugging Face, a public site where their makers share them. It sees your internet address, and nothing you read.")
+                    Text("\(left < VoiceFiles.whole ? "Some of the voices are on this \(thisDevice) already. The rest" : "Five voices read books to you on this \(thisDevice). They") are downloaded once, \(Self.size(left)), from Hugging Face, a public site where their makers share them. It sees your internet address, and nothing you read.")
                         .font(.sans(16)).foregroundStyle(theme.ink).fixedSize(horizontal: false, vertical: true)
                     switch files.state {
                     case .missing, .ready:
@@ -157,8 +158,15 @@ struct ListenPanel: View {
                         HStack(spacing: 8) { ForEach([1, 1.2, 1.5, 2], id: \.self) { speed in Chip(title: speed.times, on: listening.speed == speed) { listening.speed = speed } } }
                     }
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("Voice").font(.meta(14)).foregroundStyle(theme.mute)
-                        HStack(spacing: 8) { ForEach(Voice.Name.allCases) { name in Chip(title: name.name, on: listening.name == name) { listening.name = name }.accessibilityHint(name.says) } }
+                        HStack {
+                            Text("Voice").foregroundStyle(theme.mute)
+                            Spacer()
+                            Text(listening.name.says).fontWeight(.semibold).foregroundStyle(theme.ink)
+                        }
+                        .font(.meta(14))
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) { ForEach(Voice.Name.allCases) { name in Chip(title: name.name, on: listening.name == name) { listening.name = name }.accessibilityHint(name.says) } }
+                        }
                     }
                     VStack(alignment: .leading, spacing: 0) {
                         HStack {

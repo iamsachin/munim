@@ -2,7 +2,7 @@
 
 Status of the build order in `.claude/CLAUDE.md`. Updated in the same commit as the work it describes. "Approved" means the owner has seen it running and said yes.
 
-Last updated: 2026-12-28
+Last updated: 2026-12-29
 
 ## Now
 
@@ -136,7 +136,7 @@ What Munim takes from Readwise Reader (owner's decisions, 2026-12-03). Each piec
   - [x] On the web: a book's series, genres, publisher and translator, with a way to refresh them; and Your reading on Books and Today (time, pages, pace and sessions, of one book and of all)
   - [x] On the web: a part of the book in Today's sitting, its highlights among the day's three, and books by mail from the senders listed. The addresses are set under Connections. Mail is still to be tried for real
   - [x] The iPad and the iPhone: the shelf and adding a file, the reader, highlights in four colours, Ask, Your reading, and the book in Today's sitting. Another match at Open Library is chosen on the web only
-  - [x] Reading aloud on the iPhone and iPad, books and articles: three voices on the device, speed, sleep timer, the word marked, going on while elsewhere, and what was listened to in Your reading
+  - [x] Reading aloud on the iPhone and iPad, books and articles: five voices on the device, speed, sleep timer, the word marked, going on while elsewhere, and what was listened to in Your reading
 - [ ] PDF uploads: fixed pages, so a design of their own
 - [x] Reading settings on the web: the Text button on an open item sets its font (Sans, Serif, System), size, line spacing and width, for the item's text and its replies, kept in the browser (approved by the owner, 2026-12-06). Reading progress was done on 2026-12-04
 - [x] Reading settings on the iPhone: Aa on an open item opens a sheet with the same four choices, kept on the phone (approved by the owner, 2026-12-06)
