@@ -1010,7 +1010,7 @@ import XCTest
 
     /// Discover: what was found, in both ways of laying it out, and the sites to follow. The test
     /// stack has no model, so nothing is looked for.
-    func test7Discover() {
+    func test5Discover() {
         open()
         app.tabBars.buttons["Ask"].tap()
         app.buttons["To read"].tap()
