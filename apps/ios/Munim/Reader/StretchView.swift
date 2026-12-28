@@ -82,6 +82,7 @@ struct StretchView: View {
     private var point: CGFloat { across ? max(1, room - Self.handle) / CGFloat(Sitting.most) : 10 }
     private var length: CGFloat { max(CGFloat(minutes) * point, CGFloat(items.count) * (least + Self.gap)) }
     private var least: CGFloat { across ? 46 : 56 }
+    private var corner: CGFloat { across ? 20 : 16 }
     private var total: Int { items.reduce(0) { $0 + $1.takes } }
     private var spare: Int { max(0, sitting.minutes - total) }
     private var next: StretchPart? { items.first { !$0.done } }
@@ -101,10 +102,9 @@ struct StretchView: View {
         if across {
             parts
                 .frame(width: length, height: 340)
-                .background(theme.spare)
-                .clipShape(.rect(cornerRadius: 20))
+                .clipShape(.rect(cornerRadius: corner))
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(theme.panel, in: .rect(cornerRadius: 20))
+                .background(theme.panel, in: .rect(cornerRadius: corner))
                 .overlay(alignment: .trailing) {
                     if minutes <= 40 { Text("Pull the handle for more time").font(.meta(13)).foregroundStyle(theme.mute).padding(.trailing, 20) }
                 }
@@ -115,8 +115,7 @@ struct StretchView: View {
                 parts
                     .frame(maxWidth: .infinity)
                     .frame(height: length)
-                    .background(theme.spare)
-                    .clipShape(.rect(cornerRadius: 20))
+                    .clipShape(.rect(cornerRadius: corner))
                     .overlay(alignment: .bottom) { grip.offset(y: Self.handle - 8) }
                     .padding(.bottom, Self.handle - 8)
                     .zIndex(1)
@@ -140,16 +139,18 @@ struct StretchView: View {
         let wanted = takes.enumerated().reduce(0.0) { $0 + ($1.offset == opened ? widened : max(Double(least), Double($1.element) * Double(point))) }
         let filled = min(Double(length - gaps), wanted)
         let drawn = lengths(takes, in: filled, least: Double(least), open: opened, wide: widened)
+        let empty = Double(length - gaps) - drawn.reduce(0, +)
         let layout = across ? AnyLayout(HStackLayout(spacing: Self.gap)) : AnyLayout(VStackLayout(spacing: Self.gap))
         return layout {
             ForEach(Array(zip(items, drawn)), id: \.0.id) { item, long in
                 slab(item, long: CGFloat(long))
                     .frame(width: across ? CGFloat(long) : nil, height: across ? nil : CGFloat(long))
-                    .clipShape(.rect(cornerRadius: across ? 20 : 18))
+                    .clipShape(.rect(cornerRadius: corner))
                     .transition(.opacity)
             }
-            Color.clear.overlay {
-                if spare > Sitting.step, Double(length - gaps) - drawn.reduce(0, +) > (across ? 90 : 36) { Text("\(spare) min to spare").font(.meta(13)).foregroundStyle(theme.ink).lineLimit(1).minimumScaleFactor(0.6) }
+            // Its ground is its own: behind the others it would show between their corners. A sliver has none.
+            RoundedRectangle(cornerRadius: corner).fill(empty > 2 * corner ? theme.spare : .clear).overlay {
+                if spare > Sitting.step, empty > (across ? 90 : 36) { Text("\(spare) min to spare").font(.meta(13)).foregroundStyle(theme.ink).lineLimit(1).minimumScaleFactor(0.6) }
             }
         }
     }
@@ -167,11 +168,6 @@ struct StretchView: View {
             } label: {
                 Group {
                     if across { upright(item, thin: thin, takes: takes) } else { level(item, thin: thin, takes: takes) }
-                }
-                .overlay(alignment: .bottomLeading) {
-                    if let progress = item.progress {
-                        GeometryReader { bar in theme.accent.frame(width: bar.size.width * progress) }.frame(height: 4).background(theme.scrim)
-                    }
                 }
                 .contentShape(.rect)
             }
@@ -214,7 +210,8 @@ struct StretchView: View {
                 if thin {
                     Text(item.title).font(.sans(14, .semibold)).lineLimit(1).frame(width: 236).padding(.vertical, 6)
                         .background(theme.scrim, in: .rect(cornerRadius: 14))
-                        .rotationEffect(.degrees(90)).frame(width: 32, height: 236).padding(.bottom, 8)
+                        .rotationEffect(.degrees(90)).frame(width: 32, height: 236).padding(.bottom, 12)
+                        .overlay(alignment: .bottom) { through(item).frame(width: 22).padding(.bottom, 5) }
                 } else {
                     caption(item, takes: nil).padding(8)
                 }
@@ -240,6 +237,7 @@ struct StretchView: View {
             Text(item.title).font(.sans(15, .semibold)).lineLimit(across ? 2 : 1)
             Text([takes.map { "\($0) min" + (item.left ? " left" : "") }, item.why].compactMap { $0 }.joined(separator: " · "))
                 .font(.meta(12.5)).foregroundStyle(theme.mute).lineLimit(1)
+            through(item).padding(.top, 3)
         }
         .multilineTextAlignment(.leading)
         .padding(.leading, 14)
@@ -247,6 +245,16 @@ struct StretchView: View {
         .padding(.vertical, filling ? 0 : 7)
         .frame(maxWidth: .infinity, maxHeight: filling ? .infinity : nil, alignment: .leading)
         .background(filling ? AnyShapeStyle(theme.card) : AnyShapeStyle(theme.scrim), in: .rect(cornerRadius: filling ? 0 : 14))
+    }
+
+    /// How far it is read. It lies inside, clear of the corners, which would cut its ends off.
+    @ViewBuilder private func through(_ item: StretchPart) -> some View {
+        if let progress = item.progress {
+            Capsule().fill(theme.ink.opacity(0.18)).frame(height: 3)
+                .overlay(alignment: .leading) {
+                    GeometryReader { bar in Capsule().fill(theme.accent).frame(width: max(3, bar.size.width * progress)) }
+                }
+        }
     }
 
     /// Held, it stays round and has a soft ring: the owner found a squeeze ugly.
