@@ -181,9 +181,11 @@ func readingTotal(_ minutes: [Int]) -> String {
 /// Whether the owner's place in an item is kept: five minutes or more of reading, and read, not watched.
 func tracked(minutes: Int, video: Bool) -> Bool { minutes >= 5 && !video }
 
-/// Begun and not finished: it has a place to go on from.
+/// Begun and not finished: it has a place to go on from. The last of most pages is notes and
+/// links, so 95% is done, except where that leaves minutes of reading: in one of thirty or more
+/// (owner's request, 2026-12-28).
 func started(minutes: Int, video: Bool, progress: Double) -> Bool {
-    tracked(minutes: minutes, video: video) && progress > 0.02 && progress < 0.98
+    tracked(minutes: minutes, video: video) && progress > 0.02 && progress < (minutes >= 30 ? 0.98 : 0.95)
 }
 
 /// The minutes still to read, at the pace the whole was reckoned at. Never less than one.

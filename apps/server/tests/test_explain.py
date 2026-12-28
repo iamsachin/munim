@@ -113,6 +113,10 @@ def test_what_is_begun_is_listed_with_the_last_read_first(owner_client: Client) 
 
     old, new = begun("Old", 0.4, 5), begun("New", 0.2, 1)
     begun("Finished", 1, 1)
+    # Its notes and links are left, which is done; of a long one, minutes of reading are.
+    begun("Notes", 0.96, 1)
+    long = begun("Long", 0.96, 9)
+    Item.objects.filter(pk=long.pk).update(body="word " * 9000)
     begun("Opened", 0, 1)
     Book.objects.create(key="k", title="A book", format="EPUB", size=1, letters=9, shelf="reading")
 
@@ -124,8 +128,9 @@ def test_what_is_begun_is_listed_with_the_last_read_first(owner_client: Client) 
             f"/api/items/{item.pk}", {"progress": progress}, content_type="application/json"
         )
 
-    assert listed() == ["New", "Old"]
-    assert owner_client.get("/api/counts").json()["begun"] == 3
+    assert listed() == ["New", "Old", "Long"]
+    assert owner_client.get("/api/counts").json()["begun"] == 4
+    long.delete()
     reach(old, 0.6)
     assert listed() == ["Old", "New"]
     # Marked finished and taken back, it is where it was.

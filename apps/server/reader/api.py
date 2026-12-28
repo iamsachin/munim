@@ -55,7 +55,6 @@ from reader import (
 )
 from reader.models import (
     FINISHED,
-    STARTED,
     Activity,
     Ask,
     Book,
@@ -72,6 +71,7 @@ from reader.models import (
     Source,
     Watch,
     Worth,
+    begun,
     reply_key,
 )
 
@@ -981,9 +981,9 @@ def list_items(
     elif show == "later":
         items = items.filter(later_at__isnull=False).order_by("-later_at", "-id")
     elif show == "started":
-        items = items.filter(progress__gt=STARTED, progress__lt=FINISHED).order_by("-progress")
+        items = items.filter(begun()).order_by("-progress")
     elif show == "begun":
-        items = items.filter(progress__gt=STARTED, progress__lt=FINISHED).order_by(
+        items = items.filter(begun()).order_by(
             Coalesce("reached_at", "read_at").desc(nulls_last=True), "-id"
         )
     if source is not None:
@@ -2928,8 +2928,7 @@ def counts(request: HttpRequest) -> Counts:
         fresh={code: fresh.get(code, 0) for code in Source.values},
         problems=sum(bool(look.problem) for look in looks.distinct("source")),
         books=Book.objects.count(),
-        begun=shown.filter(progress__gt=STARTED, progress__lt=FINISHED).count()
-        + Book.objects.filter(shelf=Book.Shelf.READING).count(),
+        begun=shown.filter(begun()).count() + Book.objects.filter(shelf=Book.Shelf.READING).count(),
     )
 
 
