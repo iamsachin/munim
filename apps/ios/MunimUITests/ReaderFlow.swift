@@ -96,7 +96,7 @@ import XCTest
     func test1SignIn() {
         if signedIn() {
             settings()
-            app.swipeUp()
+            for _ in 0..<4 where !app.buttons["Sign out"].exists || !app.buttons["Sign out"].isHittable { app.swipeUp() }
             app.buttons["Sign out"].tap()
         }
         XCTAssert(app.secureTextFields["Passphrase"].waitForExistence(timeout: 10))
@@ -620,7 +620,7 @@ import XCTest
         shot("07-library")
         // What is begun, articles and books, each to go on with or be done with.
         shelf("Continue").tap()
-        let begun = app.buttons["Finished: A year of running my own feed reader"]
+        let begun = app.buttons["Finished: How to do great work"]
         XCTAssert(begun.waitForExistence(timeout: 10))
         XCTAssert(app.buttons["Finished: The Slow Clock"].exists)
         shot("07-continue")
