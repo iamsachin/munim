@@ -1,25 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import {
-  api,
-  reason,
-  sessionOver,
-  type Feed,
-  type FoundSite,
-  type Suggestion,
-} from '../api/client';
+import { api, reason, sessionOver, type FoundSite, type Suggestion } from '../api/client';
 import { say } from '../shell/Undo';
-import { SectionLabel } from '../ui/atoms';
 import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
 import { Field, Wrong } from '../ui/Field';
 import { Input } from '../ui/Input';
 import { itemPlace } from './links';
 import { age } from './queries';
 
 /** A site that could be followed, however it was come by, as the screen draws it. */
-export interface Site {
+interface Site {
   /** What tells it from the others listed: its site, or a found feed's address. */
   key: string;
   /** What it is called: a feed's title, or a suggested site's address. */
@@ -33,8 +24,6 @@ export interface Site {
   follows: string;
   /** What a found feed says of itself. Often nothing. */
   about: string;
-  /** The number beside it in the list: its pages saved, or how many follow it. */
-  count: string;
   /** The pages saved from it, which led to its being suggested. */
   led: { title: string; note: string; item: number }[];
 }
@@ -50,7 +39,6 @@ const saved = (site: Suggestion, now: number): Site => ({
   why: `Suggested because of ${many(site.pages.length, 'page')} saved.`,
   follows: `https://${site.host}`,
   about: '',
-  count: String(site.pages.length),
   led: site.pages.map((page) => ({
     title: page.title,
     note: `Saved ${age(page.at, now)} ago`,
@@ -58,17 +46,14 @@ const saved = (site: Suggestion, now: number): Site => ({
   })),
 });
 
-const COMPACT = new Intl.NumberFormat('en-US', { notation: 'compact' });
-
 const found = (site: FoundSite): Site => ({
   key: site.feed,
   name: site.title,
   host: site.host,
   found: true,
-  why: `Found by your search in Feedly’s directory of feeds, where ${many(site.followers, 'reader follows', 'readers follow')} it.`,
+  why: `${many(site.followers, 'reader follows', 'readers follow')} it on Feedly`,
   follows: site.feed,
   about: site.about,
-  count: site.followers ? COMPACT.format(site.followers) : '',
   led: [],
 });
 
@@ -78,13 +63,12 @@ const found = (site: FoundSite): Site => ({
  * the owner searches, which is one request to Feedly's directory of feeds. Nothing here
  * follows anything: that is the owner's press of Follow feed.
  */
-export function useSites() {
+function useSites() {
   const [now] = useState(() => Date.now());
   const suggested = useQuery({ queryKey: ['suggestions'], queryFn: api.suggestions });
   const search = useMutation({ mutationFn: api.searchSites });
   // The topic whose sites are listed; none while the suggested ones are.
   const [topic, setTopic] = useState('');
-  const [key, setKey] = useState<string>();
   // Followed from a search's answer, which is not asked for again: left out here.
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const list = (
@@ -93,84 +77,38 @@ export function useSites() {
   return {
     topic,
     list,
-    chosen: list.find((site) => site.key === key),
-    choose: setKey,
     searching: search.isPending,
     problem: search.isError && !sessionOver(search.error) ? reason(search.error) : null,
     search: (typed: string) => {
       search.mutate(typed, {
-        onSuccess: (sites) => {
+        onSuccess: () => {
           setTopic(typed);
-          setKey(sites[0]?.feed);
         },
       });
     },
     back: () => {
       setTopic('');
-      setKey(undefined);
       search.reset();
     },
     followed: (site: Site) => {
       setGone(new Set(gone).add(site.key));
-      setKey(undefined);
     },
   };
 }
 
-export type Sites = ReturnType<typeof useSites>;
-
-/** Under the owner's feeds: the sites suggested, or the ones a search found. */
-export function SiteList({ sites }: { sites: Sites }) {
-  if (!sites.topic && sites.list.length === 0) return null;
-  return (
-    <nav aria-label="Sites to follow" className="flex flex-col gap-2 pt-16">
-      <SectionLabel as="h2" className="px-8 pb-4">
-        {sites.topic ? `Feeds about “${sites.topic}”` : 'Suggested'}
-      </SectionLabel>
-      {sites.topic && (
-        <button
-          type="button"
-          onClick={sites.back}
-          className="min-h-28 cursor-pointer px-8 text-left text-meta text-accent hover:underline"
-        >
-          ‹ Back to suggested
-        </button>
-      )}
-      {sites.list.length === 0 && (
-        <p className="px-8 text-meta text-mute">No feed was found for this topic.</p>
-      )}
-      {sites.list.map((site) => (
-        <button
-          key={site.key}
-          type="button"
-          aria-current={site.key === sites.chosen?.key || undefined}
-          onClick={() => {
-            sites.choose(site.key);
-          }}
-          className={cx(
-            'flex cursor-pointer justify-between gap-8 rounded-5 px-8 py-dn-3 text-left hover:bg-card',
-            site.key === sites.chosen?.key ? 'bg-card text-ink' : 'text-mute',
-          )}
-        >
-          <span className="truncate">{site.name}</span>
-          <span className="text-meta text-mute">{site.count}</span>
-        </button>
-      ))}
-    </nav>
-  );
-}
+type Sites = ReturnType<typeof useSites>;
 
 /**
  * The field that finds feeds by a topic. Its words say what the owner gets, feeds to follow,
  * and only then where from: as "Search by topic" with a hint about where it asked and no
  * button, it read as a search of that place (owner's question, 2026-12-10).
  */
-export function TopicSearch({ sites }: { sites: Sites }) {
+function TopicSearch({ sites }: { sites: Sites }) {
   const [typed, setTyped] = useState('');
   const [missing, setMissing] = useState(false);
   return (
     <form
-      className="flex flex-col gap-8 px-2 pt-8"
+      className="flex flex-col gap-8"
       onSubmit={(e) => {
         e.preventDefault();
         const topic = typed.trim().replace(/\s+/g, ' ');
@@ -194,28 +132,16 @@ export function TopicSearch({ sites }: { sites: Sites }) {
           }}
         />
       </Field>
-      <Button type="submit" size="md" disabled={sites.searching}>
+      <Button type="submit" size="md" className="self-start" disabled={sites.searching}>
         {sites.searching ? 'Finding…' : 'Find feeds'}
       </Button>
     </form>
   );
 }
 
-/** One site, in the room the articles and the article have: why it is listed, and what to do. */
-export function SitePane({
-  site,
-  sites,
-  onFollowed,
-  className,
-}: {
-  site: Site;
-  sites: Sites;
-  onFollowed: (feed: Feed) => void;
-  className?: string;
-}) {
+/** One site: why it is listed, what led to it, and what to do. */
+function SiteRow({ site, sites }: { site: Site; sites: Sites }) {
   const queries = useQueryClient();
-  const refresh = (...keys: string[]) =>
-    Promise.all(keys.map((key) => queries.invalidateQueries({ queryKey: [key] })));
   // A suggested site's own address, of which the server adds the feed its page names; or the
   // address of the feed that was found.
   const follow = useMutation({
@@ -223,8 +149,11 @@ export function SitePane({
     onSuccess: (feed) => {
       say(`Following ${feed.title}.`);
       sites.followed(site);
-      onFollowed(feed);
-      return refresh('feeds', 'items', 'counts', 'suggestions');
+      return Promise.all(
+        ['feeds', 'items', 'counts', 'suggestions'].map((key) =>
+          queries.invalidateQueries({ queryKey: [key] }),
+        ),
+      );
     },
   });
   const pass = useMutation({
@@ -238,59 +167,81 @@ export function SitePane({
     },
   });
   return (
-    <section
-      aria-label="Site to follow"
-      className={cx('flex min-h-0 flex-col gap-16 overflow-y-auto bg-panel px-24 py-24', className)}
-    >
-      <div className="flex flex-col gap-4">
-        <h2 className="text-title font-semibold">{site.name}</h2>
-        {site.name !== site.host && <span className="text-meta text-mute">{site.host}</span>}
-        <p className="max-w-[60ch] text-mute">
-          {site.why} Munim has not asked this site for anything yet.
-        </p>
-        {/* A found feed's own words about itself, as the directory has them. */}
-        {site.about && <p className="max-w-[60ch]">{site.about}</p>}
-      </div>
-      <div className="flex flex-col gap-8">
-        <div className="flex items-center gap-8">
-          <Button
-            variant="primary"
-            compact
-            disabled={follow.isPending}
-            onClick={() => {
-              follow.mutate();
-            }}
-          >
-            {follow.isPending ? 'Following…' : 'Follow feed'}
-          </Button>
-          {!site.found && (
-            <Button
-              disabled={pass.isPending}
-              onClick={() => {
-                pass.mutate(true);
-              }}
-            >
-              Not interested
-            </Button>
-          )}
-        </div>
-        <Wrong>{follow.isError && !sessionOver(follow.error) ? reason(follow.error) : null}</Wrong>
-      </div>
-      {site.led.length > 0 && (
-        <div className="flex max-w-620 flex-col">
-          <SectionLabel as="h3" className="border-b border-line pb-8">
-            What led here
-          </SectionLabel>
+    <li className="flex flex-col gap-8 border-t border-rule py-16">
+      <div className="flex items-start gap-16">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <h3 className="font-semibold">{site.name}</h3>
+          <span className="text-meta text-mute">
+            {[site.name !== site.host && site.host, site.why].filter(Boolean).join(' · ')}
+          </span>
+          {/* A found feed's own words about itself, as the directory has them. */}
+          {site.about && <p className="max-w-[60ch]">{site.about}</p>}
           {site.led.map((line) => (
-            <div key={line.item} className="flex flex-col gap-2 border-b border-rule py-8">
-              <Link to={itemPlace(line.item)} className="text-ink hover:underline">
+            <span key={line.item} className="flex min-w-0 gap-8 text-meta text-mute">
+              <Link to={itemPlace(line.item)} className="truncate text-ink hover:underline">
                 {line.title}
               </Link>
-              <span className="text-meta text-mute">{line.note}</span>
-            </div>
+              <span className="whitespace-nowrap">{line.note}</span>
+            </span>
           ))}
         </div>
+        {!site.found && (
+          <Button
+            aria-label={`Not interested: ${site.name}`}
+            disabled={pass.isPending}
+            onClick={() => {
+              pass.mutate(true);
+            }}
+          >
+            Not interested
+          </Button>
+        )}
+        <Button
+          aria-label={`Follow feed: ${site.name}`}
+          disabled={follow.isPending}
+          onClick={() => {
+            follow.mutate();
+          }}
+        >
+          {follow.isPending ? 'Following…' : 'Follow feed'}
+        </Button>
+      </div>
+      <Wrong>{follow.isError && !sessionOver(follow.error) ? reason(follow.error) : null}</Wrong>
+    </li>
+  );
+}
+
+/** Finding sites to follow, which was on the RSS screen until Discover came (2026-12-28). */
+export function SitesToFollow() {
+  const sites = useSites();
+  return (
+    <>
+      <TopicSearch sites={sites} />
+      {(sites.topic || sites.list.length > 0) && (
+        <section aria-label="Sites to follow" className="flex flex-col gap-8">
+          <div className="flex items-center gap-16">
+            <h2 className="text-read font-semibold">
+              {sites.topic ? `Feeds about “${sites.topic}”` : 'Suggested from what you save'}
+            </h2>
+            {sites.topic && <Button onClick={sites.back}>Back to suggested</Button>}
+          </div>
+          {sites.list.length === 0 && (
+            <p className="text-mute">No feed was found for this topic.</p>
+          )}
+          <ul className="flex flex-col">
+            {sites.list.map((site) => (
+              <SiteRow key={site.key} site={site} sites={sites} />
+            ))}
+          </ul>
+        </section>
       )}
-    </section>
+      <p className="text-meta text-mute">
+        Munim asks a site for nothing until you follow it. Know a feed’s address already?{' '}
+        <Link to="/rss" className="text-accent underline underline-offset-2">
+          Add it under RSS
+        </Link>
+        .
+      </p>
+    </>
   );
 }

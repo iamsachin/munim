@@ -115,6 +115,7 @@ export function Sidebar({ onCommands }: { onCommands: () => void }) {
           />
         </Group>
         <Group label="Made for you">
+          <NavRow name="Discover" to="/discover" within />
           <NavRow name="Digest" to="/digest" />
           <NavRow name="Watches" count={counts?.watches} to="/watches" />
           <NavRow name="Ask" dot="accent" to="/ask" />

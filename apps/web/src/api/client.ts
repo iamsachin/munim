@@ -4,6 +4,10 @@ type Schemas = components['schemas'];
 export type SessionState = Schemas['SessionOut']['state'];
 export type Device = Schemas['DeviceOut'];
 export type Suggestion = Schemas['SuggestionOut'];
+export type Discoveries = Schemas['DiscoveriesOut'];
+export type Discovery = Schemas['DiscoveryOut'];
+export type DiscoverIn = Schemas['DiscoverIn'];
+export type Piece = Schemas['Piece'];
 export type FoundSite = Schemas['FoundSite'];
 export type LockMinutes = Schemas['LockSettings']['minutes'];
 export type Feed = Schemas['FeedOut'];
@@ -212,6 +216,19 @@ export const api = {
   addFeed: (url: string) => call<Feed>('POST', 'feeds', { url } satisfies Schemas['FeedIn']),
   /** Sites the owner saved pages from and does not follow. Nothing is fetched for it. */
   suggestions: () => call<Suggestion[]>('GET', 'suggestions'),
+  discoveries: () => call<Discoveries>('GET', 'discoveries'),
+  discovery: (id: number) => call<Discovery>('GET', `discoveries/${String(id)}`),
+  discover: (asked: DiscoverIn) => call<Discovery>('POST', 'discoveries', asked),
+  discoverAgain: (id: number, wants: string) =>
+    call<Discovery>('POST', `discoveries/${String(id)}/again`, {
+      wants,
+    } satisfies Schemas['AgainIn']),
+  /** Answers with nothing if nothing had been found: it is then gone. */
+  stopDiscovery: (id: number) =>
+    call<Discovery | undefined>('POST', `discoveries/${String(id)}/stop`),
+  changeDiscovery: (id: number, patch: Schemas['DiscoverPatch']) =>
+    call<Discovery>('PATCH', `discoveries/${String(id)}`, patch),
+  removeDiscovery: (id: number) => call<undefined>('DELETE', `discoveries/${String(id)}`),
   /** Never suggests a site again, or takes that back. Answers with the list as it now is. */
   passSite: (body: Schemas['PassedIn']) => call<Suggestion[]>('PUT', 'suggestions/passed', body),
   /** The feeds about a topic that Feedly's directory lists: one request to it. */

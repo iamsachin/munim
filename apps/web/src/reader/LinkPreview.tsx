@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { api, reason, sessionOver } from '../api/client';
 import { Kbd, SourceTag } from '../ui/atoms';
 import { Button, buttonClass } from '../ui/Button';
+import { cx } from '../ui/cx';
 import { Wrong } from '../ui/Field';
 import { Modal } from '../ui/Modal';
 import { Blocks } from './Blocks';
@@ -20,6 +21,27 @@ type To = 'saved' | 'later';
  * highlighted.
  */
 export function LinkPreview({ href, onClose }: { href: string; onClose: () => void }) {
+  return (
+    <Modal label="Preview" onClose={onClose}>
+      <PagePreview
+        href={href}
+        onClose={onClose}
+        className="max-h-full w-full max-w-680 rounded-8 border border-line"
+      />
+    </Modal>
+  );
+}
+
+/** A page that is not kept, with what can be done with it: in the box above, or beside a list. */
+export function PagePreview({
+  href,
+  onClose,
+  className,
+}: {
+  href: string;
+  onClose: () => void;
+  className?: string;
+}) {
   const queries = useQueryClient();
   const page = useQuery({
     queryKey: ['preview', href],
@@ -51,74 +73,72 @@ export function LinkPreview({ href, onClose }: { href: string; onClose: () => vo
   );
 
   return (
-    <Modal label="Preview" onClose={onClose}>
-      <div className="flex max-h-full w-full max-w-680 flex-col rounded-8 border border-line bg-panel">
-        <div className="flex flex-col gap-8 border-b border-line px-24 py-16">
-          <div className="flex items-start gap-8">
-            {page.data && <SourceTag src="WEB" icon={page.data.icon} />}
-            <div className="flex min-w-0 flex-1 flex-col gap-2">
-              {page.data ? (
-                <>
-                  <h2 className="text-title leading-title font-semibold text-pretty">
-                    {page.data.page.title}
-                  </h2>
-                  <span className="text-meta text-mute">
-                    {page.data.page.site} · {lengthOf(page.data)}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className="text-meta break-all text-mute">{href}</span>
-                  {page.isPending && <span className="text-mute">Fetching the page…</span>}
-                </>
-              )}
-            </div>
-            <Button onClick={onClose}>
-              Close <Kbd aria-hidden="true">Esc</Kbd>
-            </Button>
-          </div>
-          <div className="flex items-center gap-8">
-            {/* Opened at once: it was already asked what to do with this link. */}
-            <a href={href} target="_blank" rel="noreferrer" data-direct className={buttonClass()}>
-              Open
-            </a>
-            {!none && keeps('saved', 'Save', 'Saved')}
-            {!none && keeps('later', 'Read later', 'In Read later')}
-            {worth.data && (stands === 'ready' || stands === 'failed') && (
-              <Button variant="ai" title={sends(worth.data, 'page')} onClick={worth.ask}>
-                Is it worth reading?
-              </Button>
+    <div className={cx('flex min-h-0 flex-col bg-panel', className)}>
+      <div className="flex flex-col gap-8 border-b border-line px-24 py-16">
+        <div className="flex items-start gap-8">
+          {page.data && <SourceTag src="WEB" icon={page.data.icon} />}
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            {page.data ? (
+              <>
+                <h2 className="text-title leading-title font-semibold text-pretty">
+                  {page.data.page.title}
+                </h2>
+                <span className="text-meta text-mute">
+                  {page.data.page.site} · {lengthOf(page.data)}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="text-meta break-all text-mute">{href}</span>
+                {page.isPending && <span className="text-mute">Fetching the page…</span>}
+              </>
             )}
-            <Wrong>{keep.isError && !sessionOver(keep.error) ? reason(keep.error) : null}</Wrong>
           </div>
+          <Button onClick={onClose}>
+            Close <Kbd aria-hidden="true">Esc</Kbd>
+          </Button>
         </div>
-        <div className="overflow-y-auto p-24">
-          {page.isPending && (
-            // Lines where its words will be, as a linked page that is on its way has.
-            <div
-              role="status"
-              aria-label="Fetching the page"
-              className="flex flex-col gap-8 motion-safe:animate-pulse"
-            >
-              <span className="h-10 w-2/5 rounded-4 bg-line" />
-              <span className="h-10 w-full rounded-4 bg-line" />
-              <span className="h-10 w-4/5 rounded-4 bg-line" />
-              <span className="h-10 w-full rounded-4 bg-line" />
-              <span className="h-10 w-3/5 rounded-4 bg-line" />
-            </div>
+        <div className="flex items-center gap-8">
+          {/* Opened at once: it was already asked what to do with this link. */}
+          <a href={href} target="_blank" rel="noreferrer" data-direct className={buttonClass()}>
+            Open
+          </a>
+          {!none && keeps('saved', 'Save', 'Saved')}
+          {!none && keeps('later', 'Read later', 'In Read later')}
+          {worth.data && (stands === 'ready' || stands === 'failed') && (
+            <Button variant="ai" title={sends(worth.data, 'page')} onClick={worth.ask}>
+              Is it worth reading?
+            </Button>
           )}
-          <Wrong>{none ? reason(page.error) : null}</Wrong>
-          {page.data && (
-            <div className="flex flex-col gap-16">
-              <WorthCard worth={worth} />
-              <Blocks
-                blocks={page.data.page.blocks}
-                marks={withWorth(marksFor([page.data.page.blocks], [], []), worth)[0]}
-              />
-            </div>
-          )}
+          <Wrong>{keep.isError && !sessionOver(keep.error) ? reason(keep.error) : null}</Wrong>
         </div>
       </div>
-    </Modal>
+      <div className="overflow-y-auto p-24">
+        {page.isPending && (
+          // Lines where its words will be, as a linked page that is on its way has.
+          <div
+            role="status"
+            aria-label="Fetching the page"
+            className="flex flex-col gap-8 motion-safe:animate-pulse"
+          >
+            <span className="h-10 w-2/5 rounded-4 bg-line" />
+            <span className="h-10 w-full rounded-4 bg-line" />
+            <span className="h-10 w-4/5 rounded-4 bg-line" />
+            <span className="h-10 w-full rounded-4 bg-line" />
+            <span className="h-10 w-3/5 rounded-4 bg-line" />
+          </div>
+        )}
+        <Wrong>{none ? reason(page.error) : null}</Wrong>
+        {page.data && (
+          <div className="flex flex-col gap-16">
+            <WorthCard worth={worth} />
+            <Blocks
+              blocks={page.data.page.blocks}
+              marks={withWorth(marksFor([page.data.page.blocks], [], []), worth)[0]}
+            />
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

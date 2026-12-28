@@ -11,11 +11,14 @@ export function NavRow({
   count,
   dot,
   to,
+  within = false,
 }: {
   name: string;
   count?: ReactNode;
   dot?: Tone;
   to?: string;
+  /** Lit on the screens under its own as well. */
+  within?: boolean;
 }) {
   const body = (
     <>
@@ -36,7 +39,7 @@ export function NavRow({
   return (
     <NavLink
       to={to}
-      end
+      end={!within}
       className={({ isActive }) =>
         cx(BASE, 'hover:bg-card', isActive ? 'bg-card text-ink' : 'text-mute')
       }

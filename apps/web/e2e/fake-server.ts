@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import type { Digests, Highlight } from '../src/api/client';
 import { fakeBooks } from './fake-books';
+import { fakeDiscover } from './fake-discover';
 import { FAKE_ITEMS } from './fake-items';
 
 /*
@@ -297,6 +298,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
     { feature: 'worth', provider: 'openai', model: 'gpt-5.4-mini' },
     { feature: 'fact', provider: 'openai', model: 'gpt-5.4-mini' },
     { feature: 'explain', provider: 'openai', model: 'gpt-5.4-mini' },
+    { feature: 'discover', provider: 'openai', model: 'gpt-5.4-mini' },
   ] as ({ feature: string } & typeof none)[];
   const HN_THREAD = {
     item_id: 1,
@@ -1011,6 +1013,10 @@ export async function fakeServer(page: Page, start: State = 'open') {
       }));
 
   const books = fakeBooks(NOW);
+  const discover = fakeDiscover(
+    NOW,
+    () => !!aiFeatures.find((choice) => choice.feature === 'discover')?.model,
+  );
 
   await page.route('**/api/**', async (route) => {
     const request = route.request();
@@ -1088,6 +1094,8 @@ export async function fakeServer(page: Page, start: State = 'open') {
     const said = books.handle(call, path, body, new URL(request.url()).searchParams);
     if (said?.picture) return route.fulfill({ contentType: 'image/png', body: SAMPLE_PNG });
     if (said) return reply(said.status, said.data);
+    const found = discover.handle(call, path, body, new URL(request.url()).searchParams);
+    if (found) return reply(found.status, found.data);
     if (call === 'GET devices') return reply(200, devices);
     if (call === 'GET ai-tools') return reply(200, { shown: aiTools });
     if (call === 'PUT ai-tools') {
@@ -2150,6 +2158,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
       for (const [id, verdict] of Object.entries(said)) verdicts.set(Number(id), verdict);
     },
     /** No model is chosen for a feature. */
+    discover,
     hasNoModel(feature: string) {
       aiFeatures = aiFeatures.map((choice) =>
         choice.feature === feature ? { feature, ...none } : choice,

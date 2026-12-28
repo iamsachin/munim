@@ -68,7 +68,7 @@ function placed(unit: number) {
   };
 }
 
-type Call = (
+export type Call = (
   call: string,
   path: string,
   body: Record<string, unknown>,

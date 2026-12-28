@@ -11,6 +11,7 @@ import { Gallery } from './gallery/Gallery';
 import { Ask } from './reader/Ask';
 import { BookReader } from './reader/BookReader';
 import { Books } from './reader/Books';
+import { Discover } from './reader/Discover';
 import { DigestScreen } from './reader/DigestScreen';
 import { Highlights } from './reader/Highlights';
 import { Going } from './reader/Going';
@@ -68,6 +69,7 @@ export function App() {
         <Route path="books/:id" element={<BookReader />} />
         <Route path="highlights" element={<Highlights />} />
         <Route path="rss" element={<Rss />} />
+        <Route path="discover/:id?" element={<Discover />} />
         <Route path="digest" element={<DigestScreen />} />
         <Route path="watches" element={<Watches />} />
         <Route path="watches/:id" element={<WatchScreen />} />

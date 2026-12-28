@@ -203,55 +203,52 @@ test('newsletters: their own list has no envelope on every row', async ({ page }
   ).toBeVisible();
 });
 
-test('suggested feeds: sites pages were saved from are followed or passed over', async ({
+test('sites to follow: those pages were saved from are followed or passed over', async ({
   page,
 }) => {
   const server = await open(page, '/rss');
-  const sites = page.getByRole('navigation', { name: 'Sites to follow' });
-  // With no page saved from a site that is not followed, nothing is suggested.
+  // Finding feeds moved from RSS, which says where to.
+  await page.getByRole('link', { name: 'Find feeds in Discover' }).click();
+  await expect(page).toHaveURL(/\/discover\/sites$/);
+  const sites = page.getByRole('region', { name: 'Sites to follow' });
   await expect(page.getByLabel('Find feeds by topic')).toBeVisible();
+  // With no page saved from a site that is not followed, nothing is suggested.
   await expect(sites).toHaveCount(0);
 
   server.hasSuggestions();
   await page.reload();
-  await expect(sites.getByRole('button')).toHaveText([/^essays\.example/, /^tornpaper\.example/]);
-  await sites.getByRole('button', { name: /^essays\.example/ }).click();
-  const pane = page.getByRole('region', { name: 'Site to follow' });
-  await expect(pane).toContainText('Suggested because of 2 pages saved.');
-  await expect(pane).toContainText('Munim has not asked this site for anything yet.');
-  await expect(pane.getByRole('link', { name: 'How to do great work' })).toBeVisible();
-  await expect(page).toHaveScreenshot('rss-suggested-dark.png');
+  const essays = sites.getByRole('listitem').filter({ hasText: 'essays.example' });
+  const torn = sites.getByRole('listitem').filter({ hasText: 'tornpaper.example' });
+  await expect(essays).toContainText('Suggested because of 2 pages saved.');
+  await expect(essays.getByRole('link', { name: 'How to do great work' })).toBeVisible();
+  await expect(page.getByText('Munim asks a site for nothing until you follow it.')).toBeVisible();
+  await expect(page).toHaveScreenshot('discover-sites-dark.png');
   expect(await axeFailures(page)).toEqual([]);
 
   // A site with no feed says so, and stays; passed over, it goes, and Undo brings it back.
-  await sites.getByRole('button', { name: /^tornpaper\.example/ }).click();
-  await pane.getByRole('button', { name: 'Follow feed' }).click();
-  await expect(pane.getByRole('alert')).toHaveText('That address is not an RSS or Atom feed.');
-  await pane.getByRole('button', { name: 'Not interested' }).click();
+  await torn.getByRole('button', { name: /^Follow feed/ }).click();
+  await expect(torn.getByRole('alert')).toHaveText('That address is not an RSS or Atom feed.');
+  await torn.getByRole('button', { name: /^Not interested/ }).click();
   const said = page.getByRole('status').filter({ hasText: 'will not be suggested again' });
   await expect(said).toBeVisible();
-  await expect(sites.getByRole('button')).toHaveCount(1);
+  await expect(torn).toHaveCount(0);
   await said.getByRole('button', { name: 'Undo' }).click();
-  await expect(sites.getByRole('button')).toHaveCount(2);
+  await expect(torn).toBeVisible();
 
   // Followed, it is one of the feeds and no longer a suggestion.
-  await sites.getByRole('button', { name: /^essays\.example/ }).click();
-  await pane.getByRole('button', { name: 'Follow feed' }).click();
+  await essays.getByRole('button', { name: /^Follow feed/ }).click();
   await expect(
     page.getByRole('status').filter({ hasText: 'Following Example Feed.' }),
   ).toBeVisible();
-  await expect(pane).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Example Feed/ })).toHaveAttribute(
-    'aria-current',
-    'true',
-  );
-  await expect(sites.getByRole('button')).toHaveText([/^tornpaper\.example/]);
+  await expect(essays).toHaveCount(0);
+  await page.getByRole('link', { name: 'Add it under RSS' }).click();
+  await expect(page.getByRole('button', { name: /^Example Feed/ })).toBeVisible();
 });
 
-test('suggested feeds: a topic is searched, and a feed it finds is followed', async ({ page }) => {
-  await open(page, '/rss');
+test('sites to follow: a topic is searched, and a feed it finds is followed', async ({ page }) => {
+  await open(page, '/discover/sites');
   const topic = page.getByLabel('Find feeds by topic');
-  const sites = page.getByRole('navigation', { name: 'Sites to follow' });
+  const sites = page.getByRole('region', { name: 'Sites to follow' });
   // The button is live: pressed with nothing typed, it asks nobody and says what is missing.
   await page.getByRole('button', { name: 'Find feeds' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Type a topic' })).toBeVisible();
@@ -259,22 +256,16 @@ test('suggested feeds: a topic is searched, and a feed it finds is followed', as
   await topic.fill('travel');
   await topic.press('Enter');
   await expect(sites).toContainText('Feeds about “travel”');
-  await expect(sites.getByRole('button', { name: /^Skift/ })).toHaveText(/36K$/);
-  const pane = page.getByRole('region', { name: 'Site to follow' });
-  await expect(pane.getByRole('heading')).toHaveText('Skift');
-  await expect(pane).toContainText('skift.example');
-  await expect(pane).toContainText('where 35,953 readers follow it.');
-  await expect(pane).toContainText('Travel news, airline news, hotel news and tourism news.');
+  const skift = sites.getByRole('listitem').filter({ hasText: 'Skift' });
+  await expect(skift).toContainText('skift.example · 35,953 readers follow it on Feedly');
+  await expect(skift).toContainText('Travel news, airline news, hotel news and tourism news.');
   // An answer to one search is not a standing list: nothing in it is passed over.
-  await expect(pane.getByRole('button', { name: 'Not interested' })).toHaveCount(0);
-  await expect(page).toHaveScreenshot('rss-topic-dark.png');
+  await expect(sites.getByRole('button', { name: /^Not interested/ })).toHaveCount(0);
+  await expect(page).toHaveScreenshot('discover-topic-dark.png');
   expect(await axeFailures(page)).toEqual([]);
-
-  // Followed by the feed's own address, it is one of the feeds and no longer in the answer.
-  await pane.getByRole('button', { name: 'Follow feed' }).click();
-  await expect(page.getByRole('button', { name: /^Example Feed/ })).toBeVisible();
-  await expect(sites.getByRole('button', { name: /^Skift/ })).toHaveCount(0);
-  await expect(sites.getByRole('button', { name: /^Trekking and Photography/ })).toBeVisible();
+  await skift.getByRole('button', { name: /^Follow feed/ }).click();
+  await expect(skift).toHaveCount(0);
+  await expect(sites.getByRole('listitem')).toHaveCount(1);
 
   // A topic nothing was found for says so; a search that fails says why; Back leaves it.
   await topic.fill('nothing');
@@ -285,6 +276,113 @@ test('suggested feeds: a topic is searched, and a feed it finds is followed', as
   await expect(page.getByRole('alert').filter({ hasText: 'could not read' })).toBeVisible();
   await sites.getByRole('button', { name: 'Back to suggested' }).click();
   await expect(sites).toHaveCount(0);
+});
+
+test('discover: what is asked is looked for once, read here, and gone on with', async ({
+  page,
+}) => {
+  const sent: unknown[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && /\/discoveries(\/\d+\/again)?$/.test(request.url()))
+      sent.push(request.postDataJSON());
+  });
+  const server = await open(page, '/today');
+  await page.getByRole('link', { name: 'Discover', exact: true }).click();
+  const field = page.getByLabel('What do you want to read about?');
+  await page.getByRole('button', { name: 'Discover', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText('Say what you want to read about');
+  await page.getByRole('button', { name: /self-hosting/ }).click();
+  await expect(field).toHaveValue('self-hosting');
+  await page.getByRole('button', { name: 'This year' }).click();
+  await expect(page).toHaveScreenshot('discover-start-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+  expect(sent).toEqual([]);
+
+  // While it looks, what it does is said, and it can be stopped, which leaves nothing.
+  server.discover.holds(true);
+  await field.fill('How did people keep time before clocks?');
+  await field.press('Enter');
+  await expect(page.getByText('Looking and reading…')).toBeVisible();
+  await expect(page.getByText('timekeeping before clocks')).toBeVisible();
+  await expect(page).toHaveScreenshot('discover-looking-dark.png');
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await expect(page).toHaveURL(/\/discover$/);
+  await expect(page.getByText('Earlier', { exact: true })).toHaveCount(0);
+
+  await field.fill('How did people keep time before clocks?');
+  await field.press('Enter');
+  server.discover.holds(false);
+  const start = page.getByRole('region', { name: 'Start here' });
+  await expect(start.getByRole('article')).toHaveCount(2);
+  await expect(page.getByRole('region', { name: 'Another view' })).toBeVisible();
+  await expect(page).toHaveScreenshot('discover-found-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+  expect(sent[0]).toMatchObject({ since: 'year', level: 'new', size: 'few' });
+
+  // A piece is read beside the others, where it can be kept.
+  await start.getByRole('button', { name: 'The hour that changed length', exact: true }).click();
+  const preview = page.getByRole('complementary', { name: 'Preview' });
+  await expect(preview.getByText('A week view answers one question.')).toBeVisible();
+  await expect(preview.getByRole('button', { name: 'Save' })).toBeVisible();
+  await expect(page).toHaveScreenshot('discover-reading-dark.png');
+  expect(await axeFailures(page)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(preview).toHaveCount(0);
+
+  // Not for the owner: out of sight, with a way back.
+  await page.getByRole('button', { name: 'Not for me: A clock made of water' }).click();
+  await expect(
+    page.getByRole('button', { name: 'A clock made of water', exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(
+    page.getByRole('button', { name: 'A clock made of water', exact: true }),
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Show what was left out, and why' }).click();
+  await expect(page.getByText('The page’s server answered 403.')).toBeVisible();
+
+  // More is looked for beside what was found, under what was asked.
+  await page.getByRole('button', { name: 'Newer' }).click();
+  await expect(page.getByRole('region', { name: 'Newer' }).getByRole('article')).toHaveCount(1);
+  await expect(start).toBeVisible();
+  expect(sent.at(-1)).toEqual({ wants: 'Newer' });
+  await page.getByRole('switch', { name: 'Keep looking' }).click();
+  await expect(page.getByRole('navigation', { name: 'Earlier searches' })).toContainText('Weekly');
+
+  // A plain list, remembered; in light too.
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await expect(start).toHaveCount(0);
+  await page.addInitScript(() => {
+    localStorage.setItem('munim.theme', JSON.stringify({ theme: 'Light' }));
+  });
+  await page.reload();
+  await expect(page.getByRole('article')).toHaveCount(5);
+  await expect(page).toHaveScreenshot('discover-list-light.png');
+  expect(await axeFailures(page)).toEqual([]);
+
+  await page.getByRole('button', { name: 'Remove search' }).click();
+  await expect(page).toHaveURL(/\/discover$/);
+  await expect(page.getByRole('status').filter({ hasText: 'Search removed' })).toBeVisible();
+});
+
+test('discover: with no model, or nothing good, it says so', async ({ page }) => {
+  const server = await open(page, '/discover');
+  server.discover.findsNothing();
+  const field = page.getByLabel('What do you want to read about?');
+  await field.fill('Left-handed sundials');
+  await field.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Nothing worth your time' })).toBeVisible();
+  await expect(page.getByText('14 pages were looked at')).toBeVisible();
+  await expect(page).toHaveScreenshot('discover-none-dark.png');
+  server.hasNoModel('discover');
+  await page.getByRole('link', { name: 'Ask something else' }).click();
+  await field.fill('Sundials');
+  await field.press('Enter');
+  await expect(page.getByText('Choose one for Discover under AI.')).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('link', { name: 'Open AI settings' }),
+  ).toBeVisible();
 });
 
 test('unread: the Stream, RSS and Read later begin with what is unread; a search looks at all', async ({
@@ -1285,7 +1383,7 @@ test('ai: a new key makes that provider selectable; removing a key switches its 
   await expect(asked).toContainText('is switched off until you choose another');
   await asked.getByRole('button', { name: 'Remove key' }).click();
   await expect(page.getByLabel('Model for Digest')).toHaveValue('');
-  await expect(page.getByText('No model chosen, so this is off.')).toHaveCount(5);
+  await expect(page.getByText('No model chosen, so this is off.')).toHaveCount(6);
   await expect(askModel).toHaveValue('anthropic/claude-sonnet-5-5');
   // The choice is the server's: it is still there when the page is loaded again.
   await page.reload();
