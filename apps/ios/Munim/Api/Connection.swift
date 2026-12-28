@@ -57,7 +57,14 @@ struct Gate: ClientMiddleware {
         next: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
     ) async throws -> (HTTPResponse, HTTPBody?) {
         if pretendsNoConnection { throw URLError(.notConnectedToInternet) }
-        var request = request
+        var (request, body) = (request, body)
+        // A form with a file in it says no length, and Django takes what has none for empty: the
+        // form is put together first, so that its length is known.
+        if let form = body, case .unknown = form.length {
+            let whole = try await Data(collecting: form, upTo: 300 * 1024 * 1024)
+            body = HTTPBody(whole)
+            request.headerFields[.contentLength] = "\(whole.count)"
+        }
         request.headerFields[.origin] = origin(of: baseURL)
         request.headerFields[.userAgent] = await userAgent
         if let token = HTTPCookieStorage.shared.cookies(for: baseURL)?.first(where: { $0.name == "csrftoken" })?.value {

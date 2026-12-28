@@ -59,7 +59,20 @@ def _fetch[T](client: httpx.Client, url: str, shape: type[T]) -> T:
 def _text(html: str, page: str) -> list[Block]:
     # Images never reach the browser from a publisher (see reader/images.py); the site allows
     # none in any case.
-    return [block for block in from_html(html, page) if block["type"] != "image"]
+    return [_quoted(block) for block in from_html(html, page) if block["type"] != "image"]
+
+
+def _quoted(block: Block) -> Block:
+    """A paragraph that begins with ">" is how people quote one another there, since the site
+    has nothing else for it: it is a quotation, without the sign."""
+    if block["type"] != "paragraph" or not (spans := block["spans"]):
+        return block
+    first, *rest = spans
+    words = first["text"].lstrip("> ") if first["text"].startswith(">") else first["text"]
+    if words == first["text"] or not (words or rest):
+        return block
+    kept = [{**first, "text": words}, *rest] if words else rest
+    return {"type": "quote", "spans": kept}
 
 
 def comments(thread: Reply, page: str) -> list[dict[str, Any]]:

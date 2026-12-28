@@ -525,7 +525,9 @@ struct ItemView: View {
                     // Its tags, each leading to everything under it, and the way to change them.
                     TagRow(tags: item.tags) { names in Task { await reader.tag(item: id, names) } }
                     if let also = item.also, !also.isEmpty { AlsoIn(also: also) }
-                    WorthView(of: .item(id), marked: $marked, go: goToMark)
+                    // Of a Hacker News discussion it is asked of the comments, beside them.
+                    let discussed = item.source == .hn && !item.comments.isEmpty
+                    if !discussed { WorthView(of: .item(id), marked: $marked, go: goToMark) }
                     let text = item.blocks.map(\.block)
                     if item.described == 0 {
                         Blocks(blocks: text, links: links, watch: URL(string: item.url), without: Set(item.pages.map(\.href)), marks: marks[0], actions: actions)
@@ -556,6 +558,7 @@ struct ItemView: View {
 
                     // A Hacker News post: the pages it links to, each folded under it.
                     LinkedPages(pages: item.pages, pending: item.pagesPending)
+                    if discussed { WorthView(of: .item(id), marked: $marked, asks: "Are the comments worth reading?", go: goToMark) }
 
                     // Something read, with no discussion under it, ends with what is next.
                     if [.rss, .web, .nl].contains(item.source), item.comments.isEmpty, !item.blocks.isEmpty {

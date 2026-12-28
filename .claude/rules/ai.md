@@ -42,6 +42,7 @@ The AI badge marks a model's words or a match it judged, never a feature, a scre
 ## Worth reading
 
 - **Only by the owner's press**: never for a list, on opening, or ahead of time. The answer is kept and never asked for twice. Not for X, nor under `FEWEST_WORDS`.
+- On Hacker News a linked page is asked about in its own card, and the discussion above its comments ("Are the comments worth reading?").
 - A list row shows the verdict as `VerdictIcon`, in both apps and with the same pictures, only for what was asked about.
 - The model names numbered sentences, so a mark is always on real words, and the server does the counting. The card always says it is a model's opinion and that facts are not checked.
 - The text is not marked: each passage has one line in the left gutter: green for good, red for low quality (one line, never two), thin for fluff, dashed for selling. Its name is said with its reason and read out, so colour is not alone. Pointing at or pressing the line tints the words and opens the reason under them. On the web it is drawn beside the units, never in them, so units keep their places; on the iPhone a hold on the text still selects words.

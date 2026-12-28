@@ -25,7 +25,7 @@ import { Cell, RowButton, Table, TableBody, TableHeader, TableRow, Th } from '..
 import { AiToolsButton, AskCard } from './AskCard';
 import { LinkedPages } from './LinkedPages';
 import { useFacts } from './Facts';
-import { useWorth, VerdictIcon, withWorth, WorthCard } from './Worth';
+import { useWorth, VerdictIcon, withWorth, WorthButton, WorthCard } from './Worth';
 import { onlyLinksTo } from './links';
 import { Tags } from './Tags';
 import { TextSettings, TextSettingsButton } from './TextSettings';
@@ -782,6 +782,8 @@ function Thread({
   }
   const it = item.data;
   const isArticle = TEXTS.includes(it.source);
+  // A Hacker News discussion: whether its comments are worth reading is asked beside them.
+  const discussed = it.source === 'HN' && it.comments.length > 0;
   // The pages shown in cards under the text, and whether a block is only a link to one.
   const shownBelow = it.pages.map((page) => page.href);
   const onlyALink = (block: (typeof it.blocks)[number]) =>
@@ -856,7 +858,13 @@ function Thread({
         }}
       />
 
-      {ai.shown && <AskCard what={isArticle ? 'article' : 'thread'} item={it.id} worth={worth} />}
+      {ai.shown && (
+        <AskCard
+          what={isArticle ? 'article' : 'thread'}
+          item={it.id}
+          worth={discussed ? null : worth}
+        />
+      )}
       {muting && <MuteCard key={it.id} item={it} show={setMuting} />}
       {setting && <TextSettings />}
       <ContentsCard contents={contents} />
@@ -896,9 +904,7 @@ function Thread({
           )}
         >
           <AlsoIn also={it.also} onOpen={onOpen} />
-          <div className="pb-16 empty:hidden">
-            <WorthCard worth={worth} />
-          </div>
+          <div className="pb-16 empty:hidden">{!discussed && <WorthCard worth={worth} />}</div>
           <div className="flex gap-24" data-notes={beside || undefined}>
             <div ref={text} className="@container flex min-w-0 flex-1 flex-col">
               {/* An article is read here, in the reading size the RSS screen uses. */}
@@ -952,6 +958,14 @@ function Thread({
                 <GetTranscript id={it.id} state={it.transcript} />
               )}
               <LinkedPages pages={it.pages} pending={it.pages_pending} />
+              {discussed && (
+                <div className="mb-16 flex flex-col gap-8">
+                  <WorthButton worth={worth} of="discussion">
+                    Are the comments worth reading?
+                  </WorthButton>
+                  <WorthCard worth={worth} label="Are the comments worth reading" />
+                </div>
+              )}
               {isArticle && it.blocks.length > 0 && it.comments.length === 0 && (
                 <Ending item={it} />
               )}

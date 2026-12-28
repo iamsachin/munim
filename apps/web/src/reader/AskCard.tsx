@@ -44,10 +44,11 @@ export function AskCard({
 }: {
   what: 'thread' | 'article';
   item: number;
-  /** Whether it is worth reading, asked from here and answered above its text. */
-  worth: AskedWorth;
+  /** Whether it is worth reading, asked from here and answered above its text. Null where it is
+   *  asked beside what it is about. */
+  worth: AskedWorth | null;
 }) {
-  const stands = worth.data?.status ?? 'none';
+  const stands = worth?.data?.status ?? 'none';
   const { update } = useReader();
   const ask = useAsk();
   const navigate = useNavigate();
@@ -63,7 +64,7 @@ export function AskCard({
     <div className="flex flex-col gap-4">
       <AskField id="item-ask" label={`Ask about this ${what}`} onAsk={send} />
       <div>
-        {(stands === 'ready' || stands === 'failed') && worth.data && (
+        {(stands === 'ready' || stands === 'failed') && worth?.data && (
           <Row
             onClick={worth.ask}
             cost={`Sends ${worth.data.words.toLocaleString('en')} words, about ${worth.data.tokens.toLocaleString('en')} tokens`}
@@ -77,7 +78,7 @@ export function AskCard({
               showWorth(event.currentTarget);
             }}
           >
-            {stands === 'done' ? `${worth.data?.verdict ?? ''}: see why` : 'Reading it…'}
+            {stands === 'done' ? `${worth?.data?.verdict ?? ''}: see why` : 'Reading it…'}
           </Row>
         )}
         <Row

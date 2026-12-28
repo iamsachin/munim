@@ -4,6 +4,7 @@ from typing import Any
 import httpx
 from django.test import Client
 
+from reader.hackernews import _text
 from reader.models import Item
 from reader.tasks import poll_hacker_news
 
@@ -206,3 +207,21 @@ def test_when_hacker_news_cannot_be_reached_it_says_so_and_keeps_what_it_has(
 def test_hacker_news_needs_an_open_session(client: Client, db: None) -> None:
     assert client.get("/api/sources/hacker-news").status_code == 401
     assert switch(client, True).status_code == 401
+
+
+def test_a_paragraph_that_begins_with_the_sign_is_a_quotation() -> None:
+    def read(html: str) -> list[tuple[str, str]]:
+        return [
+            (block["type"], "".join(span["text"] for span in block["spans"]))
+            for block in _text(html, "https://news.example/item")
+        ]
+
+    assert read("&gt;This means a quote<p>I agree. 3 &gt; 2.<p>&gt; &gt; Older") == [
+        ("quote", "This means a quote"),
+        ("paragraph", "I agree. 3 > 2."),
+        ("quote", "Older"),
+    ]
+    assert read("<i>&gt; Said in italics</i> and more") == [("quote", "Said in italics and more")]
+    assert read('&gt; <a href="https://x.example/a">x.example/a</a>') == [("quote", "x.example/a")]
+    # The sign alone quotes nothing.
+    assert read("&gt;<p>Then this") == [("paragraph", ">"), ("paragraph", "Then this")]

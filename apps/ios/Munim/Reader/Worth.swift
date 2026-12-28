@@ -97,7 +97,10 @@ struct WorthView: View {
     @Binding var marked: Bool
     /// Whether AI settings can be opened from here: there is no way there from a sheet.
     var settings = true
-    let go: (Int) -> Void
+    /// What the button asks, where it is not of the whole item.
+    var asks = "Is it worth reading?"
+    /// Nil where its passages cannot be gone to.
+    let go: ((Int) -> Void)?
     @State private var refused: String?
 
     var body: some View {
@@ -108,7 +111,7 @@ struct WorthView: View {
                 case .none: EmptyView()
                 case .ready:
                     Button(action: ask) {
-                        Text("Is it worth reading?")
+                        Text(asks)
                         .font(.sans(15, .semibold))
                         .foregroundStyle(theme.ai)
                         .padding(.horizontal, 14)
@@ -188,7 +191,7 @@ struct WorthView: View {
                             }
                         }
                         .font(.meta(14))
-                        if marked, let good = marks.firstIndex(where: { $0.kind == .good }) {
+                        if marked, let go, let good = marks.firstIndex(where: { $0.kind == .good }) {
                             Button("Go to the first good \(marks[good].reply == nil ? "part" : "reply")") { go(good) }.buttonStyle(MunimButton(quiet: true))
                         }
                         Toggle("Marks", isOn: $marked).tint(theme.accent).frame(minHeight: 44)
@@ -198,7 +201,7 @@ struct WorthView: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Is it worth reading")
+        .accessibilityLabel(asks.trimmingCharacters(in: ["?"]))
     }
 
     /// Where each kind is, from the start to the end.

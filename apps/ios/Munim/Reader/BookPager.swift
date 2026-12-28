@@ -104,7 +104,7 @@ struct BookPager: UIViewControllerRepresentable {
 
     /// Whether a tap was on a highlight, whose note is then shown.
     func pressed(_ tap: UIGestureRecognizer) -> Bool {
-        guard let (text, index) = under(tap), let part = text.part, let id = reading.highlight(at: index, in: part) else { return false }
+        guard let (text, index) = under(tap), let part = text.part, let id = reading.highlight(at: text.base + index, in: part) else { return false }
         reading.noting = id
         return true
     }
@@ -140,13 +140,13 @@ struct BookPager: UIViewControllerRepresentable {
 
     /// The book's own actions come first; Copy, Look Up and the rest are the system's.
     func textView(_ view: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
-        guard let part = (view as? PageText)?.part, let passage = reading.passage(range, in: part) else { return nil }
+        guard let page = view as? PageText, let part = page.part, let passage = reading.passage(page.there(range), in: part) else { return nil }
         let done = { view.selectedRange = NSRange(location: range.location, length: 0) }
         return UIMenu(children: [
             UIAction(title: "Highlight") { [reading] _ in done(); reading.highlight(passage) },
             UIAction(title: "Note") { [reading] _ in done(); reading.highlight(passage, note: true) },
             UIAction(title: "Ask") { [reading] _ in done(); reading.asking = passage },
-            UIAction(title: "Read from here") { [reading] _ in done(); reading.aloud = reading.letters(at: range.location, in: part) },
+            UIAction(title: "Read from here") { [reading] _ in done(); reading.aloud = reading.letters(at: page.base + range.location, in: part) },
         ] + suggestedActions)
     }
 }
@@ -158,7 +158,9 @@ extension UIView {
 extension UITextView {
     /// A page of a book: read and chosen from, and never typed in. `range` is what is on it.
     static func page(_ frame: CGRect, of part: BookPart, column n: Int, accent: UIColor, delegate: any UITextViewDelegate) -> UITextView {
-        let text = PageText(frame: frame, textContainer: part.columns[n])
+        let (storage, column) = part.alone(n)
+        let text = PageText(frame: frame, textContainer: column)
+        text.held = storage
         text.range = part.ranges[n]
         text.part = part
         text.isEditable = false
@@ -174,15 +176,27 @@ extension UITextView {
     }
 }
 
-/// The view of one page. All pages of a part share one text, which the system would read out whole
-/// on each of them.
+/// The view of one page, with a text of its own that begins at `range` in the part's. The text
+/// runs on a little out of sight, which is neither read out nor chosen.
 final class PageText: UITextView {
     var range = NSRange()
+    /// A text view does not keep its own text alive.
+    var held: NSTextStorage?
+    var base: Int { range.location }
+
+    /// Some characters of the part, as this page's own text counts them.
+    func here(_ range: NSRange) -> NSRange {
+        let both = NSIntersectionRange(range, self.range)
+        return both.length == 0 ? NSRange(location: 0, length: 0) : NSRange(location: both.location - base, length: both.length)
+    }
+
+    /// Some characters of this page, as the part counts them.
+    func there(_ own: NSRange) -> NSRange { NSIntersectionRange(NSRange(location: own.location + base, length: own.length), range) }
     weak var part: BookPart?
     let said = SaidMarks()
 
     override var accessibilityValue: String? {
-        get { (textStorage.string as NSString).substring(with: NSIntersectionRange(range, NSRange(location: 0, length: textStorage.length))) }
+        get { (textStorage.string as NSString).substring(with: here(range)) }
         set {}
     }
 }

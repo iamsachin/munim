@@ -1159,6 +1159,55 @@ import UIKit
         #expect(made.letters == 15 + 50 + 10 + 8 + 10 + 8)
     }
 
+    /// What lies on the page while the Pencil writes is a hand; a finger later is a finger.
+    @Test func aHandIsToldFromAFinger() {
+        #expect(PalmGuard.isPalm(radius: 12, since: 0.2))
+        #expect(PalmGuard.isPalm(radius: 70, since: 60))
+        #expect(!PalmGuard.isPalm(radius: 24, since: 60))
+    }
+
+    /// Against the test server, if it runs: a file really arrives there. It once came empty, since
+    /// the form said no length (2026-12-28). A file that is no book is refused for what is in it.
+    @Test func aBookFileArrivesAtTheServer() async throws {
+        let server = URL(string: "http://localhost:8001")!
+        guard (try? await client(for: server).munimApiHealth().ok) != nil else { return }
+        let kept = try #require(UserDefaults(suiteName: "munim.tests.books"))
+        kept.set(server.absoluteString, forKey: "munim.server")
+        let session = Session(kept)
+        _ = try await session.api?.accountApiSession().ok
+        _ = try await session.api?.accountApiSignIn(body: .json(.init(passphrase: "four unrelated words"))).ok
+        let file = URL.temporaryDirectory.appending(path: "no book.epub")
+        try Data("not a book".utf8).write(to: file)
+        do {
+            _ = try await Reader(session: session).addBook(file)
+            Issue.record("it was taken")
+        } catch { #expect(reason(error).hasPrefix("This file is not a book Munim can read")) }
+    }
+
+    /// Each page is a text of its own on screen, so that words can be chosen on any of them, and
+    /// must have the very lines the part was laid out with: else a word is lost between two pages.
+    @Test(arguments: [CGSize(width: 340, height: 560), CGSize(width: 233, height: 301), CGSize(width: 470, height: 870)])
+    func aPageAloneIsThePageItWas(_ size: CGSize) {
+        let say = "The eddying clock was slow, and nobody in the uncomfortably extraordinary house spoke of it; the day went on as days do, incontrovertibly. "
+        var blocks: [BookBlock] = [.block(.heading(level: 1, [.init(text: "The hall")]))]
+        for n in 1..<40 {
+            blocks.append(.block(.paragraph([.init(text: String(repeating: say, count: n % 5 + 1))])))
+            if n % 7 == 0 { blocks.append(.scene) }
+            if n % 9 == 0 { blocks.append(.block(.heading(level: 2, [.init(text: "Part \(n), in which the clock is wound")]))) }
+            if n % 11 == 0 { blocks.append(.block(.quote([.init(text: say + say)]))) }
+            if n % 13 == 0 { blocks.append(.block(.list(ordered: true, [[.init(text: say)], [.init(text: "Short.")]]))) }
+        }
+        let part = BookPart(bookText(blocks, look: BookLook(), theme: Theme(), language: "en", width: size.width, height: size.height, pictures: [:]), page: size)
+        #expect(part.columns.count > 5)
+        for n in part.columns.indices {
+            let (storage, column) = part.alone(n)
+            let (was, now) = (part.lines(of: n), BookPart.lines(column.layoutManager!, column, base: part.ranges[n].location))
+            #expect(was.map(\.range) == now.map(\.range), "the words of page \(n)")
+            for (a, b) in zip(was, now) { #expect(abs(a.rect.minX - b.rect.minX) < 0.5 && abs(a.rect.minY - b.rect.minY) < 0.5, "a line of page \(n): \(a.rect) \(b.rect)") }
+            _ = storage
+        }
+    }
+
     @Test func aCallGivenUpIsNotALostConnection() {
         #expect(unreached(URLError(.notConnectedToInternet)))
         #expect(!unreached(URLError(.cancelled)) && !unreached(CancellationError()))
