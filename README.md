@@ -176,14 +176,14 @@ to the AI provider whose key you gave Munim, and only when you ask.
 
 You can also mail a book to Munim, for example from a phone. It needs the Resend key and the
 subdomain that newsletters use (see "Receiving newsletters", steps 1 and 2; you need not receive
-any). Then open Settings, Books by mail, choose another address at that subdomain, and list the
+any). Then open Connections, Books by mail, choose another address at that subdomain, and list the
 addresses you send from.
 
 Attach an EPUB, MOBI or AZW3 file, and it is on your shelf within about fifteen minutes. Mail from
 any other address is ignored, and so is mail that only claims to be from one of yours: your mail
 service must sign what it sends (DKIM), as the large ones do. Mail services limit the size of
 attachments, often to 25 MB; add a larger book in the browser. If a mailed book could not be added,
-Munim says why under Settings and "Add a book".
+Munim says why under Connections and "Add a book".
 
 ## What is kept, and for how long
 

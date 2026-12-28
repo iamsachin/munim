@@ -56,6 +56,7 @@ export type NotifyRule = Schemas['NotifyRuleIn'];
 export type Checks = Schemas['ChecksOut'];
 export type X = Schemas['XOut'];
 export type Newsletters = Schemas['NewslettersOut'];
+export type BookMail = Schemas['BookMailOut'];
 export type Sender = Schemas['SenderOut'];
 export type AiKey = Schemas['KeyOut'];
 export type AiChoice = Schemas['ChoiceOut'];

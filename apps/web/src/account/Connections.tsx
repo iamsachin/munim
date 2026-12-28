@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { api, reason, sessionOver, sourceIcon, type Checks, type YouTube } from '../api/client';
+import { useBookMail } from '../reader/bookQueries';
 import {
   age,
   useFeeds,
@@ -19,6 +20,7 @@ import { Confirm } from '../ui/Confirm';
 import { Field, Wrong } from '../ui/Field';
 import { Input } from '../ui/Input';
 import { Cell, Table, TableHeader, TableRow, Th } from '../ui/Table';
+import { BookMailPanel } from './BookMail';
 import { NewslettersPanel } from './Newsletters';
 
 const COLS = 'grid-cols-[34px_104px_minmax(64px,1fr)_minmax(0,130px)_84px_104px_156px]';
@@ -92,6 +94,8 @@ export function Connections() {
   const [settingUpX, setSettingUpX] = useState(false);
   const newsletters = useNewsletters();
   const [managing, setManaging] = useState(false);
+  const bookMail = useBookMail();
+  const [managingBooks, setManagingBooks] = useState(false);
   // Disconnecting loses a sign-in or a token that takes real work to give again: it asks first.
   const [asking, setAsking] = useState<'youtube' | 'x' | null>(null);
   const disconnect = useMutation({
@@ -343,6 +347,61 @@ export function Connections() {
           </Cell>
         </TableRow>
 
+        {/* Books come by email too, to an address and from senders chosen here. */}
+        <TableRow pad={6} hover={false} className={`${COLS} items-center`}>
+          <Cell>
+            <svg
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+              className="size-24 text-a2"
+            >
+              <path d="M1 4h7.5l3.5 2 3.5-2H23v16h-7.5L12 22l-3.5-2H1zM3 6v12h6l2 1.1V7.700L8 6zM16 6l-3 1.700v11.400l2-1.1h6V6z" />
+            </svg>
+          </Cell>
+          <Cell className="font-semibold">Books by mail</Cell>
+          <Cell className="truncate text-sm text-mute">
+            {bookMail.data?.address || 'Not set up'}
+          </Cell>
+          <Cell className="text-note text-mute">Receives mail</Cell>
+          <Cell />
+          <Cell
+            className="flex items-center gap-8 text-note"
+            title={bookMail.data?.problem || undefined}
+          >
+            <StatusDot
+              tone={
+                bookMail.isError || bookMail.data?.problem
+                  ? 'a3'
+                  : bookMail.data?.address
+                    ? 'ok'
+                    : 'line'
+              }
+            />
+            {bookMail.isError
+              ? 'Could not load'
+              : bookMail.isPending
+                ? 'Checking'
+                : !bookMail.data.address
+                  ? 'Not set up'
+                  : bookMail.data.problem
+                    ? 'Last book failed'
+                    : 'Connected'}
+          </Cell>
+          <Cell className="justify-self-end">
+            <Button
+              size="md"
+              aria-expanded={managingBooks}
+              disabled={!bookMail.data}
+              onClick={() => {
+                setManagingBooks(!managingBooks);
+              }}
+            >
+              {bookMail.data?.address ? 'Manage books by mail' : 'Set up books by mail'}
+            </Button>
+          </Cell>
+        </TableRow>
+
         {/* X is read only for watches, with a token from the owner's own developer app. */}
         <TableRow pad={6} hover={false} className={`${COLS} items-center`}>
           <Cell>
@@ -464,6 +523,7 @@ export function Connections() {
       {newsletters.data && (managing || newsletters.data.problem) && (
         <NewslettersPanel state={newsletters.data} now={now} />
       )}
+      {bookMail.data && managingBooks && <BookMailPanel state={bookMail.data} />}
       {/* Shown while setting up, and whenever X has something to say. */}
       {x.data && ((settingUpX && !x.data.connected) || x.data.problem) && (
         <XSetup
