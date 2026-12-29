@@ -474,6 +474,7 @@ import XCTest
         shot("06d-no-model")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
         // The same words said simply, which has a model of its own to choose.
+        XCTAssert(text.waitForExistence(timeout: 5))
         text.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).press(forDuration: 1.2)
         let explain = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Explain'")).firstMatch
         XCTAssert(explain.waitForExistence(timeout: 5))
