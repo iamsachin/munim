@@ -463,7 +463,10 @@ import XCTest
         XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Highlight'")).firstMatch.waitForExistence(timeout: 5))
         shot("06d-menu-first")
         // On an iPhone the menu goes on behind its arrow.
-        if !check.exists { app.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", ["Forward", "Show more items", "Next"])).firstMatch.tap() }
+        if !check.exists {
+            let last = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Explain'")).firstMatch.frame
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: last.maxX + 28, dy: last.midY)).tap()
+        }
         XCTAssert(check.waitForExistence(timeout: 5))
         shot("06d-menu")
         check.tap()
@@ -978,7 +981,8 @@ import XCTest
     /// Brings the bars of an open book, if they are away.
     private func bars() {
         if !app.buttons["Contents"].exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
-        XCTAssert(app.buttons["Contents"].waitForExistence(timeout: 5))
+        if !app.buttons["Contents"].waitForExistence(timeout: 5) { shot("no-bars") }
+        XCTAssert(app.buttons["Contents"].exists)
     }
 
     func test7Offline() {
