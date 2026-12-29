@@ -56,7 +56,21 @@ class Source(models.TextChoices):
 # and restrict passing its content to third parties except in a limited way "via non-automated
 # means". So the one exception is the owner asking about one post (`ask.chosen`): that post is
 # sent, at their asking.
-KEPT_FROM_AI = (Source.X,)
+_KEPT_FROM_AI = (Source.X,)
+
+
+def may_send(source: str) -> bool:
+    """Whether what a source brought may be sent to a model. The one exception is in
+    `ask.chosen`: the single post the owner asks about."""
+    return source not in _KEPT_FROM_AI
+
+
+def sendable[M: models.Model](
+    rows: models.QuerySet[M], source: str = "source"
+) -> models.QuerySet[M]:
+    """These rows without what is never sent to a model. `source` is where a row's source is.
+    Whatever chooses items for a model begins here."""
+    return rows.exclude(**{f"{source}__in": _KEPT_FROM_AI})
 
 
 class Connection(models.Model):
@@ -118,6 +132,25 @@ class Tag(models.Model):
 STARTED, NEARLY, FINISHED = 0.02, 0.95, 0.98
 # Thirty minutes of text, in letters. The apps go by the minutes themselves (`started`).
 LONG_LETTERS = 41_000
+
+
+# What the owner does with an item that keeps it: it outlives its feed and its first year, and no
+# mute hides it. A new way to keep an item is added here.
+_KEPT_BY = ("saved_at", "later_at", "highlights", "tags")
+
+
+def kept(item: str = "") -> models.Q:
+    """The items the owner keeps. `item` is the way to them from another row ("items__"). An
+    item is found once for each highlight and tag it has, so ask for them `distinct`."""
+    found = models.Q()
+    for by in _KEPT_BY:
+        found |= models.Q(**{f"{item}{by}__isnull": False})
+    return found
+
+
+def not_kept() -> models.Q:
+    """The others, each once."""
+    return models.Q(**{f"{by}__isnull": True for by in _KEPT_BY})
 
 
 def begun() -> models.Q:

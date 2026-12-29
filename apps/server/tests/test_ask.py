@@ -9,6 +9,7 @@ from django.test import Client
 from django.utils import timezone
 
 from account.models import Preferences
+from ai import calls
 from ai.models import FeatureModel, ModelPrice, ProviderKey, Usage
 from munim import vault
 from reader import ask
@@ -399,7 +400,7 @@ def test_what_cannot_be_asked_is_said_at_once_and_costs_nothing(
 
     # The month's limit is reached.
     Preferences.objects.update_or_create(pk=1, defaults={"ai_limit": 0})
-    assert put(owner_client, "Anything new?").json()["problem"] == ask.PAUSED
+    assert put(owner_client, "Anything new?").json()["problem"] == calls.PAUSED
     assert model.seen == []
     assert not Usage.objects.exists()
 
@@ -471,7 +472,7 @@ def test_a_limit_reached_while_waiting_stops_the_call(
     asked = put(owner_client, "What about sync?").json()
     Preferences.objects.update_or_create(pk=1, defaults={"ai_limit": 0})
     answer_ask(ask_id=asked["id"])
-    assert owner_client.get("/api/asks").json()[0]["problem"] == ask.PAUSED
+    assert owner_client.get("/api/asks").json()[0]["problem"] == calls.PAUSED
     assert model.seen == []
 
 

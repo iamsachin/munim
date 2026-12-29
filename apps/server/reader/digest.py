@@ -11,11 +11,10 @@ from django.utils import timezone
 from pydantic import BaseModel, Field, ValidationError
 
 from account.models import Preferences
-from ai import providers, spend
-from ai.models import Feature, Provider, usable
-from munim import vault
+from ai import calls, providers
+from ai.models import Feature
 from reader import ask, mutes
-from reader.models import KEPT_FROM_AI, Digest, Item, Source
+from reader.models import Digest, Item, Source, sendable
 
 # When one is written, on the owner's own clock: daily at this hour, and the weekly one on
 # this day of the week too (Monday is 0, so 6 is Sunday).
@@ -46,7 +45,7 @@ UNREADABLE = "The model's digest could not be read, so there is none."
 # What the owner can put right, and costs nothing to find out: a day's digest that was not
 # written for one of these is tried again that day. Anything else is not, so that a model
 # which fails is not called every hour.
-PUT_RIGHT = (NO_MODEL, ask.PAUSED)
+PUT_RIGHT = (NO_MODEL, calls.PAUSED)
 
 
 class _Section(BaseModel):
@@ -98,7 +97,7 @@ def chosen(digest: Digest) -> list[Item]:
     last = Digest.objects.filter(kind=kind, day__lt=digest.day).exclude(lead="").first()
     since = last.written_at if last and last.written_at > now - 2 * span else now - span
     # X's content is never sent to an AI provider (CLAUDE.md, Sources).
-    items = Item.objects.exclude(source__in=KEPT_FROM_AI).select_related("feed")
+    items = sendable(Item.objects.select_related("feed"))
     return list(
         mutes.visible(items)
         .filter(published_at__gte=since, published_at__lte=now)
@@ -142,23 +141,9 @@ def read(text: str, items: list[Item]) -> tuple[str, list[dict[str, object]]]:
 
 
 def _written(items: list[Item]) -> tuple[str, list[dict[str, object]]]:
-    if spend.paused():
-        raise Unwritten(ask.PAUSED)
-    ready = usable(Feature.DIGEST)
-    if ready is None:
-        raise Unwritten(NO_MODEL)
-    model, key = ready
-    got = providers.answer(
-        Provider(model.provider),
-        vault.unseal(key.sealed),
-        model.model,
-        INSTRUCTIONS,
-        prompt(items),
-        # Nothing is shown until it is whole: half a digest cannot be read as JSON.
-        lambda piece: None,
-    )
-    spend.record(Feature.DIGEST, model.provider, model.model, got.tokens_in, got.tokens_out)
-    return read(got.text, items)
+    # Nothing is shown until it is whole: half a digest cannot be read as JSON.
+    text = calls.put(Feature.DIGEST, NO_MODEL, INSTRUCTIONS, prompt(items))
+    return read(text, items)
 
 
 def write_due() -> None:

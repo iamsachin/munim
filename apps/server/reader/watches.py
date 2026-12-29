@@ -10,11 +10,10 @@ from django.db.models import Q, QuerySet
 from django.utils import timezone
 from pydantic import BaseModel, ValidationError
 
-from ai import providers, spend
-from ai.models import Feature, Provider, usable
-from munim import vault
+from ai import calls, providers
+from ai.models import Feature
 from reader import ask, mutes, search
-from reader.models import KEPT_FROM_AI, Item, Match, Watch
+from reader.models import Item, Match, Watch, sendable
 
 # A new watch looks this far back; "this week" on the screen is the same.
 WEEK = timedelta(days=7)
@@ -81,23 +80,9 @@ def prompt(watch: Watch, items: list[Item], openings: bool) -> str:
 
 
 def _by_model(watch: Watch, items: list[Item], openings: bool) -> list[Item]:
-    if spend.paused():
-        raise Unjudged(ask.PAUSED)
-    ready = usable(Feature.WATCH)
-    if ready is None:
-        raise Unjudged(NO_MODEL)
-    model, key = ready
-    got = providers.answer(
-        Provider(model.provider),
-        vault.unseal(key.sealed),
-        model.model,
-        INSTRUCTIONS,
-        prompt(watch, items, openings),
-        lambda piece: None,
-    )
-    spend.record(Feature.WATCH, model.provider, model.model, got.tokens_in, got.tokens_out)
+    said = calls.put(Feature.WATCH, NO_MODEL, INSTRUCTIONS, prompt(watch, items, openings))
     # A model may wrap its JSON in a code fence, or say a word before it.
-    text = got.text[got.text.find("{") : got.text.rfind("}") + 1]
+    text = said[said.find("{") : said.rfind("}") + 1]
     try:
         numbers = _Judged.model_validate_json(text).items
     except ValidationError:
@@ -123,7 +108,7 @@ def check(watch: Watch) -> None:
         # is never sent to an AI provider (CLAUDE.md, Sources).
         first = not watch.checked_to
         given = list(
-            mutes.visible(unseen.exclude(source__in=KEPT_FROM_AI))
+            mutes.visible(sendable(unseen))
             .select_related("feed")
             .order_by("-pk")[: MOST_TITLES if first else MOST_JUDGED]
         )

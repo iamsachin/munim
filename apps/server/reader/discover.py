@@ -25,11 +25,11 @@ from django.db.models import Count, Q
 from django.utils import timezone
 from pydantic import BaseModel, Field, ValidationError
 
-from ai import providers, spend
-from ai.models import Feature, Provider, usable
-from munim import vault
+from ai import calls, providers
+from ai.calls import Stopped
+from ai.models import Feature
 from reader import ask, facts, feeds, pages, previews
-from reader.models import KEPT_FROM_AI, Book, Discovery, Highlight, Item, Tag
+from reader.models import Book, Discovery, Highlight, Item, Tag, sendable
 
 # How many pieces are brought, searches made and pages opened, by the size the owner chose.
 SIZES = {"few": (6, 8, 14), "shelf": (15, 20, 25)}
@@ -120,17 +120,9 @@ class _Page:
     begins: str
 
 
-class Stopped(Exception):
-    """The owner pressed Stop, or removed it."""
-
-
 def refusal() -> tuple[str, str]:
     """Why nothing can be looked for now, and what would put it right, as `facts.refusal`."""
-    if spend.paused():
-        return ask.PAUSED, "limit"
-    if usable(Feature.DISCOVER) is None:
-        return NO_MODEL, "model"
-    return "", ""
+    return calls.refusal(Feature.DISCOVER, NO_MODEL)
 
 
 def _json[T: BaseModel](answer: str, shape: type[T]) -> T:
@@ -219,37 +211,16 @@ class _Run:
         found: Callable[[dict[str, str]], None] | None = None,
         searches: int = 0,
     ) -> str:
-        problem, _ = refusal()
-        ready = usable(Feature.DISCOVER)
-        if problem or ready is None:
-            raise ask.Unanswered(problem or NO_MODEL)
-        model, key = ready
-        written = 0
-
-        def heard(piece: str) -> None:
-            nonlocal written
-            written += len(piece)
-            self.still()
-
-        try:
-            got = providers.answer(
-                Provider(model.provider),
-                vault.unseal(key.sealed),
-                model.model,
-                instructions,
-                asked,
-                heard,
-                found,
-                searches=searches,
-                searched=lambda words: self.say("searched", words),
-            )
-        except Stopped:
-            # Still charged for, and says no counts: about four letters a token.
-            spent = len(instructions + asked) // 4, written // 4
-            spend.record(Feature.DISCOVER, model.provider, model.model, *spent)
-            raise
-        spend.record(Feature.DISCOVER, model.provider, model.model, got.tokens_in, got.tokens_out)
-        return got.text
+        return calls.put(
+            Feature.DISCOVER,
+            NO_MODEL,
+            instructions,
+            asked,
+            lambda piece: self.still(),
+            found,
+            searches=searches,
+            searched=lambda words: self.say("searched", words),
+        )
 
     def find(self) -> list[str]:
         """The addresses worth opening: those the model named that its search really returned,
@@ -388,7 +359,7 @@ def ideas() -> list[dict[str, str]]:
             {"why": "The book you are reading", "question": f"The world of {book.title}{by}"}
         )
     marked = (
-        Highlight.objects.exclude(Q(item=None) | Q(item__source__in=KEPT_FROM_AI))
+        sendable(Highlight.objects.exclude(item=None), "item__source")
         .select_related("item")
         .defer("item__comments", "item__search", "item__said", "item__body", "item__blocks")
         .order_by("-created_at")

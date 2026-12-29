@@ -1,19 +1,24 @@
 import io
 import json
 import zipfile
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
+from django.apps import apps
 from django.contrib.auth.models import User
+from django.db import connection
+from django.db.models import CASCADE, Model
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from account.models import Device, Preferences
 from ai import spend
 from ai.models import FeatureModel, ModelPrice, ProviderKey, Usage
-from munim import vault
+from munim import data, vault
 from reader.models import Ask, Connection, FactCheck, Feed, Highlight, Item, Worth
 
 from .conftest import PASSPHRASE, post
@@ -219,3 +224,47 @@ def test_export_and_delete_need_an_open_session(client: Client, filled: Client) 
     assert client.get("/api/export").status_code == 401
     assert delete(client, PASSPHRASE).status_code == 401
     assert Item.objects.count() == 2
+
+
+def test_no_table_is_forgotten_by_the_export_or_by_deleting_everything(
+    owner_client: Client,
+) -> None:
+    """A new model must be handed over and removed, or be named here with the reason."""
+    models = [
+        m for app in ("account", "ai", "reader") for m in apps.get_app_config(app).get_models()
+    ]
+
+    def untouched(work: Callable[[], object]) -> set[type[Model]]:
+        with CaptureQueriesContext(connection) as ran:
+            work()
+        said = " ".join(query["sql"] for query in ran.captured_queries)
+        return {model for model in models if f'"{model._meta.db_table}"' not in said}
+
+    assert {m.__name__ for m in untouched(lambda: data.export().close())} == {
+        "Device",  # who is signed in, not what they put in
+        "Code",  # how often a sign-in code was mailed
+        "Throttle",  # how often signing in was tried
+        "ProviderKey",  # a secret
+        "BookMail",  # a secret, and where the mail was read to
+        "Channel",  # fetched from YouTube again
+        "Link",  # titles of others' pages, fetched again
+        "Notice",  # what a phone was already told
+        "BookPart",  # cut from the book's file, which is in the archive
+        # Read with what they belong to, of which there is none here.
+        "Tag",
+        "Match",
+        "BookSession",
+        "Bookmark",
+    }
+    left = untouched(data.delete_all)
+    while gone := {
+        model
+        for model in left
+        for field in model._meta.concrete_fields
+        if field.remote_field
+        and field.remote_field.on_delete is CASCADE
+        and field.related_model not in left
+    }:
+        left -= gone
+    # The account stays: its devices, settings and signing in.
+    assert {m.__name__ for m in left} == {"Device", "Preferences", "Code", "Throttle"}

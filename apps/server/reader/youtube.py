@@ -23,7 +23,7 @@ from pydantic import BaseModel, ValidationError
 from munim import vault
 from reader import feeds, old
 from reader.blocks import from_text, text_of
-from reader.models import Channel, Connection, Item, Source
+from reader.models import Channel, Connection, Item, Source, not_kept
 
 AUTH = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN = "https://oauth2.googleapis.com/token"  # noqa: S105  an address, not a secret
@@ -305,7 +305,7 @@ def remove_shorts(client: httpx.Client, token: str, everything: bool = False) ->
     must not take away what someone chose to keep. Fifty videos cost one call."""
     here = Item.objects.filter(source=Source.YOUTUBE, feed=None)
     if not everything:
-        here = here.filter(saved_at=None, later_at=None, highlights=None, tags=None)
+        here = here.filter(not_kept())
     shorts: list[str] = []
     for ids in _chunks(list(here.values_list("guid", flat=True))):
         body = _get(client, token, "videos", id=",".join(ids), **DETAILS)

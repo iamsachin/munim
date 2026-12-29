@@ -23,7 +23,7 @@ paths:
 
 ## Mutes
 
-- Anything new that lists items goes through `mutes.visible()`. A mute hides nothing the owner saved, queued, tagged, highlighted or asked to see: a new way to keep an item goes in `_hides`. Words are looked for in titles only. A mute beats a watch. Nothing is written on items, so unmuting brings all back.
+- Anything new that lists items goes through `mutes.visible()`. A mute hides nothing the owner saved, queued, tagged, highlighted or asked to see: a new way to keep an item goes in `_KEPT_BY` (`reader/models.py`). Words are looked for in titles only. A mute beats a watch. Nothing is written on items, so unmuting brings all back.
 
 ## Continue reading
 

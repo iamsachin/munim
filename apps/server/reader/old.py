@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 
 from django.utils import timezone
 
-from reader.models import Ask, Digest, Item, Source, Worth, begun
+from reader.models import Ask, Digest, Item, Source, Worth, begun, not_kept
 
 KEEP = timedelta(days=365)
 # The sources Munim follows of its own accord, which is all that is ever removed.
@@ -43,12 +43,9 @@ def remove() -> int:
     """Removes what has been held a year untouched, and says how many items went."""
     old = (
         Item.objects.filter(
+            not_kept(),
             source__in=FOLLOWED,
             added_at__lt=timezone.now() - KEEP,
-            saved_at=None,
-            later_at=None,
-            highlights=None,
-            tags=None,
             asks=None,
             matches=None,
             worth=None,

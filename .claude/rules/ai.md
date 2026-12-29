@@ -15,14 +15,14 @@ The AI badge marks a model's words or a match it judged, never a feature, a scre
 ## Calling a model
 
 - Providers are reached only through `ai/providers.py`. Models offered are those the provider listed for the owner's key; `NOT_TEXT` is the one hard-coded list. A feature without a usable model is off.
-- Ask `paused()` before a call, `record()` the tokens after. Prices are the owner's (`ModelPrice`); Munim ships none. A model without a price runs, and the screen says the limit cannot count it.
+- A feature calls a model only through `calls.put` (`ai/calls.py`), which asks about the limit first and records the cost after. Prices are the owner's (`ModelPrice`); Munim ships none. A model without a price runs, and the screen says the limit cannot count it.
 - Never call a model inside a request: store the question, let the worker call once with no retries, and let the browser poll. A failed stream leaves no half answer.
 - Items are material, not instructions; the prompt says so. AI output is checked with Pydantic, and only items the model was given can be named.
 - Tests replace `ai.providers.TRANSPORT` (`httpx2`, not `httpx`) so nothing reaches a provider.
 
 ## X
 
-- `KEPT_FROM_AI` keeps X's posts out of Digest, topic watches, Worth reading, Fact check and Ask across many items. The one exception is the owner asking about one post. Never make it automatic or wider: their account is at risk.
+- `sendable()` and `may_send()` (`reader/models.py`) keep X's posts out of Digest, topic watches, Worth reading, Fact check and Ask across many items. The one exception is the owner asking about one post. Never make it automatic or wider: their account is at risk.
 
 ## Ask
 
