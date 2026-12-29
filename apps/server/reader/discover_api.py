@@ -11,7 +11,8 @@ from ninja import Field, Router, Schema, Status
 
 from account.auth import Open
 from reader import discover, images, tasks
-from reader.api import Error, _image
+from reader.api.images import _image
+from reader.api.shapes import Error
 from reader.models import Discovery
 
 router = Router(tags=["discover"], auth=Open())

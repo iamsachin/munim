@@ -308,8 +308,8 @@ class Highlight(models.Model):
     at = models.PositiveIntegerField(null=True, blank=True)
     colour = models.CharField(max_length=6, choices=Colour.choices, default=Colour.AMBER)
     kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.HIGHLIGHT)
-    # The lines as the owner drew them with a Pencil (`Stroke` in reader/api.py), each placed
-    # within its own words or its picture, so that it can be drawn again round them.
+    # The lines as the owner drew them with a Pencil (`Stroke` in reader/api/highlights.py), each
+    # placed within its own words or its picture, so that it can be drawn again round them.
     strokes = models.JSONField(default=list, blank=True)
     # Where the passage is. `reply` is null for the item's own text, or the number of the reply
     # it is in. `unit` counts the runs of text there: each paragraph, heading, paragraph of a
@@ -326,8 +326,8 @@ class Highlight(models.Model):
     # since (a feed corrected an article, a discussion grew), the passage is found again by these.
     quote = models.TextField(blank=True)
     note = models.TextField(blank=True)
-    # How the note was made, and its handwriting if it has any (`Ink` in reader/api.py). The
-    # words read from the handwriting are the note.
+    # How the note was made, and its handwriting if it has any (`Ink` in
+    # reader/api/highlights.py). The words read from the handwriting are the note.
     how = models.CharField(max_length=7, choices=How.choices, default=How.TYPED)
     ink = models.JSONField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

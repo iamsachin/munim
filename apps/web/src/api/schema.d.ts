@@ -687,67 +687,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/tags': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * List Tags
-     * @description Every tag in use, by name, with how many items and highlights have it.
-     */
-    get: operations['reader_api_list_tags'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/items/{item_id}/tags': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    /**
-     * Tag Item
-     * @description Sets an item's tags. A tag is made when it is first used, in lower case, and removed
-     *     when nothing has it any more.
-     */
-    put: operations['reader_api_tag_item'];
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/highlights/{highlight_id}/tags': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    /**
-     * Tag Highlight
-     * @description Sets a highlight's own tags, which are apart from its item's.
-     */
-    put: operations['reader_api_tag_highlight'];
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/api/items/{item_id}/highlights': {
     parameters: {
       query?: never;
@@ -851,6 +790,67 @@ export interface paths {
     patch: operations['reader_api_change_highlight'];
     trace?: never;
   };
+  '/api/tags': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Tags
+     * @description Every tag in use, by name, with how many items and highlights have it.
+     */
+    get: operations['reader_api_list_tags'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/items/{item_id}/tags': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Tag Item
+     * @description Sets an item's tags. A tag is made when it is first used, in lower case, and removed
+     *     when nothing has it any more.
+     */
+    put: operations['reader_api_tag_item'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/highlights/{highlight_id}/tags': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Tag Highlight
+     * @description Sets a highlight's own tags, which are apart from its item's.
+     */
+    put: operations['reader_api_tag_highlight'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/sources/hacker-news': {
     parameters: {
       query?: never;
@@ -908,6 +908,131 @@ export interface paths {
      */
     put: operations['reader_api_set_youtube_credentials'];
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sources/checks': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Checks
+     * @description Which sources are being looked at now.
+     */
+    get: operations['reader_api_list_checks'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sources/{source}/check': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Check Source
+     * @description Has the worker look at a source now, not at its next time. Once in five minutes each,
+     *     so that nobody's server is asked over and over. X is not among them: it charges.
+     */
+    post: operations['reader_api_check_source'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sources/x': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** X State */
+    get: operations['reader_api_x_state'];
+    /**
+     * Set X Token
+     * @description Stores the token of the owner's X developer app, sealed. X is not asked anything here:
+     *     it charges for what it returns, so the token is first used when a watch is looked for.
+     */
+    put: operations['reader_api_set_x_token'];
+    post?: never;
+    /**
+     * Forget X Token
+     * @description Forgets the token. Posts already fetched stay; nothing more is asked of X.
+     */
+    delete: operations['reader_api_forget_x_token'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sources/newsletters': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Newsletters State */
+    get: operations['reader_api_newsletters_state'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sources/newsletters/senders/{sender_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Block Sender
+     * @description Blocked, a sender's later mail is not kept. What has arrived stays.
+     */
+    patch: operations['reader_api_block_sender'];
+    trace?: never;
+  };
+  '/api/sources/newsletters/senders/{sender_id}/unsubscribe': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Unsubscribe Sender
+     * @description Sends the sender's own one-click unsubscribe request, inside this request so the owner
+     *     sees at once whether it was accepted, and blocks the sender.
+     */
+    post: operations['reader_api_unsubscribe_sender'];
     delete?: never;
     options?: never;
     head?: never;
@@ -1121,131 +1246,6 @@ export interface paths {
      *     model again, so only the owner's own asking does this.
      */
     post: operations['reader_api_write_digest_again'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/sources/checks': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * List Checks
-     * @description Which sources are being looked at now.
-     */
-    get: operations['reader_api_list_checks'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/sources/{source}/check': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Check Source
-     * @description Has the worker look at a source now, not at its next time. Once in five minutes each,
-     *     so that nobody's server is asked over and over. X is not among them: it charges.
-     */
-    post: operations['reader_api_check_source'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/sources/x': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** X State */
-    get: operations['reader_api_x_state'];
-    /**
-     * Set X Token
-     * @description Stores the token of the owner's X developer app, sealed. X is not asked anything here:
-     *     it charges for what it returns, so the token is first used when a watch is looked for.
-     */
-    put: operations['reader_api_set_x_token'];
-    post?: never;
-    /**
-     * Forget X Token
-     * @description Forgets the token. Posts already fetched stay; nothing more is asked of X.
-     */
-    delete: operations['reader_api_forget_x_token'];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/sources/newsletters': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Newsletters State */
-    get: operations['reader_api_newsletters_state'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/sources/newsletters/senders/{sender_id}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    /**
-     * Block Sender
-     * @description Blocked, a sender's later mail is not kept. What has arrived stays.
-     */
-    patch: operations['reader_api_block_sender'];
-    trace?: never;
-  };
-  '/api/sources/newsletters/senders/{sender_id}/unsubscribe': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Unsubscribe Sender
-     * @description Sends the sender's own one-click unsubscribe request, inside this request so the owner
-     *     sees at once whether it was accepted, and blocks the sender.
-     */
-    post: operations['reader_api_unsubscribe_sender'];
     delete?: never;
     options?: never;
     head?: never;
@@ -2960,26 +2960,6 @@ export interface components {
       /** Ids */
       ids?: number[] | null;
     };
-    /**
-     * TagOut
-     * @description A tag, and how much is filed under it.
-     */
-    TagOut: {
-      /** Name */
-      name: string;
-      /** Items */
-      items: number;
-      /** Highlights */
-      highlights: number;
-    };
-    /**
-     * TagsIn
-     * @description The tags a thing is to have: all of them, so that leaving one out removes it.
-     */
-    TagsIn: {
-      /** Tags */
-      tags: string[];
-    };
     /** HighlightIn */
     HighlightIn: {
       /** Reply */
@@ -3046,6 +3026,26 @@ export interface components {
       colour?: ('amber' | 'blue' | 'red' | 'violet') | null;
     };
     /**
+     * TagOut
+     * @description A tag, and how much is filed under it.
+     */
+    TagOut: {
+      /** Name */
+      name: string;
+      /** Items */
+      items: number;
+      /** Highlights */
+      highlights: number;
+    };
+    /**
+     * TagsIn
+     * @description The tags a thing is to have: all of them, so that leaving one out removes it.
+     */
+    TagsIn: {
+      /** Tags */
+      tags: string[];
+    };
+    /**
      * ConnectionOut
      * @description A source that is switched on as a whole.
      */
@@ -3088,6 +3088,67 @@ export interface components {
       client_id: string;
       /** Client Secret */
       client_secret: string;
+    };
+    /** ChecksOut */
+    ChecksOut: {
+      /** Checking */
+      checking: ('HN' | 'YT' | 'RSS' | 'NL')[];
+    };
+    /**
+     * XOut
+     * @description Whether Munim has a token for X, and how its last search went. Never the token.
+     */
+    XOut: {
+      /** Connected */
+      connected: boolean;
+      /** Tail */
+      tail: string;
+      /** Synced At */
+      synced_at: string | null;
+      /** Problem */
+      problem: string;
+    };
+    /** XToken */
+    XToken: {
+      /** Token */
+      token: string;
+    };
+    /** NewslettersOut */
+    NewslettersOut: {
+      /** Set Up */
+      set_up: boolean;
+      /** Address */
+      address: string;
+      /** Problem */
+      problem: string;
+      /** Synced At */
+      synced_at: string | null;
+      /** Senders */
+      senders: components['schemas']['SenderOut'][];
+    };
+    /** SenderOut */
+    SenderOut: {
+      /** Id */
+      id: number;
+      /** Name */
+      name: string;
+      /** Address */
+      address: string;
+      /** Emails */
+      emails: number;
+      /** Last At */
+      last_at: string | null;
+      /** Blocked */
+      blocked: boolean;
+      /** Can Unsubscribe */
+      can_unsubscribe: boolean;
+      /** Unsubscribed At */
+      unsubscribed_at: string | null;
+    };
+    /** SenderPatch */
+    SenderPatch: {
+      /** Blocked */
+      blocked: boolean;
     };
     /**
      * AskOut
@@ -3504,67 +3565,6 @@ export interface components {
       on: boolean;
       /** Time Zone */
       time_zone: string;
-    };
-    /** ChecksOut */
-    ChecksOut: {
-      /** Checking */
-      checking: ('HN' | 'YT' | 'RSS' | 'NL')[];
-    };
-    /**
-     * XOut
-     * @description Whether Munim has a token for X, and how its last search went. Never the token.
-     */
-    XOut: {
-      /** Connected */
-      connected: boolean;
-      /** Tail */
-      tail: string;
-      /** Synced At */
-      synced_at: string | null;
-      /** Problem */
-      problem: string;
-    };
-    /** XToken */
-    XToken: {
-      /** Token */
-      token: string;
-    };
-    /** NewslettersOut */
-    NewslettersOut: {
-      /** Set Up */
-      set_up: boolean;
-      /** Address */
-      address: string;
-      /** Problem */
-      problem: string;
-      /** Synced At */
-      synced_at: string | null;
-      /** Senders */
-      senders: components['schemas']['SenderOut'][];
-    };
-    /** SenderOut */
-    SenderOut: {
-      /** Id */
-      id: number;
-      /** Name */
-      name: string;
-      /** Address */
-      address: string;
-      /** Emails */
-      emails: number;
-      /** Last At */
-      last_at: string | null;
-      /** Blocked */
-      blocked: boolean;
-      /** Can Unsubscribe */
-      can_unsubscribe: boolean;
-      /** Unsubscribed At */
-      unsubscribed_at: string | null;
-    };
-    /** SenderPatch */
-    SenderPatch: {
-      /** Blocked */
-      blocked: boolean;
     };
     /**
      * MatchOut
@@ -5753,78 +5753,6 @@ export interface operations {
       };
     };
   };
-  reader_api_list_tags: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['TagOut'][];
-        };
-      };
-    };
-  };
-  reader_api_tag_item: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        item_id: number;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['TagsIn'];
-      };
-    };
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ItemOut'];
-        };
-      };
-    };
-  };
-  reader_api_tag_highlight: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        highlight_id: number;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['TagsIn'];
-      };
-    };
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HighlightOut'];
-        };
-      };
-    };
-  };
   reader_api_add_highlight: {
     parameters: {
       query?: never;
@@ -6021,6 +5949,78 @@ export interface operations {
       };
     };
   };
+  reader_api_list_tags: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TagOut'][];
+        };
+      };
+    };
+  };
+  reader_api_tag_item: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        item_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TagsIn'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ItemOut'];
+        };
+      };
+    };
+  };
+  reader_api_tag_highlight: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        highlight_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TagsIn'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HighlightOut'];
+        };
+      };
+    };
+  };
   reader_api_hacker_news: {
     parameters: {
       query?: never;
@@ -6125,6 +6125,198 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['YouTubeOut'];
+        };
+      };
+    };
+  };
+  reader_api_list_checks: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ChecksOut'];
+        };
+      };
+    };
+  };
+  reader_api_check_source: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        source: 'HN' | 'YT' | 'RSS' | 'NL';
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ChecksOut'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  reader_api_x_state: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['XOut'];
+        };
+      };
+    };
+  };
+  reader_api_set_x_token: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['XToken'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['XOut'];
+        };
+      };
+    };
+  };
+  reader_api_forget_x_token: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['XOut'];
+        };
+      };
+    };
+  };
+  reader_api_newsletters_state: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['NewslettersOut'];
+        };
+      };
+    };
+  };
+  reader_api_block_sender: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        sender_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SenderPatch'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['NewslettersOut'];
+        };
+      };
+    };
+  };
+  reader_api_unsubscribe_sender: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        sender_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['NewslettersOut'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
         };
       };
     };
@@ -6472,198 +6664,6 @@ export interface operations {
       };
       /** @description Conflict */
       409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['Error'];
-        };
-      };
-    };
-  };
-  reader_api_list_checks: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ChecksOut'];
-        };
-      };
-    };
-  };
-  reader_api_check_source: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        source: 'HN' | 'YT' | 'RSS' | 'NL';
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ChecksOut'];
-        };
-      };
-      /** @description Too Many Requests */
-      429: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['Error'];
-        };
-      };
-    };
-  };
-  reader_api_x_state: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['XOut'];
-        };
-      };
-    };
-  };
-  reader_api_set_x_token: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['XToken'];
-      };
-    };
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['XOut'];
-        };
-      };
-    };
-  };
-  reader_api_forget_x_token: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['XOut'];
-        };
-      };
-    };
-  };
-  reader_api_newsletters_state: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['NewslettersOut'];
-        };
-      };
-    };
-  };
-  reader_api_block_sender: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        sender_id: number;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['SenderPatch'];
-      };
-    };
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['NewslettersOut'];
-        };
-      };
-    };
-  };
-  reader_api_unsubscribe_sender: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        sender_id: number;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['NewslettersOut'];
-        };
-      };
-      /** @description Unprocessable Content */
-      422: {
         headers: {
           [name: string]: unknown;
         };
