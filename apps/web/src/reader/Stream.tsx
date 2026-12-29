@@ -14,7 +14,7 @@ import { useTheme } from '../settings';
 import { focusWhenDrawn, useKeys } from '../shell/keys';
 import { ScreenHeader } from '../shell/ScreenHeader';
 import { Found, Kbd, MediaThumb, SaveDot, SourceTag, SOURCES, type Source } from '../ui/atoms';
-import { Button, buttonClass } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { cx } from '../ui/cx';
 import { Input } from '../ui/Input';
@@ -44,6 +44,7 @@ import { Ending } from './Ending';
 import { GetTranscript } from './GetTranscript';
 import { MediaPreview } from './MediaPreview';
 import { MuteButton, MuteCard } from './Muting';
+import { OpenOriginal } from './OpenOriginal';
 import {
   age,
   PAGE,
@@ -827,6 +828,7 @@ function Thread({
             {it.later_at ? 'In Read later' : 'Read later'}
             <Kbd aria-hidden="true">L</Kbd>
           </Button>
+          {it.url ? <OpenOriginal url={it.url} /> : null}
           {!(unread ?? it.unread) && (
             <Button
               aria-keyshortcuts="u"
@@ -1034,7 +1036,23 @@ function Thread({
                       );
                     })}
                     <div className="min-w-0 flex-1 border-b border-b-rule py-dn-4">
-                      <div className="flex items-baseline gap-8">
+                      {/* The whole line folds, as on an iPhone: the thread's line is a thin one to
+                        hit. The keyboard has that one, which is named. */}
+                      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+                      <div
+                        className="-my-4 flex cursor-pointer items-baseline gap-8 py-4"
+                        onClick={() => {
+                          // Words of it may be chosen without folding it.
+                          if (getSelection()?.isCollapsed === false) return;
+                          fold.mutate({ id: it.id, reply: n, folded: !drawn.folded });
+                        }}
+                        onPointerEnter={() => {
+                          setHot(n);
+                        }}
+                        onPointerLeave={() => {
+                          setHot(null);
+                        }}
+                      >
                         <span className="font-semibold text-a2">{c.who}</span>
                         {/* Folded, a reply is this one line; the replies under it go with it. */}
                         <span className="text-code text-mute">
@@ -1089,22 +1107,11 @@ function Thread({
         )}
       </div>
 
-      <div className="flex items-center gap-8">
-        {(it.source === 'WEB' || it.source === 'NL') && (
+      {(it.source === 'WEB' || it.source === 'NL') && (
+        <div className="flex items-center gap-8">
           <RemovePage id={it.id} email={it.source === 'NL'} />
-        )}
-        {it.url ? (
-          <a
-            href={it.url}
-            target="_blank"
-            rel="noreferrer"
-            data-direct
-            className={buttonClass({ size: 'md' })}
-          >
-            Open original
-          </a>
-        ) : null}
-      </div>
+        </div>
+      )}
     </Frame>
   );
 }

@@ -6,7 +6,7 @@ import { api, reason, sessionOver, type Feed } from '../api/client';
 import { useTheme } from '../settings';
 import { focusWhenDrawn, useKeys } from '../shell/keys';
 import { Kbd } from '../ui/atoms';
-import { Button, buttonClass } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { cx } from '../ui/cx';
 import { Input } from '../ui/Input';
@@ -26,6 +26,7 @@ import { Ending } from './Ending';
 import { EMPTY, removalOf } from './copy';
 import { MarkControls, useMarking } from './Marking';
 import { MuteButton, MuteCard } from './Muting';
+import { OpenOriginal } from './OpenOriginal';
 import { Left, LeftNow, lengthOf, ProgressLine, started, useProgress } from './progress';
 import {
   age,
@@ -392,17 +393,7 @@ export function Rss() {
                     {current.later_at ? 'In Read later' : 'Read later'}
                     <Kbd aria-hidden="true">L</Kbd>
                   </Button>
-                  {article.data?.url ? (
-                    <a
-                      href={article.data.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      data-direct
-                      className={`${buttonClass()} `}
-                    >
-                      Open original
-                    </a>
-                  ) : null}
+                  {article.data?.url ? <OpenOriginal url={article.data.url} /> : null}
                   <MuteButton item={current} shown={muting} show={setMuting} />
                   <AiToolsButton ai={ai} />
                   <TextSettingsButton

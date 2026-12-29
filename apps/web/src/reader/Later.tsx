@@ -14,7 +14,8 @@ import { Older, useOlder } from '../ui/Older';
 import { ErrorState, LoadingRows } from '../ui/States';
 import { Cell, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
 import { EMPTY } from './copy';
-import { age, PAGE, readingTotal, useChangeItem, useItems, useSavePage } from './queries';
+import { age, PAGE, readingTotal, useItems, useSavePage, useTakeOff } from './queries';
+import { useRowKeys } from './rowKeys';
 import { onAir, takes, timeOf } from './sitting';
 import { VerdictIcon } from './Worth';
 
@@ -23,8 +24,9 @@ const META = 'text-meta text-mute';
 
 export function Later() {
   const older = useOlder(PAGE);
+  const takeOff = useTakeOff('later');
+  useRowKeys('l', takeOff);
   const items = useItems({ show: 'later', limit: older.ask });
-  const change = useChangeItem();
   const [now] = useState(() => Date.now());
   // Only the unread, unless switched off (owner's request, 2026-12-26). Opening a piece marks
   // it read, so one begun and not finished is still listed: it is what waits to be gone on with.
@@ -123,7 +125,11 @@ export function Later() {
               </Cell>
               <Cell className="flex min-w-0 items-center gap-8 font-semibold">
                 {/* Read where everything is read: open in the Stream. */}
-                <Link to={itemPlace(item.id)} className="block truncate text-ink hover:underline">
+                <Link
+                  to={itemPlace(item.id)}
+                  data-row={item.id}
+                  className="block truncate text-ink hover:underline"
+                >
                   {item.title}
                 </Link>
                 <VerdictIcon verdict={item.verdict} />
@@ -137,7 +143,7 @@ export function Later() {
                 <Button
                   aria-label={`Remove from list: ${item.title}`}
                   onClick={() => {
-                    change.mutate({ id: item.id, later: false });
+                    takeOff(item.id);
                   }}
                 >
                   Remove from list

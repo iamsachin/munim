@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import { reason } from '../api/client';
+import { useTheme } from '../settings';
+import { Kbd } from '../ui/atoms';
 import { Button } from '../ui/Button';
+import { useKeys } from './keys';
 
 /** How long a removal can be taken back. */
 const WAIT_MS = 10_000;
@@ -109,6 +112,9 @@ export const useHidden = () => useSyncExternalStore(subscribe, () => hidden);
 /** Says what was just removed, with the way to take it back. Always in the page, so it is read out. */
 export function UndoNotice() {
   const now = useSyncExternalStore(subscribe, () => said);
+  const { theme } = useTheme();
+  const undo = now?.undo;
+  useKeys(undo ? { z: undo } : {}, theme.shortcuts === 'On');
   return (
     <div
       role="status"
@@ -118,8 +124,9 @@ export function UndoNotice() {
         <>
           {now.says}
           {now.undo && (
-            <Button variant="primary" compact onClick={now.undo}>
+            <Button variant="primary" compact aria-keyshortcuts="z" onClick={now.undo}>
               Undo
+              <Kbd aria-hidden="true">Z</Kbd>
             </Button>
           )}
         </>
