@@ -202,7 +202,7 @@ def test_digests_need_an_open_session(client: Client, db: None) -> None:
 
 
 def test_an_items_opening_is_its_own_first_words(db: None) -> None:
-    from reader.api import _opening
+    from reader.api.items import _opening
 
     long = Item(title="On queues", body="One  two\nthree. " + "word " * 60)
     said = _opening(long)

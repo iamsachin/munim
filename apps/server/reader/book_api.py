@@ -18,18 +18,8 @@ from ninja.files import UploadedFile
 
 from account.auth import Open
 from reader import ask, books, feeds, openlibrary, tasks, wiktionary
-from reader.api import (
-    Code,
-    Error,
-    FactIn,
-    FactOut,
-    Heading,
-    ListBlock,
-    Paragraph,
-    Quote,
-    Table,
-    ask_about,
-)
+from reader.api.facts import FactIn, FactOut, ask_about
+from reader.api.shapes import Code, Error, Heading, ListBlock, Paragraph, Quote, Table
 from reader.models import Ask, Book, BookMail, Bookmark, BookSession, FactCheck
 
 router = Router(tags=["books"], auth=Open())

@@ -12,6 +12,7 @@ paths:
 - Endpoints declare who may call them: `Open()` (signed in and unlocked) by default, `SignedIn()` only for what a locked session must reach, `Csrf()` only before sign-in.
 - Statuses: 401 not signed in or wrong secret at sign-in; 403 wrong secret from a signed-in session; 409 this install signs in the other way; 423 locked; 429 wait; 502 the code's mail could not be sent.
 - List queries `defer` replies, the search column and highlights' item text: a discussion's row is hundreds of kilobytes.
+- The iPhone app calls operations by name (`reader_api_counts`). A route moves freely between the files of `reader/api/`; moving it out, or renaming its function, breaks the app.
 - A route with a fixed word (`/items/read`) stands before the routes for one item.
 - A field added to an item needs a default, or the iPhone cannot read the items it keeps offline.
 
