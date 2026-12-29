@@ -126,7 +126,7 @@ struct BooksView: View {
                 .padding(.horizontal, -16)
                 news
                 if let now { reading(now) }
-                if shelf == nil { YourReading() }
+                if shelf == nil { YourReading { at in open = books.first { $0.id == at.id } } }
                 if let shelf {
                     let some = books.filter { $0.shelf == shelf }
                     if some.isEmpty { Quiet("No book is on this shelf.") } else { grid(some) }

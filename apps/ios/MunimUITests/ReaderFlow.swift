@@ -52,6 +52,16 @@ import XCTest
         app.buttons["Sign in"].tap()
     }
 
+    /// Signs out by the button in Settings, which asks first.
+    private func signOut() {
+        app.buttons["Sign out"].tap()
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Sign out of this")).firstMatch.waitForExistence(timeout: 5))
+        shot("01-signing-out")
+        // The question's own button, which comes after the one that asked it.
+        let both = app.buttons.matching(identifier: "Sign out")
+        both.element(boundBy: both.count - 1).tap()
+    }
+
     /// Signs in if the app is not, as every part but the first begins.
     private func open() {
         if !signedIn() { signIn("four unrelated words") }
@@ -97,7 +107,7 @@ import XCTest
         if signedIn() {
             settings()
             for _ in 0..<4 where !app.buttons["Sign out"].exists || !app.buttons["Sign out"].isHittable { app.swipeUp() }
-            app.buttons["Sign out"].tap()
+            signOut()
         }
         XCTAssert(app.secureTextFields["Passphrase"].waitForExistence(timeout: 10))
         shot("01-sign-in")
@@ -246,6 +256,13 @@ import XCTest
         XCTAssert(row("What finally got you").label.contains("In a reply:"))
         XCTAssert(row("What finally got you").label.contains("optional"))
         shot("09b-search")
+        // Back from what was found, the list is seen whole: no keyboard comes over it.
+        row("What finally got you").tap()
+        XCTAssert(app.buttons["Unfold reply by tin_orchard"].waitForExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssert(row("What finally got you").waitForExistence(timeout: 10))
+        sleep(1)
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
         app.navigationBars.buttons.firstMatch.tap()
 
         // What was saved is in the Library, with what the seed saved.
@@ -267,6 +284,11 @@ import XCTest
         row("What finally got you").tap()
         XCTAssert(app.buttons["Unfold reply by tin_orchard"].waitForExistence(timeout: 10))
         shot("09c-thread-again")
+        // It ends with the next of the list it was opened from.
+        for _ in 0..<6 where !app.buttons["onward"].exists || !app.buttons["onward"].isHittable { app.swipeUp() }
+        shot("06d-onward")
+        app.buttons["onward"].tap()
+        XCTAssert(words("What broke").waitForExistence(timeout: 10))
         app.navigationBars.buttons.firstMatch.tap()
     }
 
@@ -438,8 +460,11 @@ import XCTest
         let text = words("Postgres has always been slow")
         text.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).press(forDuration: 1.2)
         let check = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Fact check")).firstMatch
+        XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Highlight'")).firstMatch.waitForExistence(timeout: 5))
+        shot("06d-menu-first")
+        // On an iPhone the menu goes on behind its arrow.
+        if !check.exists { app.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", ["Forward", "Show more items", "Next"])).firstMatch.tap() }
         XCTAssert(check.waitForExistence(timeout: 5))
-        XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Highlight'")).firstMatch.exists)
         shot("06d-menu")
         check.tap()
         XCTAssert(app.staticTexts["No model is chosen for this"].waitForExistence(timeout: 10))
@@ -618,6 +643,15 @@ import XCTest
         shelf("Read later").tap()
         XCTAssert(row("How to do great work").waitForExistence(timeout: 10))
         shot("07-library")
+        // Swiped off the list, a row says so and can be put back.
+        let queued = row("How to do great work")
+        queued.swipeLeft(velocity: .slow)
+        app.buttons["Remove from Read later"].tap()
+        XCTAssert(app.staticTexts["Removed from Read later"].waitForExistence(timeout: 10))
+        XCTAssertFalse(queued.exists)
+        shot("07-taken-off")
+        app.buttons["Undo"].tap()
+        XCTAssert(queued.waitForExistence(timeout: 10))
         // What is begun, articles and books, each to go on with or be done with.
         shelf("Continue").tap()
         let begun = app.buttons["Finished: How to do great work"]
@@ -1290,7 +1324,7 @@ import XCTest
         XCTAssert(app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH %@", "Saved", "0")).firstMatch.waitForExistence(timeout: 10))
         settings()
         app.swipeUp()
-        app.buttons["Sign out"].tap()
+        signOut()
         XCTAssert(app.secureTextFields["Passphrase"].waitForExistence(timeout: 10))
     }
 
@@ -1325,7 +1359,7 @@ import XCTest
         row("A year of running").tap()
         let first = words("Twelve months ago")
         XCTAssert(first.waitForExistence(timeout: 10))
-        app.buttons["Fill the window"].tap()
+        if app.buttons["Fill the window"].exists { app.buttons["Fill the window"].tap() }
         sleep(1)
         shot("pencil-01-page")
 
@@ -1416,6 +1450,8 @@ import XCTest
             list.press(forDuration: 0.05, thenDragTo: list.withOffset(CGVector(dx: 0, dy: -300)))
         }
         oldest.tap()
+        // The part before this one read with the lists put away, which is remembered.
+        if app.buttons["Show the lists again"].waitForExistence(timeout: 3) { app.buttons["Show the lists again"].tap() }
         let picture = app.descendants(matching: .any)["Time by version"].firstMatch
         XCTAssert(picture.waitForExistence(timeout: 10))
         draw(picture.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3)), 90, 30)
@@ -1509,7 +1545,15 @@ import XCTest
         XCTAssert(app.staticTexts["15 min left"].waitForExistence(timeout: 5))
         shot("aloud-02-player")
         app.buttons["Done"].tap()
-        XCTAssert(app.buttons["Speed, 2×"].waitForExistence(timeout: 5))
+        XCTAssert(left.waitForExistence(timeout: 5))
+        XCTAssertEqual(left.value as? String, "Speed, 2×")
+        // A sentence is said again from the strip; with the bars up, Pause is still there.
+        app.buttons["Back a sentence"].tap()
+        bars()
+        XCTAssert(pause.isHittable)
+        shot("aloud-02b-bars")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()
+        XCTAssert(app.buttons["Contents"].waitForNonExistence(timeout: 5))
 
         // Another page is looked at; the voice goes on, and is found again.
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.4)).tap()
@@ -1700,6 +1744,11 @@ import XCTest
         bars()
         app.buttons["Close the book"].tap()
         XCTAssert(book.waitForExistence(timeout: 5))
+        // Stop is there only once it is paused, away from the thumb that pauses.
+        XCTAssertFalse(app.buttons["Stop reading aloud"].exists)
+        app.buttons["Pause"].firstMatch.tap()
+        XCTAssert(app.buttons["Stop reading aloud"].waitForExistence(timeout: 5))
+        shot("on-06b-paused")
         app.buttons["Stop reading aloud"].tap()
         XCTAssert(book.waitForNonExistence(timeout: 5))
         sleep(1)
@@ -1708,6 +1757,14 @@ import XCTest
         for _ in 0..<3 where !app.staticTexts["Time listened"].isHittable { app.swipeUp(velocity: .slow) }
         XCTAssert(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Time listened")).firstMatch.waitForExistence(timeout: 10))
         shot("on-07-figures")
+        // From its figures the book is one tap away, open where it was left.
+        let its = app.buttons["Open The Slow Clock"]
+        for _ in 0..<3 where !its.isHittable { app.swipeDown(velocity: .slow) }
+        its.tap()
+        XCTAssert(app.textViews.firstMatch.waitForExistence(timeout: 10))
+        bars()
+        app.buttons["Close the book"].tap()
+        XCTAssert(its.waitForExistence(timeout: 10))
     }
 
     /// A book on an iPad: the shelf from the sidebar, two pages side by side, and one upright.
@@ -1767,6 +1824,8 @@ import XCTest
         XCTAssert(app.staticTexts["Choose something to read."].waitForExistence(timeout: 5))
         XCTAssert(row("A year of running").waitForExistence(timeout: 10))
         row("A year of running").tap()
+        // How it was read last is remembered, also from a run before this one.
+        if app.buttons["Show the lists again"].waitForExistence(timeout: 3) { app.buttons["Show the lists again"].tap() }
         XCTAssert(app.buttons["Fill the window"].waitForExistence(timeout: 10))
         XCTAssert(row("What finally got you").isHittable)
         XCTAssertFalse(app.buttons["Back"].exists)

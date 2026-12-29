@@ -249,6 +249,8 @@ struct BookAsk: View {
 struct YourReading: View {
     @Environment(Reader.self) private var reader
     @Environment(\.theme) private var theme
+    /// Opens a book where it was left.
+    let open: (BookAt) -> Void
     @State private var wide = false
     /// The session that was pressed.
     @State private var told: String?
@@ -265,7 +267,19 @@ struct YourReading: View {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Your reading").font(.sans(17, .semibold)).accessibilityAddTraits(.isHeader)
-                        if let book { Text(book.title).font(.sans(14.5)).foregroundStyle(theme.mute).lineLimit(1) }
+                        if let book {
+                            Button { open(BookAt(id: book.id, title: book.title)) } label: {
+                                HStack(spacing: 6) {
+                                    Text(book.title).font(.sans(15, .semibold)).lineLimit(1)
+                                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold))
+                                }
+                                .foregroundStyle(theme.accent)
+                                .frame(minHeight: 44)
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Open \(book.title)")
+                        }
                     }
                     if now != nil {
                         HStack(spacing: 8) {
@@ -329,14 +343,20 @@ struct YourReading: View {
     private func rows(_ books: [Api.BookRead]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(books.prefix(Self.listed), id: \.id) { book in
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(book.title).font(.sans(15)).lineLimit(1)
-                        Spacer(minLength: 8)
-                        Text("\(BookMeasure.time(minutes: Double(book.seconds + book.listened) / 60)), \(book.sessions) \(book.sessions == 1 ? "session" : "sessions")").font(.meta(12.5)).foregroundStyle(theme.mute)
+                Button { open(BookAt(id: book.id, title: book.title)) } label: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(book.title).font(.sans(15)).foregroundStyle(theme.ink).lineLimit(1)
+                            Spacer(minLength: 8)
+                            Text("\(BookMeasure.time(minutes: Double(book.seconds + book.listened) / 60)), \(book.sessions) \(book.sessions == 1 ? "session" : "sessions")").font(.meta(12.5)).foregroundStyle(theme.mute)
+                        }
+                        BookProgress(at: book.shelf == .done ? book.letters : book.at, letters: book.letters, bare: true)
                     }
-                    BookProgress(at: book.shelf == .done ? book.letters : book.at, letters: book.letters, bare: true)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
                 }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens the book")
             }
             if books.count > Self.listed { Text("The \(Self.listed) read last. The figures are of all \(books.count).").font(.meta(12.5)).foregroundStyle(theme.mute) }
         }
