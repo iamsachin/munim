@@ -288,10 +288,6 @@ private struct OpenBook: View {
                     if !reading.chapter.title.isEmpty { Text(reading.chapter.title).font(.meta(12.5)).foregroundStyle(theme.mute).lineLimit(1) }
                 }
                 .frame(maxWidth: .infinity)
-                Button { listen() } label: {
-                    Label(listening == nil ? "Read aloud" : "Player", systemImage: "headphones")
-                        .labelStyle(.iconOnly).font(.system(size: 19, weight: .medium)).foregroundStyle(listening == nil ? theme.ink : theme.accent).frame(width: 44, height: 44).contentShape(.rect)
-                }
                 Button { Task { await reading.toggleBookmark() } } label: {
                     Label(reading.bookmark == nil ? "Bookmark" : "Bookmarked", systemImage: reading.bookmark == nil ? "bookmark" : "bookmark.fill")
                         .labelStyle(.iconOnly).font(.system(size: 19, weight: .medium)).frame(width: 44, height: 44).contentShape(.rect)
@@ -356,6 +352,10 @@ private struct OpenBook: View {
                 tool("Search", "magnifyingglass", .search)
                 tool("Ask", "sparkles", .ask)
                 tool("Text", "textformat.size", .text)
+                // Under the thumb, for starting it on a walk (owner's choice, 2026-12-29).
+                Button { listen() } label: { face("Listen", "headphones") }
+                    .accessibilityLabel(listening == nil ? "Read aloud" : "Player")
+                    .foregroundStyle(theme.accent)
             }
             .frame(maxWidth: 520)
         }
@@ -365,10 +365,11 @@ private struct OpenBook: View {
     }
 
     private func tool(_ name: String, _ picture: String, _ opens: Panel) -> some View {
-        Button { panel = opens } label: {
-            Label(name, systemImage: picture).labelStyle(Stacked(even: true)).font(.system(size: 19)).frame(maxWidth: .infinity, minHeight: 50).contentShape(.rect)
-        }
-        .foregroundStyle(opens == .ask ? theme.ai : theme.ink)
+        Button { panel = opens } label: { face(name, picture) }.foregroundStyle(opens == .ask ? theme.ai : theme.ink)
+    }
+
+    private func face(_ name: String, _ picture: String) -> some View {
+        Label(name, systemImage: picture).labelStyle(Stacked(even: true)).font(.system(size: 19)).frame(maxWidth: .infinity, minHeight: 50).contentShape(.rect)
     }
 }
 
