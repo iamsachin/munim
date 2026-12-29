@@ -51,7 +51,8 @@ struct PadView: View {
     @State private var shown: Opened?
     @State private var beside = NavigationPath()
     @State private var path = NavigationPath()
-    @State private var filled = false
+    /// Kept, as the web app keeps it.
+    @AppStorage("munim.filled") private var filled = false
     @State private var menu = false
     @State private var typed = ""
     @FocusState private var typing: Bool

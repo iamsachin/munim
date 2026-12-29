@@ -94,10 +94,11 @@ private struct OpenBook: View {
                 if quiet {
                     VStack {
                         Spacer()
-                        if let listening { ListenFoot(listening: listening) { panel = .player }.padding(.horizontal, 8) } else if reading.ended, !reading.goesOn { sitting } else if let back = reading.back { wayBack(back) }
+                        if let listening { ListenFoot(listening: listening) { panel = .player }.padding(.horizontal, 8).padding(.bottom, -10) } else if reading.ended, !reading.goesOn { sitting } else if let back = reading.back { wayBack(back) }
                     }
                 }
                 if reading.waiting { ProgressView() }
+                if look.book.layout == .pages { keys }
                 if let problem = reading.problem { Problem(reason: problem) { reading.retry() }.background(theme.bg) }
             }
         }
@@ -231,6 +232,18 @@ private struct OpenBook: View {
         reading.turn(by)
     }
 
+    /// The web app's keys, for a keyboard: they are nowhere to be seen, and pressed by it alone.
+    private var keys: some View {
+        Group {
+            Button("Next page") { turn(1) }.keyboardShortcut(.rightArrow, modifiers: [])
+            Button("Next page") { turn(1) }.keyboardShortcut(.space, modifiers: [])
+            Button("Previous page") { turn(-1) }.keyboardShortcut(.leftArrow, modifiers: [])
+        }
+        .opacity(0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
     /// From one part to the next, where the book is scrolled.
     private var ways: some View {
         HStack(spacing: 12) {
@@ -238,7 +251,7 @@ private struct OpenBook: View {
             if reading.leaf.part + 1 < reading.book.parts.count { Button("Go on") { reading.go(part: reading.leaf.part + 1) }.buttonStyle(MunimButton()) }
         }
         .padding(.horizontal, 24)
-        .padding(.bottom, quiet ? 24 : 150)
+        .padding(.bottom, quiet ? 24 : 164)
         .frame(maxWidth: 520)
     }
 
@@ -282,16 +295,13 @@ private struct OpenBook: View {
     private var bars: some View {
         VStack(spacing: 0) {
             HStack(spacing: 4) {
-                Button(action: close) { Label("Close the book", systemImage: "chevron.left").labelStyle(.iconOnly).font(.system(size: 19, weight: .medium)).frame(width: 44, height: 44).contentShape(.rect) }
+                if !phone { closing }
                 VStack(spacing: 0) {
                     Text(reading.book.title).font(.sans(16, .semibold)).lineLimit(1)
                     if !reading.chapter.title.isEmpty { Text(reading.chapter.title).font(.meta(12.5)).foregroundStyle(theme.mute).lineLimit(1) }
                 }
                 .frame(maxWidth: .infinity)
-                Button { Task { await reading.toggleBookmark() } } label: {
-                    Label(reading.bookmark == nil ? "Bookmark" : "Bookmarked", systemImage: reading.bookmark == nil ? "bookmark" : "bookmark.fill")
-                        .labelStyle(.iconOnly).font(.system(size: 19, weight: .medium)).frame(width: 44, height: 44).contentShape(.rect)
-                }
+                if !phone { marking }
             }
             .padding(.horizontal, 8)
             .frame(height: 50)
@@ -331,8 +341,25 @@ private struct OpenBook: View {
         .overlay(Capsule().strokeBorder(theme.dim))
     }
 
+    /// On an iPhone these two are beside the page's number, where a thumb reaches them (owner's
+    /// choice, 2026-12-29); an iPad has them in the corners at the top.
+    private var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+
+    private var closing: some View {
+        Button(action: close) { Label("Close the book", systemImage: "chevron.left").labelStyle(.iconOnly).font(.system(size: 19, weight: .medium)).frame(width: 44, height: 44).contentShape(.rect) }
+    }
+
+    private var marking: some View {
+        Button { Task { await reading.toggleBookmark() } } label: {
+            Label(reading.bookmark == nil ? "Bookmark" : "Bookmarked", systemImage: reading.bookmark == nil ? "bookmark" : "bookmark.fill")
+                .labelStyle(.iconOnly).font(.system(size: 19, weight: .medium)).frame(width: 44, height: 44).contentShape(.rect)
+        }
+    }
+
     private var lower: some View {
         VStack(spacing: 2) {
+            // Pause does not go when the bars come.
+            if let listening { ListenFoot(listening: listening) { panel = .player }.padding(.horizontal, 8) }
             Slider(value: Binding(get: { held ?? Double(reading.seen.lowerBound) }, set: { held = $0 }), in: 0...Double(max(1, reading.book.letters))) { holding in
                 guard !holding, let to = held else { return }
                 held = nil
@@ -341,11 +368,16 @@ private struct OpenBook: View {
             .accessibilityLabel("Place in the book")
             .accessibilityValue(place)
             .padding(.horizontal, 16)
-            Button { foot += 1 } label: {
-                Text(held.map { "Page \(BookMeasure.page(at: Int($0)))" } ?? place).font(.meta(13)).foregroundStyle(theme.mute).frame(minHeight: 30).contentShape(.rect)
+            HStack(spacing: 0) {
+                if phone { closing }
+                Button { foot += 1 } label: {
+                    Text(held.map { "Page \(BookMeasure.page(at: Int($0)))" } ?? place).font(.meta(13)).foregroundStyle(theme.mute).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, minHeight: phone ? 44 : 30).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Shows another measure")
+                if phone { marking }
             }
-            .buttonStyle(.plain)
-            .accessibilityHint("Shows another measure")
+            .padding(.horizontal, 8)
             HStack(spacing: 0) {
                 tool("Contents", "list.bullet", .contents)
                 tool("Highlights", "highlighter", .highlights)
@@ -410,7 +442,7 @@ struct BookContents: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         if marks {
-                            if reading.book.bookmarks.isEmpty { Quiet("No bookmarks yet. The button at the top right of an open book makes one.") }
+                            if reading.book.bookmarks.isEmpty { Quiet("No bookmarks yet. The bookmark \(UIDevice.current.userInterfaceIdiom == .phone ? "beside the page number" : "at the top right") of an open book makes one.") }
                             ForEach(reading.book.bookmarks, id: \.id) { mark in line(mark.words, at: mark.at) }
                         } else {
                             let here = reading.book.contents.lastIndex { $0.at <= reading.seen.lowerBound }

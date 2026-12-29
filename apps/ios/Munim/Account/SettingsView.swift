@@ -16,6 +16,7 @@ struct SettingsView: View {
     @State private var revokingOthers = false
     @Environment(AloudPlayer.self) private var player
     @State private var removing = false
+    @State private var moving = false
 
     private var others: [Api.DeviceOut] { (devices ?? []).filter { !$0.current } }
 
@@ -273,8 +274,13 @@ struct SettingsView: View {
 
     private var leaving: some View {
         Section {
-            Button("Sign out") { Task { await session.signOut() } }
-            Button("Use another server", action: session.forget).tint(theme.a3)
+            SignOutButton()
+            Button("Use another server") { moving = true }.tint(theme.a3)
+                .confirmationDialog("Use another server?", isPresented: $moving, titleVisibility: .visible) {
+                    Button("Leave this server", role: .destructive, action: session.forget)
+                } message: {
+                    Text(SignOutButton.costs)
+                }
         }
         .listRowBackground(theme.panel)
         .listRowSeparatorTint(Theme.rule)
@@ -303,5 +309,22 @@ struct SettingsView: View {
             }
         }
         await loadDevices()
+    }
+}
+
+/// Signs this device out, once the owner has said so: one tap beside others is easily missed.
+struct SignOutButton: View {
+    @Environment(Session.self) private var session
+    @State private var asking = false
+
+    static var costs: String { "This \(thisDevice) then needs signing in again. What it keeps for reading offline goes too." }
+
+    var body: some View {
+        Button("Sign out") { asking = true }
+            .confirmationDialog("Sign out of this \(thisDevice)?", isPresented: $asking, titleVisibility: .visible) {
+                Button("Sign out", role: .destructive) { Task { await session.signOut() } }
+            } message: {
+                Text(Self.costs)
+            }
     }
 }

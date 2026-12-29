@@ -246,6 +246,10 @@ final class InLine: NSTextAttachment {
 struct TextActions {
     /// Nil where nothing can be highlighted: a page that is only previewed.
     var highlight: ((Passage) -> Void)?
+    /// Highlights the words and opens a note about them. Nil where that cannot be.
+    var note: ((Passage) -> Void)?
+    /// Reads aloud from the words on. Nil where that cannot be; never from a reply.
+    var listen: ((Passage) -> Void)?
     var open: (_ highlight: Int) -> Void = { _ in }
     /// Has the words checked against the web. Nil where that cannot be.
     var check: ((Passage) -> Void)?

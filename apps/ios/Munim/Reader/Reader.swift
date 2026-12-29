@@ -287,25 +287,36 @@ import UIKit
         await call { self.counts = try await $0.readerApiCounts().ok.body.json }
     }
 
-    /// Marks an item read or unread, saved or not, to read later or not.
-    func change(_ id: Int, read: Bool? = nil, saved: Bool? = nil, later: Bool? = nil) async {
-        guard let api = session.api else { return }
+    /// Marks an item read or unread, saved or not, to read later or not, and says whether it was
+    /// done. `quietly` is for what the owner did not ask for by itself.
+    @discardableResult func change(_ id: Int, read: Bool? = nil, saved: Bool? = nil, later: Bool? = nil, quietly: Bool = false) async -> Bool {
+        guard let api = session.api else { return false }
         do {
             let patch = Api.ItemPatch(read: read, saved: saved, later: later)
             took(try await api.readerApiChangeItem(path: .init(itemId: id), body: .json(patch)).ok.body.json)
             if read == true { readStory(of: id) }
         } catch {
-            if session.refused(error) { return }
-            guard unreached(error), session.offline else { return }
+            if session.refused(error) || cancelled(error) { return false }
+            guard unreached(error), session.offline else {
+                if !quietly { say("\(saved == true ? "Not saved" : "Not changed"). \(reason(error))") }
+                return false
+            }
             // With no connection, reading can wait to be told; keeping and queueing cannot.
             if saved == nil, later == nil, let read {
                 whenOnline(.init(id: id, read: read))
             } else {
                 say(Reader.needsConnection)
             }
-            return
+            return false
         }
         await loadCounts()
+        return true
+    }
+
+    /// The title of an item that is in a list, for the way on to it.
+    func title(of id: Int) -> String? {
+        for rows in lists.values { if let row = rows.first(where: { $0.id == id }) { return row.title } }
+        return items[id]?.title
     }
 
     /// Read once: a copy of a story that was opened reads the row that stands for it.
@@ -407,12 +418,15 @@ import UIKit
     }
 
     /// Keeps some words of an item as a highlight: where they are, and the words themselves.
-    func highlight(item id: Int, _ passage: Passage) async {
+    @discardableResult func highlight(item id: Int, _ passage: Passage) async -> Int? {
+        var made: Api.HighlightOut?
         await call { api in
-            let made = try await api.readerApiAddHighlight(path: .init(itemId: id), body: .json(.init(passage))).created.body.json
-            self.took(made)
+            let now = try await api.readerApiAddHighlight(path: .init(itemId: id), body: .json(.init(passage))).created.body.json
+            self.took(now)
+            made = now
         }
         await loadCounts()
+        return made?.id
     }
 
     /// A highlight as the server now has it, put wherever it is held.

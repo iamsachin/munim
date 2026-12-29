@@ -278,11 +278,9 @@ struct ItemView: View {
         .toolbarVisibility(pad == nil ? .automatic : .hidden, for: .navigationBar)
         .task(load)
         .toolbar {
-            if opened.among.count > 1 {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    step("Previous item", "chevron.up", -1)
-                    step("Next item", "chevron.down", 1)
-                }
+            if pad == nil, opened.among.count > 1 {
+                // The way on is in the bar under the item, for the thumb.
+                ToolbarItem(placement: .topBarTrailing) { step("Previous item", "chevron.up", -1) }
             }
         }
         .sheet(item: $editing) { NoteSheet(id: $0.id) }
@@ -328,6 +326,7 @@ struct ItemView: View {
         }
         .disabled(next == nil)
         .opacity(pad != nil && next == nil ? 0.4 : 1)
+        .keyboardShortcut(by < 0 ? "k" : "j", modifiers: [])
     }
 
     /// An iPhone's sheet: on an iPad the same opens from its button in the bar.
@@ -344,6 +343,8 @@ struct ItemView: View {
             Label(item.savedAt == nil ? "Save" : "Saved", systemImage: item.savedAt == nil ? "bookmark" : "bookmark.fill").modifier(BarFace())
         }
         .accessibilityLabel(item.savedAt == nil ? "Save" : "Saved")
+        // The web app's keys, for a keyboard.
+        .keyboardShortcut("s", modifiers: [])
         .foregroundStyle(pad != nil && item.savedAt == nil ? theme.mute : theme.accent)
         Button {
             Task { await reader.change(id, later: item.laterAt == nil) }
@@ -351,6 +352,7 @@ struct ItemView: View {
             Label("Later", systemImage: item.laterAt == nil ? "clock" : "clock.fill").modifier(BarFace())
         }
         .accessibilityLabel(item.laterAt == nil ? "Read later" : "In Read later")
+        .keyboardShortcut("l", modifiers: [])
         .foregroundStyle(pad != nil && item.laterAt == nil ? theme.mute : theme.accent)
         if ItemReading.can(item) {
             Button { listen() } label: { Label("Listen", systemImage: "headphones").modifier(BarFace()) }
@@ -362,7 +364,7 @@ struct ItemView: View {
         NavigationLink(value: Place.asking(item: id)) { Label("Ask", systemImage: "sparkles").modifier(BarFace()) }
             .accessibilityLabel("Ask about this")
         if let url = URL(string: item.url), ["http", "https"].contains(url.scheme) {
-            ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up").modifier(BarFace()) }
+            if pad != nil { ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up").modifier(BarFace()) } }
             // Opened at once, not asked about: Save and Read later are in this same bar
             // (owner's decision, 2026-12-04).
             Button {
@@ -371,6 +373,15 @@ struct ItemView: View {
                 Label("Original", systemImage: "safari").modifier(BarFace())
             }
             .accessibilityLabel("Open the original")
+        }
+        // In Share's place on an iPhone, which is at the top (owner's choice, 2026-12-29).
+        if pad == nil, opened.among.count > 1 {
+            let next = opened.step(1)
+            Button { if let next { go(next) } } label: { Label("Next", systemImage: "chevron.down").modifier(BarFace()) }
+                .accessibilityLabel("Next item")
+                .disabled(next == nil)
+                .opacity(next == nil ? 0.4 : 1)
+                .keyboardShortcut("j", modifiers: [])
         }
     }
 
@@ -386,17 +397,11 @@ struct ItemView: View {
                     Label(pad.filled ? "Show list" : "Fill", systemImage: pad.filled ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right").modifier(BarFace())
                 }
                 .accessibilityLabel(pad.filled ? "Show the lists again" : "Fill the window")
+                .keyboardShortcut("f", modifiers: [])
             }
             Spacer(minLength: 0)
             if let item = reader.items[id] {
                 buttons(item)
-                if item.source == .web || item.source == .nl {
-                    Button {
-                        reader.removeLater(id, email: item.source == .nl)
-                        leave()
-                    } label: { Label("Remove", systemImage: "trash").modifier(BarFace()) }
-                    .accessibilityLabel("Remove from Munim")
-                }
                 Spacer(minLength: 0)
                 if !item.contents.isEmpty {
                     Button { listing = true } label: { Label("Contents", systemImage: "list.bullet").modifier(BarFace()) }
@@ -404,6 +409,15 @@ struct ItemView: View {
                 }
                 Button { setting = true } label: { Label("Text", systemImage: "textformat.size").modifier(BarFace()) }
                     .popover(isPresented: $setting) { over(TextSettings(), height: 430) }
+                // Where an iPhone has it, and away from Original, which is pressed often.
+                if item.source == .web || item.source == .nl {
+                    Button {
+                        reader.removeLater(id, email: item.source == .nl)
+                        leave()
+                    } label: { Label("Remove", systemImage: "trash").modifier(BarFace()) }
+                    .accessibilityLabel("Remove from Munim")
+                    .padding(.trailing, 14)
+                }
             }
             if opened.among.count > 1 {
                 step("Previous", "chevron.up", -1)
@@ -421,6 +435,26 @@ struct ItemView: View {
     /// What opens from a button of the bar, which is not drawn as the bar's buttons are.
     private func over(_ view: some View, height: CGFloat) -> some View {
         view.buttonStyle(.automatic).foregroundStyle(theme.ink).frame(width: 380, height: height)
+    }
+
+    private func onward(to next: Opened) -> some View {
+        Button { go(next) } label: {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    SectionLabel("Next")
+                    Text(reader.title(of: next.id) ?? "Next item").font(.sans(16, .semibold)).foregroundStyle(theme.ink).lineLimit(2).multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down").font(.system(size: 14, weight: .semibold)).foregroundStyle(theme.mute)
+            }
+            .padding(14)
+            .contentShape(.rect)
+            .background(theme.card, in: .rect(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.line))
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 10)
+        .accessibilityIdentifier("onward")
     }
 
     private func leave() {
@@ -463,7 +497,7 @@ struct ItemView: View {
             try await reader.open(id, search: opened.search)
             problem = nil
             // Opening an item is reading it.
-            if reader.items[id]?.unread == true { await reader.change(id, read: true) }
+            if reader.items[id]?.unread == true { await reader.change(id, read: true, quietly: true) }
             // The server looks up the titles of the pages it links to, a few at a time: while
             // some are still to come the item is asked for again, less and less often.
             var wait = 4.0
@@ -503,6 +537,15 @@ struct ItemView: View {
                 if pad != nil { return _ = paper.add(.highlight, on: .item(id), passage) }
                 Task { await reader.highlight(item: id, passage) }
             },
+            note: { [pad, paper] passage in
+                // On an iPad a highlight just made is open, with its note beside it.
+                if pad != nil { return _ = paper.add(.highlight, on: .item(id), passage) }
+                Task { if let made = await reader.highlight(item: id, passage) { editing = Editing(id: made) } }
+            },
+            listen: ItemReading.can(item) ? { passage in
+                guard let aloud, let from = aloud.letters(unit: passage.unit, at: passage.start) else { return }
+                player.read(aloud, at: from) { reader.say($0) }
+            } : nil,
             open: { [pad, paper] in if pad == nil { editing = Editing(id: $0) } else { paper.open($0) } },
             check: checking,
             explain: item.source == .x ? nil : { check($0, explain: true) },
@@ -578,9 +621,8 @@ struct ItemView: View {
                     if discussed { WorthView(of: .item(id), marked: $marked, asks: "Are the comments worth reading?", go: goToMark) }
 
                     // Something read, with no discussion under it, ends with what is next.
-                    if [.rss, .web, .nl].contains(item.source), item.comments.isEmpty, !item.blocks.isEmpty {
-                        Ending(item: item)
-                    }
+                    let ends = [.rss, .web, .nl].contains(item.source) && item.comments.isEmpty && !item.blocks.isEmpty
+                    if ends { Ending(item: item) }
 
                     if item.source == .x, item.comments.isEmpty {
                         // How many replied is known; the replies are not fetched, and it says why (the web's words).
@@ -613,6 +655,8 @@ struct ItemView: View {
                             }
                         }
                     }
+                    // Anything else ends with the next of the list it was opened from.
+                    if !ends, let next = opened.step(1) { onward(to: next) }
                 }
                 // An item's own text and its replies are set as the owner chose; nothing else is.
                 .environment(\.textLook, look.text)
@@ -729,6 +773,9 @@ struct ItemView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Contents", systemImage: "list.bullet") { listing = true }
                 }
+            }
+            if let url = URL(string: item.url), ["http", "https"].contains(url.scheme) {
+                ToolbarItem(placement: .topBarTrailing) { ShareLink(item: url) }
             }
             // How the text is set: its font, size, line spacing and width. "Aa" is how an iPhone
             // says so (Safari, Books); it is read out as what it is.
