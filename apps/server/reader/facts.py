@@ -14,11 +14,11 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 from django.utils import timezone
 from pydantic import BaseModel, Field, ValidationError
 
-from ai import providers, spend
-from ai.models import Feature, Provider, usable
-from munim import vault
+from ai import calls, providers
+from ai.calls import Stopped
+from ai.models import Feature
 from reader import ask, explain
-from reader.models import KEPT_FROM_AI, FactCheck, Item
+from reader.models import FactCheck, Item, may_send
 
 # More than a few paragraphs is not one thing to check.
 LONGEST = 3000
@@ -74,23 +74,19 @@ class _Found(BaseModel):
     sources: list[_Source] = []
 
 
-class Stopped(Exception):
-    """The owner pressed Stop, so the rest of the answer is not waited for."""
-
-
 def can(item: Item) -> bool:
     """X's posts are not sent for this (CLAUDE.md, X)."""
-    return item.source not in KEPT_FROM_AI
+    return may_send(item.source)
+
+
+def _no_model(kind: str) -> str:
+    return f"Choose one for {FEATURES[kind].label} under AI."
 
 
 def refusal(kind: str = FactCheck.Kind.FACT) -> tuple[str, str]:
     """Why nothing can be checked now, and what would put it right ("model" or "limit"), or
     neither. Known without calling anyone."""
-    if spend.paused():
-        return ask.PAUSED, "limit"
-    if usable(FEATURES[kind]) is None:
-        return f"Choose one for {FEATURES[kind].label} under AI.", "model"
-    return "", ""
+    return calls.refusal(FEATURES[kind], _no_model(kind))
 
 
 def _same(url: str) -> str:
@@ -136,21 +132,12 @@ def read(answer: str, pages: Mapping[str, str]) -> dict[str, Any]:
 
 
 def _said(row: FactCheck, instructions: str, asked: str, pages: dict[str, str] | None) -> str:
-    """Puts it to the model and records what it cost. With `pages` it searches the web, and
+    """Puts it to the model. With `pages` it searches the web, and
     those it finds are put there."""
-    feature = FEATURES[row.kind]
-    # Asked again here: the limit may have been reached since the button was pressed.
-    problem, _ = refusal(row.kind)
-    ready = usable(feature)
-    if problem or ready is None:
-        raise ask.Unanswered(problem or refusal(row.kind)[0])
-    model, key = ready
-    written = 0
     looked_at = time.monotonic()
 
     def heard(piece: str) -> None:
-        nonlocal written, looked_at
-        written += len(piece)
+        nonlocal looked_at
         if time.monotonic() - looked_at >= LOOK_EVERY_SECONDS:
             looked_at = time.monotonic()
             if not FactCheck.objects.filter(pk=row.pk).exists():
@@ -166,24 +153,14 @@ def _said(row: FactCheck, instructions: str, asked: str, pages: dict[str, str] |
         if not FactCheck.objects.filter(pk=row.pk).update(sources=so_far):
             raise Stopped
 
-    try:
-        got = providers.answer(
-            Provider(model.provider),
-            vault.unseal(key.sealed),
-            model.model,
-            instructions,
-            asked,
-            heard,
-            None if pages is None else found,
-        )
-    except Stopped:
-        # A call cut short is still charged for, and says no counts: about four letters each.
-        # What the search had brought in by then is not known.
-        spent = len(instructions + asked) // 4, written // 4
-        spend.record(feature, model.provider, model.model, *spent)
-        raise
-    spend.record(feature, model.provider, model.model, got.tokens_in, got.tokens_out)
-    return got.text
+    return calls.put(
+        FEATURES[row.kind],
+        _no_model(row.kind),
+        instructions,
+        asked,
+        heard,
+        None if pages is None else found,
+    )
 
 
 def _check(row: FactCheck) -> dict[str, Any]:

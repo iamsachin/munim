@@ -18,7 +18,7 @@ from django.db.models import Exists, Model, OuterRef, Q, QuerySet
 from django.utils import timezone
 
 from reader import feeds
-from reader.models import Feed, Item, Mute, Source
+from reader.models import Feed, Item, Mute, Source, not_kept
 from reader.suggest import site_of
 
 WEEK = timedelta(days=7)
@@ -71,9 +71,9 @@ def _matching(mutes: Iterable[Mute]) -> Q:
 
 
 def _hides(mutes: list[Mute]) -> QuerySet[Item]:
-    return Item.objects.filter(
-        _matching(mutes), unmuted=False, saved_at=None, later_at=None, tags=None, highlights=None
-    ).exclude(source=Source.WEB)
+    return Item.objects.filter(_matching(mutes), not_kept(), unmuted=False).exclude(
+        source=Source.WEB
+    )
 
 
 def visible[M: Model](rows: QuerySet[M], item: str = "pk") -> QuerySet[M]:

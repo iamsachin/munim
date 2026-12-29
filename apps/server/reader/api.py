@@ -72,6 +72,7 @@ from reader.models import (
     Watch,
     Worth,
     begun,
+    kept,
     reply_key,
 )
 
@@ -709,26 +710,10 @@ def _also(ids: Iterable[int]) -> dict[int, dict[str, Any]]:
     }
 
 
-# An article the owner has done something with. These outlive their feed.
-_KEPT = (
-    Q(saved_at__isnull=False)
-    | Q(later_at__isnull=False)
-    | Q(highlights__isnull=False)
-    | Q(tags__isnull=False)
-)
-
-
-# The same, counted from a feed: how many articles it has, and how many of them are kept.
+# How many articles a feed has, and how many of them the owner keeps: those outlive it.
 _COUNTED = Feed.objects.annotate(
     articles=Count("items", distinct=True),
-    kept=Count(
-        "items",
-        distinct=True,
-        filter=Q(items__saved_at__isnull=False)
-        | Q(items__later_at__isnull=False)
-        | Q(items__highlights__isnull=False)
-        | Q(items__tags__isnull=False),
-    ),
+    kept=Count("items", distinct=True, filter=kept("items__")),
 )
 
 
@@ -758,7 +743,7 @@ def remove_feed(request: HttpRequest, feed_id: int) -> Status[None]:
         feed = Feed.objects.select_for_update().filter(pk=feed_id).first()
         if feed is None:
             return Status(204, None)
-        for item in feed.items.filter(_KEPT).distinct():
+        for item in feed.items.filter(kept()).distinct():
             item.feed = None
             item.origin = feed.title[:300]
             # Its own identifier was only unique within the feed.

@@ -13,11 +13,10 @@ from django.contrib.postgres.search import SearchQuery, SearchRank
 from django.db.models import F, Q, QuerySet
 from django.utils import timezone
 
-from ai import providers, spend
-from ai.models import Feature, FeatureModel, Provider, usable
-from munim import vault
+from ai import calls, providers
+from ai.models import Feature
 from reader import blocks, book_ask, icons, links, mutes
-from reader.models import KEPT_FROM_AI, SEARCH_LANGUAGE, Ask, Book, Item
+from reader.models import SEARCH_LANGUAGE, Ask, Book, Item, sendable
 
 # How much is sent: a few items, each cut short, or one open item nearly whole.
 MOST_ITEMS = 8
@@ -53,7 +52,6 @@ INSTRUCTIONS = (
     "short paragraphs, with no headings, lists or markdown."
 )
 
-PAUSED = "AI is paused: this month's limit is reached. Raise it under AI, or wait for next month."
 NO_MODEL = "No model is chosen for Ask. Choose one under AI."
 NO_ITEM = "Open an item first, then ask about it."
 NO_TAG = "Choose a tag first, then ask about it."
@@ -74,10 +72,9 @@ class Unanswered(Exception):
 def refusal(ask: Ask) -> str:
     """Why this question cannot be asked at all, or nothing. Known without calling anyone, so
     the owner is told at once and no job is queued."""
-    if spend.paused():
-        return PAUSED
-    if usable(Feature.ASK) is None:
-        return NO_MODEL
+    problem, _ = calls.refusal(Feature.ASK, NO_MODEL)
+    if problem:
+        return problem
     if ask.scope == Ask.Scope.ITEM and ask.item_id is None:
         return NO_ITEM
     if ask.scope == Ask.Scope.TAG and not ask.named:
@@ -96,7 +93,7 @@ def chosen(ask: Ask) -> list[Item]:
         # 2026-12-05, once X's developer terms had been read).
         return list(Item.objects.select_related("feed").filter(asks=ask))
     # Otherwise X's content is never sent to an AI provider (CLAUDE.md, Sources).
-    items: QuerySet[Item] = Item.objects.exclude(source__in=KEPT_FROM_AI).select_related("feed")
+    items: QuerySet[Item] = sendable(Item.objects.select_related("feed"))
     earlier = ask.follows
     if earlier is not None and earlier.given:
         # A follow-up is about what was already being talked of: the same items, numbered the
@@ -238,15 +235,8 @@ def cited(text: str, items: list[Item]) -> tuple[str, list[dict[str, object]]]:
 
 
 def _answer(ask: Ask) -> tuple[str, list[dict[str, object]]]:
-    # Asked again here: the limit may have been reached, or the model changed, since the asking.
-    if spend.paused():
-        raise Unanswered(PAUSED)
-    ready = usable(Feature.ASK)
-    if ready is None:
-        raise Unanswered(NO_MODEL)
-    model, key = ready
     if ask.book is not None:
-        return _of_book(ask, ask.book, model, vault.unseal(key.sealed))
+        return _of_book(ask, ask.book)
     items = chosen(ask)
     if not items:
         raise Unanswered(NOTHING)
@@ -255,25 +245,19 @@ def _answer(ask: Ask) -> tuple[str, list[dict[str, object]]]:
 
     return _put(
         ask,
-        model,
-        vault.unseal(key.sealed),
         INSTRUCTIONS,
         prompt(ask, items),
         lambda text: cited(text, items),
     )
 
 
-def _of_book(
-    ask: Ask, book: Book, model: FeatureModel, key: str
-) -> tuple[str, list[dict[str, object]]]:
+def _of_book(ask: Ask, book: Book) -> tuple[str, list[dict[str, object]]]:
     """Answers from passages of a book, which are chosen and cited in a way of their own."""
     given = book_ask.chosen(ask, book)
     if not given:
         raise Unanswered(NOTHING)
     return _put(
         ask,
-        model,
-        key,
         book_ask.instructions(ask),
         _said(ask) + book_ask.prompt(ask, book, given),
         lambda text: book_ask.cited(_UNFINISHED.sub("", text), given, _CITED),
@@ -282,13 +266,11 @@ def _of_book(
 
 def _put(
     ask: Ask,
-    model: FeatureModel,
-    key: str,
     instructions: str,
     asked: str,
     read: Callable[[str], tuple[str, list[dict[str, object]]]],
 ) -> tuple[str, list[dict[str, object]]]:
-    """Puts a question to the model and records what it cost. `read` makes an answer, whole or
+    """Puts a question to the model. `read` makes an answer, whole or
     still being written, into what is shown of it and what it cites."""
     written = ""
     shown_at = 0.0
@@ -303,9 +285,7 @@ def _put(
             text, cites = read(written)
             Ask.objects.filter(pk=ask.pk).update(answer=text, cites=cites)
 
-    got = providers.answer(Provider(model.provider), key, model.model, instructions, asked, heard)
-    spend.record(Feature.ASK, model.provider, model.model, got.tokens_in, got.tokens_out)
-    return read(got.text)
+    return read(calls.put(Feature.ASK, NO_MODEL, instructions, asked, heard))
 
 
 def answer(ask_id: int) -> None:

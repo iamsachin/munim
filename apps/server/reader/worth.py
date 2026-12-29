@@ -18,11 +18,11 @@ from typing import Any, Literal
 from django.utils import timezone
 from pydantic import BaseModel, Field, ValidationError
 
-from ai import providers, spend
-from ai.models import Feature, Provider, usable
-from munim import vault
+from ai import calls, providers
+from ai.calls import Stopped
+from ai.models import Feature
 from reader import ask, blocks, feeds, links, pages
-from reader.models import KEPT_FROM_AI, Item, Worth
+from reader.models import Item, Worth, may_send
 
 # Fewer words than this are read sooner than asked about.
 FEWEST_WORDS = 120
@@ -119,10 +119,6 @@ class _Sentence:
     text: str
 
 
-class Stopped(Exception):
-    """The owner pressed Stop, so the rest of the answer is not waited for."""
-
-
 def of_item(item: Item) -> Text:
     return Text(
         item.title,
@@ -149,7 +145,7 @@ def text_of(worth: Worth) -> Text | None:
 def can(text: Text, source: str = "") -> bool:
     """Whether it can be asked. X's posts are not sent for this: only a question the owner
     writes about one of them is (CLAUDE.md, X)."""
-    return source not in KEPT_FROM_AI and text.words() >= FEWEST_WORDS
+    return may_send(source) and text.words() >= FEWEST_WORDS
 
 
 def sentences(text: Text) -> list[_Sentence]:
@@ -212,52 +208,25 @@ def read(answer: str, given: list[_Sentence]) -> dict[str, Any]:
 def refusal() -> tuple[str, str]:
     """Why nothing can be asked now, and what would put it right ("model" or "limit"), or
     neither. Known without calling anyone."""
-    if spend.paused():
-        return ask.PAUSED, "limit"
-    if usable(Feature.WORTH) is None:
-        return NO_MODEL, "model"
-    return "", ""
+    return calls.refusal(Feature.WORTH, NO_MODEL)
 
 
 def _judge(worth: Worth) -> dict[str, Any]:
-    # Asked again here: the limit may have been reached since the button was pressed.
-    problem, _ = refusal()
-    ready = usable(Feature.WORTH)
-    if problem or ready is None:
-        raise ask.Unanswered(problem or NO_MODEL)
     text = text_of(worth)
     if text is None:
         raise ask.Unanswered(GONE)
-    model, key = ready
     given = sentences(text)
-    asked = prompt(text, given)
-    written = 0
     looked_at = time.monotonic()
 
     def heard(piece: str) -> None:
-        nonlocal written, looked_at
-        written += len(piece)
+        nonlocal looked_at
         if time.monotonic() - looked_at >= LOOK_EVERY_SECONDS:
             looked_at = time.monotonic()
             if not Worth.objects.filter(pk=worth.pk).exists():
                 raise Stopped
 
-    try:
-        got = providers.answer(
-            Provider(model.provider),
-            vault.unseal(key.sealed),
-            model.model,
-            INSTRUCTIONS,
-            asked,
-            heard,
-        )
-    except Stopped:
-        # A call cut short is still charged for, and says no counts: about four letters each.
-        spent = len(INSTRUCTIONS + asked) // 4, written // 4
-        spend.record(Feature.WORTH, model.provider, model.model, *spent)
-        raise
-    spend.record(Feature.WORTH, model.provider, model.model, got.tokens_in, got.tokens_out)
-    return {**read(got.text, given), "read": sum(len(one.text.split()) for one in given)}
+    said = calls.put(Feature.WORTH, NO_MODEL, INSTRUCTIONS, prompt(text, given), heard)
+    return {**read(said, given), "read": sum(len(one.text.split()) for one in given)}
 
 
 def judge(worth_id: int) -> None:

@@ -96,7 +96,7 @@ def test_the_pages_are_shown_as_they_are_found_and_stop_is_heard(
     on()
     seen: list[Any] = []
 
-    def searching(*args: Any) -> providers.Answer:
+    def searching(*args: Any, **_: Any) -> providers.Answer:
         args[6](PAGES)
         seen.extend(told(owner_client, item))
         if len(seen) > 1:
