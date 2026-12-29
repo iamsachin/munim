@@ -67,7 +67,7 @@ paths:
 
 ## Removing
 
-- What can be put back goes at once with Undo for ten seconds (page, email, conversation; a watch on the web). What cannot asks first and says what is lost. New removals follow this.
+- What can be put back goes at once with Undo for ten seconds (page, email, conversation; a watch on the web). What cannot asks first and says what is lost. New removals follow this, and so does a row that leaves its list by a swipe or a button. A change the owner asked for that fails says so.
 
 ## Notifications (iPhone)
 

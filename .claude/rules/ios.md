@@ -18,6 +18,7 @@ It follows the web app in look, wording and behaviour; where iOS has its own way
 
 - Colours come only from `Theme`, type only from `Font.sans`, `Font.meta` (dates, counts, small labels) and `Font.mono` (code, sign-in code boxes). Row separators take `Theme.rule`, not `theme.line`, or they keep the old theme's colour.
 - What takes a touch is at least 44 pt tall. What a swipe does, a long press offers too.
+- On an iPhone what is used often is low, under the thumb: the bars of an open book and item, the strip while selecting, Ask's field. What ends something is never beside what pauses it.
 - Forms follow the web's rules. Two buttons do wait: Send in Ask, and Delete everything.
 - Five tabs at most (Today, Stream, Library, Books, Ask): a sixth hides behind "More". Settings is a sheet from the top of Today; an iPad has it in the sidebar.
 - What covers the main screen (a sheet, an open book) takes `Everywhere`, or a link in it is not asked about and Undo is hidden behind it. The Library opens on its last list, not on a menu.
@@ -37,6 +38,7 @@ It follows the web app in look, wording and behaviour; where iOS has its own way
 - An open book keeps its page's size while it is read: the bars, the clock and a keyboard must not change it, or the words move.
 - What is read aloud runs on the processor alone: iOS forbids the graphics one behind a locked screen. Short sentences are made together (`Voice.say`), or a phone gets hot. The pauses in `BookText.spoken` are the owner's choice, by ear.
 - `Munim/Resources/Voice` is made with the same commit of espeak-ng as `project.yml` names: change both or neither.
+- espeak-ng is started once and used by one voice at a time (`Sounds`): started again it reads freed memory.
 - One voice for the app (`AloudPlayer`). It reads a `Sayable`; one whose own screen is not up has the small player over the tabs. X's posts are never read aloud.
 - The word's mark is a layer that slides (`SaidMarks`); marking a word must not draw or lay out the text again.
 - While a book is read aloud its pages are not counted as read, but as listened to (`POST /books/{id}/listened`).
