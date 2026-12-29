@@ -6,6 +6,7 @@ export const MOD =
 export const GO: Record<string, { name: string; to: string }> = {
   t: { name: 'Today', to: '/today' },
   s: { name: 'Stream', to: '/stream' },
+  n: { name: 'Continue reading', to: '/continue' },
   l: { name: 'Read later', to: '/later' },
   v: { name: 'Saved', to: '/saved' },
   b: { name: 'Books', to: '/books' },
@@ -27,6 +28,7 @@ export const HELP: { title: string; rows: { keys: string[]; what: string }[] }[]
     rows: [
       { keys: [MOD, 'K'], what: 'Commands' },
       { keys: ['/'], what: 'Search' },
+      { keys: ['z'], what: 'Undo what was just done' },
       { keys: ['?'], what: 'This list' },
       { keys: ['Esc'], what: 'Close' },
     ],
@@ -55,9 +57,20 @@ export const HELP: { title: string; rows: { keys: string[]; what: string }[] }[]
       { keys: ['c'], what: 'Contents of a long item (Stream, RSS)' },
       { keys: ['s'], what: 'Save or unsave (Stream, RSS)' },
       { keys: ['l'], what: 'Read later (Stream, RSS)' },
+      { keys: ['o'], what: 'Open the original (Stream, RSS)' },
       { keys: ['u'], what: 'Mark as unread (Stream)' },
       { keys: ['x'], what: 'Select it, to mark several read (Stream)' },
       { keys: ['r'], what: 'Mark the selected as read (Stream)' },
+    ],
+  },
+  {
+    title: 'Read later and Saved',
+    rows: [
+      { keys: ['j'], what: 'Next row' },
+      { keys: ['k'], what: 'Previous row' },
+      { keys: ['Enter'], what: 'Open it' },
+      { keys: ['l'], what: 'Take it off Read later' },
+      { keys: ['s'], what: 'Take it off Saved' },
     ],
   },
   {

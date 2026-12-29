@@ -1,4 +1,4 @@
-import { useHidden } from '../shell/Undo';
+import { say, useHidden } from '../shell/Undo';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import {
@@ -11,6 +11,8 @@ import {
   type ItemQuery,
   type Watches,
   type X,
+  reason,
+  sessionOver,
 } from '../api/client';
 import { useReader, type Scope } from './store';
 
@@ -107,7 +109,12 @@ export function useChangeItem() {
         ),
       );
     },
-    onError: () => queries.invalidateQueries({ queryKey: ['items'] }),
+    onError: (error, { read, saved }) => {
+      // Opening an item marks it read by the way: only what was asked for is told of.
+      if (read !== true && !sessionOver(error))
+        say(`${saved === true ? 'Not saved' : 'Not changed'}. ${reason(error)}`);
+      return queries.invalidateQueries({ queryKey: ['items'] });
+    },
     onSuccess: (item, { saved, later }) => {
       // An answer about the open item that was on its way is older than this change. Only a
       // refresh of an item already here is given up: its first load is what draws it.
@@ -130,6 +137,23 @@ export function useChangeItem() {
       );
     },
   });
+}
+
+/** Takes an item off Read later or Saved, and says so with the way to put it back. */
+export function useTakeOff(from: 'later' | 'saved') {
+  const { mutate } = useChangeItem();
+  return (id: number) => {
+    mutate(
+      { id, [from]: false },
+      {
+        onSuccess: () => {
+          say(`Removed from ${from === 'later' ? 'Read later' : 'Saved'}`, () => {
+            mutate({ id, [from]: true });
+          });
+        },
+      },
+    );
+  };
 }
 
 /**

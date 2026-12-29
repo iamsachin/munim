@@ -8,7 +8,8 @@ import { Older, useOlder } from '../ui/Older';
 import { ErrorState, LoadingRows } from '../ui/States';
 import { Cell, Table, TableBody, TableHeader, TableRow, Th } from '../ui/Table';
 import { EMPTY } from './copy';
-import { age, heldOf, kindOf, KINDS, PAGE, useItems, type Kind } from './queries';
+import { age, heldOf, kindOf, KINDS, PAGE, useItems, useTakeOff, type Kind } from './queries';
+import { useRowKeys } from './rowKeys';
 import { VerdictIcon } from './Worth';
 
 const COLS = 'grid-cols-[56px_24px_minmax(0,1fr)_120px_160px_64px]';
@@ -16,6 +17,7 @@ const META = 'text-meta text-mute';
 
 export function Saved() {
   const older = useOlder(PAGE);
+  useRowKeys('s', useTakeOff('saved'));
   const items = useItems({ show: 'saved', limit: older.ask });
   const [kind, setKind] = useState<Kind | 'All'>('All');
   const [now] = useState(() => Date.now());
@@ -64,7 +66,11 @@ export function Saved() {
               </Cell>
               <Cell className="flex min-w-0 items-center gap-8 font-semibold">
                 {/* Read where everything is read: open in the Stream. */}
-                <Link to={itemPlace(item.id)} className="block truncate text-ink hover:underline">
+                <Link
+                  to={itemPlace(item.id)}
+                  data-row={item.id}
+                  className="block truncate text-ink hover:underline"
+                >
                   {item.title}
                 </Link>
                 <VerdictIcon verdict={item.verdict} />

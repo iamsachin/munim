@@ -1537,6 +1537,45 @@ test('read later: Done removes the row and updates the totals', async ({ page })
   await expect(page.getByRole('link', { name: /^Read later/ })).toHaveText(/4$/);
 });
 
+test('read later: j and k move along the rows, l takes one off, z puts it back', async ({
+  page,
+}) => {
+  await open(page, '/later');
+  const rows = page.locator('main [data-row]');
+  const first = await rows.first().textContent();
+  await page.keyboard.press('j');
+  await expect(rows.nth(0)).toBeFocused();
+  await page.keyboard.press('j');
+  await expect(rows.nth(1)).toBeFocused();
+  await page.keyboard.press('k');
+  await page.keyboard.press('l');
+  const notice = page.getByRole('status').filter({ hasText: 'Removed from Read later' });
+  await expect(notice).toBeVisible();
+  await expect(rows).toHaveCount(4);
+  // The keyboard is on the row that was under it.
+  await expect(rows.nth(0)).toBeFocused();
+  await page.keyboard.press('z');
+  await expect(rows).toHaveCount(5);
+  await expect(page.getByRole('link', { name: first ?? '', exact: true })).toBeVisible();
+  await expect(notice).toHaveCount(0);
+  await page.keyboard.press('j');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/stream\?item=/);
+});
+
+test('a save that did not work is said', async ({ page }) => {
+  await open(page, '/stream');
+  await page.route('**/api/items/*', (route) =>
+    route.request().method() === 'PATCH'
+      ? route.fulfill({ status: 503, json: { detail: 'Busy' } })
+      : route.fallback(),
+  );
+  await page.keyboard.press('s');
+  await expect(
+    page.getByRole('status').filter({ hasText: /^Not (saved|changed)\. / }),
+  ).toBeVisible();
+});
+
 test('watches: add one of a kind, refuse a duplicate, switch one off, remove one', async ({
   page,
 }) => {
@@ -3013,6 +3052,10 @@ test('stream: a reply is folded with those under it, stays folded after a reload
   await unfold.click();
   await expect(thread.getByText('tin_orchard')).toBeVisible();
   await expect(thread.getByText('hidden')).toHaveCount(0);
+
+  // The line with the name folds too, for the pointer.
+  await thread.getByText('marrow_fern').first().click();
+  await expect(thread.getByRole('button', { name: 'Unfold reply by marrow_fern' })).toBeVisible();
 });
 
 test('reading pane: it expands to fill the area, its edge can be dragged, and both are kept', async ({
