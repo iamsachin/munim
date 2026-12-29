@@ -279,7 +279,7 @@ struct UnlockView: View {
                     refused = nil
                 }
                 .buttonStyle(MunimButton(quiet: true))
-                Button("Sign out") { Task { await session.signOut() } }.font(.sans(15, .semibold)).tint(theme.mute)
+                SignOutButton().font(.sans(15, .semibold)).tint(theme.mute)
             }
         } else {
             form
@@ -299,7 +299,7 @@ struct UnlockView: View {
             }
             Button(busy ? "Unlocking…" : "Unlock", action: unlock).buttonStyle(MunimButton()).disabled(busy)
             Refusal(refused: refused)
-            Button("Sign out") { Task { await session.signOut() } }.font(.sans(15, .semibold)).tint(theme.mute)
+            SignOutButton().font(.sans(15, .semibold)).tint(theme.mute)
         }
     }
 

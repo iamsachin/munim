@@ -82,14 +82,18 @@ struct ListenFoot: View {
     var body: some View {
         HStack(spacing: 0) {
             Button { listening.toggle() } label: {
+                // Large, for a thumb on a walk (owner's choice, 2026-12-29).
                 Label(listening.state == .paused ? "Play" : "Pause", systemImage: listening.state == .paused ? "play.fill" : "pause.fill")
-                    .labelStyle(.iconOnly).font(.system(size: 18)).frame(width: 52, height: 44).contentShape(.rect)
+                    .labelStyle(.iconOnly).font(.system(size: 20)).foregroundStyle(theme.onAccent).frame(width: 46, height: 46).background(theme.accent, in: .circle)
+                    .frame(width: 60, height: 56).contentShape(.rect)
             }
             Group {
                 if listening.state == .readying {
                     HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Getting the voice ready") }.frame(maxWidth: .infinity, minHeight: 44)
                 } else if listening.follows {
-                    Button(action: more) { Text(listening.left).frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect) }
+                    Button(action: more) { Text("\(listening.left) · \(listening.speed.times)").monospacedDigit().minimumScaleFactor(0.85).frame(maxWidth: .infinity, minHeight: 56).contentShape(.rect) }
+                        .accessibilityLabel(listening.left)
+                        .accessibilityValue("Speed, \(listening.speed.times)")
                         .accessibilityHint("Shows the player")
                 } else {
                     // Another page is looked at: to where the voice is, or the voice to here.
@@ -102,8 +106,11 @@ struct ListenFoot: View {
                 }
             }
             .lineLimit(1)
-            Button(action: more) { Text(listening.speed.times).font(.sans(14, .semibold)).foregroundStyle(theme.ink).monospacedDigit().frame(width: 60, height: 44).contentShape(.rect) }
-                .accessibilityLabel("Speed, \(listening.speed.times)")
+            // What a passing bus drowned out is said again.
+            Button { listening.step(-1) } label: {
+                Label("Back a sentence", systemImage: "backward.end.fill")
+                    .labelStyle(.iconOnly).font(.system(size: 20)).foregroundStyle(theme.ink).frame(width: 60, height: 56).contentShape(.rect)
+            }
         }
         .font(.meta(13))
         .foregroundStyle(theme.mute)

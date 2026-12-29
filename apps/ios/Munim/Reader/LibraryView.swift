@@ -35,15 +35,19 @@ struct LibraryView: View {
             .screenHeader("Library") {
                 EmptyView()
             } below: {
-                ScrollView(.horizontal) {
-                    HStack(spacing: 8) {
-                        ForEach(Shelf.allCases.filter(offered), id: \.self) { shelf in
-                            Chip(title: [shelf.rawValue, count(shelf).map(String.init)].compactMap { $0 }.joined(separator: " "), on: shown == shelf) { shown = shelf }
+                ScrollViewReader { row in
+                    ScrollView(.horizontal) {
+                        HStack(spacing: 8) {
+                            ForEach(Shelf.allCases.filter(offered), id: \.self) { shelf in
+                                Chip(title: [shelf.rawValue, count(shelf).map(String.init)].compactMap { $0 }.joined(separator: " "), on: shown == shelf) { shown = shelf }
+                            }
                         }
+                        .padding(.horizontal, 16)
                     }
-                    .padding(.horizontal, 16)
+                    .scrollIndicators(.hidden)
+                    // The one it opens on may be past the edge.
+                    .task { row.scrollTo(shown, anchor: .center) }
                 }
-                .scrollIndicators(.hidden)
             }
             .task {
                 async let counts: Void = reader.loadCounts()

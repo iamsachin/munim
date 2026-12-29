@@ -68,12 +68,16 @@ struct MiniPlayer: View {
             }
             .accessibilityLabel("Read aloud: \(listening.reading.title), \(listening.left)")
             .accessibilityHint("Opens it where the voice is")
+            // Only while it is paused, and never where Pause was: a tap that missed Pause ended it.
+            if listening.state == .paused {
+                Button { listening.stop() } label: {
+                    Label("Stop reading aloud", systemImage: "xmark").labelStyle(.iconOnly).font(.system(size: 14, weight: .semibold)).foregroundStyle(theme.mute).frame(width: 44, height: 44).contentShape(.rect)
+                }
+            }
             Button { listening.toggle() } label: {
                 Label(listening.state == .paused ? "Play" : "Pause", systemImage: listening.state == .paused ? "play.fill" : "pause.fill")
-                    .labelStyle(.iconOnly).font(.system(size: 18)).foregroundStyle(theme.ink).frame(width: 44, height: 44).contentShape(.rect)
-            }
-            Button { listening.stop() } label: {
-                Label("Stop reading aloud", systemImage: "xmark").labelStyle(.iconOnly).font(.system(size: 14, weight: .semibold)).foregroundStyle(theme.mute).frame(width: 44, height: 44).contentShape(.rect)
+                    .labelStyle(.iconOnly).font(.system(size: 17)).foregroundStyle(theme.onAccent).frame(width: 38, height: 38).background(theme.accent, in: .circle)
+                    .frame(width: 52, height: 44).contentShape(.rect)
             }
         }
         .buttonStyle(.plain)

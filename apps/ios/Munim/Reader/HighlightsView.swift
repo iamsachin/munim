@@ -275,6 +275,8 @@ struct NoteSheet: View {
     @Environment(\.dismiss) private var dismiss
     let id: Int
     @State private var note = ""
+    /// The note as it was when this opened.
+    @State private var was = ""
     @State private var removing = false
     @FocusState private var typing: Bool
 
@@ -344,8 +346,11 @@ struct NoteSheet: View {
             .task {
                 if reader.highlights == nil { await reader.loadHighlights() }
                 note = highlight?.note ?? ""
+                was = note
             }
         }
+        // Once something is typed only Cancel throws it away, not a swipe.
+        .interactiveDismissDisabled(note != was)
         .presentationDetents([.medium, .large])
     }
 }

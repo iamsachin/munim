@@ -40,7 +40,7 @@ struct ItemList<Header: View>: View {
                 .listRowBackground(theme.bg)
             // While older ones are on their way, the list it had stays on screen.
             if let all = reader.lists[asked] ?? before.flatMap({ reader.lists[$0] }) {
-                let rows = all.filter { keep($0) && (!unreadChip || !onlyUnread || waits($0)) }
+                let rows = all.filter(listed)
                 if marking, !all.isEmpty {
                     tools(rows)
                         .listRowSeparator(.hidden)
@@ -89,6 +89,9 @@ struct ItemList<Header: View>: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(theme.bg)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let selected { choosing(selected, among: (reader.lists[asked] ?? []).filter(listed)) }
+        }
         .refreshable { await reader.load(asked) }
         .task(id: asked) {
             await reader.load(asked)
@@ -109,6 +112,22 @@ struct ItemList<Header: View>: View {
         return asked
     }
 
+    private func listed(_ item: Api.ItemOut) -> Bool { keep(item) && (!unreadChip || !onlyUnread || waits(item)) }
+
+    /// Does what a row's swipe or long press asked. A row that leaves the list by it says so,
+    /// with the way to take it back.
+    private func change(_ id: Int, _ says: String, read: Bool? = nil, saved: Bool? = nil, later: Bool? = nil) {
+        Task {
+            guard await reader.change(id, read: read, saved: saved, later: later), reader.lists[asked]?.contains(where: { $0.id == id && listed($0) }) != true else { return }
+            reader.say(says) {
+                Task {
+                    await reader.change(id, read: read.map(!), saved: saved.map(!), later: later.map(!))
+                    await reader.load(asked)
+                }
+            }
+        }
+    }
+
     /// Whether a row is still to be read. On Read later one begun and not finished is too:
     /// opening it marked it read, and it is what waits to be gone on with.
     private func waits(_ item: Api.ItemOut) -> Bool {
@@ -125,22 +144,36 @@ struct ItemList<Header: View>: View {
             .listRowBackground(theme.bg)
     }
 
-    /// Above the rows: the Unread filter where the screen has none, Mark all as read and
-    /// Select; and while rows are being selected, how many are and what to do with them.
+    /// While rows are being selected, under them: how many are, and what to do with them. At the
+    /// top it went out of sight with the first rows.
+    private func choosing(_ selected: Set<Int>, among rows: [Api.ItemOut]) -> some View {
+        let chosen = rows.filter { selected.contains($0.id) }.map(\.id)
+        return HStack(spacing: 8) {
+            Text("\(chosen.count) selected").font(.meta(13)).foregroundStyle(theme.mute).lineLimit(1)
+            Spacer(minLength: 0)
+            tool("Select all") { self.selected = Set(rows.map(\.id)) }
+            tool("Mark as read", strong: true) {
+                // Live with nothing selected: it says what is missing.
+                guard !chosen.isEmpty else { return reader.say("Select an item to mark first.") }
+                self.selected = nil
+                Task { await reader.markRead(ids: chosen) }
+            }
+            tool("Done") { self.selected = nil }
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .background(theme.panel)
+        .overlay(alignment: .top) { Rectangle().fill(theme.line).frame(height: 1) }
+    }
+
+    /// Above the rows: the Unread filter where the screen has none, Mark all as read and Select.
     private func tools(_ rows: [Api.ItemOut]) -> some View {
         HStack(spacing: 8) {
-            if let selected {
-                let chosen = rows.filter { selected.contains($0.id) }.map(\.id)
-                Text("\(chosen.count) selected").font(.meta(13)).foregroundStyle(theme.mute)
+            if selected != nil {
+                // As tall as the buttons it stands for, so that no row moves under the finger.
+                Text("Tap the rows to select.").font(.meta(13)).foregroundStyle(theme.mute).frame(minHeight: 44)
                 Spacer(minLength: 0)
-                tool("Select all") { self.selected = Set(rows.map(\.id)) }
-                tool("Mark as read", strong: true) {
-                    // Live with nothing selected: it says what is missing.
-                    guard !chosen.isEmpty else { return reader.say("Select an item to mark first.") }
-                    self.selected = nil
-                    Task { await reader.markRead(ids: chosen) }
-                }
-                tool("Done") { self.selected = nil }
             } else {
                 if unreadChip { Chip(title: "Unread", on: onlyUnread) { onlyUnread.toggle(); keptOpen = [] } }
                 Spacer(minLength: 0)
@@ -217,19 +250,19 @@ struct ItemList<Header: View>: View {
 
     private func save(_ item: Api.ItemOut) -> some View {
         Button(item.savedAt == nil ? "Save" : "Unsave", systemImage: "bookmark") {
-            Task { await reader.change(item.id, saved: item.savedAt == nil) }
+            change(item.id, "Removed from Saved", saved: item.savedAt == nil)
         }
     }
 
     private func later(_ item: Api.ItemOut) -> some View {
         Button(item.laterAt == nil ? "Read later" : "Remove from Read later", systemImage: "clock") {
-            Task { await reader.change(item.id, later: item.laterAt == nil) }
+            change(item.id, "Removed from Read later", later: item.laterAt == nil)
         }
     }
 
     private func read(_ item: Api.ItemOut) -> some View {
         Button(item.unread ? "Read" : "Unread", systemImage: item.unread ? "envelope.open" : "envelope.badge") {
-            Task { await reader.change(item.id, read: item.unread) }
+            change(item.id, "Marked as read", read: item.unread)
         }
     }
 }

@@ -100,7 +100,8 @@ struct SearchView: View {
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Titles, text and replies")
             .searchFocused($typing)
-            .onAppear { typing = true }
+            // Not on the way back from what was found, or it would cover the rest.
+            .onAppear { if search.isEmpty { typing = true } }
     }
 }
 

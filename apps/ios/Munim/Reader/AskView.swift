@@ -95,19 +95,16 @@ struct AskView: View {
 
     private var own: some View {
         List {
-            VStack(alignment: .leading, spacing: 12) {
-                AskBar(prompt: "Ask across your feeds, saved items and threads", busy: busy, send: ask)
-                HStack(spacing: 8) {
-                    Text("Ask about").font(.sans(13.5, relativeTo: .footnote)).foregroundStyle(theme.mute)
-                    ForEach(Self.scopes, id: \.0) { each, name in
-                        Chip(title: name, on: scope == each) { scope = each }
-                    }
+            if pad != nil {
+                VStack(alignment: .leading, spacing: 12) {
+                    bar
+                    about
+                    if let refused { StatusLine(text: refused, bad: true) }
                 }
-                if let refused { StatusLine(text: refused, bad: true) }
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 12, trailing: 16))
+                .listRowBackground(theme.bg)
             }
-            .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 12, trailing: 16))
-            .listRowBackground(theme.bg)
 
             if let asks = reader.asks {
                 let groups = conversations(asks)
@@ -165,8 +162,33 @@ struct AskView: View {
         .scrollContentBackground(.hidden)
         .background(theme.bg)
         .readable()
+        // On an iPhone it is under the thumb, as in a conversation (owner's choice, 2026-12-29).
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if pad == nil {
+                VStack(alignment: .leading, spacing: 4) {
+                    if let refused { StatusLine(text: refused, bad: true) }
+                    about
+                    bar
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(theme.panel)
+                .overlay(alignment: .top) { Rectangle().fill(theme.line).frame(height: 1) }
+            }
+        }
         .refreshable { await reader.loadAsks() }
         .task { await reader.loadAsks() }
+    }
+
+    private var bar: some View { AskBar(prompt: "Ask across your feeds, saved items and threads", busy: busy, send: ask) }
+
+    private var about: some View {
+        HStack(spacing: 8) {
+            Text("Ask about").font(.sans(13.5, relativeTo: .footnote)).foregroundStyle(theme.mute)
+            ForEach(Self.scopes, id: \.0) { each, name in
+                Chip(title: name, on: scope == each) { scope = each }
+            }
+        }
     }
 
     private func ask(_ question: String) {
