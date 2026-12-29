@@ -1108,6 +1108,18 @@ import UIKit
         #expect(made[2].letters == 108 + 21)
     }
 
+    /// "Read from here" begins with the sentence the words are in, or the first after them.
+    @MainActor @Test func chosenWordsLeadToTheirSentence() {
+        let lines = ItemReading.lines(title: "On clocks", [
+            .paragraph([.init(text: "The clock was slow. Nobody spoke of it.")]),
+            .paragraph([.init(text: "Morning came.")]),
+        ]).lines
+        #expect(ItemReading.letters(in: lines, unit: 0, at: 25) == lines.first { $0.line.text == "Nobody spoke of it." }?.letters)
+        #expect(ItemReading.letters(in: lines, unit: 0, at: 3) == lines.first { $0.line.text == "The clock was slow." }?.letters)
+        #expect(ItemReading.letters(in: lines, unit: 1, at: 0) == lines.last?.letters)
+        #expect(ItemReading.letters(in: lines, unit: 5, at: 0) == nil)
+    }
+
     @Test func eachWordSaidIsFoundOnThePage() throws {
         let part = text([.block(.paragraph([.init(text: "It was"), .init(text: "1", to: 3), .init(text: " very  late 🕰️ indeed.")]))])
         let one = try #require(part.spoken(start: 0).first)

@@ -5,7 +5,7 @@ struct LibraryView: View {
     /// The Library's lists. Each is one touch from the tab, and one from any other (owner's
     /// request, 2026-12-06: as a menu of rows, everything was two or three touches away).
     enum Shelf: String, CaseIterable {
-        case begun = "Continue", later = "Read later", saved = "Saved", newsletters = "Newsletters", highlights = "Highlights", tags = "Tags", watches = "Watches", feeds = "Feeds", digest = "Digest"
+        case begun = "Continue", later = "Read later", feeds = "Feeds", saved = "Saved", newsletters = "Newsletters", highlights = "Highlights", tags = "Tags", watches = "Watches", digest = "Digest"
     }
 
     @Environment(Reader.self) private var reader

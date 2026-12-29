@@ -29,14 +29,14 @@ struct TodayView: View {
                             fresh.frame(maxWidth: .infinity)
                             digest.frame(maxWidth: .infinity)
                         }
-                        YourReading()
+                        YourReading { opened = $0 }
                         HStack(alignment: .top, spacing: 16) {
                             later.boxed().frame(maxWidth: .infinity)
                             watches.boxed().frame(maxWidth: .infinity)
                             highlights.boxed().frame(maxWidth: .infinity)
                         }
                     } else {
-                        YourReading()
+                        YourReading { opened = $0 }
                         digest
                         fresh
                         later

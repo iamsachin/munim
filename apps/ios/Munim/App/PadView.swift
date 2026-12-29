@@ -51,8 +51,10 @@ struct PadView: View {
     @State private var shown: Opened?
     @State private var beside = NavigationPath()
     @State private var path = NavigationPath()
-    /// Kept, as the web app keeps it.
-    @AppStorage("munim.filled") private var filled = false
+    @State private var filled = false
+    /// How the owner last chose to read, as the web app keeps it. It is for an item opened from a
+    /// list: the app itself opens with its sidebar.
+    @AppStorage("munim.filled") private var fillsItems = false
     @State private var menu = false
     @State private var typed = ""
     @FocusState private var typing: Bool
@@ -111,7 +113,7 @@ struct PadView: View {
             shown: wide ? shown?.id : nil,
             menu: wide ? (fills ? { filled = false } : nil) : { move { menu = true } },
             filled: fills,
-            fill: wide ? { filled.toggle() } : nil,
+            fill: wide ? { filled.toggle(); fillsItems = filled } : nil,
             keyboard: keyboard,
             go: { screen = .at($0) }
         )
@@ -122,6 +124,7 @@ struct PadView: View {
     private func open(_ opened: Opened) {
         typing = false
         beside = NavigationPath()
+        if shown == nil { filled = fillsItems }
         shown = opened
     }
 

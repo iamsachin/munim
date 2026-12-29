@@ -5271,6 +5271,10 @@ test('your reading: on the shelf and on Today, of one book and of all', async ({
   await box.scrollIntoViewIfNeeded();
   await expect(box).toHaveScreenshot('today-reading-dark.png');
   expect(await axeFailures(page)).toEqual([]);
+
+  // A book's name opens it.
+  await box.getByRole('link', { name: 'The Slow Clock' }).click();
+  await expect(page).toHaveURL(/\/books\/\d+$/);
 });
 
 test('your reading: what was read aloud is told apart', async ({ page }) => {

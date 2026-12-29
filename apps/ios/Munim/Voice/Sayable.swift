@@ -109,7 +109,9 @@ struct Heard: Equatable {
     }
 
     /// The sentence that some words are in, or the first after them that is read.
-    func letters(unit: Int, at start: Int) -> Int? {
+    func letters(unit: Int, at start: Int) -> Int? { Self.letters(in: lines, unit: unit, at: start) }
+
+    static func letters(in lines: [Spoken], unit: Int, at start: Int) -> Int? {
         (lines.last { $0.unit == unit && $0.range.location <= start } ?? lines.first { $0.unit >= unit })?.letters
     }
 

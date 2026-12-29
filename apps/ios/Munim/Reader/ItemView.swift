@@ -806,7 +806,7 @@ private struct BarFace: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .labelStyle(Stacked(even: pad != nil))
+            .labelStyle(Stacked(even: true))
             .frame(minWidth: pad == nil ? 0 : 48, maxWidth: pad == nil ? .infinity : 60, minHeight: 48)
             .contentShape(.rect)
     }

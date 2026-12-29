@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from 'react';
 import type { Reading } from '../api/client';
+import { Link } from 'react-router';
 import { Card } from '../ui/Card';
 import { Chip } from '../ui/Chip';
 import { ErrorState } from '../ui/States';
@@ -138,7 +139,9 @@ function Rows({ books }: { books: Reading['books'] }) {
             key={book.id}
             className="grid min-h-24 grid-cols-[minmax(0,11fr)_minmax(0,14fr)_160px] items-center gap-16"
           >
-            <span className="truncate">{book.title}</span>
+            <Link to={`/books/${String(book.id)}`} className="truncate text-ink hover:underline">
+              {book.title}
+            </Link>
             <span className="h-8 overflow-hidden rounded-pill bg-line">
               <span
                 role="img"
@@ -200,7 +203,15 @@ export function YourReading({ invite = false }: { invite?: boolean }) {
       <div className="flex items-start justify-between gap-16">
         <div className="flex min-w-0 flex-col gap-4">
           <h2 className="text-read font-semibold">Your reading</h2>
-          {book && <p className="truncate text-mute">{book.title}</p>}
+          {/* To the book, where it was left (owner's request, 2026-12-29). */}
+          {book && (
+            <Link
+              to={`/books/${String(book.id)}`}
+              className="truncate text-mute hover:text-ink hover:underline"
+            >
+              {book.title}
+            </Link>
+          )}
         </div>
         {now && timed.length > 0 && (
           <div role="group" aria-label="Of what" className="flex flex-none gap-8">
