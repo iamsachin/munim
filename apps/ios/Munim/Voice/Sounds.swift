@@ -1,8 +1,7 @@
 import Foundation
 import libespeak_ng
 
-/// Turns English words into the sounds the voice is made of, with espeak-ng. It keeps its state
-/// for the whole program, so only `Voice`, which does one thing at a time, may use it.
+/// Turns English words into the sounds the voice is made of, with espeak-ng.
 struct Sounds {
     /// What one stretch of text is in the voice's own numbers, and the sound each written word
     /// begins with, words being what lies between spaces.
@@ -15,12 +14,25 @@ struct Sounds {
 
     struct Silent: Error {}
 
+    /// espeak-ng has one state for the whole program, and two at work in it at once crash the app:
+    /// a voice may still be finishing a sentence when the next one starts.
+    private static let alone = NSLock()
+    /// It is started once. Started again it frees its table of sounds and goes on using it: what
+    /// was read then sounded like another language until the app was closed (2026-12-29).
+    private nonisolated(unsafe) static var started = false
+
     /// `data` is the folder that holds `espeak-ng-data`.
     init(data: URL) throws {
-        guard espeak_Initialize(AUDIO_OUTPUT_SYNCHRONOUS, 0, data.path, 0) > 0 else { throw Silent() }
+        try Self.alone.withLock {
+            guard !Self.started else { return }
+            guard espeak_Initialize(AUDIO_OUTPUT_SYNCHRONOUS, 0, data.path, 0) > 0 else { throw Silent() }
+            Self.started = true
+        }
     }
 
-    func said(_ text: String, _ accent: Accent) -> Said {
+    func said(_ text: String, _ accent: Accent) -> Said { Self.alone.withLock { sounded(text, accent) } }
+
+    private func sounded(_ text: String, _ accent: Accent) -> Said {
         // Without a voice it would crash, not fail.
         guard espeak_SetVoiceByName(accent.rawValue) == EE_OK else { return Said(ids: [], words: []) }
         let sounds = Array(spelled(text).unicodeScalars).filter { Self.ids[$0] != nil }
