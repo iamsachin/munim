@@ -1130,6 +1130,20 @@ import UIKit
         #expect(sounds.said("", .british).ids.isEmpty)
     }
 
+    /// A second voice garbled what was read, and one still at its sentence when the next began
+    /// crashed the app (2026-12-29).
+    @Test func twoVoicesAtOnceDoNotDisturbEachOther() throws {
+        let data = try #require(Bundle.main.url(forResource: "Voice", withExtension: nil))
+        let line = "It was one of the two, and 1,250 of them."
+        let first = try Sounds(data: data)
+        let british = first.said(line, .british), american = first.said(line, .american)
+        #expect(british != american)
+        DispatchQueue.concurrentPerform(iterations: 4) { n in
+            let own = try? Sounds(data: data)
+            for _ in 0..<50 { #expect(own?.said(line, n % 2 == 0 ? .british : .american) == (n % 2 == 0 ? british : american)) }
+        }
+    }
+
     @Test func theSleepTimerCountsOnlyWhatIsPlayedAndFadesAtTheEnd() {
         var timer = SleepTimer(.minutes(15))
         #expect(timer.volume == 1)
