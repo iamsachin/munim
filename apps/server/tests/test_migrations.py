@@ -171,3 +171,28 @@ def test_quotations_in_the_comments_already_kept_become_quotations() -> None:
     ]
     # A highlight is placed by its characters: what it is in stays as it was.
     assert found["Marked"] == kept
+
+
+@pytest.mark.django_db(transaction=True)
+def test_items_held_before_their_words_were_counted_get_them() -> None:
+    executor = MigrationExecutor(connection)
+    executor.migrate([("reader", "0048_discover")])
+    old = executor.loader.project_state([("reader", "0048_discover")]).apps
+    picture = {"type": "image", "src": "https://a.example/a.png", "alt": ""}
+    at = datetime(2026, 11, 14, tzinfo=UTC)
+    make = old.get_model("reader", "Item").objects.create
+    make(
+        source="HN", guid="1", title="A", body="One two", said="three", blocks=[picture],
+        published_at=at,
+    )  # fmt: skip
+    make(source="HN", guid="2", title="B", blocks=[{**picture, "src": ""}], published_at=at)
+
+    executor = MigrationExecutor(connection)
+    executor.migrate([("reader", "0049_item_words")])
+    new = executor.loader.project_state([("reader", "0049_item_words")]).apps
+    items = new.get_model("reader", "Item").objects
+    found = list(items.order_by("guid").values_list("guid", "words", "pictured", "body"))
+    assert found == [("1", 3, True, "One two"), ("2", 0, False, "")]
+
+    MigrationExecutor(connection).migrate(MigrationExecutor(connection).loader.graph.leaf_nodes())
+    items.all().delete()

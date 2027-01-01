@@ -7,7 +7,7 @@ from typing import Any, Literal
 from urllib.parse import urlencode
 
 from django.db import transaction
-from django.db.models.functions import Coalesce
+from django.db.models.functions import Coalesce, Left
 from django.http import Http404, HttpRequest
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -243,8 +243,7 @@ def _thumb(item: Item) -> str | None:
 def _picture(item: Item) -> str | None:
     """The first picture an item has, whatever kind of item it is: an article's as well as a
     video's still."""
-    pictures = (b for b in item.blocks if b["type"] in ("image", "video") and b.get("src"))
-    return f"/api/items/{item.pk}/images/0" if next(pictures, None) else None
+    return f"/api/items/{item.pk}/images/0" if item.pictured else None
 
 
 # What is read and has no discussion: a row of these says how its text begins (owner's request,
@@ -257,23 +256,7 @@ def _stands_for(item: Item) -> str | None:
     return _picture(item) or (f"/api/items/{item.pk}/preview" if item.preview else None)
 
 
-# How many words items have, by their number and the length of their texts. A list has two hundred
-# of them, and counting the words of each anew was most of the time it took (2026-12-28).
-_LENGTHS: dict[tuple[int, int, int], int] = {}
-
-
-def _words(item: Item) -> int:
-    """The words of an item and its discussion, which is read too: it counts towards the time."""
-    key = (item.pk, len(item.body), len(item.said))
-    if (words := _LENGTHS.get(key)) is None:
-        if len(_LENGTHS) >= 5000:
-            _LENGTHS.clear()
-        words = _LENGTHS[key] = len(item.body.split()) + len(item.said.split())
-    return words
-
-
 def _row(item: Item) -> dict[str, Any]:
-    words = _words(item)
     return {
         "icon": icons.address_of(item),
         "by": mutes.by_of(item),
@@ -287,8 +270,8 @@ def _row(item: Item) -> dict[str, Any]:
         "opening": _opening(item) if item.source in _READ else "",
         "replies": item.replies,
         "published_at": item.published_at,
-        "words": words,
-        "minutes": feeds.minutes_of(words),
+        "words": item.words,
+        "minutes": feeds.minutes_of(item.words),
         "progress": item.progress,
         "reached_at": item.reached_at or item.read_at,
         "unread": item.read_at is None,
@@ -314,9 +297,9 @@ def _also(ids: Iterable[int]) -> dict[int, dict[str, Any]]:
             "origin": item.feed.title if item.feed else item.origin,
             "icon": icons.address_of(item),
             "published_at": item.published_at,
-            "minutes": feeds.minutes_of(_words(item)),
+            "minutes": feeds.minutes_of(item.words),
         }
-        for item in items.defer("comments", "search", "folded", "blocks")
+        for item in items.defer("comments", "search", "folded", "blocks", "body", "said")
     }
 
 
@@ -441,6 +424,9 @@ def remove_page(request: HttpRequest, item_id: int) -> Status[None]:
 
 # shortcut: a list is capped rather than paged, add paging when a stream outgrows the cap.
 MAX_ITEMS = 200
+# How much of a text a list reads to say how it begins: an opening is 180 characters, after a
+# title and any addresses.
+STARTS = 2000
 
 
 # The most a list ever holds, however much is asked for.
@@ -498,7 +484,12 @@ def list_items(
         # so does a search.
         places = stories.folded(mutes.visible(items), limit)
         also = _also(pk for others in places.values() for pk in others)
-        held = items.in_bulk(places)
+        # A row says only how a text begins, so only that much of it is read.
+        held = (
+            items.defer("comments", "search", "folded", "worth__marks", "blocks", "body", "said")
+            .annotate(start=Left("body", STARTS))
+            .in_bulk(places)
+        )
         return [
             ItemOut.model_validate(
                 {**_row(held[pk]), "also": [also[one] for one in others if one in also]}
@@ -729,7 +720,10 @@ def _opening(item: Item, limit: int = 180) -> str:
     """The first words of an item's own text, to say under its title what it is. They are the
     item's, never a model's."""
     # An address is not a description: a story that is only a link has no words of its own.
-    words = " ".join(re.sub(r"https?://\S+", "", item.body).split())
+    # A list reads only the start of it.
+    start: str | None = getattr(item, "start", None)
+    body = item.body if start is None else start
+    words = " ".join(re.sub(r"https?://\S+", "", body).split())
     # A post's title is the start of its text: the line goes on from where the title stops.
     head = item.title.rstrip("…").strip()
     if head and words.startswith(head):

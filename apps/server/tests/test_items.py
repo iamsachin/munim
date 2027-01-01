@@ -519,3 +519,31 @@ def test_an_opened_item_lists_its_headings_to_move_by(owner_client: Client) -> N
     assert places == sorted(places) and 0 < places[0] < places[-1] < 1
     # Two headings are seen at a glance, and have no list.
     assert keep("short", "<h2>One</h2><p>A.</p><h2>Two</h2><p>B.</p>")["contents"] == []
+
+
+def test_a_row_says_its_length_and_picture_from_what_was_kept_with_the_item(
+    stream: Client, django_assert_max_num_queries: Any
+) -> None:
+    item = Item.objects.get(title__startswith="Sync")
+    assert (item.words, item.pictured) == (4, False)
+
+    # Fetched again with other text, a picture and a reply, as its source's update writes it.
+    reply = {"who": "pfk", "at": BASE.isoformat(), "depth": 0, "blocks": from_text("Two words")}
+    Item.objects.update_or_create(
+        pk=item.pk,
+        defaults={
+            "body": "Now these are five words",
+            "blocks": [{"type": "image", "src": "https://wire.example/a.png", "alt": ""}],
+            "comments": [reply],
+        },
+    )
+    item.refresh_from_db()
+    assert (item.words, item.pictured, item.said) == (7, True, "Two words")
+    assert the(stream, "Sync")["words"] == 7
+    assert the(stream, "Sync")["picture"] == f"/api/items/{item.pk}/images/0"
+
+    # A list never goes back for a text, not even for items that have none.
+    for n in range(20):
+        Item.objects.create(feed=item.feed, guid=f"{n}", title=f"Bare {n}", published_at=BASE)
+    with django_assert_max_num_queries(12):
+        assert len(stream.get("/api/items").json()) == 23
