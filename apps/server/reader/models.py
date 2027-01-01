@@ -211,6 +211,11 @@ class Item(models.Model):
     # The words of the discussion, as plain text, so that search finds what was said in
     # reply. Kept in step with `comments` whenever the item is saved.
     said = models.TextField(blank=True)
+    # What a list says of an item without reading its texts and blocks, which are most of its
+    # size: how many words it and its discussion have, and whether it has a picture of its own.
+    # `save()` keeps both.
+    words = models.PositiveIntegerField(default=0, editable=False)
+    pictured = models.BooleanField(default=False, editable=False)
     # What the owner has done with it. Null means not read, not saved, not queued.
     read_at = models.DateTimeField(null=True, blank=True)
     saved_at = models.DateTimeField(null=True, blank=True)
@@ -258,6 +263,12 @@ class Item(models.Model):
             reply["who"] = str(reply["who"]).replace("\x00", "")
         # Nothing has to remember this: whatever writes the replies, their words follow.
         self.said = "\n".join(blocks.text_of(reply["blocks"]) for reply in self.comments)
+        self.words = len(self.body.split()) + len(self.said.split())
+        self.pictured = any(
+            block["type"] in ("image", "video") and bool(block.get("src")) for block in self.blocks
+        )
+        if {"blocks", "body", "comments"} & {*(kwargs.get("update_fields") or ())}:
+            kwargs["update_fields"] = {*kwargs["update_fields"], "said", "words", "pictured"}
         if self.source != Source.HACKER_NEWS:
             self.leads_to = self.url
             # An update of some fields (a feed's article fetched again) that writes the address.
