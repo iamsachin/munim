@@ -85,13 +85,13 @@ Done means these pass and the result was looked at running in a browser (or on t
 - `pnpm format`: Prettier.
 - `pnpm --filter web exec playwright test --update-snapshots`: only for an approved change; look at every changed image first. Baselines are macOS Chromium only.
 - `apps/ios/build.sh`, `build.sh test`, `build.sh test Stream`: build, all tests, one part. Not part of `pnpm check`.
-- `docker compose up -d --build --wait`: **the owner's own install on this machine.** To try an install, use another project: `MUNIM_PORT=8011 docker compose -p munim-smoke up -d --build --wait`, removed with `docker compose -p munim-smoke down -v --rmi local`.
+- **Never `docker compose up` here without `-p`**: it starts the owner's old install on this machine, which is stopped so that nothing is fetched and paid for twice. To try an install, use another project: `MUNIM_PORT=8011 docker compose -p munim-smoke up -d --build --wait`, removed with `docker compose -p munim-smoke down -v --rmi local`.
 
 ## The owner's data
 
-- The owner's Munim is the Compose project `munim-install` at http://localhost:8010. **Never flush or seed it, change its rows, or remove its volumes** (`down -v` there destroys everything). Reading it to diagnose is fine.
+- The owner's Munim is the online one, the only one running. Their old install on this machine (Compose project `munim-install`) is stopped and keeps its data: start it only when they ask. **Never flush or seed either, change its rows, or remove its volumes** (`down -v` there destroys everything). Reading to diagnose is fine.
 - Signing in to it: ask for the passphrase each session, and never write it anywhere. Anything that changes the owner's data (saving, deleting, connecting a source, queueing a job, switching a feature on) needs their say each time.
-- After a merge, upgrade only what it touched, without asking, and tell the owner (`release` skill): server or web changes go to the local install and the live server; iPhone changes go to their iPhone; tests and notes go nowhere. If an install does not come back healthy, say so at once with its log and do not try to repair the data.
+- After a merge, upgrade only what it touched, without asking, and tell the owner (`release` skill): server or web changes go to the live server; iPhone changes go to their iPhone; tests and notes go nowhere. If an install does not come back healthy, say so at once with its log and do not try to repair the data.
 - Nothing else on the live server changes without their say (the owner's own `pi5-release` skill, outside this repository; where it is stands in the uncommitted `.claude/live.env`).
 - The development setup is not left running: start it when needed, say so, stop it before the turn ends. Leave its Postgres container up. Its database (`munim`) is a working copy with the owner's keys in it: migrate and change it, but do not flush it, and leave Digest and topic watches off so nothing is paid for twice.
 - Never run a Compose command against the project `munim` other than `pnpm db`.
