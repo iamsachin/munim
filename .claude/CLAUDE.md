@@ -92,7 +92,7 @@ Done means these pass and the result was looked at running in a browser (or on t
 - The owner's Munim is the Compose project `munim-install` at http://localhost:8010. **Never flush or seed it, change its rows, or remove its volumes** (`down -v` there destroys everything). Reading it to diagnose is fine.
 - Signing in to it: ask for the passphrase each session, and never write it anywhere. Anything that changes the owner's data (saving, deleting, connecting a source, queueing a job, switching a feature on) needs their say each time.
 - After a merge, upgrade only what it touched, without asking, and tell the owner (`release` skill): server or web changes go to the local install and the live server; iPhone changes go to their iPhone; tests and notes go nowhere. If an install does not come back healthy, say so at once with its log and do not try to repair the data.
-- Nothing else on the live server changes without their say (`live-server` skill; its address is in the uncommitted `.claude/live.env`).
+- Nothing else on the live server changes without their say (the owner's own `pi5-release` skill, outside this repository; where it is stands in the uncommitted `.claude/live.env`).
 - The development setup is not left running: start it when needed, say so, stop it before the turn ends. Leave its Postgres container up. Its database (`munim`) is a working copy with the owner's keys in it: migrate and change it, but do not flush it, and leave Digest and topic watches off so nothing is paid for twice.
 - Never run a Compose command against the project `munim` other than `pnpm db`.
 
