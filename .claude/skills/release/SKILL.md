@@ -1,6 +1,6 @@
 ---
 name: release
-description: Ship what was just merged to where the owner uses it - their local install, their online server (DigitalOcean), their iPhone and their iPad - upgrading only what the merge touched. Use after merging a pull request, or when asked to release, deploy, upgrade the server, or put the app on the phone.
+description: Ship what was just merged to where the owner uses it - their local install, their online server, their iPhone and their iPad - upgrading only what the merge touched. Use after merging a pull request, or when asked to release, deploy, upgrade the server, or put the app on the phone.
 ---
 
 # Releasing a merge
@@ -30,7 +30,7 @@ Never while tests or `pnpm check` are running: a build beside them makes them sl
    docker compose up -d --build --wait      # from the repository root; it also migrates
    curl -s http://localhost:8010/api/health # {"status": "ok"}
    ```
-2. **The online server:** `.claude/skills/live-server/live.sh upgrade` (see the `live-server` skill). It can run while the local build does: it uses the server's processor, not this Mac's.
+2. **The online server:** with the owner's own `pi5-release` skill, outside this repository: `~/.claude/skills/pi5-release/pi5.sh upgrade`. The owner types a password for it, so tell them first. It can run while the local build does: it uses the server's processor, not this Mac's.
 3. **The iPhone and the iPad:** `.claude/skills/release/phone.sh` (`phone.sh iPad` for one). It builds, finds them and installs. Each must be connected and unlocked; if one is not, say so and go on, and offer to run it again. A server change they rely on goes first.
 
 ## 3. Tell the owner
