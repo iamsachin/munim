@@ -37,8 +37,6 @@ services:
       # sent to the one set in Settings.
       MUNIM_RESEND_KEY: ${MUNIM_RESEND_KEY:-}
       MUNIM_NEWSLETTER_ADDRESS: ${MUNIM_NEWSLETTER_ADDRESS:-}
-      MUNIM_WEBSHARE_USERNAME: ${MUNIM_WEBSHARE_USERNAME:-}
-      MUNIM_WEBSHARE_PASSWORD: ${MUNIM_WEBSHARE_PASSWORD:-}
       # All three set: notifications can be sent to the iPhone app, through Apple.
       MUNIM_APNS_KEY: ${MUNIM_APNS_KEY:-}
       MUNIM_APNS_KEY_ID: ${MUNIM_APNS_KEY_ID:-}

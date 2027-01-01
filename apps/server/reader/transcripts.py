@@ -12,12 +12,6 @@ once it has refused. Only captions are read. Video is never downloaded.
 A video of more than twenty minutes is not asked for of Munim's own accord (owner's decision,
 2026-12-06): its transcript is long, and most are never read. The owner asks for it, with a
 button on the video, as for any video that has none.
-
-An install YouTube refuses can ask through a rotating residential proxy at Webshare, which the
-library was made to work with (owner's decision, 2026-12-06, for their own server; set by
-`MUNIM_WEBSHARE_USERNAME` and `MUNIM_WEBSHARE_PASSWORD`). Then YouTube sees a home address in
-place of the server's, and only these requests go that way: a video's id, and nothing of the
-owner's. The activity log says when transcripts came by proxy.
 """
 
 import time
@@ -26,12 +20,8 @@ from datetime import timedelta
 from itertools import islice
 from typing import Any
 
-from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
-
-# The library's own HTTP client.
-from requests.exceptions import ProxyError
 from youtube_transcript_api import (
     AgeRestricted,
     InvalidVideoId,
@@ -41,43 +31,21 @@ from youtube_transcript_api import (
     VideoUnplayable,
     YouTubeTranscriptApi,
 )
-from youtube_transcript_api.proxies import WebshareProxyConfig
 
 from reader import activity
 from reader.blocks import Block, text_of
 from reader.models import Activity, Item, Source
 
-
-def _api() -> Any:
-    """The library, asking through the install's proxy if it has one. The proxy gives each
-    request another address, and the library tries again a few times when one is refused."""
-    if not settings.WEBSHARE_USERNAME:
-        return YouTubeTranscriptApi()
-    proxy = WebshareProxyConfig(
-        proxy_username=settings.WEBSHARE_USERNAME, proxy_password=settings.WEBSHARE_PASSWORD
-    )
-    return YouTubeTranscriptApi(proxy_config=proxy)
-
-
 # Tests put a stand-in here, so that nothing reaches YouTube.
-CLIENT: Callable[[], Any] = _api
+CLIENT: Callable[[], Any] = YouTubeTranscriptApi
 
 
-def what() -> str:
-    """What the activity log calls a run: it says when YouTube was asked through the proxy."""
-    return "Transcripts (by proxy)" if settings.WEBSHARE_USERNAME else "Transcripts"
-
-
+# What the activity log calls a run.
+WHAT = "Transcripts"
 # What the Activity screen says when YouTube will not answer this server.
 REFUSED = (
     "YouTube would not give this server transcripts. It turns away most servers in data "
     "centres, and anyone who asks too often. Munim will ask again in a day."
-)
-# What it says when the proxy itself is the trouble. Never the error's own words: they may hold
-# the proxy's address with its password.
-PROXY = (
-    "The proxy for transcripts could not be used. Check its username and password, and that "
-    "its plan has data left. Munim will try again in a day."
 )
 # How many videos one run looks at, and how long it waits between them.
 MOST = 10
@@ -200,12 +168,11 @@ def fetch(item_id: int) -> None:
         return
     try:
         _keep(item, read(item.blocks[0]["video"]))
-    except Exception as stopped:  # said on the video and in the log, in Munim's own words
+    except Exception:  # said on the video and in the log, in Munim's own words
         Item.objects.filter(pk=item.pk).update(transcript="fail")
-        problem = PROXY if isinstance(stopped, ProxyError) else REFUSED
-        activity.note(Source.YOUTUBE, what(), problem=problem)
+        activity.note(Source.YOUTUBE, WHAT, problem=REFUSED)
         return
-    activity.note(Source.YOUTUBE, what(), found=int(item.transcript == "kept"))
+    activity.note(Source.YOUTUBE, WHAT, found=int(item.transcript == "kept"))
 
 
 def fill() -> None:
@@ -213,10 +180,9 @@ def fill() -> None:
     are read, searched and highlighted like any other. Leaves a line in the activity log if it
     kept any or was stopped. Safe to run again: a video is marked as it is done."""
     since = timezone.now() - BACK_OFF
-    # Only a refusal met the same way holds it back: an install given a proxy asks at once.
-    lines = Activity.objects.filter(source=Source.YOUTUBE, what=what(), at__gte=since)
+    lines = Activity.objects.filter(source=Source.YOUTUBE, what=WHAT, at__gte=since)
     last = lines.order_by("-at", "-id").first()
-    if last is not None and last.problem in (REFUSED, PROXY):
+    if last is not None and last.problem == REFUSED:
         return
     kept, problem = 0, ""
     for n, item in enumerate(due()):
@@ -225,9 +191,9 @@ def fill() -> None:
         try:
             # The video as its player knows it.
             found = read(item.blocks[0]["video"])
-        except Exception as stopped:  # whatever it was, the rest would meet it too
+        except Exception:  # whatever it was, the rest would meet it too
             # Refused, or not answering: nothing is marked, so each is looked at again.
-            problem = PROXY if isinstance(stopped, ProxyError) else REFUSED
+            problem = REFUSED
             break
         old = item.published_at <= timezone.now() - LAST_LOOK
         if found is None and not old and item.transcript != "wait":
@@ -238,4 +204,4 @@ def fill() -> None:
         _keep(item, found)
         kept += found is not None
     if kept or problem:
-        activity.note(Source.YOUTUBE, what(), found=kept, problem=problem)
+        activity.note(Source.YOUTUBE, WHAT, found=kept, problem=problem)
