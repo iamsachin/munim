@@ -42,7 +42,7 @@ The AI badge marks a model's words or a match it judged, never a feature, a scre
 ## Transcripts
 
 - Runs by itself once the owner chose a model for it; with none, every short video's transcript is fetched. Title, channel, length and the start of the description are sent, all new videos of an hour in one call, and never one over twenty minutes. Saved and queued videos are judged too.
-- In doubt it is fetched. The verdict and its reason are kept and never asked for twice. While the limit is reached nothing is fetched unjudged, and the video says so.
+- In doubt it is fetched, but never a recipe: the owner asks for the few they want. The verdict and its reason are kept and never asked for twice. While the limit is reached nothing is fetched unjudged, and the video says so.
 - Only a model's reason has the AI badge. What a rule left gives the rule, from `why_missing()` on the server, so neither app has wording of its own.
 
 ## Worth reading
