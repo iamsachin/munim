@@ -2812,6 +2812,7 @@ export interface components {
       described: number;
       /** Transcript */
       transcript: ('kept' | 'missing' | 'asked' | 'empty' | 'failed') | null;
+      transcript_why?: components['schemas']['TranscriptWhy'] | null;
     };
     /**
      * LinkOut
@@ -2853,6 +2854,18 @@ export interface components {
        * @default false
        */
       broad: boolean;
+    };
+    /**
+     * TranscriptWhy
+     * @description Why a video has no transcript, as the apps show it beside the button that gets one.
+     */
+    TranscriptWhy: {
+      /** Head */
+      head: string;
+      /** Text */
+      text: string;
+      /** Judged */
+      judged: boolean;
     };
     /**
      * ItemPatch
@@ -4585,7 +4598,8 @@ export interface components {
        * Feature
        * @enum {string}
        */
-      feature: 'digest' | 'ask' | 'watch' | 'worth' | 'fact' | 'explain' | 'discover';
+      feature:
+        'digest' | 'ask' | 'watch' | 'worth' | 'fact' | 'explain' | 'discover' | 'transcript';
       /** Provider */
       provider: ('openai' | 'anthropic') | null;
       /** Model */
@@ -4645,7 +4659,8 @@ export interface components {
        * Feature
        * @enum {string}
        */
-      feature: 'digest' | 'ask' | 'watch' | 'worth' | 'fact' | 'explain' | 'discover';
+      feature:
+        'digest' | 'ask' | 'watch' | 'worth' | 'fact' | 'explain' | 'discover' | 'transcript';
       /** Model */
       model: string;
       /** Requests */
@@ -8003,7 +8018,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
-        feature: 'digest' | 'ask' | 'watch' | 'worth' | 'fact' | 'explain' | 'discover';
+        feature:
+          'digest' | 'ask' | 'watch' | 'worth' | 'fact' | 'explain' | 'discover' | 'transcript';
       };
       cookie?: never;
     };

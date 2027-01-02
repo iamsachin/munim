@@ -1,3 +1,4 @@
+import json
 from datetime import timedelta
 from typing import Any
 
@@ -6,9 +7,11 @@ from django.test import Client
 from django.utils import timezone
 from youtube_transcript_api import RequestBlocked, TranscriptsDisabled
 
+from ai.models import FeatureModel, Usage
 from reader import blocks, transcripts
 from reader.models import Activity, Connection, Item, Source
 from reader.tasks import read_transcript, read_transcripts
+from tests.test_ask import model, ready  # noqa: F401
 
 pytestmark = pytest.mark.django_db
 
@@ -310,3 +313,107 @@ def test_only_english_and_hindi_captions_are_kept(tube: YouTube) -> None:
         )
         == "Transcript (automatic captions)\n\nhello there"
     )
+
+
+def on() -> None:
+    ready("openai")
+    FeatureModel.objects.create(feature="transcript", provider="openai", model="gpt-example")
+
+
+def left(*videos: tuple[int, str]) -> str:
+    return json.dumps({"skip": [{"video": number, "why": why} for number, why in videos]})
+
+
+def stands(client: Client, item: Item) -> tuple[Any, Any]:
+    opened = client.get(f"/api/items/{item.pk}").json()
+    return opened["transcript"], opened["transcript_why"]
+
+
+def test_a_model_judges_new_videos_once_and_one_it_leaves_says_why(
+    owner_client: Client,
+    tube: YouTube,
+    model: Any,  # noqa: F811
+) -> None:
+    on()
+    talk, song = video("a-talk", hours=3, origin="Talks"), video("a-song", hours=4)
+    video("a-long-talk", sub="video 1:12:40")
+    for guid in ("a-talk", "a-song"):
+        tube.has[guid] = [Captions(["Here we are."], generated=False)]
+    # Given a reason for the second, and for one it was never shown.
+    model.said = f"```json\n{left((2, 'A music  video.'), (9, 'Not there.'))}\n```"
+    read_transcripts(timestamp=0)
+    read_transcripts(timestamp=0)
+
+    assert len(model.seen) == 1 and tube.asked == ["a-talk"]
+    sent = model.seen[0][2]["input"]
+    assert "[1] a-talk\nFrom Talks, video 18:24\nWhat the video is about." in sent
+    assert "a-long-talk" not in sent
+    assert stands(owner_client, talk) == ("kept", None)
+    assert stands(owner_client, song) == (
+        "missing",
+        {"head": "Transcript not fetched.", "text": "A music video.", "judged": True},
+    )
+    line = Activity.objects.get()
+    assert (line.what, line.found, line.problem) == ("Transcripts, 1 not needed", 1, "")
+    assert {row.feature for row in Usage.objects.all()} == {"transcript"}
+    # Saving it changes nothing; the owner's own press fetches it.
+    Item.objects.filter(pk=song.pk).update(saved_at=timezone.now())
+    read_transcripts(timestamp=0)
+    assert tube.asked == ["a-talk"]
+    owner_client.post(f"/api/items/{song.pk}/transcript")
+    read_transcript(item_id=song.pk)
+    assert stands(owner_client, song) == ("kept", None)
+
+
+def test_a_needed_transcript_is_not_judged_again_while_youtube_has_none_to_give(
+    owner_client: Client,
+    tube: YouTube,
+    model: Any,  # noqa: F811
+) -> None:
+    on()
+    model.said = left()
+    first, second = video("first", hours=3), video("second", hours=4)
+    tube.has["first"] = RequestBlocked("first")
+    read_transcripts(timestamp=0)
+    state, why = stands(owner_client, second)
+    assert state == "missing" and "YouTube is not giving" in why["text"]
+    Activity.objects.update(at=timezone.now() - timedelta(days=1, minutes=1))
+    tube.has["first"] = [Captions(["Here we are."], generated=False)]
+    read_transcripts(timestamp=0)
+    first.refresh_from_db()
+    second.refresh_from_db()
+    assert (first.transcript, second.transcript) == ("kept", "wait")
+    assert "once more" in stands(owner_client, second)[1]["text"]
+    assert len(model.seen) == 1
+
+
+def test_a_video_that_could_not_be_judged_waits(
+    owner_client: Client,
+    tube: YouTube,
+    model: Any,  # noqa: F811
+) -> None:
+    on()
+    talk = video("a-talk")
+    model.said = "I would skip it."
+    read_transcripts(timestamp=0)
+    assert Activity.objects.get().problem == transcripts.UNREADABLE
+    # At the limit no model is asked, and the video says so.
+    put = owner_client.put("/api/ai/limit", {"limit": 0}, content_type="application/json")
+    assert put.status_code == 200
+    read_transcripts(timestamp=0)
+    assert len(model.seen) == 1 and tube.asked == []
+    assert "AI is paused" in stands(owner_client, talk)[1]["text"]
+
+
+def test_a_video_left_by_a_rule_says_which(owner_client: Client, tube: YouTube) -> None:
+    def text(guid: str, **more: Any) -> str:
+        state, why = stands(owner_client, video(guid, **more))
+        assert state == "missing" and not why["judged"]
+        return str(why["text"])
+
+    assert text("long", sub="video 20:01") == "Videos over 20 minutes wait for you to ask."
+    assert "two hours after" in text("just-out", hours=1)
+    assert "last two weeks" in text("old-one", hours=24 * 30)
+    assert "every hour" in text("old-saved", hours=24 * 30, saved_at=timezone.now())
+    assert "broadcast" in text("on-air", sub="live now")
+    assert "every hour" in text("due-now")

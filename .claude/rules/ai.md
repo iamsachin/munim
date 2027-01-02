@@ -39,6 +39,12 @@ The AI badge marks a model's words or a match it judged, never a feature, a scre
 
 - Keyword and person watches cost nothing and run in the request. A topic is also judged by the model, only in the worker, and only those matches have the AI badge. `checked_to` means nothing is looked at twice.
 
+## Transcripts
+
+- Runs by itself once the owner chose a model for it; with none, every short video's transcript is fetched. Title, channel, length and the start of the description are sent, all new videos of an hour in one call, and never one over twenty minutes. Saved and queued videos are judged too.
+- In doubt it is fetched. The verdict and its reason are kept and never asked for twice. While the limit is reached nothing is fetched unjudged, and the video says so.
+- Only a model's reason has the AI badge. What a rule left gives the rule, from `why_missing()` on the server, so neither app has wording of its own.
+
 ## Worth reading
 
 - **Only by the owner's press**: never for a list, on opening, or ahead of time. The answer is kept and never asked for twice. Not for X, nor under `FEWEST_WORDS`.

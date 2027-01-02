@@ -299,6 +299,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
     { feature: 'fact', provider: 'openai', model: 'gpt-5.4-mini' },
     { feature: 'explain', provider: 'openai', model: 'gpt-5.4-mini' },
     { feature: 'discover', provider: 'openai', model: 'gpt-5.4-mini' },
+    { feature: 'transcript', provider: 'openai', model: 'gpt-5.4-mini' },
   ] as ({ feature: string } & typeof none)[];
   const HN_THREAD = {
     item_id: 1,
@@ -760,6 +761,8 @@ export async function fakeServer(page: Page, start: State = 'open') {
   const facts = new Map<number, Record<string, unknown>[]>();
   // Where a video's transcript stands, if a test said or the owner asked for it.
   const transcripts = new Map<number, string>();
+  // Why it is missing, if a test said.
+  const whys = new Map<number, { head: string; text: string; judged: boolean }>();
   // The videos whose transcript came because it was asked for.
   const fetched = new Set<number>();
   // The video whose description is long and whose transcript follows it, if a test asked.
@@ -2051,6 +2054,7 @@ export async function fakeServer(page: Page, start: State = 'open') {
         // A video's transcript: as a test said or as asking for it left it. Otherwise it is
         // taken to be there already, so that every other video's screen is as it was.
         transcript: item.source === 'YT' ? (transcripts.get(item.id) ?? 'kept') : null,
+        transcript_why: transcripts.get(item.id) === 'missing' ? (whys.get(item.id) ?? null) : null,
         // The real server knows other forms of a word; here each word stands for itself.
         found: (
           (new URL(request.url()).searchParams.get('q') ?? '')
@@ -2141,8 +2145,13 @@ export async function fakeServer(page: Page, start: State = 'open') {
       openings = true;
     },
     /** Where a video's transcript stands when it is opened. */
-    transcriptIs(id: number, state: 'kept' | 'missing' | 'asked' | 'empty' | 'failed') {
+    transcriptIs(
+      id: number,
+      state: 'kept' | 'missing' | 'asked' | 'empty' | 'failed',
+      why?: { head: string; text: string; judged: boolean },
+    ) {
       transcripts.set(id, state);
+      if (why) whys.set(id, why);
     },
     /** A video has a long description (two blocks of it) and a transcript after it. */
     /** An item's text is long, under four headings, one of them a section of the first. */

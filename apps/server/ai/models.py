@@ -35,6 +35,7 @@ class Feature(models.TextChoices):
     FACT = "fact", "Fact check"
     EXPLAIN = "explain", "Explain"
     DISCOVER = "discover", "Discover"
+    TRANSCRIPT = "transcript", "Transcripts"
 
 
 class FeatureModel(models.Model):

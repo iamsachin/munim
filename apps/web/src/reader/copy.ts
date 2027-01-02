@@ -36,8 +36,8 @@ export const EMPTY = {
  */
 export const X_REPLIES = 'Replies on X are not fetched: X charges for each one.';
 
-/** What a video says of a transcript it does not have, and what its button is called. A long
- * video's is fetched only when asked for; `asked` has no button, since it is on its way. */
+/** What a video says of a transcript it does not have, and what its button is called. Why one is
+ * `missing` is the server's to say; `asked` has no button, since it is on its way. */
 export const TRANSCRIPT = {
   missing: { says: '', button: 'Get transcript' },
   asked: { says: 'Getting the transcript…', button: '' },

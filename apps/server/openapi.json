@@ -3367,7 +3367,16 @@
             "in": "path",
             "name": "feature",
             "schema": {
-              "enum": ["digest", "ask", "watch", "worth", "fact", "explain", "discover"],
+              "enum": [
+                "digest",
+                "ask",
+                "watch",
+                "worth",
+                "fact",
+                "explain",
+                "discover",
+                "transcript"
+              ],
               "title": "Feature",
               "type": "string"
             },
@@ -4299,6 +4308,9 @@
               { "type": "null" }
             ],
             "title": "Transcript"
+          },
+          "transcript_why": {
+            "anyOf": [{ "$ref": "#/components/schemas/TranscriptWhy" }, { "type": "null" }]
           }
         },
         "required": [
@@ -4370,6 +4382,17 @@
         },
         "required": ["points"],
         "title": "Stroke",
+        "type": "object"
+      },
+      "TranscriptWhy": {
+        "description": "Why a video has no transcript, as the apps show it beside the button that gets one.",
+        "properties": {
+          "head": { "title": "Head", "type": "string" },
+          "text": { "title": "Text", "type": "string" },
+          "judged": { "title": "Judged", "type": "boolean" }
+        },
+        "required": ["head", "text", "judged"],
+        "title": "TranscriptWhy",
         "type": "object"
       },
       "ItemPatch": {
@@ -6227,7 +6250,16 @@
         "description": "The model a feature runs on. Both null: none chosen, so the feature is off.",
         "properties": {
           "feature": {
-            "enum": ["digest", "ask", "watch", "worth", "fact", "explain", "discover"],
+            "enum": [
+              "digest",
+              "ask",
+              "watch",
+              "worth",
+              "fact",
+              "explain",
+              "discover",
+              "transcript"
+            ],
             "title": "Feature",
             "type": "string"
           },
@@ -6302,7 +6334,16 @@
       "UsageRow": {
         "properties": {
           "feature": {
-            "enum": ["digest", "ask", "watch", "worth", "fact", "explain", "discover"],
+            "enum": [
+              "digest",
+              "ask",
+              "watch",
+              "worth",
+              "fact",
+              "explain",
+              "discover",
+              "transcript"
+            ],
             "title": "Feature",
             "type": "string"
           },

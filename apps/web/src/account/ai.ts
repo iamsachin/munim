@@ -16,6 +16,10 @@ export const FEATURES = {
   fact: { name: 'Fact check', note: 'Checks words you select against the web' },
   discover: { name: 'Discover', note: 'Finds things to read. Its model must search the web.' },
   explain: { name: 'Explain', note: 'Says words you select in simpler ones' },
+  transcript: {
+    name: 'Transcripts',
+    note: 'Judges from a new video’s title and description whether to fetch its transcript. With no model, every short video’s is fetched.',
+  },
 } as const;
 export type Feature = keyof typeof FEATURES;
 
