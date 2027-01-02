@@ -80,8 +80,9 @@ INSTRUCTIONS = (
     "decide from its title and description whether its transcript is worth fetching to read. It "
     "is when what is said matters and the description does not already tell it: a talk, an "
     "interview, a lesson, an explanation, a review, an argument. It is not for music, trailers, "
-    "launch films, montages and videos made to be looked at, nor when the description already "
-    "says what the video says. If you cannot tell, it is worth fetching. Answer with one JSON "
+    "launch films, montages and videos made to be looked at, nor for recipes and cooking, of "
+    "which the owner picks the few they want, nor when the description already says what the "
+    "video says. If you cannot tell, it is worth fetching. Answer with one JSON "
     'object and nothing else, in this form: {"skip": [{"video": 2, "why": "A music video: its '
     'words are the lyrics."}]}, naming only the videos whose transcript is not worth fetching, '
     'or {"skip": []} if there is none. "why" is one plain English sentence of at most 25 words, '
