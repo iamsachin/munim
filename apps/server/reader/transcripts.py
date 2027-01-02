@@ -41,7 +41,7 @@ from ai import calls, providers, spend
 from ai.models import Feature, usable
 from reader import activity
 from reader.blocks import Block, text_of
-from reader.models import Activity, Item, Source
+from reader.models import Activity, Item, Source, sendable
 
 # Tests put a stand-in here, so that nothing reaches YouTube.
 CLIENT: Callable[[], Any] = YouTubeTranscriptApi
@@ -233,7 +233,7 @@ def due() -> list[Item]:
     ready = Q(transcript__in=("", "want"), published_at__lte=now - FIRST_LOOK) | Q(
         transcript="wait", published_at__lte=now - LAST_LOOK
     )
-    videos = Item.objects.filter(wanted, ready, source=Source.YOUTUBE, feed=None)
+    videos = sendable(Item.objects.filter(wanted, ready, source=Source.YOUTUBE, feed=None))
     # A broadcast that is on now, or yet to come, has nothing to transcribe.
     videos = videos.exclude(sub__in=("live now", "upcoming")).filter(blocks__0__type="video")
     # shortcut: the length is read from the words that say it, a few hundred videos at most;
