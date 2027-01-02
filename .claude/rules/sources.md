@@ -38,7 +38,7 @@ paths:
 
 - 10,000 units a day, one per call. A channel's uploads are read only when its video count changed. Keep new calls inside that.
 - Shorts are left out: three minutes or less and square or vertical (`is_short`). Unknown shape is kept. No chapters.
-- Transcripts (`reader/transcripts.py`) use `youtube-transcript-api`, which is undocumented and against YouTube's terms for programs; the owner accepted that. Nothing of their Google sign-in is sent. **Never ask oftener than now**: automatic only for videos up to twenty minutes and fourteen days old (or saved or queued), tried at two hours and once more at two days, ten a run, and nothing for a day after a refusal. The owner's own press is always tried.
+- Transcripts (`reader/transcripts.py`) use `youtube-transcript-api`, which is undocumented and against YouTube's terms for programs; the owner accepted that. Nothing of their Google sign-in is sent. **Never ask oftener than now**: automatic only for videos up to twenty minutes and fourteen days old (or saved or queued), tried at two hours and once more at two days, ten a run, and nothing for a day after a refusal. The owner's own press is always tried. With a model chosen for Transcripts, each of those is judged once, before YouTube is asked (`ai.md`); a video with no transcript always says why.
 - Only English and Hindi captions, never translated.
 
 ## X

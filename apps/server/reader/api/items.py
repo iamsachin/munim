@@ -27,6 +27,7 @@ from reader import (
     search,
     stories,
     tasks,
+    transcripts,
     worth,
 )
 from reader.api.highlights import HighlightPlace
@@ -167,6 +168,15 @@ class ContentsLine(Schema):
     at: float
 
 
+class TranscriptWhy(Schema):
+    """Why a video has no transcript, as the apps show it beside the button that gets one."""
+
+    head: str
+    text: str
+    # Whether `text` is a model's words, which have the AI badge, and not a rule of Munim's.
+    judged: bool
+
+
 class ItemDetail(ItemOut):
     """An item opened: its own page's address, its text as blocks, and its replies."""
 
@@ -201,6 +211,8 @@ class ItemDetail(ItemOut):
     # ask for the item again), `empty` (YouTube has none) or `failed` (it could not be
     # fetched; the activity log says why). Null for anything that is not a video.
     transcript: Literal["kept", "missing", "asked", "empty", "failed"] | None
+    # Why it is `missing`. Null for the rest.
+    transcript_why: TranscriptWhy | None = None
 
 
 class ItemPatch(Schema):
@@ -552,6 +564,9 @@ def get_item(request: HttpRequest, item_id: int, q: str = "", keeping: bool = Fa
             "contents": _contents(item),
             "described": _described(item),
             "transcript": _transcript(item),
+            "transcript_why": (
+                transcripts.why_missing(item) if _transcript(item) == "missing" else None
+            ),
             "comments": _comments(item),
             "highlights": list(item.highlights.all()),
             "found": search.found_words(item, q.strip()) if q.strip() else [],

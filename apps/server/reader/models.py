@@ -201,8 +201,11 @@ class Item(models.Model):
     reached_at = models.DateTimeField(null=True, blank=True)
     # A video's transcript (see `reader/transcripts.py`): empty until it has been looked for,
     # "wait" if a new video had none yet, then "kept" (it is in `blocks`) or "none". "ask" while
-    # one the owner asked for is being fetched, and "fail" if that could not be done.
+    # one the owner asked for is being fetched, and "fail" if that could not be done. Where a
+    # model judges whether it is needed: "want" until it is fetched, or "skip".
     transcript = models.CharField(max_length=4, blank=True, default="")
+    # Why the model found that it is not needed, in its own words.
+    transcript_why = models.CharField(max_length=300, blank=True, default="")
     # The picture its page publishes for link previews, for an item with no picture of its own
     # (see `reader/previews.py`): null until it has been looked for, empty if the page has none.
     preview = models.URLField(max_length=2000, null=True, blank=True)  # noqa: DJ001  not looked for is not none found

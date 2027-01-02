@@ -1383,7 +1383,7 @@ test('ai: a new key makes that provider selectable; removing a key switches its 
   await expect(asked).toContainText('is switched off until you choose another');
   await asked.getByRole('button', { name: 'Remove key' }).click();
   await expect(page.getByLabel('Model for Digest')).toHaveValue('');
-  await expect(page.getByText('No model chosen, so this is off.')).toHaveCount(6);
+  await expect(page.getByText('No model chosen, so this is off.')).toHaveCount(7);
   await expect(askModel).toHaveValue('anthropic/claude-sonnet-5-5');
   // The choice is the server's: it is still there when the page is loaded again.
   await page.reload();
@@ -4277,15 +4277,26 @@ test('video: a transcript that was not fetched is asked for with a button, and c
     (item) => item.title === 'Building a home server rack from scratch',
   );
   const server = await open(page, '/stream');
-  server.transcriptIs(video?.id ?? 0, 'missing');
+  const why = {
+    head: 'Transcript not fetched.',
+    text: 'The description already lists the parts and the steps, and the rest is the build itself, made to be looked at.',
+    judged: true,
+  };
+  server.transcriptIs(video?.id ?? 0, 'missing', why);
   await page.goto(`/stream?item=${String(video?.id ?? 0)}`);
   await showRead(page);
   const pane = page.getByRole('complementary', { name: 'Thread' });
   const get = pane.getByRole('button', { name: 'Get transcript' });
   await expect(get).toBeVisible();
   await expect(pane.getByRole('heading', { name: /^Transcript/ })).toHaveCount(0);
+  await expect(pane.getByRole('status')).toHaveText(`AI${why.head} ${why.text}`);
   await expect(page).toHaveScreenshot('video-no-transcript-dark.png');
   expect(await axeFailures(page)).toEqual([]);
+  // Left by a rule and not by a model: the same line, without the badge.
+  const rule = { ...why, text: 'Videos over 20 minutes wait for you to ask.', judged: false };
+  server.transcriptIs(video?.id ?? 0, 'missing', rule);
+  await page.reload();
+  await expect(pane.getByRole('status')).toHaveText(`${rule.head} ${rule.text}`);
 
   // Asked for by the keyboard: it says it is on its way, and then it is there.
   await get.press('Enter');

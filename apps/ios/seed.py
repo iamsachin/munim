@@ -138,6 +138,25 @@ video.blocks = [
 ]
 video.transcript = "kept"
 video.save()
+# One whose transcript a model found not to be needed. Read already, so that no list of what is
+# unread has it.
+item(
+    Source.YOUTUBE,
+    "yt-2",
+    "Introducing a small camera",
+    "<p>A larger sensor, a battery that lasts two days and a quieter shutter.</p>",
+    30,
+    url="https://www.youtube.com/watch?v=example-2",
+    origin="Studio Kiln",
+    sub="video 2:14",
+    media="Video",
+    read_at=now - timedelta(hours=29),
+    transcript="skip",
+    transcript_why="The description already lists everything that is new.",
+)
+film = Item.objects.get(guid="yt-2")
+film.blocks = [{**video.blocks[0], "alt": film.title}, *film.blocks]
+film.save()
 item(
     Source.NEWSLETTER,
     "<sample-88@lowtech.example>",

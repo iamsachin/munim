@@ -143,18 +143,31 @@ private struct Ending: View {
     }
 }
 
-/// Under a video that has no transcript (owner's request, 2026-12-06).
+/// Under a video that has no transcript (owner's request, 2026-12-06). One that was not fetched
+/// says why, with the AI badge if a model judged that it is not needed.
 private struct GetTranscript: View {
     @Environment(Reader.self) private var reader
     let id: Int
+    @Environment(\.theme) private var theme
     let stands: Api.ItemDetail.TranscriptPayload
+    let why: Api.TranscriptWhy?
     @State private var busy = false
     @State private var refused: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             let says = TranscriptWords.says(stands)
-            if !says.isEmpty { Quiet(says) }
+            if let why {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    if why.judged { AIBadge() }
+                    Text("\(Text(why.head).font(.sans(14.5, .semibold, relativeTo: .subheadline)).foregroundStyle(theme.ink)) \(why.text)")
+                        .font(.sans(14.5, relativeTo: .subheadline))
+                        .foregroundStyle(theme.mute)
+                }
+                .accessibilityElement(children: .combine)
+            } else if !says.isEmpty {
+                Quiet(says)
+            }
             if let button = TranscriptWords.button(stands) {
                 Button(button) {
                     busy = true
@@ -613,7 +626,7 @@ struct ItemView: View {
                     // A video with no transcript: what is known of it, and the button that asks
                     // for it. A long video's is fetched only when asked for.
                     if let stands = item.transcript, stands != .kept {
-                        GetTranscript(id: id, stands: stands)
+                        GetTranscript(id: id, stands: stands, why: item.transcriptWhy)
                     }
 
                     // A Hacker News post: the pages it links to, each folded under it.

@@ -957,7 +957,7 @@ function Thread({
                 </div>
               )}
               {it.transcript && it.transcript !== 'kept' && (
-                <GetTranscript id={it.id} state={it.transcript} />
+                <GetTranscript id={it.id} state={it.transcript} why={it.transcript_why} />
               )}
               <LinkedPages pages={it.pages} pending={it.pages_pending} />
               {discussed && (

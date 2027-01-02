@@ -532,6 +532,16 @@ import XCTest
         sleep(8)
         shot("06c-playing")
         app.navigationBars.buttons.firstMatch.tap()
+
+        // One whose transcript a model found not to be needed says why, above its button.
+        app.buttons["Video"].tap()
+        XCTAssert(row("Introducing a small camera").waitForExistence(timeout: 10))
+        row("Introducing a small camera").tap()
+        let why = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Transcript not fetched. The description already lists")).firstMatch
+        XCTAssert(why.waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Get transcript"].exists)
+        shot("06d-not-fetched")
+        app.navigationBars.buttons.firstMatch.tap()
     }
 
     /// Words chosen over several paragraphs are one highlight.
