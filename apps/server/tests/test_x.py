@@ -193,7 +193,7 @@ def test_a_post_is_kept_with_its_links_its_pictures_and_how_many_replied(
     row = next(
         row for row in owner_client.get("/api/items?source=X").json() if row["id"] == post.pk
     )
-    assert (row["replies"], row["thumb"]) == (12, f"/api/items/{post.pk}/images/0")
+    assert (row["replies"], row["thumb"]) == (12, f"/api/items/{post.pk}/images/0?size=small")
 
     # A long post is kept whole, not as X cuts it. Its title is cut, so its text starts from
     # the beginning.

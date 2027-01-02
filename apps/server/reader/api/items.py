@@ -245,17 +245,14 @@ class ReadOut(Schema):
 
 def _thumb(item: Item) -> str | None:
     """The item's first picture, for a video or an image post. It is asked for from this server
-    like any picture in an item.
-
-    shortcut: the full-size still, shown small; keep a small one too if lists get slow to load.
-    """
+    like any picture in an item."""
     return _picture(item) if item.media else None
 
 
 def _picture(item: Item) -> str | None:
     """The first picture an item has, whatever kind of item it is: an article's as well as a
-    video's still."""
-    return f"/api/items/{item.pk}/images/0" if item.pictured else None
+    video's still. Lists and tiles show it, so it is the small copy."""
+    return f"/api/items/{item.pk}/images/0?size=small" if item.pictured else None
 
 
 # What is read and has no discussion: a row of these says how its text begins (owner's request,
@@ -265,7 +262,7 @@ _READ = (Source.NEWSLETTER, Source.RSS, Source.WEB)
 
 def _stands_for(item: Item) -> str | None:
     """Its own picture, or failing that the one its page publishes for link previews."""
-    return _picture(item) or (f"/api/items/{item.pk}/preview" if item.preview else None)
+    return _picture(item) or (f"/api/items/{item.pk}/preview?size=small" if item.preview else None)
 
 
 def _row(item: Item) -> dict[str, Any]:

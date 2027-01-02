@@ -6,12 +6,14 @@ first time it is wanted and then served from disk.
 """
 
 import hashlib
+import io
 import os
 import time
 import uuid
 from pathlib import Path
 
 from django.conf import settings
+from PIL import Image, ImageOps
 
 from reader import feeds
 from reader.models import Item
@@ -78,6 +80,39 @@ def fetch(url: str) -> tuple[bytes, str]:
     return got.content, got.content_type
 
 
+# As wide as any list or tile shows a picture, on a screen with two or three dots to a point.
+SMALL_WIDTH = 960
+
+
+def small(url: str) -> tuple[bytes, str]:
+    """The image for a list or a tile: a narrower copy, made the first time it is wanted and kept
+    beside the original. The image itself if it is small already, moves, or cannot be read."""
+    place = _place(url).with_suffix(".small")
+    if not place.exists():
+        content, _ = fetch(url)
+        # An empty file says that there is nothing to gain, so that it is not tried each time.
+        put(place, _narrowed(content) or b"")
+    return (kept, "image/webp") if (kept := place.read_bytes()) else fetch(url)
+
+
+def _narrowed(content: bytes) -> bytes | None:
+    try:
+        with Image.open(io.BytesIO(content)) as found:
+            if found.width <= SMALL_WIDTH or getattr(found, "is_animated", False):
+                return None
+            profile = found.info.get("icc_profile")
+            # Turned first: a photo may lie on its side and say so.
+            turned = ImageOps.exif_transpose(found)
+            turned = turned.convert("RGBA" if turned.has_transparency_data else "RGB")
+            turned.thumbnail((SMALL_WIDTH, turned.height), Image.Resampling.LANCZOS)
+            out = io.BytesIO()
+            turned.save(out, "WEBP", quality=85, icc_profile=profile)
+    # A publisher's file can be broken in any way, or be made to unfold to an enormous picture.
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        return None
+    return out.getvalue() if out.tell() < len(content) else None
+
+
 def keep(item: Item) -> None:
     """Fetches every picture of an item that is not on disk yet, so that it stays even if its
     publisher takes it down. One that cannot be fetched is left: it is tried again if it is
@@ -119,7 +154,7 @@ def sweep() -> int:
     gone = 0
     # A picture's folder is the first two letters of its hash; nothing else is two letters.
     for place in (Path(settings.DATA_DIR) / "images").glob("[0-9a-f][0-9a-f]/*"):
-        # Its type is kept beside it under the same name.
+        # Its type and its small copy are kept beside it under the same name.
         if place.name.split(".")[0] not in kept and place.stat().st_mtime < before:
             place.unlink(missing_ok=True)
             gone += 1

@@ -15,30 +15,34 @@ router = Router(tags=["reader"], auth=Open())
 
 
 @router.get("/items/{item_id}/images/{index}", include_in_schema=False)
-def get_image(request: HttpRequest, item_id: int, index: int) -> HttpResponse:
+def get_image(
+    request: HttpRequest, item_id: int, index: int, size: Literal["small"] | None = None
+) -> HttpResponse:
     """One of an item's images, fetched through this server and kept on disk."""
     item = get_object_or_404(Item, pk=item_id)
     try:
-        return _image(images.source_of(item, index))
+        return _image(images.source_of(item, index), size)
     except images.ImageProblem as problem:
         return HttpResponse(str(problem), status=404, content_type="text/plain")
 
 
 @router.get("/items/{item_id}/preview", include_in_schema=False)
-def get_preview(request: HttpRequest, item_id: int) -> HttpResponse:
+def get_preview(
+    request: HttpRequest, item_id: int, size: Literal["small"] | None = None
+) -> HttpResponse:
     """The picture an item's page publishes for link previews, fetched through this server and
     kept on disk like any picture. Only one that was found for the item can be asked for."""
     item = get_object_or_404(Item, pk=item_id)
     try:
         if not item.preview:
             raise images.ImageProblem("There is no such image.")
-        return _image(item.preview)
+        return _image(item.preview, size)
     except images.ImageProblem as problem:
         return HttpResponse(str(problem), status=404, content_type="text/plain")
 
 
-def _image(url: str) -> HttpResponse:
-    content, kind = images.fetch(url)
+def _image(url: str, size: Literal["small"] | None = None) -> HttpResponse:
+    content, kind = images.small(url) if size else images.fetch(url)
     response = HttpResponse(content, content_type=kind)
     # It will not change, so the browser may keep it; but only this browser, not a shared cache.
     response["Cache-Control"] = "private, max-age=31536000, immutable"

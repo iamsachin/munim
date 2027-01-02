@@ -540,7 +540,7 @@ def test_a_row_says_its_length_and_picture_from_what_was_kept_with_the_item(
     item.refresh_from_db()
     assert (item.words, item.pictured, item.said) == (7, True, "Two words")
     assert the(stream, "Sync")["words"] == 7
-    assert the(stream, "Sync")["picture"] == f"/api/items/{item.pk}/images/0"
+    assert the(stream, "Sync")["picture"] == f"/api/items/{item.pk}/images/0?size=small"
 
     # A list never goes back for a text, not even for items that have none.
     for n in range(20):

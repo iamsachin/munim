@@ -115,15 +115,15 @@ def test_a_digests_items_get_their_pages_preview_picture_once(
         ("d.example", None),
     ]
     assert [cite["thumb"] for cite in told] == [
-        f"/api/items/{story.pk}/preview",
+        f"/api/items/{story.pk}/preview?size=small",
         None,
         None,
-        f"/api/items/{video.pk}/images/0",
+        f"/api/items/{video.pk}/images/0?size=small",
     ]
     # A list says the same picture of each, for Today.
     pictures = {row["id"]: row["picture"] for row in owner_client.get("/api/items").json()}
-    assert pictures[story.pk] == f"/api/items/{story.pk}/preview"
-    assert pictures[video.pk] == f"/api/items/{video.pk}/images/0"
+    assert pictures[story.pk] == f"/api/items/{story.pk}/preview?size=small"
+    assert pictures[video.pk] == f"/api/items/{video.pk}/images/0?size=small"
     # The picture comes through this server, like any picture; one that was not found cannot
     # be asked for.
     got = owner_client.get(f"/api/items/{story.pk}/preview")

@@ -1,3 +1,4 @@
+import io
 import os
 import time
 from pathlib import Path
@@ -6,6 +7,7 @@ from typing import Any
 import httpx
 import pytest
 from django.test import Client
+from PIL import Image
 
 from reader import icons, images, pages
 from reader.models import Feed, Item
@@ -199,3 +201,73 @@ def test_pictures_no_item_has_any_more_are_swept_and_every_other_file_stays(
     assert files() == {chart, chart.with_suffix(".type"), icon}
     # What is left is still served.
     assert owner_client.get(f"/api/items/{article.pk}/images/0").content == PNG
+
+
+def drawn(kind: str, size: tuple[int, int], mode: str = "RGB", **more: Any) -> bytes:
+    """A real picture with something in it, so that it does not shrink to nothing."""
+    out = io.BytesIO()
+    Image.effect_noise(size, 60).convert(mode).save(out, kind, **more)
+    return out.getvalue()
+
+
+def test_a_list_is_given_a_small_copy_made_once(
+    owner_client: Client, article: Item, web: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = drawn("JPEG", (1280, 720))
+    web(serve("image/jpeg", original))
+    at = f"/api/items/{article.pk}/images/0"
+    small = owner_client.get(f"{at}?size=small")
+    assert small["Content-Type"] == "image/webp"
+    assert small["X-Content-Type-Options"] == "nosniff"
+    assert Image.open(io.BytesIO(small.content)).size == (960, 540)
+    assert len(small.content) < len(original)
+    # The article still has the picture as it was published.
+    assert owner_client.get(at).content == original
+    monkeypatch.setattr(images, "_narrowed", lambda content: pytest.fail("made again"))
+    assert owner_client.get(f"{at}?size=small").content == small.content
+    assert owner_client.get(f"{at}?size=huge").status_code == 422
+
+
+def test_a_photo_on_its_side_is_turned_and_what_is_clear_stays_clear() -> None:
+    exif = Image.Exif()
+    exif[0x0112] = 6  # lies on its side
+    turned = images._narrowed(drawn("JPEG", (1600, 1200), exif=exif))
+    assert turned
+    assert Image.open(io.BytesIO(turned)).size == (960, 1280)
+    glass = Image.effect_noise((1200, 600), 60).convert("RGBA")
+    glass.putalpha(90)
+    out = io.BytesIO()
+    glass.save(out, "PNG")
+    clear = images._narrowed(out.getvalue())
+    assert clear
+    assert Image.open(io.BytesIO(clear)).mode == "RGBA"
+
+
+@pytest.mark.parametrize(
+    ("kind", "content"),
+    [
+        ("image/jpeg", drawn("JPEG", (640, 360))),
+        ("image/png", PNG),
+        (
+            "image/gif",
+            drawn(
+                "GIF", (1000, 20), "L", save_all=True, append_images=[Image.new("L", (1000, 20))]
+            ),
+        ),
+    ],
+    ids=["small already", "broken", "moving"],
+)
+def test_a_picture_with_nothing_to_gain_is_given_as_it_is(
+    owner_client: Client, article: Item, web: Any, kind: str, content: bytes
+) -> None:
+    web(serve(kind, content))
+    for _ in range(2):
+        got = owner_client.get(f"/api/items/{article.pk}/images/0?size=small")
+        assert (got.status_code, got["Content-Type"], got.content) == (200, kind, content)
+
+
+def test_a_picture_that_unfolds_to_something_enormous_is_not_opened(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 1000)
+    assert images._narrowed(drawn("PNG", (1200, 600))) is None

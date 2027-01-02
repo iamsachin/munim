@@ -91,7 +91,7 @@ def test_a_digest_is_written_from_what_came_in_and_names_only_what_it_was_given(
     library["sync"].blocks = [{"type": "image", "src": "https://wire.example/a.png", "alt": ""}]
     library["sync"].save()
     pictured = owner_client.get("/api/digests").json()["weekly"]["sections"][1]["cites"][0]
-    assert pictured["thumb"] == f"/api/items/{library['sync'].pk}/images/0"
+    assert pictured["thumb"] == f"/api/items/{library['sync'].pk}/images/0?size=small"
     # The call is on the record as Digest's.
     assert Usage.objects.get().feature == "digest"
     # An item that has gone since is still named, but can no longer be opened.
